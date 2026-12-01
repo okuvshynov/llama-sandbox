@@ -1,0 +1,53 @@
+# results/prefill/1201-allgpu/run.sh <scratch binary> (README step 213); commit 14c0de4 + scratch-build.diff; sclk 6,6,6,6; 2026-12-01, booted 09:48.
+# An experiment: only layers 0 .. N-1 run (DS_EXP_LAYERS), every expert of them on a GPU (layers15-all.txt, layers13-all.txt), so a
+# prompt chunk has no CPU work. all15 / all13: that; base15: the same 15 layers on placements/study30.txt (6,812 experts of all 40
+# layers fit, 715 more than with the whole model loaded; they serve 63-68% of these layers' pairs); -prof: --profile; dies123: --moe-dies 1,2,3 (die 0 holds no experts).
+# t/s are of N layers: times 15/40 or 13/40 for a whole model at the same cost per layer. runs/: each run's stdout and stderr.
+#
+running all15-canon (layers 15, p6000; 12:21:13)
+  exit 0  prompt: 1989 tokens in 6.63 s = 299.78 t/s  routed experts: 100.0% on GPUs
+running all15-canon-prof (layers 15, p6000; 12:21:31)
+  exit 0  prompt: 1989 tokens in 6.95 s = 286.02 t/s  routed experts: 100.0% on GPUs
+running base15-canon (layers 15, p6000; 12:21:49)
+  exit 0  prompt: 1989 tokens in 10.13 s = 196.35 t/s  routed experts: 63.4% on GPUs
+running all15-canon (layers 15, p20000; 12:22:12)
+  exit 0  prompt: 6106 tokens in 21.45 s = 284.72 t/s  routed experts: 100.0% on GPUs
+running all15-canon-prof (layers 15, p20000; 12:22:45)
+  exit 0  prompt: 6106 tokens in 22.44 s = 272.09 t/s  routed experts: 100.0% on GPUs
+running base15-canon (layers 15, p20000; 12:23:19)
+  exit 0  prompt: 6106 tokens in 27.90 s = 218.84 t/s  routed experts: 68.3% on GPUs
+running base15-canon-prof (layers 15, p6000; 12:23:59)
+  exit 0  prompt: 1989 tokens in 10.43 s = 190.72 t/s  routed experts: 63.4% on GPUs
+running all15-canon-nooverlap (layers 15, p6000; 12:24:21)
+  exit 0  prompt: 1989 tokens in 8.71 s = 228.36 t/s  routed experts: 100.0% on GPUs
+running all15-canon-chunk256 (layers 15, p6000; 12:24:41)
+  exit 0  prompt: 1989 tokens in 6.88 s = 289.12 t/s  routed experts: 100.0% on GPUs
+running all13-canon-prof (layers 13, p6000; 12:25:00)
+  exit 0  prompt: 1989 tokens in 5.82 s = 341.99 t/s  routed experts: 100.0% on GPUs
+running all13-canon-dies123-prof (layers 13, p6000; 12:25:16)
+  exit 0  prompt: 1989 tokens in 6.20 s = 321.04 t/s  routed experts: 100.0% on GPUs
+running all15-fast (layers 15, p6000; 12:25:34)
+  exit 0  prompt: 1989 tokens in 5.79 s = 343.36 t/s  routed experts: 100.0% on GPUs
+running all15-fast-prof (layers 15, p6000; 12:25:52)
+  exit 0  prompt: 1989 tokens in 6.03 s = 330.05 t/s  routed experts: 100.0% on GPUs
+running base15-fast (layers 15, p6000; 12:26:09)
+  exit 0  prompt: 1989 tokens in 7.85 s = 253.40 t/s  routed experts: 63.4% on GPUs
+running all15-fast (layers 15, p20000; 12:26:29)
+  exit 0  prompt: 6106 tokens in 18.92 s = 322.75 t/s  routed experts: 100.0% on GPUs
+running all15-fast-prof (layers 15, p20000; 12:26:59)
+  exit 0  prompt: 6106 tokens in 19.67 s = 310.43 t/s  routed experts: 100.0% on GPUs
+running base15-fast (layers 15, p20000; 12:27:31)
+  exit 0  prompt: 6106 tokens in 21.79 s = 280.27 t/s  routed experts: 68.4% on GPUs
+running base15-fast-prof (layers 15, p6000; 12:28:05)
+  exit 0  prompt: 1989 tokens in 8.11 s = 245.35 t/s  routed experts: 63.4% on GPUs
+running all15-fast-nooverlap (layers 15, p6000; 12:28:25)
+  exit 0  prompt: 1989 tokens in 6.98 s = 284.99 t/s  routed experts: 100.0% on GPUs
+running all15-fast-chunk256 (layers 15, p6000; 12:28:44)
+  exit 0  prompt: 1989 tokens in 6.06 s = 328.21 t/s  routed experts: 100.0% on GPUs
+running all13-fast-prof (layers 13, p6000; 12:29:01)
+  exit 0  prompt: 1989 tokens in 4.95 s = 402.11 t/s  routed experts: 100.0% on GPUs
+running all13-fast-dies123-prof (layers 13, p6000; 12:29:17)
+  exit 0  prompt: 1989 tokens in 4.15 s = 479.68 t/s  routed experts: 100.0% on GPUs
+running all15-canon-trace (layers 15, p6000; 12:29:33)
+  exit 0  prompt: 1989 tokens in 6.98 s = 285.06 t/s  routed experts: 100.0% on GPUs
+done

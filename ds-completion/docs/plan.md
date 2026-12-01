@@ -92,8 +92,13 @@ moves that share during a prompt (60 -> 62% with ~3,000 loads).
 |---|---|---|---|
 | 0 (done, step 212) | traces of a prompt chunk, as generation has them: the halves named, the CPU's experts and the host's calls as spans, die 0 on the host's clock; `scripts/trace_prefill.py` reads them | the picture of one chunk: the two halves, what each die does when, where die 0 waits | read against `--profile`'s sums: the same within 2% |
 | A | the cache adapts between prompt chunks: its planned loads finish at a chunk boundary, usage counted over the prompt so far | the model on a 6,106-token prose prompt: pairs on the CPU 37% -> 13-15% with 3,400-4,200 loads, 8-10% in the later chunks (`cache-sim.txt`). Then die 0 sets the pace: ~105-110 t/s `--canon` (from 80), ~115-125 fast (from 104); less on a 4-chunk prompt, whose first chunk gains nothing | `--canon` outputs byte for byte; a second routing log (code) through the model first; `default` |
-| B | die 0's work, which is the limit after A: the indexer batched (one token per launch, growing with the context), the canonical shared expert (1.8 ms against the fast 0.7), the attention core past 8 tokens per launch | each a part of 7-8 ms per token | every output identical; `--profile` |
+| B | die 0's work, which is the limit after A: the indexer batched (one token per launch, growing with the context), die 0's own experts off its dense stream (step 213: the shared expert's group is 2.10 / 1.38 / 0.34 s with 1,440 / today's / no experts on die 0, in both numerics: not a slow canonical kernel), the attention core past 8 tokens per launch | each a part of 7-8 ms per token | every output identical; `--profile` |
 | C | the dense work on several dies (layers in a pipeline over the four dies) | the only step past ~140 t/s; the largest change | after B |
+
+**The bound on A** (step 213, an experiment: the first 15 layers with every expert on a GPU, no CPU work): 1.3-1.5 times
+today's placement with `--canon`, 1.15-1.36 times fast; scaled to 40 layers ~107-112 and ~121-129 t/s, and ~156 fast with
+die 0 holding no experts (13 layers on dies 1-3; `--canon` loses there, three dies do not keep up). Die 0 is then busy ~90%
+of a chunk: its dense work is ~0.15 ms per token and layer, ~6 ms for 40 layers, ~166 t/s. Past that only B and C count.
 
 **Not again:** experts streamed inside a chunk (step 44: loads 3x slower next to the dies'
 compute; dropped as too complicated), chunks of 1,024 (step 46: slower).
@@ -733,6 +738,7 @@ Step 209 (item 35): `tests/requests_test.py` imports what it shared with `tests/
 Step 210 (item 35): `scripts/check.py complete` whole, the first time since step 198: all checks passed in 4,320 s (72 min; 6 h 43 min then), `speed` in it 980 s, mean 44.84 t/s against the baseline's 44.88. Next in the round: `speed` on one engine (an idea), loads from the first token (item 36, A).
 Step 211 (item 37): prompt processing measured against generation in both numerics (96-104 t/s fast, 68-81 `--canon`, 22-23 plain generation), profiled, and a model of a cache that adapts between prompt chunks (pairs on the CPU 37% -> 13-15%). Next: traces of a prompt chunk.
 Step 212 (item 37): a `--trace` has the prompt's chunks as it has generation's steps (halves named, the CPU's experts, the host's calls, die 0 anchored), and `scripts/trace_prefill.py` reads them: the host computes CPU experts 87-96% of a chunk and never waits for a GPU; a die's pair costs 40-54 us (`--canon`), not the 18 assumed. Next: the cache between chunks (A).
+Step 213 (item 37): an experiment, no CPU work at all (15 layers, every expert on a GPU): 300 / 343 t/s (`--canon` / fast) against 196 / 253 on today's placement, 112 / 129 scaled to 40 layers; die 0 the limit, its own experts slowing its dense stream; 480 t/s fast on 13 layers with die 0 free of experts (156 scaled). Next: experiments on the GPU side.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

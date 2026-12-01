@@ -1,0 +1,56 @@
+# results/prefill/1201-allgpu/all15-canon-p6000.json: 4 prompt chunks
+
+chunk 0: 512 tokens at 0, 1.58 s = 324.2 t/s
+  host   CPU experts    0.00 s   0.0%  (gate/up 0.00, down 0.00, inputs and activation 0.00)
+         issuing fronts    0.42 s  26.3%   the backs without the CPU experts    1.11 s  70.1%   engram fetch    0.04 s   2.3%   outside these    0.06 s   3.6%
+  die 0  its own work    1.41 s  89.5%   waiting for the CPU experts    0.00 s   0.0%   for the other dies    0.13 s   8.5%   idle or outside the groups    0.03 s   2.0%
+         ffn.shared 0.52  attn.out 0.26  attn.core 0.19  attn.q 0.11  attn.compressor 0.10  engram 0.08  hc 0.05  attn.indexer 0.04  ffn.router 0.03  attn.kv 0.01  ffn.dispatch 0.01  ffn.add 0.01
+  GPU 0 experts (second stream)    busy    0.50 s  31.5%    11526 pairs   43.2 us per pair
+  GPU 1 experts                    busy    0.46 s  28.9%    11582 pairs   39.4 us per pair
+  GPU 2 experts                    busy    0.49 s  30.7%    12223 pairs   39.7 us per pair
+  GPU 3 experts                    busy    0.43 s  27.3%    10749 pairs   40.2 us per pair
+
+chunk 1: 512 tokens at 512, 1.69 s = 302.4 t/s
+  host   CPU experts    0.00 s   0.0%  (gate/up 0.00, down 0.00, inputs and activation 0.00)
+         issuing fronts    0.40 s  23.7%   the backs without the CPU experts    1.25 s  73.6%   engram fetch    0.03 s   1.7%   outside these    0.05 s   2.7%
+  die 0  its own work    1.56 s  91.9%   waiting for the CPU experts    0.00 s   0.0%   for the other dies    0.11 s   6.7%   idle or outside the groups    0.02 s   1.4%
+         ffn.shared 0.56  attn.core 0.32  attn.out 0.26  attn.compressor 0.10  attn.q 0.09  engram 0.08  hc 0.05  attn.indexer 0.04  ffn.router 0.03  attn.kv 0.01  ffn.dispatch 0.01  ffn.add 0.01
+  GPU 0 experts (second stream)    busy    0.54 s  31.8%    12720 pairs   42.4 us per pair
+  GPU 1 experts                    busy    0.40 s  23.8%    10107 pairs   39.9 us per pair
+  GPU 2 experts                    busy    0.44 s  26.1%    11000 pairs   40.1 us per pair
+  GPU 3 experts                    busy    0.49 s  28.7%    12253 pairs   39.6 us per pair
+
+chunk 2: 512 tokens at 1024, 1.96 s = 261.5 t/s
+  host   CPU experts    0.00 s   0.0%  (gate/up 0.00, down 0.00, inputs and activation 0.00)
+         issuing fronts    0.68 s  34.9%   the backs without the CPU experts    1.23 s  62.7%   engram fetch    0.03 s   1.5%   outside these    0.05 s   2.4%
+  die 0  its own work    1.80 s  92.1%   waiting for the CPU experts    0.00 s   0.0%   for the other dies    0.13 s   6.6%   idle or outside the groups    0.02 s   1.2%
+         ffn.shared 0.54  attn.core 0.40  attn.out 0.26  attn.indexer 0.22  attn.compressor 0.10  attn.q 0.09  engram 0.08  hc 0.05  ffn.router 0.03  attn.kv 0.01  ffn.dispatch 0.01  ffn.add 0.01
+  GPU 0 experts (second stream)    busy    0.52 s  26.5%    12153 pairs   42.7 us per pair
+  GPU 1 experts                    busy    0.40 s  20.6%    10059 pairs   40.0 us per pair
+  GPU 2 experts                    busy    0.44 s  22.7%    11117 pairs   40.0 us per pair
+  GPU 3 experts                    busy    0.50 s  25.7%    12751 pairs   39.5 us per pair
+
+chunk 3: 452 tokens at 1536, 1.73 s = 260.8 t/s
+  host   CPU experts    0.00 s   0.0%  (gate/up 0.00, down 0.00, inputs and activation 0.00)
+         issuing fronts    0.60 s  34.6%   the backs without the CPU experts    1.10 s  63.2%   engram fetch    0.03 s   1.5%   outside these    0.04 s   2.2%
+  die 0  its own work    1.61 s  93.1%   waiting for the CPU experts    0.00 s   0.0%   for the other dies    0.10 s   5.7%   idle or outside the groups    0.02 s   1.2%
+         ffn.shared 0.49  attn.core 0.35  attn.out 0.23  attn.indexer 0.20  attn.compressor 0.09  attn.q 0.08  engram 0.07  hc 0.04  ffn.router 0.03  ffn.dispatch 0.01  attn.kv 0.01  ffn.add 0.01
+  GPU 0 experts (second stream)    busy    0.47 s  26.9%    11166 pairs   41.8 us per pair
+  GPU 1 experts                    busy    0.36 s  20.9%     9338 pairs   38.8 us per pair
+  GPU 2 experts                    busy    0.40 s  22.8%    10130 pairs   39.1 us per pair
+  GPU 3 experts                    busy    0.39 s  22.6%    10046 pairs   38.9 us per pair
+
+all 4 chunks, 1988 tokens: ms per prompt token
+  wall                                   3.50
+  CPU experts                            0.00
+  issuing fronts                         1.06
+  backs without the CPU experts          2.35
+  die 0's own work                       3.21
+  die 0 waiting for the CPU experts      0.00
+  die 0 waiting for the other dies       0.24
+  die 0 by group: ffn.shared 1.06  attn.core 0.63  attn.out 0.50  attn.indexer 0.25  attn.compressor 0.19  attn.q 0.18  engram 0.15  hc 0.10  ffn.router 0.07  attn.kv 0.03  ffn.dispatch 0.03  ffn.add 0.02
+  GPU 0 experts (second stream)          1.02  (29.0% of the wall time)
+  GPU 1 experts                          0.82  (23.3% of the wall time)
+  GPU 2 experts                          0.89  (25.4% of the wall time)
+  GPU 3 experts                          0.91  (26.0% of the wall time)
+  pairs on the CPU: 0 of 178920 (0.0%)

@@ -8118,3 +8118,54 @@ CPU experts 13.97 against 13.84 ms per token, die 0's work 7.62 against 7.63, pa
 
 Next (plan item 37, A): the cache adapting between chunks, with a second routing log through
 the model first, and the dies' measured cost per pair in its estimate.
+
+## Step 213: an experiment, a prompt with no CPU work at all
+
+The person's question: before building anything that takes pairs off the CPU, what would
+prompt processing be worth with none there? A part of the model that fits on the GPUs whole
+answers it with the real code.
+
+**The setup** (`results/prefill/1201-allgpu/`): a scratch build with one switch,
+`DS_EXP_LAYERS=N` (`scratch-build.diff`): only layers 0 .. N-1 run, no head. With 15 layers
+loaded die 0 has room for 1,440 experts, so `layers15-all.txt` (every expert of layers 0-14,
+5,760) fits on four dies and `layers13-all.txt` (4,992) on dies 1-3 alone. The baseline is the
+same 15 layers on `placements/study30.txt`: 63.4% of the pairs on GPUs at 1,989 tokens, 68.3% at
+6,106. The outputs mean nothing; the times are of N layers.
+
+| | `--canon` | x 15/40 | fast | x 15/40 |
+|---|---|---|---|---|
+| 1,989 tokens, today's placement, 15 layers | 196.4 t/s | 73.6 | 253.4 | 95.0 |
+| 1,989 tokens, every expert on a GPU | 299.8 | 112.4 | 343.4 | 128.8 |
+| 6,106 tokens, today's placement | 218.8 | 82.1 | 280.3 | 105.1 |
+| 6,106 tokens, every expert on a GPU | 284.7 | 106.8 | 322.8 | 121.0 |
+| 1,989 tokens, every expert, `--no-overlap` (profiled) | 228.4 | | 285.0 | |
+| 1,989 tokens, every expert, chunks of 256 (profiled) | 289.1 | | 328.2 | |
+| 13 layers on four dies (profiled) | 342.0 | 111.1 (x 13/40) | 402.1 | 130.7 |
+| 13 layers on dies 1-3, die 0 without experts (profiled) | 321.0 | 104.3 | 479.7 | 155.9 |
+
+(One run each. The scaled baseline, 73.6 and 95.0, stands against 68-69 and 96-101 measured on
+the whole model in step 211: these layers are ~7% cheaper than the average with `--canon`.)
+
+**What it says:**
+- No CPU work is worth x1.53 with `--canon` and x1.36 fast at 1,989 tokens, x1.30 and x1.15 at
+  6,106. That bounds what a cache between chunks, or any streaming, can give with the engine as
+  it is. I had expected die 0's 7-8 ms per token to become the wall, ~125-140 t/s; it is lower.
+- The reason: die 0's own experts slow its dense stream. The shared expert's group on die 0
+  takes 2.10 s with 1,440 experts on die 0, 1.38 s with today's placement, 0.34 s with none, the
+  same in both numerics (13 layers: 1.82 s against 0.34). So step 211's "the canonical shared
+  expert is 2.5 times the fast one" was not the kernel: with `--canon` the die's expert kernel
+  takes longer, and it runs beside the shared expert on a second stream.
+- With die 0 free of experts, fast numerics reach 480 t/s on 13 layers (156 scaled): die 0's
+  groups sum to 3.89 s of the 4.13, i.e. die 0 is saturated by dense work alone, 0.15 ms per
+  token and layer, ~6.0 ms for 40 layers, ~166 t/s. With `--canon` the same placement is slower
+  than four dies (321 against 342): die 0 waits 2.3 s of 6.2 for three dies' experts, a pair
+  costing a die 39-43 us.
+- The trace of the 15-layer `--canon` run (`all15-canon-p6000.json.gz`, its `.txt`): die 0 busy
+  89.5% of the first chunk, each die's experts 23-29% of the wall time, the host issuing fronts
+  1.06 ms per token and waiting for die 0 the rest.
+- The two halves still pay without the CPU: `--no-overlap` 228 against 286 t/s (`--canon`,
+  profiled), since the dies' experts of one half run beside die 0's front of the other.
+
+**So:** the expert side alone is bounded at ~110-130 t/s for the whole model. After it the wall
+is die 0's dense work. The person's next direction: experiments on the GPU side, with a
+different layout for the prompt (layers loaded over the bus while others compute).

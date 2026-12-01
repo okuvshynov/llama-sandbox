@@ -1,0 +1,23 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: layers 0-12 of 40, no head
+# runtime: 2.13 GiB of fp8 weights on GPU 0 (26 matrices with padded rows)
+# runtime: 526.7 MiB of small weights on GPU 0
+# runtime: 4992 experts (32.5% of the loaded layers' pairs) on GPUs (0: 1248, 1: 1248, 2: 1248, 3: 1248), loaded in 3.5 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                2.29   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             0.59   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.83   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.00   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.13   0.32   0.32   0.32
+#   expert slots                                                    23.47  23.48  23.48  23.48
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             6.30  10.48  10.48  10.48
+#   total                                                           34.34  34.34  34.34  34.34
+# loaded in 6.8 s; prompt 1989 tokens; fake-quant on; 16 threads
+# prompt profile: 4 chunks of up to 512, 5803 ms (cpu experts 0, waiting for the GPU 4061; expert-tokens gpu 155064 cpu 0); GPU timeline: attn.compressor 283 attn.core 1078 attn.indexer 355 attn.kv 47 attn.out 870 attn.q 340 engram 153 ffn.add 35 ffn.dispatch 43 ffn.router 113 ffn.shared 1821 ffn.wait_for_gpu_experts 430 hc 169
+# routed experts: 100.0% on GPUs (155142 of 155142)
+# prompt: 1989 tokens in 5.82 s = 341.99 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# short forwards: 2 of 39 (die, layer) results needed a second copy (3 rows per token in the first)
