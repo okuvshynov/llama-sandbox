@@ -8169,3 +8169,75 @@ the whole model in step 211: these layers are ~7% cheaper than the average with 
 **So:** the expert side alone is bounded at ~110-130 t/s for the whole model. After it the wall
 is die 0's dense work. The person's next direction: experiments on the GPU side, with a
 different layout for the prompt (layers loaded over the bus while others compute).
+
+## Step 214: another layout for the prompt, estimated and probed
+
+The person's idea after step 213: for the prompt, leave generation's layout. While some dies
+work on layers i..j, the others load the next layers over the bus. With three open choices:
+give up expert parallelism or not; the cards one by one or in pairs; or a sliding window in
+which all dies still share a layer's experts and load layer i + k meanwhile.
+
+All of them process the prompt layer by layer (every token through layer L before L + 1),
+which keeps ~82 KB of residual stream per token between layers (0.5 GB at 6,106 tokens) and
+leaves each token's arithmetic as it is.
+
+**What the estimates rest on:** a layer's experts are 7.2 GB, the model's 289 GB; the bus carries
+~27 GB/s to four dies (step 30); and, measured for this step with step 213's scratch build
+(`results/prefill/1201-dies/e1.txt`, three layers, 1,989 tokens):
+
+| three layers, every expert on a GPU | fast | `--canon` |
+|---|---|---|
+| die 0 does everything (dense and all experts) | 2.37 s | 2.39 s |
+| four dies share the experts | 1.36 s | 1.48 s |
+| dies 1-3 the experts, die 0 the dense work | 1.16 s | 1.51 s |
+
+One die doing a whole layer: ~0.38-0.40 ms per token and layer, the same in both numerics (its
+experts ~36 us per pair, no copies). Die 0 dense with three expert dies: ~0.16 ms fast (13
+layers, step 213), ~0.22 with `--canon`.
+
+**The three layouts, estimated** (6,106 tokens; today 59 s fast, 76 s `--canon`):
+1. A sliding window with expert parallelism: ~39-55 s. The loads hide (4.4 GB of missing
+   experts per layer against a layer's 1.0-1.4 s), but one die's dense work bounds it at ~156
+   t/s fast, ~110 `--canon`. Keeps the decode placement.
+2. The dies one by one, each with whole layers, a die one chunk behind the die before it:
+   0.39 x 40 / 4 = 3.9 ms per token, ~256 t/s of compute in both numerics, if four dies do not
+   disturb each other; then the loads and the decode placement put back (~7 s).
+3. The cards as pairs (one die dense, the sibling the experts): ~0.23 ms per token and layer,
+   1.6 times one die where two dies alone give 2; ~39 s.
+
+**Four experiments** (no code beyond the scratch build; `par.sh`, `load.sh`, `par.txt`,
+`load.txt`):
+
+1. *Four dies at once.* A process per die, each layers 0-2 of the 6,106-token prompt with
+   their experts on its die: alone 829-835 t/s; two of one card, two of two cards, all four:
+   828-839 each; `--canon` 818-823. No loss.
+2. *Loading next to computing.* Die 0 runs three layers of a 30,504-token prompt (39.24 and
+   39.31 s alone) while another process uploads 21.7 GB again and again: to its sibling die
+   39.64 s; to a die of the other card 39.33; to dies 2 and 3 39.38; to dies 1, 2 and 3 39.73;
+   7.2 GB at a time to die 0 itself 39.69. About 1% of the prompt, ~2.5% while a load to the
+   sibling is in flight, ~5% to itself. The uploads take what they take alone (2.5-2.7 s: 8.7
+   GB/s to one die; 3.2 s each when two of a card or all four load: 27 GB/s). Step 201's
+   stalls (a kernel on die 0 twice as long under a copy) were of generation's small kernels;
+   a chunk's large ones hardly notice. I had expected the opposite.
+3. *Layers per die.* Four fit: 1,536 experts, 28.9 GB, 2.7 GB left (65,536 tokens of
+   sequence state); 6,106 tokens in 9.49 s fast, 9.61 `--canon`: 0.39 ms per token and layer.
+4. *Any die as the home:* dies 1-3 run the dense work as die 0 does (experiment 1).
+
+**So:** the dies one by one. A die can load its next layers while it computes (5%), so with
+two layers active and two loading per die no die stops for a load, and the bus is the floor:
+289 GB once, 11-14 s.
+
+| prompt | today, fast / `--canon` | the dies one by one, estimated |
+|---|---|---|
+| 2,000 tokens | 20 / 29 s | ~14 s (the bus) |
+| 6,106 tokens | 59 / 76 s | ~25 s |
+| 30,000 tokens | ~290 / ~375 s | ~125 s |
+
+plus the decode placement put back (~7 s, part of it beside the last layers). Below ~1,000-1,500
+tokens today's path stays the faster. The window with expert parallelism is the weaker design
+(bounded by one die's dense work), and pairs lose their reason.
+
+**Not measured:** the residual stream handed from die to die each chunk (~42 MB per 512
+tokens); the engine's own loader beside its compute in one process (experiment 2 used a second
+process); and the layer-by-layer order itself. That order in the engine, with `--canon` outputs
+byte for byte, is the first code and is needed by any of the layouts.

@@ -1,0 +1,33 @@
+# results/prefill/1201-dies/par.sh (README step 214); commit e25027c + results/prefill/1201-allgpu/scratch-build.diff; sclk 6,6,6,6; 2026-12-01, booted 09:48.
+# Whole layers on single dies: each process runs layers 0-2 of the 6,106-token prompt with every expert of them on its own die
+# (--gpu D --moe-dies D), alone and several processes at once. "experts loaded in": the upload of 1,152 experts (21.7 GB).
+#
+== alone0: dies 0 (12:46:51)
+  die 0: prompt: 6106 tokens in 7.36 s = 829.19 t/s  experts loaded in 2.5 s
+== alone1: dies 1 (12:47:07)
+  die 1: prompt: 6106 tokens in 7.32 s = 834.65 t/s  experts loaded in 2.5 s
+== alone2: dies 2 (12:47:23)
+  die 2: prompt: 6106 tokens in 7.33 s = 832.50 t/s  experts loaded in 2.6 s
+== alone3: dies 3 (12:47:39)
+  die 3: prompt: 6106 tokens in 7.31 s = 835.14 t/s  experts loaded in 2.5 s
+== pair01: dies 0 1 (12:47:54)
+  die 0: prompt: 6106 tokens in 7.35 s = 830.52 t/s  experts loaded in 3.2 s
+  die 1: prompt: 6106 tokens in 7.28 s = 838.81 t/s  experts loaded in 3.2 s
+== pair02: dies 0 2 (12:48:12)
+  die 0: prompt: 6106 tokens in 7.35 s = 830.54 t/s  experts loaded in 2.7 s
+  die 2: prompt: 6106 tokens in 7.33 s = 832.49 t/s  experts loaded in 2.7 s
+== pair23: dies 2 3 (12:48:29)
+  die 2: prompt: 6106 tokens in 7.34 s = 831.83 t/s  experts loaded in 3.2 s
+  die 3: prompt: 6106 tokens in 7.33 s = 832.86 t/s  experts loaded in 3.2 s
+== all4: dies 0 1 2 3 (12:48:47)
+  die 0: prompt: 6106 tokens in 7.37 s = 828.24 t/s  experts loaded in 3.3 s
+  die 1: prompt: 6106 tokens in 7.30 s = 835.92 t/s  experts loaded in 3.2 s
+  die 2: prompt: 6106 tokens in 7.34 s = 831.57 t/s  experts loaded in 3.2 s
+  die 3: prompt: 6106 tokens in 7.33 s = 833.48 t/s  experts loaded in 3.2 s
+== alone0-canon: dies 0 (12:49:05)
+  die 0: prompt: 6106 tokens in 7.45 s = 819.39 t/s  experts loaded in 2.5 s
+== all4-canon: dies 0 1 2 3 (12:49:21)
+  die 0: prompt: 6106 tokens in 7.46 s = 818.20 t/s  experts loaded in 3.2 s
+  die 1: prompt: 6106 tokens in 7.43 s = 821.36 t/s  experts loaded in 3.3 s
+  die 2: prompt: 6106 tokens in 7.42 s = 823.37 t/s  experts loaded in 3.2 s
+  die 3: prompt: 6106 tokens in 7.42 s = 823.11 t/s  experts loaded in 3.2 s

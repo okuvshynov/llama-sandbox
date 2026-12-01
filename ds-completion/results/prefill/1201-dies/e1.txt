@@ -1,0 +1,16 @@
+# Three layers (0-2) of the 1,989-token prompt, every expert of them on a GPU (README step 214); commit e25027c + results/prefill/1201-allgpu/scratch-build.diff; sclk 6,6,6,6; 2026-12-01.
+# DS_EXP_LAYERS=3 <scratch binary> -m $M --rt $F8 --placement results/prefill/1201-dies/layers3-all.txt -f results/prefill/1201/runs/p6000.txt -n 1 --profile <args>
+# one: --moe-dies 0 (die 0 does everything); four: the four dies; d123: --moe-dies 1,2,3; -canon: with --canon. runs/e1-<name>.err
+#
+one-fast: prompt: 1989 tokens in 2.37 s = 838.61 t/s
+  2367 ms (cpu experts 0, waiting for the GPU 793; expert-tokens gpu 35784 cpu 0); GPU timeline: attn.compressor 94 attn.core 160 attn.indexer 131 attn.kv 11 attn.out 201 attn.q 107 engram 154 ffn.add 24 ffn.dispatch 10 ffn.router 26 ffn.shared 1359 ffn.wait_for_gpu_experts 0 hc 39
+one-canon: prompt: 1989 tokens in 2.39 s = 833.46 t/s
+  2383 ms (cpu experts 0, waiting for the GPU 996; expert-tokens gpu 35784 cpu 0); GPU timeline: attn.compressor 94 attn.core 160 attn.indexer 131 attn.kv 11 attn.out 201 attn.q 103 engram 154 ffn.add 7 ffn.dispatch 10 ffn.router 26 ffn.shared 1403 ffn.wait_for_gpu_experts 0 hc 39
+four-fast: prompt: 1989 tokens in 1.36 s = 1462.96 t/s
+  1356 ms (cpu experts 0, waiting for the GPU 485; expert-tokens gpu 35784 cpu 0); GPU timeline: attn.compressor 109 attn.core 160 attn.indexer 135 attn.kv 13 attn.out 227 attn.q 122 engram 226 ffn.add 41 ffn.dispatch 10 ffn.router 26 ffn.shared 127 ffn.wait_for_gpu_experts 71 hc 44
+four-canon: prompt: 1989 tokens in 1.48 s = 1346.98 t/s
+  1473 ms (cpu experts 0, waiting for the GPU 606; expert-tokens gpu 35784 cpu 0); GPU timeline: attn.compressor 94 attn.core 160 attn.indexer 130 attn.kv 11 attn.out 201 attn.q 100 engram 152 ffn.add 8 ffn.dispatch 10 ffn.router 26 ffn.shared 406 ffn.wait_for_gpu_experts 93 hc 39
+d123-fast: prompt: 1989 tokens in 1.16 s = 1714.40 t/s
+  1156 ms (cpu experts 0, waiting for the GPU 372; expert-tokens gpu 35784 cpu 0); GPU timeline: attn.compressor 93 attn.core 159 attn.indexer 129 attn.kv 11 attn.out 201 attn.q 92 engram 151 ffn.add 29 ffn.dispatch 10 ffn.router 26 ffn.shared 79 ffn.wait_for_gpu_experts 106 hc 39
+d123-canon: prompt: 1989 tokens in 1.51 s = 1317.60 t/s
+  1506 ms (cpu experts 0, waiting for the GPU 577; expert-tokens gpu 35784 cpu 0); GPU timeline: attn.compressor 93 attn.core 159 attn.indexer 130 attn.kv 11 attn.out 201 attn.q 95 engram 151 ffn.add 8 ffn.dispatch 10 ffn.router 26 ffn.shared 79 ffn.wait_for_gpu_experts 470 hc 39

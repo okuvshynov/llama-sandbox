@@ -1,0 +1,315 @@
+# mapped 289 GB of CPU experts in 1.7 s
+# mapped 289 GB of CPU experts in 1.8 s
+# mapped 289 GB of CPU experts in 1.8 s
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: 621.5 MiB of fp8 weights on GPU 1 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 3 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 2 (6 matrices with padded rows)
+# runtime: 526.7 MiB of small weights on GPU 1
+# runtime: 526.7 MiB of small weights on GPU 3
+# runtime: 526.7 MiB of small weights on GPU 2
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (1: 1152), loaded in 2.8 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 1
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 5.6 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.06 s = 32.43 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (3: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 3
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.0 s; prompt 2 tokens; fake-quant on; 16 threads
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (2: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 2
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.0 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.05 s = 41.27 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.06 s = 33.26 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# mapped 289 GB of CPU experts in 1.7 s
+# mapped 289 GB of CPU experts in 1.7 s
+# mapped 289 GB of CPU experts in 1.8 s
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: 621.5 MiB of fp8 weights on GPU 2 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 1 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 3 (6 matrices with padded rows)
+# runtime: 526.7 MiB of small weights on GPU 2
+# runtime: 526.7 MiB of small weights on GPU 1
+# runtime: 526.7 MiB of small weights on GPU 3
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (1: 1152), loaded in 2.8 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 1
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 5.6 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.21 s = 9.64 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (2: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 2
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 5.9 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.06 s = 32.11 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (3: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 3
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.0 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.06 s = 34.47 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# mapped 289 GB of CPU experts in 1.5 s
+# mapped 289 GB of CPU experts in 1.7 s
+# mapped 289 GB of CPU experts in 1.8 s
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: 621.5 MiB of fp8 weights on GPU 2 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 3 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 1 (6 matrices with padded rows)
+# runtime: 526.7 MiB of small weights on GPU 2
+# runtime: 526.7 MiB of small weights on GPU 3
+# runtime: 526.7 MiB of small weights on GPU 1
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (2: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 2
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 5.9 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.07 s = 30.74 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (3: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 3
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.0 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.06 s = 35.67 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (1: 1152), loaded in 3.6 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 1
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.4 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.05 s = 40.03 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# mapped 289 GB of CPU experts in 1.6 s
+# mapped 289 GB of CPU experts in 1.6 s
+# mapped 289 GB of CPU experts in 1.8 s
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: 621.5 MiB of fp8 weights on GPU 2 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 1 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 3 (6 matrices with padded rows)
+# runtime: 526.7 MiB of small weights on GPU 2
+# runtime: 526.7 MiB of small weights on GPU 1
+# runtime: 526.7 MiB of small weights on GPU 3
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (1: 1152), loaded in 2.8 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 1
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 5.5 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.26 s = 7.70 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (2: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 2
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 5.8 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.04 s = 48.65 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (3: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 3
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.0 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.04 s = 52.76 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# mapped 289 GB of CPU experts in 1.7 s
+# mapped 289 GB of CPU experts in 1.8 s
+# mapped 289 GB of CPU experts in 1.8 s
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: layers 0-2 of 40, no head
+# runtime: 621.5 MiB of fp8 weights on GPU 3 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 1 (6 matrices with padded rows)
+# runtime: 621.5 MiB of fp8 weights on GPU 2 (6 matrices with padded rows)
+# runtime: 526.7 MiB of small weights on GPU 3
+# runtime: 526.7 MiB of small weights on GPU 2
+# runtime: 526.7 MiB of small weights on GPU 1
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (1: 1152), loaded in 3.1 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 1
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 5.9 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.07 s = 30.48 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (3: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 3
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.0 s; prompt 2 tokens; fake-quant on; 16 threads
+# runtime: 1152 experts (7.5% of the loaded layers' pairs) on GPUs (2: 1152), loaded in 3.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 2
+#   context, other processes                                         0.22
+#   dense fp8 weights                                                0.66
+#   small weights (rotary, embeddings, head, norms, ...)             0.59
+#   activations and scratch (sized for 512-token chunks)             0.51
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50
+#   draft (DSpark)                                                   0.00
+#   expert path buffers (per die: scratch, staging)                  0.08
+#   expert slots                                                    21.67
+#   cache and loader staging, the rest                               0.00
+#   free                                                            10.10
+#   total                                                           34.34
+# loaded in 6.0 s; prompt 2 tokens; fake-quant on; 16 threads
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.05 s = 42.90 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s
+# routed experts: 100.0% on GPUs (36 of 36)
+# prompt: 2 tokens in 0.04 s = 45.09 t/s; generation: 0 tokens in 0.00 s = 0.00 t/s

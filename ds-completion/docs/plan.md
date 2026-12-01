@@ -71,7 +71,7 @@ Features and limits
 | 33 | Observability of the server | started (steps 1-3 of 4 done, steps 164-166) | a metrics page in the Prometheus format, the engine's choice of context in the protocol and the log, a log of requests as JSON lines: "Observability of the server" below (README step 162) |
 | 34 | The product and the tools | the three small steps done (steps 169-171), `fakequant` in two (172), the CPU path as its own program `ds-ref` (173). Open: where `ds-test` belongs, directory moves, a tokenizer without libllama | say and then make true which code is the product and which checks or measures it: "The product and the tools" below |
 | 35 | The testing process: the same guarantees in less time | done as a split (steps 186-190): `unit`, `default`, `speed`, `complete`; each to be improved | a full pass is ~3.5 h, most of it loads of the model, with overlapping runs and comparisons written by hand per step: "The testing process" below |
-| 37 | Prompt processing, again | planned (2026-12-01; measured in step 211) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
+| 37 | Prompt processing, again | planned (2026-12-01; measured in steps 211-214) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
 
 ## Prompt processing, again (2026-12-01)
@@ -99,6 +99,23 @@ moves that share during a prompt (60 -> 62% with ~3,000 loads).
 today's placement with `--canon`, 1.15-1.36 times fast; scaled to 40 layers ~107-112 and ~121-129 t/s, and ~156 fast with
 die 0 holding no experts (13 layers on dies 1-3; `--canon` loses there, three dies do not keep up). Die 0 is then busy ~90%
 of a chunk: its dense work is ~0.15 ms per token and layer, ~6 ms for 40 layers, ~166 t/s. Past that only B and C count.
+
+**Another layout for the prompt** (the person, 2026-12-01; estimates and four experiments in step 214). The prompt layer by
+layer (all its tokens through layer L before L + 1; ~82 KB of residual stream per token kept between layers), so that a layer's
+experts can be on the GPUs whole while it runs and the next layers' load over the bus meanwhile. Three ways to use the dies:
+
+| | layout | per token and layer | 6,106 tokens | limits |
+|---|---|---|---|---|
+| 1 | a sliding window with expert parallelism: die 0 the dense work, dies 1-3 a layer's experts, the missing ones of L + 1 streaming in | 0.16 ms fast, 0.22 `--canon` (measured on 13 and 3 layers) | ~39-55 s | one die's dense work: ~156 t/s fast, ~110 `--canon`; keeps the decode placement |
+| 2 | the dies one by one: each holds whole layers and does all of their work, a die one chunk behind the die before it | 0.39-0.40 ms on one die, four dies at once without loss (measured): ~0.10 | ~25 s (~245 t/s), both numerics | the bus: 289 GB once, ~11-14 s; the decode placement put back after (~7 s) |
+| 3 | the cards as pairs: one die dense, its sibling the experts | ~0.23 ms (the one expert die) | ~39 s | no better than 1, and the reason for it (a load next to a computing sibling) costs ~2.5% |
+
+Measured for these (step 214): a die loses ~1% of a 39 s prompt while 21.7 GB uploads run again and again to its sibling, to
+the other card or 7.2 GB at a time to itself (~2.5% and ~5% while one is in flight); an upload runs at 8.7 GB/s to one die
+whether or not its neighbour computes, 27 GB/s to four; four layers fit on a die (2.7 GB left). So a die can load its next
+layers while it computes, and layout 2 is the one to try. Today's path stays the faster below ~1,000-1,500 tokens.
+Not measured: the residual stream handed from die to die per chunk; the engine's own loader beside its compute in one
+process. The first code, whatever the layout: the prompt layer by layer in the engine, `--canon` outputs byte for byte.
 
 **Not again:** experts streamed inside a chunk (step 44: loads 3x slower next to the dies'
 compute; dropped as too complicated), chunks of 1,024 (step 46: slower).
@@ -739,6 +756,7 @@ Step 210 (item 35): `scripts/check.py complete` whole, the first time since step
 Step 211 (item 37): prompt processing measured against generation in both numerics (96-104 t/s fast, 68-81 `--canon`, 22-23 plain generation), profiled, and a model of a cache that adapts between prompt chunks (pairs on the CPU 37% -> 13-15%). Next: traces of a prompt chunk.
 Step 212 (item 37): a `--trace` has the prompt's chunks as it has generation's steps (halves named, the CPU's experts, the host's calls, die 0 anchored), and `scripts/trace_prefill.py` reads them: the host computes CPU experts 87-96% of a chunk and never waits for a GPU; a die's pair costs 40-54 us (`--canon`), not the 18 assumed. Next: the cache between chunks (A).
 Step 213 (item 37): an experiment, no CPU work at all (15 layers, every expert on a GPU): 300 / 343 t/s (`--canon` / fast) against 196 / 253 on today's placement, 112 / 129 scaled to 40 layers; die 0 the limit, its own experts slowing its dense stream; 480 t/s fast on 13 layers with die 0 free of experts (156 scaled). Next: experiments on the GPU side.
+Step 214 (item 37): another layout for the prompt, estimated and probed: one die does a whole layer at 0.39-0.40 ms per token, four dies at once lose nothing, uploads beside a computing die cost it ~1%, four layers fit on a die. The dies one by one: ~250 t/s of compute in both numerics, the bus (289 GB, 11-14 s) the floor. Next: the prompt layer by layer in the engine.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front
