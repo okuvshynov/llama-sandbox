@@ -117,7 +117,8 @@ layers while it computes, and layout 2 is the one to try. Today's path stays the
 Not measured: the residual stream handed from die to die per chunk; the engine's own loader beside its compute in one
 process. The first code, whatever the layout: the prompt layer by layer in the engine, `--canon` outputs byte for byte (done, step 215:
 `--prefill-layers`; 1-3% slower with `--canon`, 4-10% fast, from the stream's way through host memory). Then, in small steps: a layer's
-missing experts loaded before it runs and dropped after it (no CPU work in the prompt, the dies as today); the dense work of a layer
+missing experts loaded before it runs and dropped after it (no CPU work in the prompt, the dies as today; done, step 216: `--prefill-load`,
+97-99 t/s `--canon` and 120 fast, die 0 busy for the whole prompt; open: with the adaptive cache, and a length below which the chunk path runs); the dense work of a layer
 on the die that holds its experts; the dies one after another, a chunk apart.
 
 **Not again:** experts streamed inside a chunk (step 44: loads 3x slower next to the dies'
@@ -761,6 +762,7 @@ Step 212 (item 37): a `--trace` has the prompt's chunks as it has generation's s
 Step 213 (item 37): an experiment, no CPU work at all (15 layers, every expert on a GPU): 300 / 343 t/s (`--canon` / fast) against 196 / 253 on today's placement, 112 / 129 scaled to 40 layers; die 0 the limit, its own experts slowing its dense stream; 480 t/s fast on 13 layers with die 0 free of experts (156 scaled). Next: experiments on the GPU side.
 Step 214 (item 37): another layout for the prompt, estimated and probed: one die does a whole layer at 0.39-0.40 ms per token, four dies at once lose nothing, uploads beside a computing die cost it ~1%, four layers fit on a die. The dies one by one: ~250 t/s of compute in both numerics, the bus (289 GB, 11-14 s) the floor. Next: the prompt layer by layer in the engine.
 Step 215 (item 37): `--prefill-layers`: the prompt layer by layer, the same half-chunks pipelined within a layer, a token's stream, selections and candidate blocks kept in host memory between layers; every output the chunk path's bytes (to 30,504 tokens, with the draft, the checks on this path); 1-3% slower `--canon`, 4-10% fast. Next: a layer's experts whole on the GPUs while it runs.
+Step 216 (item 37): `--prefill-load`: a layer's missing experts loaded into 768 borrowed slots on dies 1-3 before it runs, the next layer's during it. `--canon` 97-99 t/s against 69-80 (the same bytes), fast 120 against 94-106; 364 tokens 13 s against 4.8. Die 0 is now busy the whole prompt. Next: with the cache; a threshold on the prompt's length; then the dense work off die 0.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

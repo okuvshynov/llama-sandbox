@@ -1,0 +1,8 @@
+ | 1.1 GiB | 0.5 GB |
+| dense (q/kv/o, engram proj) | bf16 (original **fp8**) | 1.0 GiB | 1.0 GB |
+
+The GGUF is a lossy repack: fp8 -> bf16 is exact, but fp4 -> mxfp4 is not
+(measured: 0.4% of values differ, by 1-2 fp4 steps). The reference runs on the
+GGUF, so it is the ground truth.
+
+## The reference (llama.cpp fork, CPU

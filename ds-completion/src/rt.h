@@ -26,6 +26,7 @@
 #include <functional>
 #include <hip/hip_runtime.h>
 
+#include <deque>
 #include <map>
 #include <memory>
 #include <string>
@@ -43,6 +44,10 @@ struct RtOptions {
   // the same half-chunks in the same order within a layer; what a token carries from layer to
   // layer waits in host memory. Each token's arithmetic is as chunk by chunk
   bool prefill_by_layer = false;
+  // with prefill_by_layer (README step 216): a layer's experts that no die holds are loaded
+  // before the layer runs, into slots borrowed from the placement's last pairs, and those are
+  // loaded back when the prompt ends. Not with the adaptive cache (cache_loads)
+  bool prefill_load = false;
   // routed experts on GPUs (expert_pool.h): a ranked placement file fills these dies' free
   // memory, keeping `reserve_gb` free on each; empty = every routed expert on the CPU
   std::string placement;
@@ -225,6 +230,27 @@ class Runtime {
     std::vector<uint8_t> cand_on;
   } carry;
   void carry_reserve(int T);
+  // RtOptions::prefill_load. The borrowed slots (on the dies other than the home die, the
+  // placement's lowest-ranked pairs there, the dies in turn), which of them are free, and what
+  // each layer has in them. All of it changes only between two layers, after a synchronize
+  struct LayerLoad {
+    bool tried = false;
+    struct Slot { int die, slot, key; };  // key: the pair the slot holds between prompts
+    std::vector<Slot> slots;
+    std::map<int, int> index;             // die << 16 | slot -> its index in slots
+    std::deque<int> free;
+    std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
+    std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
+    std::vector<std::vector<std::pair<int, int>>> held;  // [layer]: (pair, slot index) loaded or loading for it
+    std::unique_ptr<ExpertLoader> loader;
+    long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
+    double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
+  } ll;
+  bool load_begin();            // false: not possible here (no placement, a cache, no slots)
+  void load_submit(int L);      // start the loads of layer L's missing experts
+  void load_wait(int tag);
+  void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
+  void load_end(int L_on);      // everything back as load_begin found it (L_on: the layer in the table, or -1)
   bool has_engram = false;  // an engram layer among the loaded ones (else no rows are fetched)
   int mark_past[kMarks] = {-1, -1, -1};  // mark()'s positions
   std::vector<int32_t> tokens_;  // all tokens so far

@@ -1,0 +1,40 @@
+# The prompt layer by layer with each layer's missing experts loaded before it (--prefill-load, README step 216) against chunk by chunk;
+# commit 05b2831 + step 216's change (the commit that adds this file); sclk 6,6,6,6; 2026-12-01, booted 09:48.
+# The plain loop on placements/study30.txt, -n 128; two repeats, the two paths in turn.
+# bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt -f results/prefill/1201/runs/<p6000|p20000>.txt -n 128 [--canon] [--prefill-load]
+# "the stored bytes": cmp with results/prefill/1201/runs/plain-<mode>-1-<prompt>.out (step 211). Fast numerics depend on where an expert runs:
+# with the loads the output is another one, as expected. runs/: stdout and stderr; load-<mode>-prof-<prompt>: --profile, -n 8.
+#
+chunk-canon-1-p6000 exit 0 prompt: 1989 tokens in 28.95 s = 68.70 t/s; generation: 128 tokens in 5.83 s = 21.97 t/s output: the stored bytes
+load-canon-1-p6000 exit 0 prompt: 1989 tokens in 20.53 s = 96.87 t/s; generation: 128 tokens in 5.79 s = 22.12 t/s output: the stored bytes
+# prompt loads: 9605 experts into 768 borrowed slots (195.0 GB), the host waited 291 ms for them; the borrowed pairs back in 960 ms
+chunk-fast-1-p6000 exit 0 prompt: 1989 tokens in 21.11 s = 94.22 t/s; generation: 128 tokens in 5.90 s = 21.68 t/s output: the stored bytes
+load-fast-1-p6000 exit 0 prompt: 1989 tokens in 16.61 s = 119.72 t/s; generation: 128 tokens in 5.56 s = 23.01 t/s output: differs from the stored
+# prompt loads: 9575 experts into 768 borrowed slots (194.5 GB), the host waited 326 ms for them; the borrowed pairs back in 924 ms
+chunk-canon-1-p20000 exit 0 prompt: 6106 tokens in 76.16 s = 80.18 t/s; generation: 128 tokens in 5.66 s = 22.61 t/s output: the stored bytes
+load-canon-1-p20000 exit 0 prompt: 6106 tokens in 61.83 s = 98.75 t/s; generation: 128 tokens in 5.65 s = 22.66 t/s output: the stored bytes
+# prompt loads: 9605 experts into 768 borrowed slots (195.0 GB), the host waited 293 ms for them; the borrowed pairs back in 950 ms
+chunk-fast-1-p20000 exit 0 prompt: 6106 tokens in 57.49 s = 106.21 t/s; generation: 128 tokens in 5.77 s = 22.18 t/s output: the stored bytes
+load-fast-1-p20000 exit 0 prompt: 6106 tokens in 50.63 s = 120.60 t/s; generation: 128 tokens in 5.73 s = 22.36 t/s output: differs from the stored
+# prompt loads: 9575 experts into 768 borrowed slots (194.5 GB), the host waited 286 ms for them; the borrowed pairs back in 928 ms
+chunk-canon-2-p6000 exit 0 prompt: 1989 tokens in 28.91 s = 68.81 t/s; generation: 128 tokens in 5.82 s = 21.99 t/s output: the stored bytes
+load-canon-2-p6000 exit 0 prompt: 1989 tokens in 20.49 s = 97.06 t/s; generation: 128 tokens in 5.80 s = 22.07 t/s output: the stored bytes
+# prompt loads: 9605 experts into 768 borrowed slots (195.0 GB), the host waited 296 ms for them; the borrowed pairs back in 955 ms
+chunk-fast-2-p6000 exit 0 prompt: 1989 tokens in 20.16 s = 98.67 t/s; generation: 128 tokens in 5.94 s = 21.54 t/s output: the stored bytes
+load-fast-2-p6000 exit 0 prompt: 1989 tokens in 16.64 s = 119.50 t/s; generation: 128 tokens in 5.58 s = 22.92 t/s output: differs from the stored
+# prompt loads: 9575 experts into 768 borrowed slots (194.5 GB), the host waited 359 ms for them; the borrowed pairs back in 934 ms
+chunk-canon-2-p20000 exit 0 prompt: 6106 tokens in 76.37 s = 79.95 t/s; generation: 128 tokens in 5.65 s = 22.67 t/s output: the stored bytes
+load-canon-2-p20000 exit 0 prompt: 6106 tokens in 61.86 s = 98.71 t/s; generation: 128 tokens in 5.65 s = 22.64 t/s output: the stored bytes
+# prompt loads: 9605 experts into 768 borrowed slots (195.0 GB), the host waited 289 ms for them; the borrowed pairs back in 945 ms
+chunk-fast-2-p20000 exit 0 prompt: 6106 tokens in 59.81 s = 102.09 t/s; generation: 128 tokens in 5.78 s = 22.14 t/s output: the stored bytes
+load-fast-2-p20000 exit 0 prompt: 6106 tokens in 50.57 s = 120.75 t/s; generation: 128 tokens in 5.76 s = 22.21 t/s output: differs from the stored
+# prompt loads: 9575 experts into 768 borrowed slots (194.5 GB), the host waited 284 ms for them; the borrowed pairs back in 948 ms
+#
+# Also on this build (outputs under data/, not stored):
+#   364 tokens, --canon: chunk by chunk 4.80 s = 75.8 t/s; --prefill-load 13.03 s = 27.9 t/s (the host waited 9.1 s for loads), the same bytes;
+#     also the same bytes with --prefill-chunk 1, 8, 200 and --no-overlap
+#   1,989 tokens with --dspark --spec --canon: chunk by chunk 31.65 s = 62.8 t/s, --prefill-load 20.90 s = 95.2 t/s; the same bytes, the same
+#     steps, accepted drafts and verify sizes (63, 64, [12,33,7,8,3,0]); 10,031 loads (die 0 holds 426 experts fewer beside the draft)
+#   30,504 tokens (prompts/ds-completion-readme-ddf9b43.md, --canon, -n 64): chunk by chunk 395.76 s = 77.08 t/s, --prefill-load 336.95 s = 90.53 t/s, the same bytes
+#   scripts/check.py default with DS_PREFILL_LOAD=1: all checks passed (279 s; the runs with the cache load nothing); without: all checks passed (233 s)
+#   DS_PREFILL_LOAD=1 tests/requests_test.py, a copy without "kept is a multiple of 512 after a cancel" (step 215): 67 of 67

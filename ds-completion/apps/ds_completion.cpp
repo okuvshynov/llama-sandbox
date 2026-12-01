@@ -155,6 +155,7 @@ struct Args {
   int prefill_chunk = 512;
   bool prefill_overlap = true;
   bool prefill_by_layer = false;
+  bool prefill_load = false;
   double cache_loads = 0;
   int cache_period = 16, cache_window = 256, cache_min = 2;
   bool cache_wait = false;
@@ -224,6 +225,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--max-ctx") args.max_ctx_set = true, args.opt.max_ctx = atoi(next());
     else if (a == "--prefill-chunk") args.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
     else if (a == "--no-overlap") args.prefill_overlap = false;  // runtime: prompt chunks without the CPU/GPU overlap
+    else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README step 216)
     else if (a == "--prefill-layers") args.prefill_by_layer = true;  // runtime: the prompt layer by layer (README step 215)
     else if (a == "--record") args.record_path = next();  // the run as one JSON object (docs/record.md)
     else if (a == "--record-label") {  // key=value[,key=value...]: the caller's names for the run, written back
@@ -663,7 +665,8 @@ static int run(int argc, char** argv) {
     ro.canon = args.canon;
     ro.prefill_chunk = args.prefill_chunk;
     ro.prefill_overlap = args.prefill_overlap;
-    ro.prefill_by_layer = args.prefill_by_layer || getenv("DS_PREFILL_LAYERS") != nullptr;  // (the variable: for running the checks on this path)
+    ro.prefill_load = args.prefill_load || getenv("DS_PREFILL_LOAD") != nullptr;
+    ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || getenv("DS_PREFILL_LAYERS") != nullptr;  // (the variable: for running the checks on this path)
     ro.cache_loads = args.cache_loads;
     ro.cache_period = args.cache_period;
     ro.cache_window = args.cache_window;

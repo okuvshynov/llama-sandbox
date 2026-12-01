@@ -758,6 +758,7 @@ void Runtime::setup_experts() {
 Runtime::~Runtime() {
   fatal_phase("runtime: the last synchronize, trace and reports");
   (void)hipStreamSynchronize(s);
+  ll.loader.reset();  // its threads, before the pools they load into
   trace_write();
   if (attn_check)
     fprintf(stderr, "# attention check (README step 68): %ld launches, %ld tokens, %ld differ from one-token launches\n",
@@ -1659,6 +1660,117 @@ void Runtime::carry_reserve(int T) {
   carry.cap = (int)n;
 }
 
+// README step 216. The slots a prompt borrows: 2 x n_expert of them (a layer misses at most
+// n_expert, and the next layer's loads run while a layer computes), the placement's last pairs
+// on the dies other than the home die (its experts slow its dense work, step 213).
+bool Runtime::load_begin() {
+  const int X = hp.n_expert;
+  if (!ll.tried) {
+    ll.tried = true;
+    if (!opt.placement.empty() && !cache && !dies.empty()) {
+      const std::vector<std::pair<int, int>> ranked = read_placement(opt.placement);
+      std::vector<std::vector<LayerLoad::Slot>> per(dies.size());
+      const size_t want = 2 * (size_t)X;
+      size_t n = 0;
+      bool others = false;
+      for (const Die& d : dies) others |= d.dev != opt.gpu;
+      for (size_t i = ranked.size(); i-- > 0 && n < want;) {
+        const int key = ranked[i].first * X + ranked[i].second;
+        if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || h_table[key] < 0) continue;
+        const int die = h_table[key] >> 16;
+        if (others && dies[die].dev == opt.gpu) continue;
+        per[die].push_back({die, h_table[key] & 0xFFFF, key});
+        n++;
+      }
+      for (size_t k = 0; n > 0; k++)  // the dies in turn: a layer's loads and its pairs spread over them
+        for (auto& p : per)
+          if (k < p.size()) ll.slots.push_back(p[k]), n--;
+      for (size_t i = 0; i < ll.slots.size(); i++) ll.index[ll.slots[i].die << 16 | ll.slots[i].slot] = (int)i;
+      if (!ll.slots.empty()) {
+        std::vector<ExpertPool*> pools;
+        for (Die& d : dies) pools.push_back(&d.pool);
+        ll.loader.reset(new ExpertLoader(m, pools, false));
+        CHECK(hipSetDevice(opt.gpu));
+      }
+    }
+  }
+  if (ll.slots.empty()) return false;
+  ll.free.clear();
+  ll.tag.assign(ll.slots.size(), -1);
+  ll.waiting.assign(hp.n_layer + 1, 0);
+  ll.held.assign(hp.n_layer, {});
+  ll.loads = ll.short_of = 0;
+  ll.wait_ms = ll.back_ms = 0;
+  for (size_t i = 0; i < ll.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
+    h_table[ll.slots[i].key] = -1;
+    ll.free.push_back((int)i);
+  }
+  CHECK(hipMemcpy(d_table, h_table.data(), h_table.size() * sizeof(int), hipMemcpyHostToDevice));
+  return true;
+}
+
+void Runtime::load_submit(int L) {
+  if (L >= n_run || !m.layers[L].gate_exps) return;
+  const int X = hp.n_expert;
+  for (int e = 0; e < X; e++) {
+    if (h_table[(size_t)L * X + e] >= 0) continue;
+    if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
+      ll.short_of++;
+      continue;
+    }
+    const int i = ll.free.front();
+    ll.free.pop_front();
+    ll.tag[i] = L;
+    ll.waiting[L]++;
+    ll.held[L].push_back({L * X + e, i});
+    ll.loader->submit({ll.slots[i].die, ll.slots[i].slot, L, e});
+    ll.loads++;
+  }
+}
+
+void Runtime::load_wait(int tag) {
+  for (;;) {
+    for (const ExpertLoader::Request& r : ll.loader->take_done()) {
+      const int i = ll.index.at(r.die << 16 | r.slot);
+      ll.waiting[ll.tag[i]]--;
+      ll.tag[i] = -1;
+    }
+    if (ll.waiting[tag] <= 0) return;
+    std::this_thread::sleep_for(std::chrono::microseconds(200));
+  }
+}
+
+void Runtime::load_table(int L, bool on) {
+  if (L < 0 || L >= n_run || ll.held[L].empty()) return;
+  for (auto [key, i] : ll.held[L]) {
+    h_table[key] = on ? ll.slots[i].die << 16 | ll.slots[i].slot : -1;
+    if (!on) ll.free.push_back(i);
+  }
+  if (!on) ll.held[L].clear();
+  const size_t row = (size_t)L * hp.n_expert;
+  CHECK(hipMemcpy(d_table + row, h_table.data() + row, hp.n_expert * sizeof(int), hipMemcpyHostToDevice));
+}
+
+void Runtime::load_end(int L_on) {
+  const auto t0 = Clock::now();
+  const int X = hp.n_expert;
+  load_table(L_on, false);
+  for (int L = 0; L < n_run; L++) {  // loads still in flight (the next layer's): their slots are written in order, the pair after them
+    if (ll.waiting[L] > 0) load_wait(L);
+    ll.held[L].clear();
+  }
+  for (size_t i = 0; i < ll.slots.size(); i++) {
+    const LayerLoad::Slot& sl = ll.slots[i];
+    ll.tag[i] = hp.n_layer;
+    ll.waiting[hp.n_layer]++;
+    ll.loader->submit({sl.die, sl.slot, sl.key / X, sl.key % X});
+  }
+  load_wait(hp.n_layer);
+  for (const LayerLoad::Slot& sl : ll.slots) h_table[sl.key] = sl.die << 16 | sl.slot;
+  CHECK(hipMemcpy(d_table, h_table.data(), h_table.size() * sizeof(int), hipMemcpyHostToDevice));
+  ll.back_ms = ms_since(t0);
+}
+
 // README step 215. The prompt's tokens through layer 0, then through layer 1, ... Within a layer
 // the work is the chunk path's: units of half a chunk in two alternating slots of the per-token
 // buffers, pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., so the host computes one unit's CPU
@@ -1707,8 +1819,22 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   // between two layers puts the sequence back where the prompt began (the chunk path keeps its
   // finished chunks; here nothing of a stopped prompt is kept)
   if (prefill_stop) mark_state(false, kMarks - 1);
+  // step 216: a layer's missing experts are on the dies before it runs; the next layer's are
+  // loaded while it runs
+  const bool load = opt.prefill_load && load_begin();
+  if (load) load_submit(0);
   for (int L = 0; L < n_run; L++) {
+    if (load) {  // between two layers: nothing is in flight on any die
+      load_table(L - 1, false);
+      const auto tw = Clock::now();
+      load_wait(L);
+      ll.wait_ms += ms_since(tw);
+      if (!trace_path.empty()) trace_host(("waiting for the loads of layer " + std::to_string(L)).c_str(), tw, Clock::now(), 3);
+      load_table(L, true);
+      load_submit(L + 1);
+    }
     if (prefill_stop && prefill_stop()) {
+      if (load) load_end(L);
       mark_state(true, kMarks - 1);
       return false;
     }
@@ -1817,6 +1943,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     if (!trace_path.empty()) trace_host(("prompt layer " + std::to_string(L) + ": " + std::to_string(T) + " tokens").c_str(), t0, Clock::now(), 3);
   }
   chunked = false;
+  if (load) load_end(n_run - 1);
   if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk
     for (int k = last_chunk_unit; k < U; k++)
       for (int j = 0; j < units[k].n; j++) dspark->seed(n_past_ + units[k].t0 + j, dspark->hid_chunk + (size_t)(base(units[k]) + j) * nh);
@@ -1834,6 +1961,10 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     for (auto& [g, ms] : groups) fprintf(stderr, " %s %.0f", g.c_str(), ms);
     fprintf(stderr, "\n");
   }
+  if (load)
+    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%.1f GB), the host waited %.0f ms for them; the borrowed pairs back in %.0f ms%s\n",
+            ll.loads, ll.slots.size(), (ll.loads + ll.slots.size()) * 3.0 * (hp.n_embd * (double)hp.n_ff_exp / 32 * 17) / 1e9, ll.wait_ms, ll.back_ms,
+            ll.short_of ? (std::string("; ") + std::to_string(ll.short_of) + " pairs found no free slot").c_str() : "");
   return true;
 }
 

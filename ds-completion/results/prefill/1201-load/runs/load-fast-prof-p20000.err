@@ -1,0 +1,37 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6553 experts (42.7% of the loaded layers' pairs) on GPUs (0: 1246, 1: 1769, 2: 1769, 3: 1769), loaded in 5.0 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             1.92   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.51   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.00   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.11   0.25   0.25   0.25
+#   expert slots                                                    23.44  33.27  33.27  33.27
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.75   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+# loaded in 9.7 s; prompt 6106 tokens; fake-quant on; 16 threads
+# prompt profile: layer by layer, 24 units of up to 256, 53653 ms (cpu experts 0, waiting for the GPU 34487; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 2505 attn.core 13047 attn.indexer 7160 attn.kv 594 attn.out 8185 attn.q 4738 engram 1021 ffn.add 1703 ffn.dispatch 412 ffn.router 1085 ffn.shared 4557 ffn.wait_for_gpu_experts 1703 hc 5026
+# prompt loads: 9575 experts into 768 borrowed slots (194.5 GB), the host waited 295 ms for them; the borrowed pairs back in 943 ms
+
+# step 0: 49.3 ms (cpu experts 19.1, waiting for the GPU 2.8; experts gpu 163 cpu 77); GPU timeline: attn.compressor 0.5 attn.core 4.2 attn.indexer 1.4 attn.kv 1.0 attn.out 4.9 attn.q 4.0 engram 0.7 ffn.add 0.5 ffn.cpu_rows_copy 0.5 ffn.dispatch 1.5 ffn.router 1.8 ffn.shared 4.0 ffn.wait_for_cpu_experts 16.5 ffn.wait_for_gpu_experts 0.6 hc 4.3 head 2.0
+# step 1: 60.4 ms (cpu experts 30.6, waiting for the GPU 1.9; experts gpu 103 cpu 137); GPU timeline: attn.compressor 0.6 attn.core 4.2 attn.indexer 1.4 attn.kv 1.0 attn.out 4.9 attn.q 4.0 engram 0.7 ffn.add 0.5 ffn.cpu_rows_copy 0.5 ffn.dispatch 1.8 ffn.router 1.9 ffn.shared 3.7 ffn.wait_for_cpu_experts 27.8 ffn.wait_for_gpu_experts 0.2 hc 4.4 head 2.0
+# step 2: 53.9 ms (cpu experts 24.5, waiting for the GPU 2.0; experts gpu 145 cpu 95); GPU timeline: attn.compressor 0.5 attn.core 4.2 attn.indexer 1.5 attn.kv 1.0 attn.out 4.9 attn.q 4.0 engram 0.6 ffn.add 0.5 ffn.cpu_rows_copy 0.5 ffn.dispatch 1.6 ffn.router 1.8 ffn.shared 4.0 ffn.wait_for_cpu_experts 21.4 ffn.wait_for_gpu_experts 0.3 hc 4.3 head 2.0
+# step 3: 54.3 ms (cpu experts 24.6, waiting for the GPU 2.4; experts gpu 135 cpu 105); GPU timeline: attn.compressor 0.6 attn.core 4.2 attn.indexer 1.4 attn.kv 1.0 attn.out 4.9 attn.q 4.0 engram 0.7 ffn.add 0.5 ffn.cpu_rows_copy 0.5 ffn.dispatch 1.5 ffn.router 1.9 ffn.shared 4.0 ffn.wait_for_cpu_experts 21.5 ffn.wait_for_gpu_experts 0.3 hc 4.3 head 2.0
+# step 4: 58.9 ms (cpu experts 29.5, waiting for the GPU 2.1; experts gpu 107 cpu 133); GPU timeline: attn.compressor 0.5 attn.core 4.2 attn.indexer 1.4 attn.kv 1.0 attn.out 4.9 attn.q 4.0 engram 0.7 ffn.add 0.5 ffn.cpu_rows_copy 0.5 ffn.dispatch 1.5 ffn.router 1.9 ffn.shared 3.6 ffn.wait_for_cpu_experts 26.8 ffn.wait_for_gpu_experts 0.2 hc 4.3 head 2.0
+# step 5: 55.7 ms (cpu experts 26.1, waiting for the GPU 2.3; experts gpu 124 cpu 116); GPU timeline: attn.compressor 0.6 attn.core 4.2 attn.indexer 1.4 attn.kv 1.0 attn.out 4.9 attn.q 4.0 engram 0.7 ffn.add 0.5 ffn.cpu_rows_copy 0.4 ffn.dispatch 1.5 ffn.router 1.9 ffn.shared 3.7 ffn.wait_for_cpu_experts 23.3 ffn.wait_for_gpu_experts 0.4 hc 4.3 head 2.0
+# step 6: 49.7 ms (cpu experts 20.1, waiting for the GPU 2.8; experts gpu 160 cpu 80); GPU timeline: attn.compressor 0.5 attn.core 4.2 attn.indexer 1.4 attn.kv 1.0 attn.out 4.9 attn.q 4.0 engram 0.7 ffn.add 0.5 ffn.cpu_rows_copy 0.4 ffn.dispatch 1.5 ffn.router 1.9 ffn.shared 3.9 ffn.wait_for_cpu_experts 17.2 ffn.wait_for_gpu_experts 0.4 hc 4.3 head 2.0# routed experts: 99.9% on GPUs (1466267 of 1467120)
+# prompt: 6106 tokens in 53.72 s = 113.67 t/s; generation: 8 tokens in 0.38 s = 20.90 t/s
+# short forwards: 0 of 960 (die, layer) results needed a second copy (3 rows per token in the first)
+# CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+#     1 tokens,   0 experts:     12 layers ( 4.3%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+#     1 tokens,   1 experts:     42 layers (15.0%),  1.00 pairs, CPU  0.344 ms, GPU waits  0.255 ms
+#     1 tokens,   2 experts:     87 layers (31.1%),  2.00 pairs, CPU  0.517 ms, GPU waits  0.435 ms
+#     1 tokens,   3 experts:     62 layers (22.1%),  3.00 pairs, CPU  0.681 ms, GPU waits  0.605 ms
+#     1 tokens,   4 experts:     49 layers (17.5%),  4.00 pairs, CPU  0.877 ms, GPU waits  0.802 ms
+#     1 tokens, 5-7 experts:     28 layers (10.0%),  5.18 pairs, CPU  1.095 ms, GPU waits  1.036 ms

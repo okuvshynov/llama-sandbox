@@ -8312,3 +8312,68 @@ Pinned host memory: 82 KB per token (0.5 GB at 6,106 tokens, 5.4 GB at 65,536).
 
 Next (plan): a layer's experts whole on the GPUs while it runs, which is what this order is
 for; in small steps, the first with the dies used as today.
+
+## Step 216: a layer's experts loaded before it runs
+
+The first step that uses step 215's order. `--prefill-load`: on the layer-by-layer path, a
+layer's experts that no die holds are loaded onto the GPUs before the layer runs, so the
+prompt has no CPU experts. The dies are used as today: die 0 does the dense work, and every
+die runs the experts it holds.
+
+**How** (`Runtime::load_begin` .. `load_end`, `src/rt.cpp`). The model has 40 layers of 384
+experts; `placements/study30.txt` puts 6,523 of the 15,360 on the dies, so a layer misses 221
+on average and 384 at most.
+- The prompt borrows 768 slots (2 x 384: a layer's, and the next layer's, which load while
+  the layer computes): the placement's lowest-ranked pairs on dies 1-3, the dies in turn. Die 0
+  lends none (its experts slow its dense work, step 213). The borrowed pairs leave the table.
+- Before layer L runs, between two layers and after a synchronize: layer L - 1's loaded
+  experts leave the table and free their slots; the host waits for layer L's loads; they enter
+  the table (the dispatch kernel reads it); layer L + 1's loads start.
+- The loads are `ExpertLoader`'s (one thread per die, the pinned path: nothing is registered).
+- At the end, or at a stop: the 768 borrowed pairs are loaded back and the table is as before.
+
+Not with the adaptive cache (`--cache-loads`: it owns the table and the slots' owners); the
+prompt then runs as with `--prefill-layers`.
+
+**Speed** (`results/prefill/1201-load/run.txt`; the plain loop, two repeats, the paths in turn):
+
+| | chunk by chunk | `--prefill-load` | |
+|---|---|---|---|
+| 364 tokens, `--canon` (one run) | 75.8 t/s (4.8 s) | 27.9 (13.0 s) | 2.7 times slower |
+| 1,989 tokens, `--canon` | 68.7, 68.8 | 96.9, 97.1 | +41% |
+| 1,989 tokens, fast | 94.2, 98.7 | 119.7, 119.5 | +21 .. +27% |
+| 6,106 tokens, `--canon` | 80.2, 80.0 | 98.8, 98.7 | +23% |
+| 6,106 tokens, fast | 106.2, 102.1 | 120.6, 120.8 | +14 .. +18% |
+| 30,504 tokens, `--canon` (one run) | 77.1 | 90.5 | +17% |
+| 1,989 tokens, `--canon`, with the draft (one run) | 62.8 | 95.2 | +51% |
+
+Generation after the prompt is as before (22.1-23.0 t/s against 21.5-22.0 at 1,989 tokens).
+
+**The loads.** 9,605 experts per prompt, 195 GB with the borrowed pairs' way back: the 8,837
+missing ones and the 768 borrowed, whatever the prompt's length. At 1,989 tokens and more the
+host waited 0.29-0.36 s for them over the whole prompt, and the way back took 0.92-0.96 s. At
+364 tokens the bus sets the pace: the host waited 9.1 s of the prompt's 13.0 (195 GB in about
+12 s is 16 GB/s into three dies), and the chunk path is 2.7 times faster. The two cross at
+roughly 1,000 tokens (not measured between 364 and 1,989).
+
+**Where the time is now** (`--profile`, 1,989 tokens): die 0's groups cover the prompt, 20.1 of
+21.6 s with `--canon` and 16.2 of 17.7 fast. Its own work is 16.3 s `--canon` (8.2 ms per
+token; the shared expert 3.6 s of it, slowed by die 0's own experts as in step 213) and it
+waits 3.8 s for the other dies' experts; fast, 15.2 s of its own work and 0.9 s of waiting. So
+the next limit is the one steps 213-214 named: one die doing all the dense work. With
+`--canon` the gain shrinks with length (97 t/s at 2,000 tokens, 90.5 at 30,504), as die 0's
+attention grows.
+
+**Checked.** With `--canon` every output is the chunk path's bytes: 1,989 and 6,106 tokens
+(the stored outputs, two repeats), 30,504 tokens, 364 tokens at chunk sizes 1, 8, 200, 512 and
+with `--no-overlap`, and with the draft (the same draft statistics too). Fast numerics depend
+on where an expert runs, so there the output is another one. `DS_PREFILL_LOAD=1
+scripts/check.py default`: all checks passed; without the variable too. The request test on
+this path (the copy of step 215): 67 of 67, a prompt cancelled mid-way and sent again included.
+
+A false alarm, mine: the run's script printed the five 364-token outputs as different. Its
+shell function overwrote the loop's variable and `cmp` looked for a file that does not exist;
+the outputs are equal. The same slip as in step 215's run.
+
+Open, in this order: the loads with the adaptive cache (the product's usual configuration);
+a prompt length below which the chunk path runs; then the dense work off die 0.
