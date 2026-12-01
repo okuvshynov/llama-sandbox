@@ -866,6 +866,9 @@ Runtime::~Runtime() {
     (void)hipFree(p);
   for (auto& [L, p] : topk_buf) (void)hipFree(p);
   for (void* p : {(void*)h_moe.lists, (void*)h_yr, (void*)h_erows}) (void)hipHostFree(p);
+  for (void* p : {(void*)carry.h, (void*)carry.pre, (void*)carry.cand})
+    if (p) (void)hipHostFree(p);
+  for (auto& [L, p] : carry.topk) (void)hipHostFree(p);
   for (hipEvent_t e : ev_pool) (void)hipEventDestroy(e);
   (void)hipStreamDestroy(s);
   (void)hipStreamSynchronize(s_engram);
@@ -1641,6 +1644,199 @@ void Runtime::prefill_chunk(const std::vector<int32_t>& chunk) {
   }
 }
 
+void Runtime::carry_reserve(int T) {
+  if (T <= carry.cap) return;
+  const size_t n = ((size_t)T + 4095) / 4096 * 4096, hb = (size_t)hp.n_embd * hp.hc_mult;
+  for (void* p : {(void*)carry.h, (void*)carry.pre, (void*)carry.cand})
+    if (p) CHECK(hipHostFree(p));
+  for (auto& [L, p] : carry.topk) CHECK(hipHostFree(p));
+  carry.topk.clear();
+  CHECK(hipHostMalloc(&carry.h, n * hb * 4, 0));
+  CHECK(hipHostMalloc(&carry.pre, n * hp.hc_mult * 4, 0));
+  for (auto& [L, buf] : topk_buf) CHECK(hipHostMalloc(&carry.topk[L], n * hp.idx_topk * 4, 0));
+  carry.cand = nullptr;
+  if (cand_keep) CHECK(hipHostMalloc(&carry.cand, n * ((size_t)opt.max_ctx / hp.cand_block + 1), 0));
+  carry.cap = (int)n;
+}
+
+// README step 215. The prompt's tokens through layer 0, then through layer 1, ... Within a layer
+// the work is the chunk path's: units of half a chunk in two alternating slots of the per-token
+// buffers, pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., so the host computes one unit's CPU
+// experts while the GPU runs the next unit's front (README step 38, with "the next unit of this
+// layer" where it had "this unit's next layer"). A layer's state (window ring, compressor,
+// compressed caches) sees the tokens in position order, as before. What a token carries across
+// layers is loaded before its front and stored after its back (LayerCarry).
+bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+  const int T = (int)toks.size(), E = hp.n_embd, HC = hp.hc_mult, C = std::clamp(opt.prefill_chunk, 1, kChunk);
+  const size_t hb = (size_t)E * HC, nh = dspark ? dspark->target_layers.size() * (size_t)E : 0;
+  const size_t cand_nb = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
+  if (n_past_ + T > opt.max_ctx) throw std::runtime_error("runtime: prompt past --max-ctx");
+  const auto t_all = Clock::now();
+  // the units: chunks of C tokens, a short one first (so the last chunk is whole: the draft's
+  // rings are seeded from it), each in two halves; without the overlap a unit is a chunk
+  struct Unit { int t0, n, slot; };  // slot 0 / 1: its tokens' rows start at 0 / kChunk / 2; -1: the whole buffers
+  std::vector<Unit> units;
+  const bool halves = opt.prefill_overlap;
+  int last_chunk_unit = 0;
+  for (int c0 = 0; c0 < T;) {
+    const int M = c0 == 0 && T % C ? T % C : C, n0 = halves && M >= 2 ? M / 2 : M;
+    last_chunk_unit = (int)units.size();
+    units.push_back({c0, n0, halves ? (int)units.size() % 2 : -1});
+    if (n0 < M) units.push_back({c0 + n0, M - n0, (int)units.size() % 2});
+    c0 += M;
+  }
+  const int U = (int)units.size();
+  auto base = [&](const Unit& u) { return u.slot == 1 ? kChunk / 2 : 0; };
+  carry_reserve(T);
+  // layer 0's input: each token's embedding in every copy of the stream, the first pre-mix copy 0
+  for (int t = 0; t < T; t++) {
+    const ggml_bf16_t* row = (const ggml_bf16_t*)((const char*)m.tok_embd->data + (size_t)toks[t] * m.tok_embd->nb[1]);
+    float* dst = carry.h + (size_t)t * hb;
+    for (int i = 0; i < E; i++) dst[i] = ggml_bf16_to_fp32(row[i]);
+    for (int c = 1; c < HC; c++) memcpy(dst + (size_t)c * E, dst, (size_t)E * 4);
+    for (int c = 0; c < HC; c++) carry.pre[(size_t)t * HC + c] = c == 0 ? 1.0f : 0.0f;
+  }
+  for (auto& [L, k] : carry.topk_kind) k.assign(T, 0);
+  for (auto& [L, p] : carry.topk) carry.topk_kind[L].assign(T, 0);
+  carry.cand_on.assign(T, 0);
+  engram_pending.clear();  // the rows are fetched per unit, below
+  engram_copied = false;
+  Times sum;
+  std::map<std::string, double> groups;
+  // A prompt that can be stopped: a layer's state runs ahead of the layers after it, so a stop
+  // between two layers puts the sequence back where the prompt began (the chunk path keeps its
+  // finished chunks; here nothing of a stopped prompt is kept)
+  if (prefill_stop) mark_state(false, kMarks - 1);
+  for (int L = 0; L < n_run; L++) {
+    if (prefill_stop && prefill_stop()) {
+      mark_state(true, kMarks - 1);
+      return false;
+    }
+    const auto t0 = Clock::now();
+    const LayerKind& kind = m.layers[L].kind;
+    last = Times{};
+    marks.clear();
+    cur_layer = -1;
+    trace_step_begin();
+    chunked = true;
+    half_h[0] = half_h[1] = h;
+    half_h2[0] = half_h2[1] = h2;
+    std::vector<int32_t> hs;  // an engram layer: the history up to each token
+    if (kind.engram >= 0) hs = tokens_;
+    auto at = [&](const Unit& u) {  // (without halves the buffers stay whole: a set_half between a front and its back would undo the stream's swap)
+      if (u.slot >= 0) set_half(u.slot, base(u));
+      pos = n_past_ + u.t0;
+    };
+    auto pre_u = [&](const Unit& u) {
+      at(u);
+      const int tb = base(u);
+      CHECK(hipMemcpyAsync(h, carry.h + (size_t)u.t0 * hb, (size_t)u.n * hb * 4, hipMemcpyHostToDevice, s));
+      CHECK(hipMemcpyAsync(pre, carry.pre + (size_t)u.t0 * HC, (size_t)u.n * HC * 4, hipMemcpyHostToDevice, s));
+      if (kind.ratio && !kind.index_source) {  // the selection of the index source it uses
+        const int src = kind.idx_from;
+        int* rows = topk_buf.at(src) + (size_t)tb * hp.idx_topk;
+        CHECK(hipMemcpyAsync(rows, carry.topk.at(src) + (size_t)u.t0 * hp.idx_topk, (size_t)u.n * hp.idx_topk * 4, hipMemcpyHostToDevice, s));
+        for (int t = 0; t < u.n; t++) {
+          const uint8_t k = carry.topk_kind.at(src)[u.t0 + t];
+          if (k) topk_cur[tb + t][src] = k == 1 ? iota : rows + (size_t)t * hp.idx_topk;
+          else topk_cur[tb + t].erase(src);
+        }
+      }
+      if (kind.uses_cands) {  // the candidate blocks the source picked for each token
+        uint8_t* rows = cand_keep + (size_t)tb * cand_nb;
+        CHECK(hipMemcpyAsync(rows, carry.cand + (size_t)u.t0 * cand_nb, (size_t)u.n * cand_nb, hipMemcpyHostToDevice, s));
+        for (int t = 0; t < u.n; t++) cand_cur[tb + t] = carry.cand_on[u.t0 + t] ? rows + (size_t)t * cand_nb : nullptr;
+      }
+      if (kind.engram >= 0) {  // this layer's engram rows of the unit (fetch_engram_rows, one slot), on the main stream:
+        const auto te = Clock::now();  // the slot's host rows are free, its last unit's back has waited for its front
+        const int e = kind.engram, n_cols = hp.engram_cols(), D = hp.engram_dim;
+        const size_t n = (size_t)n_cols * D, row_bytes = mxfp8_row_bytes(D);
+        const ggml_tensor* tab = m.engram_table;
+        size_t tab_off = 0;
+        const int tab_fd = m.file_of(tab->data, tab_off);
+        std::vector<char> row(row_bytes);
+        float* hrows = h_erows + ((size_t)e * kChunk + tb) * n;
+        for (int t = 0; t < u.n; t++) {
+          hs.push_back(toks[u.t0 + t]);
+          const std::vector<int32_t> rows = engram_rows(hp, hs, e, pos + t);
+          for (int c = 0; c < n_cols; c++) {
+            const char* src = (const char*)tab->data + (size_t)rows[c] * row_bytes;
+            if (tab_fd >= 0 && pread(tab_fd, row.data(), row_bytes, (off_t)(tab_off + (size_t)rows[c] * row_bytes)) == (ssize_t)row_bytes)
+              src = row.data();
+            mxfp8_to_float(src, hrows + (size_t)t * n + (size_t)c * D, D);
+          }
+        }
+        CHECK(hipMemcpyAsync(erows + (size_t)e * kChunk * n, hrows, (size_t)u.n * n * 4, hipMemcpyHostToDevice, s));
+        trace_host("engram fetch", te, Clock::now(), 1);
+      }
+      block_pre(L, nullptr, u.n);
+      if (kind.index_source) {  // its selection, for the layers that use it
+        for (int t = 0; t < u.n; t++) {
+          auto it = topk_cur[tb + t].find(L);
+          carry.topk_kind.at(L)[u.t0 + t] = it == topk_cur[tb + t].end() ? 0 : it->second == iota ? 1 : 2;
+        }
+        CHECK(hipMemcpyAsync(carry.topk.at(L) + (size_t)u.t0 * hp.idx_topk, topk_buf.at(L) + (size_t)tb * hp.idx_topk,
+                             (size_t)u.n * hp.idx_topk * 4, hipMemcpyDeviceToHost, s));
+      }
+      if (kind.cand_source) {
+        for (int t = 0; t < u.n; t++) carry.cand_on[u.t0 + t] = cand_cur[tb + t] != nullptr;
+        CHECK(hipMemcpyAsync(carry.cand + (size_t)u.t0 * cand_nb, cand_keep + (size_t)tb * cand_nb, (size_t)u.n * cand_nb, hipMemcpyDeviceToHost, s));
+      }
+    };
+    auto post_u = [&](const Unit& u) {
+      at(u);
+      block_post(L, nullptr, u.n);
+      CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, h, (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, s));
+      CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, s));
+    };
+    if (halves) {  // a unit's front is issued before the unit before it gets its back
+      pre_u(units[0]);
+      for (int k = 0; k < U; k++) {
+        if (k + 1 < U) pre_u(units[k + 1]);
+        post_u(units[k]);
+      }
+    } else {
+      for (int k = 0; k < U; k++) pre_u(units[k]), post_u(units[k]);
+    }
+    set_half(-1, 0);
+    pos = n_past_;
+    cur_layer = -1;
+    mark("end");
+    CHECK(hipStreamSynchronize(s));
+    if (profile) {
+      for (size_t i = 0; i + 1 < marks.size(); i++) {
+        float ms;
+        CHECK(hipEventElapsedTime(&ms, marks[i].second, marks[i + 1].second));
+        groups[marks[i].first] += ms;
+      }
+      fold_misses();
+      sum.cpu_moe_ms += last.cpu_moe_ms, sum.wait_ms += last.wait_ms;
+      sum.gpu_experts += last.gpu_experts, sum.cpu_experts += last.cpu_experts;
+    }
+    trace_step_end();
+    if (!trace_path.empty()) trace_host(("prompt layer " + std::to_string(L) + ": " + std::to_string(T) + " tokens").c_str(), t0, Clock::now(), 3);
+  }
+  chunked = false;
+  if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk
+    for (int k = last_chunk_unit; k < U; k++)
+      for (int j = 0; j < units[k].n; j++) dspark->seed(n_past_ + units[k].t0 + j, dspark->hid_chunk + (size_t)(base(units[k]) + j) * nh);
+    const Unit& ul = units[U - 1];
+    CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(base(ul) + ul.n - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
+    CHECK(hipStreamSynchronize(s));
+  }
+  if (cache) cache->step(T);  // one boundary for the prompt: no forward is in flight only here
+  n_past_ += T;
+  tokens_.insert(tokens_.end(), toks.begin(), toks.end());
+  last.total_ms = ms_since(t_all);
+  if (profile) {
+    fprintf(stderr, "# prompt profile: layer by layer, %d units of up to %d, %.0f ms (cpu experts %.0f, waiting for the GPU %.0f; expert-tokens gpu %d cpu %d); GPU timeline:",
+            U, halves ? (C + 1) / 2 : C, last.total_ms, sum.cpu_moe_ms, sum.wait_ms, sum.gpu_experts, sum.cpu_experts);
+    for (auto& [g, ms] : groups) fprintf(stderr, " %s %.0f", g.c_str(), ms);
+    fprintf(stderr, "\n");
+  }
+  return true;
+}
+
 std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
   if (tokens.empty()) return {};
   in_prefill = true;
@@ -1650,7 +1846,16 @@ std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
   Times sum;
   std::map<std::string, double> groups;
   int chunks = 0;
-  for (size_t i = 0; i + 1 < tokens.size();) {
+  // layer by layer (README step 215), unless something needs a chunk's layers together: the
+  // routing log's records, or a draft whose window is longer than a chunk (its rings are seeded
+  // from the last chunk's hiddens)
+  const bool by_layer = opt.prefill_by_layer && tokens.size() > 1 && !route_log &&
+                        (!dspark || std::clamp(opt.prefill_chunk, 1, kChunk) >= hp.window);
+  if (by_layer && !prefill_layers(std::vector<int32_t>(tokens.begin(), tokens.end() - 1))) {
+    in_prefill = false;
+    return {};
+  }
+  for (size_t i = by_layer ? tokens.size() : 0; i + 1 < tokens.size();) {
     if (prefill_stop && prefill_stop()) {  // (README step 154) the caller rewinds
       in_prefill = false;
       return {};

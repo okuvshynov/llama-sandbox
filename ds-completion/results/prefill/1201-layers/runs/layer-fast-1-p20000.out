@@ -1,0 +1,6 @@
+e-3 | 1e-2..3e-2 | 1e-2..3e-2 | the real reference's own bf16 noise |
+
+- **Discrete decisions:** expert ids agree 100% in both modes. The indexer's top-512 agrees
+  99.9-100% (a few swaps among near-equal scores).
+- **End to end** (`results/e2e-hello.txt`): mean KL vs the reference is 1.8e-2 with quant and
+  3.0e-2 without. The fork is 1.5e

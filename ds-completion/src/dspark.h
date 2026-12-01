@@ -106,7 +106,7 @@ class DSpark {
   int *rids, *iota5, *d_ids;  // d_ids: the block's ids on the device [block + 1]
   const uint16_t* markov_w1_dev = nullptr;  // device copy of the Markov embedding
   std::vector<float*> rings;  // [layer] window ring [window][head_dim]
-  std::vector<float*> rings_mark[2];  // their copies at Runtime::mark, per slot (Runtime::kMarks)
+  std::vector<float*> rings_mark[3];  // their copies at Runtime::mark, per slot (Runtime::kMarks)
   void* moe_scratch = nullptr;
 
   void* upload(const void* src, size_t n);

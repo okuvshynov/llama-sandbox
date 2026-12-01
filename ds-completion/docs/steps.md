@@ -8241,3 +8241,74 @@ tokens today's path stays the faster. The window with expert parallelism is the 
 tokens); the engine's own loader beside its compute in one process (experiment 2 used a second
 process); and the layer-by-layer order itself. That order in the engine, with `--canon` outputs
 byte for byte, is the first code and is needed by any of the layouts.
+
+## Step 215: the prompt layer by layer
+
+The first code of the new layout (plan item 37; step 214): every prompt token through layer L
+before any goes through layer L + 1. Nothing is loaded differently yet. `--prefill-layers`
+turns it on; the default is the chunk path, unchanged.
+
+**How** (`Runtime::prefill_layers`, `src/rt.cpp`): within a layer the work is the chunk path's.
+The prompt is cut into chunks of 512, a short one first, each in two halves; the half-chunks
+("units") take two alternating slots of the per-token buffers and run as
+`pre(u0) pre(u1) post(u0) pre(u2) post(u1) ...`: the host computes one unit's CPU experts while
+die 0 runs the next unit's front, as in step 38, with "the next unit of this layer" where the
+chunk path has "this unit's next layer". A layer's own state (window ring, compressor,
+compressed caches) sees the tokens in position order, so it ends as before.
+
+What a token carries from one layer to the next waits in pinned host memory (`LayerCarry`),
+loaded before the unit's front and stored after its back:
+- the residual stream (82 KB per token) and the next block's pre-mix;
+- an index source's selection (its top-k rows, or "every compressed position"), for the layers
+  that attend through it;
+- the candidate blocks the candidate source picked (past 16,384 tokens).
+
+And three things the chunk path did once per chunk: the engram rows are fetched per unit at
+each engram layer; the draft's rings are seeded once, from the last chunk's hiddens (the short
+chunk is first so that the last one is whole and covers the draft's 128-position window); the
+cache takes one step for the whole prompt. The path falls back to chunks with `--log-routing`
+(its records are per chunk) and when a chunk is shorter than the draft's window.
+
+A stop (`prefill_stop`, a cancelled request) is seen between two layers. A layer's state then
+runs ahead of the layers after it, so the runtime keeps a mark of its own (`kMarks` is 3) and a
+stopped prompt returns to where it began: nothing of it is kept, where the chunk path keeps
+its finished chunks.
+
+**Checked** (`results/prefill/1201-layers/run.txt`): every output is the chunk path's.
+- 1,989 and 6,106 tokens, both numerics, two repeats: the stored bytes of step 211.
+- 30,504 tokens with `--canon` (the candidate blocks in use): the same bytes as chunk by chunk.
+- chunk sizes 1, 8, 13, 200, 512 and `--no-overlap` on a 364-token prompt.
+- with the draft and speculation: the same bytes, and the same steps, accepted drafts and
+  verify sizes as chunk by chunk at 1,989 tokens.
+- `DS_PREFILL_LAYERS=1 scripts/check.py default`: all checks passed (kept contexts, a second
+  turn, a session); the six sessions; `tests/requests_test.py` 67 of 67 with one expectation
+  taken out (after a cancel `kept` is a multiple of 512: here it is 0).
+- `scripts/check.py default` without the switch: all checks passed.
+
+Two bugs of mine on the way, both found by these runs: with `--no-overlap` the stream's buffer
+was reset between a unit's front and its back (another output on the 364-token prompt); and a
+stopped prompt left the layers at different positions. No check showed the second: the test's
+next prompt started at position 0. It was found by reading why the "kept" check failed.
+
+A false alarm too: with the cache on, the draft's statistics differed from step 211's stored
+run. They depend on when the cache adapts, and on a short prompt the chunk path's own
+draft-length choices differ from run to run; without the cache the two paths agree.
+
+**Speed** (the plain loop, two repeats, the two paths in turn):
+
+| | chunk by chunk | layer by layer | |
+|---|---|---|---|
+| 1,989 tokens, `--canon` | 68.3, 68.5 t/s | 66.5, 67.6 | -1.3 .. -2.7% |
+| 1,989 tokens, fast | 98.8, 94.1 | 89.1, 88.5 | -6 .. -10% |
+| 6,106 tokens, `--canon` | 79.6, 80.1 | 78.2, 78.3 | -1.8 .. -2.2% |
+| 6,106 tokens, fast | 101.9, 102.1 | 98.4, 98.3 | -3.5% |
+| 30,504 tokens, `--canon` (one run) | 77.0 | 74.7 | -3.0% |
+
+As expected for this step: the stream goes to host memory and back for every unit of every
+layer (21 MB each way). In the profile it is die 0's `hc` group, 1.41 s against 0.52 at 1,989
+tokens, and the host waits for the GPU 0.7-0.9 s where it waited 0.06-0.15; in fast numerics the
+CPU's experts also take 19.8 s against 18.2, the copies reading and writing memory beside them.
+Pinned host memory: 82 KB per token (0.5 GB at 6,106 tokens, 5.4 GB at 65,536).
+
+Next (plan): a layer's experts whole on the GPUs while it runs, which is what this order is
+for; in small steps, the first with the dies used as today.

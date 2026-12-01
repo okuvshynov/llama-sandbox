@@ -1,0 +1,31 @@
+# The prompt layer by layer (--prefill-layers) against chunk by chunk (README step 215); commit 8d98161 + step 215's change (the commit that adds this file);
+# sclk 6,6,6,6; 2026-12-01, booted 09:48. The plain loop on placements/study30.txt, -n 128; two repeats, the two paths in turn.
+# bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt -f results/prefill/1201/runs/<p6000|p20000>.txt -n 128 [--canon] [--prefill-layers]
+# "the stored bytes": cmp with results/prefill/1201/runs/plain-<mode>-1-<prompt>.out (step 211, chunk by chunk). runs/: stdout and stderr; layer-<mode>-prof-p6000: --profile, -n 8.
+#
+chunk-canon-1-p6000 exit 0 prompt: 1989 tokens in 29.11 s = 68.33 t/s; generation: 128 tokens in 5.84 s = 21.93 t/s output: the stored bytes
+layer-canon-1-p6000 exit 0 prompt: 1989 tokens in 29.92 s = 66.48 t/s; generation: 128 tokens in 5.83 s = 21.95 t/s output: the stored bytes
+chunk-fast-1-p6000 exit 0 prompt: 1989 tokens in 20.13 s = 98.82 t/s; generation: 128 tokens in 6.00 s = 21.34 t/s output: the stored bytes
+layer-fast-1-p6000 exit 0 prompt: 1989 tokens in 22.31 s = 89.14 t/s; generation: 128 tokens in 5.93 s = 21.59 t/s output: the stored bytes
+chunk-canon-1-p20000 exit 0 prompt: 6106 tokens in 76.67 s = 79.64 t/s; generation: 128 tokens in 5.67 s = 22.57 t/s output: the stored bytes
+layer-canon-1-p20000 exit 0 prompt: 6106 tokens in 78.08 s = 78.20 t/s; generation: 128 tokens in 5.66 s = 22.61 t/s output: the stored bytes
+chunk-fast-1-p20000 exit 0 prompt: 6106 tokens in 59.91 s = 101.93 t/s; generation: 128 tokens in 5.79 s = 22.11 t/s output: the stored bytes
+layer-fast-1-p20000 exit 0 prompt: 6106 tokens in 62.04 s = 98.43 t/s; generation: 128 tokens in 5.78 s = 22.14 t/s output: the stored bytes
+chunk-canon-2-p6000 exit 0 prompt: 1989 tokens in 29.04 s = 68.49 t/s; generation: 128 tokens in 5.85 s = 21.86 t/s output: the stored bytes
+layer-canon-2-p6000 exit 0 prompt: 1989 tokens in 29.43 s = 67.60 t/s; generation: 128 tokens in 5.79 s = 22.10 t/s output: the stored bytes
+chunk-fast-2-p6000 exit 0 prompt: 1989 tokens in 21.13 s = 94.14 t/s; generation: 128 tokens in 5.94 s = 21.53 t/s output: the stored bytes
+layer-fast-2-p6000 exit 0 prompt: 1989 tokens in 22.49 s = 88.46 t/s; generation: 128 tokens in 5.93 s = 21.58 t/s output: the stored bytes
+chunk-canon-2-p20000 exit 0 prompt: 6106 tokens in 76.26 s = 80.06 t/s; generation: 128 tokens in 5.67 s = 22.59 t/s output: the stored bytes
+layer-canon-2-p20000 exit 0 prompt: 6106 tokens in 78.00 s = 78.28 t/s; generation: 128 tokens in 5.65 s = 22.65 t/s output: the stored bytes
+chunk-fast-2-p20000 exit 0 prompt: 6106 tokens in 59.79 s = 102.13 t/s; generation: 128 tokens in 5.76 s = 22.24 t/s output: the stored bytes
+layer-fast-2-p20000 exit 0 prompt: 6106 tokens in 62.10 s = 98.32 t/s; generation: 128 tokens in 5.76 s = 22.21 t/s output: the stored bytes
+#
+# Also checked on this build (outputs under data/, not stored):
+#   scripts/check.py default: all checks passed (244 s); with DS_PREFILL_LAYERS=1: all checks passed (236 s)
+#   DS_PREFILL_LAYERS=1 tests/sessions_check.py: six of six (before the stop fix; the fix is in the path of a stop only)
+#   DS_PREFILL_LAYERS=1 tests/requests_test.py: 66 of 67, the one: "a prompt cancelled after 1 s and sent again" expects kept > 0, a multiple of 512;
+#     on this path a stopped prompt keeps nothing. With that condition taken out of a copy of the test: 67 of 67 (the reply after the cancel is the empty context's).
+#     Before the fix a stop left the layers at different positions; nothing in the test showed it (the next prompt started from position 0).
+#   30,504 tokens (prompts/ds-completion-readme-ddf9b43.md, --canon, -n 64): chunk by chunk 396.16 s = 77.00 t/s, layer by layer 408.59 s = 74.66 t/s, the same bytes
+#   364 tokens, --canon: --prefill-chunk 1, 8, 13, 200, 512 and --no-overlap with --prefill-layers: the bytes of the chunk path
+#   1,989 tokens with --dspark --spec --canon: the same bytes and the same steps, accepted drafts and verify sizes as chunk by chunk (63, 64, [12,33,7,8,3,0])

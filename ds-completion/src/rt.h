@@ -39,6 +39,10 @@ struct RtOptions {
   int max_ctx = 4096;  // capacity of the compressed caches
   int prefill_chunk = 512;  // prompt tokens per forward (1 .. Runtime::kChunk)
   bool prefill_overlap = true;  // a prompt chunk in two halves: CPU experts overlap GPU work
+  // the prompt layer by layer (README step 215): every token through layer L before layer L + 1,
+  // the same half-chunks in the same order within a layer; what a token carries from layer to
+  // layer waits in host memory. Each token's arithmetic is as chunk by chunk
+  bool prefill_by_layer = false;
   // routed experts on GPUs (expert_pool.h): a ranked placement file fills these dies' free
   // memory, keeping `reserve_gb` free on each; empty = every routed expert on the CPU
   std::string placement;
@@ -122,7 +126,7 @@ class Runtime {
   // kMarks such points (README step 160), each with its own copies. The caller keeps this true:
   // between mark(slot) and rewind(slot) the sequence held the same tokens at the positions
   // before the mark (else the compressed caches there are another sequence's).
-  static constexpr int kMarks = 2;
+  static constexpr int kMarks = 3;  // the last one is the runtime's own (prefill_layers: where a stopped prompt returns to)
   void mark(int slot = 0);
   void rewind(int slot = 0);
   DraftResult draft(int32_t anchor, bool keep_logits = false);
@@ -206,8 +210,23 @@ class Runtime {
   int n_past_ = 0;
   int n_run = 0;  // the loaded layers: 0 .. n_run - 1
   void prefill_chunk(const std::vector<int32_t>& chunk);  // prompt tokens, no head
+  // RtOptions::prefill_by_layer: prompt tokens (all but the prompt's last), no head; false: stopped
+  // by prefill_stop between two layers, and the sequence is where it was before the call
+  bool prefill_layers(const std::vector<int32_t>& toks);
+  // what a prompt token carries from one layer to the next, in pinned host memory, [token][...]:
+  // the residual stream and the next block's pre-mix; an index source's selection for the layers
+  // that use it (kind: 0 none, 1 every compressed position, 2 the rows); the candidate blocks
+  struct LayerCarry {
+    int cap = 0;  // tokens the buffers hold
+    float *h = nullptr, *pre = nullptr;
+    std::map<int, int*> topk;                    // [index source]
+    std::map<int, std::vector<uint8_t>> topk_kind;
+    uint8_t* cand = nullptr;
+    std::vector<uint8_t> cand_on;
+  } carry;
+  void carry_reserve(int T);
   bool has_engram = false;  // an engram layer among the loaded ones (else no rows are fetched)
-  int mark_past[kMarks] = {-1, -1};  // mark()'s positions
+  int mark_past[kMarks] = {-1, -1, -1};  // mark()'s positions
   std::vector<int32_t> tokens_;  // all tokens so far
   hipStream_t s;
   std::vector<LayerW> W;

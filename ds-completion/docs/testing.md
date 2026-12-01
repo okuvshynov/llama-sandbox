@@ -323,6 +323,10 @@ waited 285 s. It is a preparation without a verdict. Times below are from boots 
 waited 105-140 s; right after a boot with the model read once, a start waits ~40-55 s and
 `default` took 259 s.
 
+**The prompt layer by layer** (step 215, `--prefill-layers`) is not the default and no fixed run uses it. `DS_PREFILL_LAYERS=1`
+in the environment turns it on for any command: `DS_PREFILL_LAYERS=1 scripts/check.py default` runs the same checks against the
+same stored ids on that path. One check of `tests/requests_test.py` cannot pass there: a cancelled prompt keeps nothing.
+
 **Cases** (step 205). A check that needs a reply of the product need not start a process: it is
 a line in the table of `tests/cases_check.py` (a run, a configuration, a key, the request's
 fields, a prompt, and where there is one the stored record of a single run as its reference).
