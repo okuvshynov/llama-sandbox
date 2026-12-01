@@ -1,0 +1,363 @@
+# scripts/check.py complete; commit 1d3c82f; sclk 6,6,6,6; 2026-12-01 09:54; outputs in data/check/complete-20261201-095409/
+# README step 210: the first whole run of complete since the checks became cases (steps 205-209). Exit code 0.
+# Booted 09:48, the clock set to level 6 before the run; the page cache empty at the start (the first check reads the model in).
+# Run as: python3 -u scripts/check.py complete > <this file> 2>&1; nothing below is edited.
+#
+ok    build: make  0.0 s
+ok    build: make HIP=1  0.0 s
+..    the model's files in the page cache (scripts/model_cache.py)
+      | 0 of 473 GiB of the model in the page cache; not whole: 9 of 9 files
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf (0.0 GB)
+      |   0.0 GB in 0 s = 0.78 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00002-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 15 s = 3.27 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00003-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 15 s = 3.36 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00004-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 15 s = 3.34 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00005-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 15 s = 3.32 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00006-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 15 s = 3.29 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00007-of-00009.gguf (36.1 GB)
+      |   36.1 GB in 11 s = 3.32 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00008-of-00009.gguf (202.8 GB)
+      |   202.8 GB in 61 s = 3.34 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00009-of-00009.gguf (16.8 GB)
+      |   16.8 GB in 5 s = 3.40 GB/s
+      | registering the expert tensors would take 47 s (6.1, 6.3, 6.1, 6.3, 6.0, 6.6 GB/s by shard)
+ok    the model's files in the page cache  156.0 s
+..    fakequant: the rounding ops against the reference's, bit for bit
+ok    fakequant: the rounding ops against the reference's, bit for bit  0.0 s
+..    sampler: temperature, top-p, one seed one sequence
+ok    sampler: temperature, top-p, one seed one sequence  19.0 s
+..    top-k: the selection kernels against torch and the reference
+ok    top-k: the selection kernels against torch and the reference  2.6 s
+..    kernels: M tokens per launch against one, bit for bit
+ok    kernels: M tokens per launch against one, bit for bit  0.8 s
+..    server: ds_server.py against a fake engine
+ok    server: ds_server.py against a fake engine  8.1 s
+..    logits, the runtime, hello-fp32
+ok    logits, the runtime, hello-fp32  7.0 s
+..    logits, the runtime, readme200
+ok    logits, the runtime, readme200  11.9 s
+..    logits, the runtime, readme1100
+ok    logits, the runtime, readme1100  33.1 s
+..    cases: replies on one engine per configuration (default's, the held-out prompts sampled, sampling across the loops, the sessions' conversations as single prompts)  (09:58; its lines follow, all of its output: data/check/complete-20261201-095409/09-cases.txt)
+      | # engine "full": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --
+      | # its own lines: data/check/cases-complete-20261201-095808/full-1.err
+      | # ready after 54 s
+      | ok    full/greedy/tcp-udp        300 tokens fnv1a64:e84010b498310b61;  38.8 t/s; the reference's
+      | ok    full/greedy/py-lru         300 tokens fnv1a64:ccdf68228376b5ca;  46.7 t/s; the reference's
+      | ok    full/greedy/cpp-matrix     300 tokens fnv1a64:55214691a828a176;  59.9 t/s; the reference's
+      | ok    full/greedy/sql-report     300 tokens fnv1a64:f316e2fad109b2e0;  50.2 t/s; the reference's
+      | ok    full/greedy/geometry       345 tokens fnv1a64:39009bbaad3bdfec;  54.5 t/s; the reference's
+      | ok    full/greedy/zh-travel      300 tokens fnv1a64:6fa28c9df3b39c7c;  34.2 t/s; the reference's
+      | ok    full/greedy/ja-email       300 tokens fnv1a64:cb2c332218b24ed0;  37.7 t/s; the reference's
+      | ok    full/greedy/summary-json    98 tokens fnv1a64:963abaf982b15a33;  41.1 t/s; the reference's
+      | ok    full/s1/tcp-udp            300 tokens fnv1a64:92a19b9a44f4e8f7;  41.6 t/s; the single run's
+      | ok    full/s1/py-lru             300 tokens fnv1a64:158f3a7a894199fd;  43.6 t/s; the single run's
+      | ok    full/s1/cpp-matrix         300 tokens fnv1a64:3426536c97f68ad8;  54.2 t/s; the single run's
+      | ok    full/s1/sql-report         300 tokens fnv1a64:3ac0568b4b753305;  44.4 t/s; the single run's
+      | ok    full/s1/geometry           342 tokens fnv1a64:b3408ba7088ec36e;  51.7 t/s; the single run's
+      | ok    full/s1/zh-travel          300 tokens fnv1a64:0f178da0c1f4fd5a;  35.1 t/s; the single run's
+      | ok    full/s1/ja-email           300 tokens fnv1a64:1d0f3b7a2e9f64fb;  35.9 t/s; the single run's
+      | ok    full/s1/summary-json        98 tokens fnv1a64:963abaf982b15a33;  39.9 t/s; the single run's
+      | ok    full/n5/geometry             5 tokens fnv1a64:c009f7e944566ed8;  42.8 t/s, stop=length; the first 5 ids of the reply of "full/greedy/geometry" in this run
+      | ok    full/turn/first              6 tokens fnv1a64:1822063ec0fb7b5a;  18.2 t/s
+      | ok    full/turn/second             6 tokens fnv1a64:9a660c3c90028189;  41.8 t/s, how=continue, kept=18
+      | ok    full/turn/second-empty       6 tokens fnv1a64:9a660c3c90028189;  50.7 t/s, how=empty, kept=0; the reply of "full/turn/second" in this run
+      | ok    full/s2/tcp-udp            300 tokens fnv1a64:9e776ec227e78107;  40.2 t/s; the single run's
+      | ok    full/s2/cpp-matrix         300 tokens fnv1a64:4af3e9a39dbc0691;  50.5 t/s; the single run's
+      | ok    full/s2/geometry           315 tokens fnv1a64:920b5ca535d61937;  51.6 t/s; the single run's
+      | ok    full/s1-p1/tcp-udp         300 tokens fnv1a64:5783a53592ae1298;  38.4 t/s; the single run's
+      | ok    full/s1-p1/cpp-matrix      300 tokens fnv1a64:a514684e2aeb51a8;  49.4 t/s; the single run's
+      | ok    full/s1-p1/geometry        325 tokens fnv1a64:10e796c1452d8e89;  47.7 t/s; the single run's
+      | ok    full/single/chat200-3      200 tokens fnv1a64:ad7fa7a2a96e6873;  49.2 t/s; the bytes of reply 3 of the session results/chat/session.out
+      | ok    full/single/chat12-3        12 tokens fnv1a64:1fc249f7bd266b27;  76.2 t/s; the bytes of reply 3 of the session results/chat/session-n12.out
+      | ok    full/single/th-2            72 tokens fnv1a64:9dee10dce8a20caf;  41.5 t/s; the bytes of reply 2 of the session results/chat/think/th.out
+      | ok    full/single/th20-2          20 tokens fnv1a64:da9a808f22ea5c8b;  41.9 t/s; the bytes of reply 2 of the session results/chat/think/th20.out
+      | ok    full/single/th45-2          45 tokens fnv1a64:3b95126fbd40f53a;  40.1 t/s; the bytes of reply 2 of the session results/chat/think/th45.out
+      | ok    full/single/long-2         2500 tokens fnv1a64:f8afc21401b3c32b;  41.4 t/s; the bytes of reply 2 of the session results/chat/think/long.out
+      | ok    full/single/th-3            67 tokens fnv1a64:cecbe8b7314ae0f0;  47.4 t/s; the bytes of reply 3 of the session results/chat/think/th.out
+      | ok    full/single/th20-3          20 tokens fnv1a64:c30d1799f011e345;  40.2 t/s; the bytes of reply 3 of the session results/chat/think/th20.out
+      | ok    full/single/th45-3          45 tokens fnv1a64:ee57c0ca41040264;  45.3 t/s; the bytes of reply 3 of the session results/chat/think/th45.out
+      | ok    full/single/long-3         764 tokens fnv1a64:d6e67e27ea5c2e22;  39.9 t/s; the bytes of reply 3 of the session results/chat/think/long.out
+      | ok    the engine "full" exits with code 0 when its input ends
+      | # engine "full": the 25 replies of 90 tokens and more: mean 44.7 t/s (34.2 to 59.9); 331 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | # engine "spec-n5": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.txt
+      | # its own lines: data/check/cases-complete-20261201-095808/spec-n5-1.err
+      | # ready after 46 s
+      | ok    spec-n5/s1/tcp-udp         300 tokens fnv1a64:92a19b9a44f4e8f7;  37.8 t/s; the single run's
+      | ok    spec-n5/s1/cpp-matrix      300 tokens fnv1a64:3426536c97f68ad8;  49.2 t/s; the single run's
+      | ok    spec-n5/s1/geometry        342 tokens fnv1a64:b3408ba7088ec36e;  50.4 t/s; the single run's
+      | ok    the engine "spec-n5" exits with code 0 when its input ends
+      | # engine "spec-n5": the 3 replies of 90 tokens and more: mean 45.8 t/s (37.8 to 50.4); 77 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | # engine "plain": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.txt -
+      | # its own lines: data/check/cases-complete-20261201-095808/plain-1.err
+      | # ready after 10 s
+      | ok    plain/greedy/tcp-udp       300 tokens fnv1a64:e84010b498310b61;  25.0 t/s; the reference's
+      | ok    plain/greedy/cpp-matrix    300 tokens fnv1a64:55214691a828a176;  22.8 t/s; the reference's
+      | ok    plain/greedy/geometry      345 tokens fnv1a64:39009bbaad3bdfec;  24.4 t/s; the reference's
+      | ok    plain/s1/tcp-udp           300 tokens fnv1a64:92a19b9a44f4e8f7;  24.1 t/s; the single run's
+      | ok    plain/s1/cpp-matrix        300 tokens fnv1a64:3426536c97f68ad8;  22.5 t/s; the single run's
+      | ok    plain/s1/geometry          342 tokens fnv1a64:b3408ba7088ec36e;  24.0 t/s; the single run's
+      | ok    plain/s2/tcp-udp           300 tokens fnv1a64:9e776ec227e78107;  24.5 t/s; the single run's
+      | ok    plain/s2/cpp-matrix        300 tokens fnv1a64:4af3e9a39dbc0691;  22.6 t/s; the single run's
+      | ok    plain/s2/geometry          315 tokens fnv1a64:920b5ca535d61937;  24.1 t/s; the single run's
+      | ok    plain/s1-p1/tcp-udp        300 tokens fnv1a64:5783a53592ae1298;  24.9 t/s; the single run's
+      | ok    plain/s1-p1/cpp-matrix     300 tokens fnv1a64:a514684e2aeb51a8;  22.5 t/s; the single run's
+      | ok    plain/s1-p1/geometry       325 tokens fnv1a64:10e796c1452d8e89;  24.3 t/s; the single run's
+      | ok    the engine "plain" exits with code 0 when its input ends
+      | # engine "plain": the 12 replies of 90 tokens and more: mean 23.8 t/s (22.5 to 25.0); 179 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | # engine "plain-oracle": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/oracle
+      | # its own lines: data/check/cases-complete-20261201-095808/plain-oracle-1.err
+      | # ready after 10 s
+      | ok    plain-oracle/s1/tcp-udp    300 tokens fnv1a64:92a19b9a44f4e8f7;  26.8 t/s; the single run's
+      | ok    plain-oracle/s1/cpp-matrix 300 tokens fnv1a64:3426536c97f68ad8;  18.4 t/s; the single run's
+      | ok    plain-oracle/s1/geometry   342 tokens fnv1a64:b3408ba7088ec36e;  17.6 t/s; the single run's
+      | ok    the engine "plain-oracle" exits with code 0 when its input ends
+      | # engine "plain-oracle": the 3 replies of 90 tokens and more: mean 21.0 t/s (17.6 to 26.8); 62 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | # engine "plain-cache": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30
+      | # its own lines: data/check/cases-complete-20261201-095808/plain-cache-1.err
+      | # ready after 44 s
+      | ok    plain-cache/s1/tcp-udp     300 tokens fnv1a64:92a19b9a44f4e8f7;  29.2 t/s; the single run's
+      | ok    plain-cache/s1/cpp-matrix  300 tokens fnv1a64:3426536c97f68ad8;  28.6 t/s; the single run's
+      | ok    plain-cache/s1/geometry    342 tokens fnv1a64:b3408ba7088ec36e;  29.5 t/s; the single run's
+      | ok    the engine "plain-cache" exits with code 0 when its input ends
+      | # engine "plain-cache": the 3 replies of 90 tokens and more: mean 29.1 t/s (28.6 to 29.5); 85 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | all checks passed
+ok    cases: replies on one engine per configuration (default's, the held-out prompts sampled, sampling across the loops, the sessions' conversations as single prompts)  733.7 s
+..    session: one interactive session in a fresh process  (10:10; its lines follow, all of its output: data/check/complete-20261201-095409/10-session.txt)
+      | ok    a session of three turns with thinking (-i, a fresh process; results/chat/think/th20.q): the bytes of results/chat/think/th20.out; 20 s with its load
+      | all checks passed
+ok    session: one interactive session in a fresh process  20.5 s
+..    logits, the runtime, readme20k-s
+ok    logits, the runtime, readme20k-s  498.2 s
+..    requests: the protocol on one engine, with speculation  (10:19; its lines follow, all of its output: data/check/complete-20261201-095409/12-requests.txt)
+      | # engine: bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --cache-l
+      | # "ready" after 47 s
+      | ok    tcp-udp      greedy  300 tokens, stop=length fnv1a64:e84010b498310b61 = the single run; 1231 bytes, valid UTF-8; prompt 20 tokens 0.58 s, generation 38.84 t/s
+      | ok    cpp-matrix   sampled 300 tokens, stop=length fnv1a64:3426536c97f68ad8 = the single run; 1139 bytes, valid UTF-8; prompt 25 tokens 0.52 s, generation 48.22 t/s
+      | ok    zh-travel    sampled 300 tokens, stop=length fnv1a64:0f178da0c1f4fd5a = the single run; 1029 bytes, valid UTF-8; prompt 17 tokens 0.57 s, generation 34.27 t/s
+      | ok    tcp-udp      greedy  300 tokens, stop=length fnv1a64:e84010b498310b61 = the single run; 1231 bytes, valid UTF-8; prompt 20 tokens 0.48 s, generation 39.14 t/s
+      | ok    geometry     sampled 342 tokens, stop=eos    fnv1a64:b3408ba7088ec36e = the single run; 808 bytes, valid UTF-8; prompt 55 tokens 1.05 s, generation 51.47 t/s
+      | ok    geometry     greedy  345 tokens, stop=eos    fnv1a64:39009bbaad3bdfec = the single run; 818 bytes, valid UTF-8; prompt 55 tokens 0.65 s, generation 59.96 t/s
+      | ok    summary-json greedy   98 tokens, stop=eos    fnv1a64:963abaf982b15a33 = the single run; 449 bytes, valid UTF-8; prompt 91 tokens 1.78 s, generation 41.01 t/s
+      | ok    cpp-matrix   sampled 300 tokens, stop=length fnv1a64:3426536c97f68ad8 = the single run; 1139 bytes, valid UTF-8; prompt 25 tokens 0.50 s, generation 48.81 t/s
+      | ok    py-lru       greedy  300 tokens, stop=length fnv1a64:ccdf68228376b5ca = the single run; 1172 bytes, valid UTF-8; prompt 27 tokens 0.49 s, generation 48.99 t/s
+      | ok    n=5: the first 5 ids of the full reply, stop=length
+      | ok    a short reply ends by itself: 1 tokens, stop=eos, text 'yes'
+      | ok    a think reply carries </think> as text: 21 tokens, stop=eos, its end '+3=5. Must reply with number. \n</think>5'
+      | ok    "gen n=0 bytes=BYTES" with 1 bytes: error n: 1 or more
+      | ok    "gen n=10 temp=-1 bytes=BYTES" with 1 bytes: error temp: 0 or more; top_p: above 0, up to 1
+      | ok    "gen n=10 top_p=0 temp=1 bytes=BYTES" with 1 bytes: error temp: 0 or more; top_p: above 0, up to 1
+      | ok    "gen n=10 bytes=BYTES" with 0 bytes: error an empty prompt
+      | ok    tcp-udp greedy after the errors: the single run's reply
+      | ok    a reply of up to 4000 tokens, the signal after 2 s: stop=cancel after 56 tokens, 2.1 s (prompt 27 tokens, 0.5 s)
+      | ok    its 56 tokens are the first of the full reply
+      | ok    a prompt of ~3000 tokens, the signal after 1 s: stop=cancel after 0 tokens, 9.4 s (prompt 3008 tokens, 9.4 s)
+      | ok    py-lru greedy after the cancels: the single run's reply
+      | ok    cpp-matrix sampled after the cancels: the single run's reply
+      | ok    a signal between requests does not touch the next one
+      | ok    a short chat: 27 prompt tokens, kept 18 (the context held 18), 0.20 s; keep=0: 0.26 s; the two replies (6 tokens, fnv1a64:9a660c3c90028189) are equal
+      | ok    a short chat: all of the context was kept (18 of 18)
+      | ok    a short chat: the prompt line says how=continue ctx=18 common=18; with keep=0 how=empty ctx=33 common=27
+      | ok    the same, sampled: 27 prompt tokens, kept 18 (the context held 18), 0.13 s; keep=0: 0.27 s; the two replies (6 tokens, fnv1a64:9a660c3c90028189) are equal
+      | ok    the same, sampled: all of the context was kept (18 of 18)
+      | ok    the same, sampled: the prompt line says how=continue ctx=18 common=18; with keep=0 how=empty ctx=33 common=27
+      | ok    a reply with reasoning, cut by n: 212 prompt tokens, kept 204 (the context held 204), 0.13 s; keep=0: 1.62 s; the two replies (100 tokens, fnv1a64:0c40be5dbb923468) are equal
+      | ok    a reply with reasoning, cut by n: all of the context was kept (204 of 204)
+      | ok    a reply with reasoning, cut by n: the prompt line says how=continue ctx=204 common=204; with keep=0 how=empty ctx=311 common=212
+      | ok    a 3000-token prompt, 1000 more: 4046 prompt tokens, kept 3037 (the context held 3037), 10.30 s; keep=0: 40.40 s; the two replies (30 tokens, fnv1a64:f8e3c614ae217b0e) are equal
+      | ok    a 3000-token prompt, 1000 more: all of the context was kept (3037 of 3037)
+      | ok    a 3000-token prompt, 1000 more: the prompt line says how=continue ctx=3037 common=3037; with keep=0 how=empty ctx=4075 common=4046
+      | ok    a long reply, sampled: 335 prompt tokens, kept 324 (the context held 324), 0.28 s; keep=0: 2.54 s; the two replies (200 tokens, fnv1a64:bf30bff1657e16fa) are equal
+      | ok    a long reply, sampled: all of the context was kept (324 of 324)
+      | ok    a long reply, sampled: the prompt line says how=continue ctx=324 common=324; with keep=0 how=empty ctx=534 common=335
+      | ok    the same request again: kept 0, the same reply
+      | ok    a prompt cancelled after 1 s and sent again: kept 512 of 3008 tokens, the reply of the empty context
+      | ok    two conversations with one system prompt: the first runs whole (1525 tokens, 14.4 s), the second too and saves a point at 1518 (14.6 s)
+      | ok    the prompt lines: how=empty common=1 (ctx 12), then how=empty common=1518 (ctx 1527)
+      | ok    a third conversation: the prompt line says how=saved common=1518 ctx=1528; with keep=0 how=empty
+      | ok    a third conversation: 1525 prompt tokens, kept 1518, 0.14 s; keep=0: kept 0, 14.54 s; the replies (2 tokens) are equal; the point stays at 1518
+      | ok    a fourth, a long reply: the prompt line says how=saved common=1518 ctx=1527; with keep=0 how=empty
+      | ok    a fourth, a long reply: 1540 prompt tokens, kept 1518, 0.31 s; keep=0: kept 0, 14.69 s; the replies (45 tokens) are equal; the point stays at 1518
+      | ok    a fifth, the same sampled: the prompt line says how=saved common=1540 ctx=1585; with keep=0 how=empty
+      | ok    a fifth, the same sampled: 1540 prompt tokens, kept 1518, 0.29 s; keep=0: kept 0, 14.69 s; the replies (19 tokens) are equal; the point stays at 1518
+      | ok    the second one again: the prompt line says how=saved common=1518 ctx=1559; with keep=0 how=empty
+      | ok    the second one again: 1526 prompt tokens, kept 1518, 0.15 s; keep=0: kept 0, 14.54 s; the replies (2 tokens) are equal; the point stays at 1518
+      | ok    the next turn of a conversation: kept 1527 (the point is at 1518), the reply of the empty context
+      | ok    another prompt: the single run's reply, kept 0, the point is gone (saved 0)
+      | ok    then three conversations: kept 0, 0, 1518; the point at 0, 1518, 1518; the third's reply is the empty context's
+      | ok    a system prompt that shares half: kept 0 and a point at 755 (what it shares with the last context); the next two keep 755, 755 of 768; the reply is the empty context's
+      | ok    an unknown request line: error unknown request (expected: gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B); closing
+      | ok    the engine exits with code 0 when its input ends
+      | ok    stderr: 61 "# context:" lines for 61 accepted requests ({'continue': 7, 'saved': 8, 'empty': 46})
+      | ok    stderr: 37 "they part at token N" lines, the N of each is its request's common (37 such requests)
+      | ok    stderr: every line says what its prompt line says
+      | # the engine's lines for the second and third conversations with one system prompt (the saved point set, then used):
+      | #   # context: held 1527 tokens, the prompt (1526 tokens) starts with 1518 of them: it starts on the empty context; a point is saved at 1518
+      | #   # context: they part at token 1518: the context has 10232 "Color", the prompt 40 "F"; before it " jumps over the lazy dog. <｜User｜>", then the context "Color: name one.<｜Assistant｜></think>Brown",
+      | #   # context: held 1528 tokens, the prompt (1525 tokens) starts with 1518 of them: it returns to the saved point (1518 kept)
+      | #   # context: they part at token 1518: the context has 40 "F", the prompt 31060 "City"; before it " jumps over the lazy dog. <｜User｜>", then the context "Fruit: name one.<｜Assistant｜></think>", the p
+      | # headers: one engine per case: bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --requests
+      | ok    an unknown field after bytes=: closes: "error bad field foo=1; closing" (exit code 0)
+      | ok    an unknown field before bytes=: closes: "error bad field foo=1; closing" (exit code 0)
+      | ok    a value that is not a number, after bytes=: closes: "error bad field temp=x; closing" (exit code 0)
+      | ok    a value that is not a number, before bytes=: closes: "error bad field n=abc; closing" (exit code 0)
+      | ok    a length that is not a number: closes: "error bad field bytes=five; closing" (exit code 0)
+      | ok    no bytes=: closes: "error no bytes= in the request; closing" (exit code 0)
+      | ok    n=0 after bytes= (a value out of range): goes on: "error n: 1 or more", then 2 tokens of the next request (exit code 0)
+      | ok    top_p=7 (a value out of range): goes on: "error temp: 0 or more; top_p: above 0, up to 1", then 2 tokens of the next request (exit code 0)
+      | all checks passed
+ok    requests: the protocol on one engine, with speculation  604.5 s
+..    requests: the same in the plain loop  (10:29; its lines follow, all of its output: data/check/complete-20261201-095409/13-requests.txt)
+      | # engine: bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --cache-l
+      | # "ready" after 46 s
+      | ok    tcp-udp      greedy  300 tokens, stop=length fnv1a64:e84010b498310b61 = the single run; 1231 bytes, valid UTF-8; prompt 20 tokens 0.55 s, generation 29.54 t/s
+      | ok    cpp-matrix   sampled 300 tokens, stop=length fnv1a64:3426536c97f68ad8 = the single run; 1139 bytes, valid UTF-8; prompt 25 tokens 0.39 s, generation 28.19 t/s
+      | ok    zh-travel    sampled 300 tokens, stop=length fnv1a64:0f178da0c1f4fd5a = the single run; 1029 bytes, valid UTF-8; prompt 17 tokens 0.51 s, generation 28.38 t/s
+      | ok    tcp-udp      greedy  300 tokens, stop=length fnv1a64:e84010b498310b61 = the single run; 1231 bytes, valid UTF-8; prompt 20 tokens 0.46 s, generation 29.36 t/s
+      | ok    geometry     sampled 342 tokens, stop=eos    fnv1a64:b3408ba7088ec36e = the single run; 808 bytes, valid UTF-8; prompt 55 tokens 0.89 s, generation 29.35 t/s
+      | ok    geometry     greedy  345 tokens, stop=eos    fnv1a64:39009bbaad3bdfec = the single run; 818 bytes, valid UTF-8; prompt 55 tokens 0.47 s, generation 31.26 t/s
+      | ok    summary-json greedy   98 tokens, stop=eos    fnv1a64:963abaf982b15a33 = the single run; 449 bytes, valid UTF-8; prompt 91 tokens 1.59 s, generation 27.97 t/s
+      | ok    cpp-matrix   sampled 300 tokens, stop=length fnv1a64:3426536c97f68ad8 = the single run; 1139 bytes, valid UTF-8; prompt 25 tokens 0.44 s, generation 28.22 t/s
+      | ok    py-lru       greedy  300 tokens, stop=length fnv1a64:ccdf68228376b5ca = the single run; 1172 bytes, valid UTF-8; prompt 27 tokens 0.37 s, generation 29.88 t/s
+      | ok    n=5: the first 5 ids of the full reply, stop=length
+      | ok    a short reply ends by itself: 1 tokens, stop=eos, text 'yes'
+      | ok    a think reply carries </think> as text: 21 tokens, stop=eos, its end '+3=5. Must reply with number. \n</think>5'
+      | ok    "gen n=0 bytes=BYTES" with 1 bytes: error n: 1 or more
+      | ok    "gen n=10 temp=-1 bytes=BYTES" with 1 bytes: error temp: 0 or more; top_p: above 0, up to 1
+      | ok    "gen n=10 top_p=0 temp=1 bytes=BYTES" with 1 bytes: error temp: 0 or more; top_p: above 0, up to 1
+      | ok    "gen n=10 bytes=BYTES" with 0 bytes: error an empty prompt
+      | ok    tcp-udp greedy after the errors: the single run's reply
+      | ok    a reply of up to 4000 tokens, the signal after 2 s: stop=cancel after 47 tokens, 2.0 s (prompt 27 tokens, 0.4 s)
+      | ok    its 47 tokens are the first of the full reply
+      | ok    a prompt of ~3000 tokens, the signal after 1 s: stop=cancel after 0 tokens, 8.4 s (prompt 3008 tokens, 8.4 s)
+      | ok    py-lru greedy after the cancels: the single run's reply
+      | ok    cpp-matrix sampled after the cancels: the single run's reply
+      | ok    a signal between requests does not touch the next one
+      | ok    a short chat: 27 prompt tokens, kept 18 (the context held 18), 0.19 s; keep=0: 0.25 s; the two replies (6 tokens, fnv1a64:9a660c3c90028189) are equal
+      | ok    a short chat: all of the context was kept (18 of 18)
+      | ok    a short chat: the prompt line says how=continue ctx=18 common=18; with keep=0 how=empty ctx=33 common=27
+      | ok    the same, sampled: 27 prompt tokens, kept 18 (the context held 18), 0.13 s; keep=0: 0.25 s; the two replies (6 tokens, fnv1a64:9a660c3c90028189) are equal
+      | ok    the same, sampled: all of the context was kept (18 of 18)
+      | ok    the same, sampled: the prompt line says how=continue ctx=18 common=18; with keep=0 how=empty ctx=33 common=27
+      | ok    a reply with reasoning, cut by n: 212 prompt tokens, kept 204 (the context held 204), 0.13 s; keep=0: 1.55 s; the two replies (100 tokens, fnv1a64:0c40be5dbb923468) are equal
+      | ok    a reply with reasoning, cut by n: all of the context was kept (204 of 204)
+      | ok    a reply with reasoning, cut by n: the prompt line says how=continue ctx=204 common=204; with keep=0 how=empty ctx=311 common=212
+      | ok    a 3000-token prompt, 1000 more: 4046 prompt tokens, kept 3037 (the context held 3037), 9.85 s; keep=0: 38.83 s; the two replies (30 tokens, fnv1a64:f8e3c614ae217b0e) are equal
+      | ok    a 3000-token prompt, 1000 more: all of the context was kept (3037 of 3037)
+      | ok    a 3000-token prompt, 1000 more: the prompt line says how=continue ctx=3037 common=3037; with keep=0 how=empty ctx=4075 common=4046
+      | ok    a long reply, sampled: 335 prompt tokens, kept 324 (the context held 324), 0.25 s; keep=0: 2.43 s; the two replies (200 tokens, fnv1a64:bf30bff1657e16fa) are equal
+      | ok    a long reply, sampled: all of the context was kept (324 of 324)
+      | ok    a long reply, sampled: the prompt line says how=continue ctx=324 common=324; with keep=0 how=empty ctx=534 common=335
+      | ok    the same request again: kept 0, the same reply
+      | ok    a prompt cancelled after 1 s and sent again: kept 512 of 3008 tokens, the reply of the empty context
+      | ok    two conversations with one system prompt: the first runs whole (1525 tokens, 13.8 s), the second too and saves a point at 1518 (13.9 s)
+      | ok    the prompt lines: how=empty common=1 (ctx 12), then how=empty common=1518 (ctx 1527)
+      | ok    a third conversation: the prompt line says how=saved common=1518 ctx=1528; with keep=0 how=empty
+      | ok    a third conversation: 1525 prompt tokens, kept 1518, 0.14 s; keep=0: kept 0, 13.87 s; the replies (2 tokens) are equal; the point stays at 1518
+      | ok    a fourth, a long reply: the prompt line says how=saved common=1518 ctx=1527; with keep=0 how=empty
+      | ok    a fourth, a long reply: 1540 prompt tokens, kept 1518, 0.29 s; keep=0: kept 0, 14.03 s; the replies (45 tokens) are equal; the point stays at 1518
+      | ok    a fifth, the same sampled: the prompt line says how=saved common=1540 ctx=1585; with keep=0 how=empty
+      | ok    a fifth, the same sampled: 1540 prompt tokens, kept 1518, 0.28 s; keep=0: kept 0, 14.02 s; the replies (19 tokens) are equal; the point stays at 1518
+      | ok    the second one again: the prompt line says how=saved common=1518 ctx=1559; with keep=0 how=empty
+      | ok    the second one again: 1526 prompt tokens, kept 1518, 0.14 s; keep=0: kept 0, 13.88 s; the replies (2 tokens) are equal; the point stays at 1518
+      | ok    the next turn of a conversation: kept 1527 (the point is at 1518), the reply of the empty context
+      | ok    another prompt: the single run's reply, kept 0, the point is gone (saved 0)
+      | ok    then three conversations: kept 0, 0, 1518; the point at 0, 1518, 1518; the third's reply is the empty context's
+      | ok    a system prompt that shares half: kept 0 and a point at 755 (what it shares with the last context); the next two keep 755, 755 of 768; the reply is the empty context's
+      | ok    an unknown request line: error unknown request (expected: gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B); closing
+      | ok    the engine exits with code 0 when its input ends
+      | ok    stderr: 61 "# context:" lines for 61 accepted requests ({'continue': 7, 'saved': 8, 'empty': 46})
+      | ok    stderr: 37 "they part at token N" lines, the N of each is its request's common (37 such requests)
+      | ok    stderr: every line says what its prompt line says
+      | # the engine's lines for the second and third conversations with one system prompt (the saved point set, then used):
+      | #   # context: held 1527 tokens, the prompt (1526 tokens) starts with 1518 of them: it starts on the empty context; a point is saved at 1518
+      | #   # context: they part at token 1518: the context has 10232 "Color", the prompt 40 "F"; before it " jumps over the lazy dog. <｜User｜>", then the context "Color: name one.<｜Assistant｜></think>Brown",
+      | #   # context: held 1528 tokens, the prompt (1525 tokens) starts with 1518 of them: it returns to the saved point (1518 kept)
+      | #   # context: they part at token 1518: the context has 40 "F", the prompt 31060 "City"; before it " jumps over the lazy dog. <｜User｜>", then the context "Fruit: name one.<｜Assistant｜></think>", the p
+      | # headers: one engine per case: bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --requests
+      | ok    an unknown field after bytes=: closes: "error bad field foo=1; closing" (exit code 0)
+      | ok    an unknown field before bytes=: closes: "error bad field foo=1; closing" (exit code 0)
+      | ok    a value that is not a number, after bytes=: closes: "error bad field temp=x; closing" (exit code 0)
+      | ok    a value that is not a number, before bytes=: closes: "error bad field n=abc; closing" (exit code 0)
+      | ok    a length that is not a number: closes: "error bad field bytes=five; closing" (exit code 0)
+      | ok    no bytes=: closes: "error no bytes= in the request; closing" (exit code 0)
+      | ok    n=0 after bytes= (a value out of range): goes on: "error n: 1 or more", then 2 tokens of the next request (exit code 0)
+      | ok    top_p=7 (a value out of range): goes on: "error temp: 0 or more; top_p: above 0, up to 1", then 2 tokens of the next request (exit code 0)
+      | all checks passed
+ok    requests: the same in the plain loop  646.6 s
+..    sessions: six interactive sessions  (10:39; its lines follow, all of its output: data/check/complete-20261201-095409/14-sessions.txt)
+      | ok    session chat200: chat.sh -n 200: the bytes of results/chat/session.out (61 s)
+      | ok    session chat12: chat.sh -n 12: the bytes of results/chat/session-n12.out (56 s)
+      | ok    session th: chat.sh --think --think-show all --effort 75 -n 600: the bytes of results/chat/think/th.out (61 s)
+      | ok    session th20: chat.sh --think --think-show all --effort 75 -n 20: the bytes of results/chat/think/th20.out (57 s)
+      | ok    session th45: chat.sh --think --think-show all --effort 75 -n 45: the bytes of results/chat/think/th45.out (60 s)
+      | ok    session long: chat.sh --think --think-show all --effort max -n 2500: the bytes of results/chat/think/long.out (166 s)
+      | all checks passed
+ok    sessions: six interactive sessions  460.7 s
+..    a sampled run from the command line, with speculation and the cache
+ok    a sampled run from the command line, with speculation and the cache  61.7 s
+..    a sampled run from the command line, the plain loop, top-p 1
+ok    a sampled run from the command line, the plain loop, top-p 1  28.4 s
+..    a long prompt from a file: 2,731 tokens in chunks of 512
+ok    a long prompt from a file: 2,731 tokens in chunks of 512  47.4 s
+..    speed: the held-out prompts in fresh processes, twice  (10:49; its lines follow, all of its output: data/check/complete-20261201-095409/18-speed.txt)
+      | [1/16] running cleanup tcp-udp 1 ...
+      |     300 tokens, 38.90 t/s
+      | [2/16] running cleanup py-lru 1 ...
+      |     300 tokens, 46.74 t/s
+      | [3/16] running cleanup cpp-matrix 1 ...
+      |     300 tokens, 54.75 t/s
+      | [4/16] running cleanup sql-report 1 ...
+      |     300 tokens, 47.22 t/s
+      | [5/16] running cleanup geometry 1 ...
+      |     345 tokens, 55.30 t/s
+      | [6/16] running cleanup zh-travel 1 ...
+      |     300 tokens, 34.01 t/s
+      | [7/16] running cleanup ja-email 1 ...
+      |     300 tokens, 37.22 t/s
+      | [8/16] running cleanup summary-json 1 ...
+      |     98 tokens, 44.69 t/s
+      | [9/16] running cleanup tcp-udp 2 ...
+      |     300 tokens, 38.77 t/s
+      | [10/16] running cleanup py-lru 2 ...
+      |     300 tokens, 46.54 t/s
+      | [11/16] running cleanup cpp-matrix 2 ...
+      |     300 tokens, 54.89 t/s
+      | [12/16] running cleanup sql-report 2 ...
+      |     300 tokens, 47.18 t/s
+      | [13/16] running cleanup geometry 2 ...
+      |     345 tokens, 55.04 t/s
+      | [14/16] running cleanup zh-travel 2 ...
+      |     300 tokens, 34.06 t/s
+      | [15/16] running cleanup ja-email 2 ...
+      |     300 tokens, 37.30 t/s
+      | [16/16] running cleanup summary-json 2 ...
+      |     98 tokens, 44.98 t/s
+      | # 16 runs, 0 failed; records in data/check/speed-20261201-104949/runs/
+      | #   scripts/records.py data/check/speed-20261201-104949/runs/*.json --by prompt,config --show counters.gen_tps --same output.hash --within prompt
+      | ok    16 of 16 outputs are the stored bytes (results/cache-test/plain-canon-static/)
+      | #   prompt          t/s   baseline   difference     (first repeat, read from storage while generating)
+      |     cpp-matrix    54.89      52.54     +4.5%               (54.75, 0.0 MB)
+      |     geometry      55.04      55.60     -1.0%               (55.30, 0.0 MB)
+      |     ja-email      37.30      37.35     -0.1%               (37.22, 0.0 MB)
+      |     py-lru        46.54      47.29     -1.6%               (46.74, 0.0 MB)
+      |     sql-report    47.18      47.72     -1.1%               (47.22, 0.0 MB)
+      |     summary-json  44.98      45.17     -0.4%               (44.69, 0.0 MB)
+      |     tcp-udp       38.77      39.23     -1.2%               (38.90, 0.0 MB)
+      |     zh-travel     34.06      34.19     -0.4%               (34.01, 0.0 MB)
+      | ok    the GPU clock level: [6, 6, 6, 6] (the baseline's: [6, 6, 6, 6])
+      | ok    the second repeat read at most 0.0 MB from storage while generating (over 8 MB: not a measurement, run it again)
+      | ok    mean 44.84 t/s against the baseline's 44.88: -0.1%, the same within 2%, no difference claimed
+      | all checks passed
+ok    speed: the held-out prompts in fresh processes, twice  979.7 s
+all checks passed (4320 s)

@@ -3,8 +3,8 @@
 
   scripts/check.py unit        no model files, under a minute
   scripts/check.py default     unit, then the checks with the model: after every change
-  scripts/check.py speed       the held-out prompts' tokens per second against a baseline (~41 min)
-  scripts/check.py complete    default, then everything else with a verdict, then speed (~4 h: overnight)
+  scripts/check.py speed       the held-out prompts' tokens per second against a baseline (16-36 min, by how long a start waits)
+  scripts/check.py complete    default, then everything else with a verdict, then speed (72 min right after a boot, step 210)
   scripts/check.py default|speed|complete --store    the same, and what the checks gave becomes what is expected
 
 default has two halves after unit. The arithmetic (README step 187): the runtime's logits on

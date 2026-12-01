@@ -7934,3 +7934,46 @@ Where the round's second part stands: every reply that `complete` compared with 
 a process of its own is a case, except what is kept on purpose (the six sessions, the speed
 check's 16 runs, two sampled runs and the long prompt for the command line). Starts that wait
 for the registration: 69 -> 28. Still to do: `complete` whole, once, for its new time.
+
+## Step 210: `complete`, whole
+
+The run steps 205-209 each left as "not run": `scripts/check.py complete` from its first check
+to its last, at `1d3c82f`, no change to the code. Right after a boot (09:48), the clock set to
+level 6 first, the page cache empty at the start.
+
+**Measured** (`results/dist/check-complete.txt`, the run's whole output): all checks passed,
+exit code 0, 4,320 s = 72 min. The whole run of step 198 took 6 h 43 min, in a boot where a
+start waited 285 s and with 69 such starts; the plan's estimate was ~4 h.
+
+| part | time |
+|---|---|
+| the model read into the page cache, 473 GiB at 3.3 GB/s; the probe: 47 s to register | 156 s |
+| `unit`: the rounding ops, the sampler, top-k, the batched kernels, the server | 31 s |
+| the logits at 12, 202 and 1,102 tokens | 52 s |
+| 57 cases on five engines (ready after 54, 46, 10, 10 and 44 s) | 734 s |
+| one session in a fresh process | 21 s |
+| the logits at 20,000 tokens | 498 s |
+| the request test, with speculation and in the plain loop | 605 s, 647 s |
+| six sessions | 461 s |
+| two sampled runs from the command line | 62 s, 28 s |
+| the long prompt from a file | 47 s |
+| `speed`: 16 fresh processes | 980 s |
+
+`default` is the first 16.6 min of it, 2.6 min of that the reading after the boot.
+
+**Speed:** the second repeat's mean 44.84 t/s against the baseline's 44.88 (-0.1%: the same
+within 2%), 16 of 16 outputs the stored bytes, nothing read from storage while generating in
+either repeat. By prompt -1.6% (py-lru) to +4.5% (cpp-matrix: 54.89 against 52.54; the
+baseline's own first repeat was 54.90, so that stored value looks low, and it is left as it
+is). `speed` took 980 s against 2,138 s at step 190: the records' `load_s` is 45.9-48.1 s per
+start (749 s of the 980), where a start took ~135 s then. So the page cache's state decides
+`speed`'s time, as step 204 measured for one start.
+
+**What the times hold for:** a boot where the model was read once, sequentially. In the boots
+of steps 189-190 a start waited 105-140 s; `complete` has 28 waiting starts, so by that
+arithmetic 27 to 43 minutes more there. Not measured.
+
+With this the second part of the testing round is done (steps 205-210). Of what is left to
+make faster, `speed` is the largest part that starts processes: 16 of the 28 waiting starts,
+980 s of which 749 are loads. Next by the plan: `speed` on one engine, to be shown equal to
+fresh processes within the 2% first (an idea); loads from the first token (item 36, A).
