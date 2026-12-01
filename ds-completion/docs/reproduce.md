@@ -333,6 +333,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 209 | no new file (67 checks in each mode, as `requests/requests_test.txt`) | `python3 tests/requests_test.py`, then the same with `--no-spec` (10-11 min each) |
 | 210 | `dist/check-complete.txt` | `python3 -u scripts/check.py complete > results/dist/check-complete.txt 2>&1` (72 min, right after a boot with the clock set; the four header lines after the first were added by hand) |
 | 211 | `prefill/1201/run.txt`, `prefill/1201/runs/` (16 records with their outputs and stderr, the two prompt files), `prefill/1201/cache-sim.txt` | `results/prefill/1201/run.sh > run.log 2>&1` (18 min); the routing log by the command in `cache-sim.txt`'s header (78 s, into `data/prefill/`), then `python3 results/prefill/1201/cache_sim.py data/prefill/p20000.route` |
+| 212 | `trace/prefill/` (`p6000-canon.json.gz`, `p6000-fast.json.gz`, their `.txt`, `README.txt`) | the command in `trace/prefill/README.txt` for each mode, `python3 scripts/trace_prefill.py <trace>.json --layers > <trace>.txt` (the three `#` lines added by hand), `gzip -9` |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)

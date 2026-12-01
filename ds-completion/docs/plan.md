@@ -83,14 +83,14 @@ the options".
 **Today:** 96-101 t/s fast and 68-69 with `--canon` at 1,989 tokens, 104 and 80-81 at 6,106, against
 22-23 t/s of plain generation. Per prompt token the host computes CPU experts for 9.2 ms (fast)
 or 13.8 ms (`--canon`), die 0 works 6.8 or 7.6 ms and waits for the CPU 3.2 or 6.9 ms. Dies 1-3
-hold 60-66% of the expert uses and are busy about a tenth of the time. The cache, as it is, hardly
+hold 60-66% of the expert uses and are busy 10-12% of the time with `--canon`, 16-20% fast (step 212's traces). The cache, as it is, hardly
 moves that share during a prompt (60 -> 62% with ~3,000 loads).
 
 **The steps, in the order proposed:**
 
 | | step | expected | check |
 |---|---|---|---|
-| 0 | traces of a prompt chunk, as generation has them (`--trace`, which skips the prompt today) | the picture of one chunk: the two halves, what each die does when, where die 0 waits | read against `--profile`'s sums |
+| 0 (done, step 212) | traces of a prompt chunk, as generation has them: the halves named, the CPU's experts and the host's calls as spans, die 0 on the host's clock; `scripts/trace_prefill.py` reads them | the picture of one chunk: the two halves, what each die does when, where die 0 waits | read against `--profile`'s sums: the same within 2% |
 | A | the cache adapts between prompt chunks: its planned loads finish at a chunk boundary, usage counted over the prompt so far | the model on a 6,106-token prose prompt: pairs on the CPU 37% -> 13-15% with 3,400-4,200 loads, 8-10% in the later chunks (`cache-sim.txt`). Then die 0 sets the pace: ~105-110 t/s `--canon` (from 80), ~115-125 fast (from 104); less on a 4-chunk prompt, whose first chunk gains nothing | `--canon` outputs byte for byte; a second routing log (code) through the model first; `default` |
 | B | die 0's work, which is the limit after A: the indexer batched (one token per launch, growing with the context), the canonical shared expert (1.8 ms against the fast 0.7), the attention core past 8 tokens per launch | each a part of 7-8 ms per token | every output identical; `--profile` |
 | C | the dense work on several dies (layers in a pipeline over the four dies) | the only step past ~140 t/s; the largest change | after B |
@@ -732,6 +732,7 @@ Step 208 (item 35): the sessions check's ten single runs (`-f`, 24 min) are ten 
 Step 209 (item 35): `tests/requests_test.py` imports what it shared with `tests/engine.py` (paths, rendering, hash, configurations); it stays one scenario, not cases; 67 of 67 in both modes.
 Step 210 (item 35): `scripts/check.py complete` whole, the first time since step 198: all checks passed in 4,320 s (72 min; 6 h 43 min then), `speed` in it 980 s, mean 44.84 t/s against the baseline's 44.88. Next in the round: `speed` on one engine (an idea), loads from the first token (item 36, A).
 Step 211 (item 37): prompt processing measured against generation in both numerics (96-104 t/s fast, 68-81 `--canon`, 22-23 plain generation), profiled, and a model of a cache that adapts between prompt chunks (pairs on the CPU 37% -> 13-15%). Next: traces of a prompt chunk.
+Step 212 (item 37): a `--trace` has the prompt's chunks as it has generation's steps (halves named, the CPU's experts, the host's calls, die 0 anchored), and `scripts/trace_prefill.py` reads them: the host computes CPU experts 87-96% of a chunk and never waits for a GPU; a die's pair costs 40-54 us (`--canon`), not the 18 assumed. Next: the cache between chunks (A).
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

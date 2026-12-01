@@ -1,0 +1,144 @@
+# scripts/trace_prefill.py results/trace/prefill/p6000-canon.json --layers (README step 212); commit c9b069e + step 212's change (the commit that adds this file); sclk 6,6,6,6; 2026-12-01
+# the trace: results/trace/prefill/README.txt
+#
+# results/trace/prefill/p6000-canon.json: 4 prompt chunks
+
+chunk 0: 512 tokens at 0, 6.96 s = 73.6 t/s
+  host   CPU experts    6.52 s  93.7%  (gate/up 4.24, down 2.11, inputs and activation 0.12)
+         issuing fronts    0.29 s   4.2%   the backs without the CPU experts    0.07 s   1.0%   engram fetch    0.04 s   0.5%   outside these    0.08 s   1.2%
+  die 0  its own work    3.29 s  47.3%   waiting for the CPU experts    3.49 s  50.2%   for the other dies    0.10 s   1.5%   idle or outside the groups    0.08 s   1.1%
+         ffn.shared 0.93  attn.out 0.69  attn.core 0.63  attn.q 0.28  attn.compressor 0.19  hc 0.13  attn.indexer 0.10  ffn.router 0.09  engram 0.08  ffn.cpu_rows_copy 0.07  attn.kv 0.04  ffn.dispatch 0.03  ffn.add 0.03
+  GPU 0 experts (second stream)    busy    0.93 s  13.4%    19067 pairs   48.9 us per pair
+  GPU 1 experts                    busy    0.85 s  12.2%    21023 pairs   40.3 us per pair
+  GPU 2 experts                    busy    0.80 s  11.5%    18471 pairs   43.2 us per pair
+  GPU 3 experts                    busy    0.81 s  11.6%    18821 pairs   42.8 us per pair
+  CPU    45498 pairs, 0.143 ms per pair, 6.3 pairs per distinct expert (per layer and half)
+  per layer and half: CPU experts ms (pairs, distinct) | die 0: front ms, wait for the CPU ms, back after the wait ms
+    L0  A    69.4 ( 398, 117) |   77.8   44.9    2.5
+    L0  B    49.8 ( 361,  94) |   32.9    0.4    7.4
+    L1  A    62.3 ( 419, 119) |   48.6   10.9    2.6
+    L1  B    64.9 ( 469, 116) |   45.8   24.5    2.7
+    L2  A    68.3 ( 466,  86) |   42.7   25.4    2.6
+    L2  B    52.8 ( 373, 104) |   45.6   11.0    2.6
+    L3  A    67.6 ( 499,  79) |   42.0   23.5    2.2
+    L3  B    50.7 ( 357,  69) |   44.2   11.3    2.2
+    L4  A    39.2 ( 267,  80) |   40.2    0.0    2.3
+    L4  B    58.1 ( 409,  88) |   40.5   18.5    2.3
+    L5  A    63.3 ( 457,  94) |   39.3   28.1    2.3
+    L5  B    65.5 ( 454,  78) |   35.4   30.1    2.5
+    L6  A    99.8 ( 673,  75) |   35.4   67.0    2.4
+    L6  B   125.0 ( 746,  74) |   33.1   90.3    2.6
+    L7  A    63.6 ( 448,  86) |   35.0   20.3    2.5
+    L7  B    37.4 ( 274,  66) |   43.0    0.0    8.6
+    L8  A   101.1 ( 697,  88) |   43.3   63.8    2.6
+    L8  B   102.8 ( 776,  77) |   44.4   71.9    2.6
+    L9  A    79.2 ( 591,  86) |   31.0   45.5    2.6
+    L9  B   108.3 ( 667,  80) |   33.7   78.8    2.6
+    L10 A   107.2 ( 768,  96) |   29.3   76.3    2.7
+    L10 B   128.8 ( 837,  84) |   30.9   99.8    2.7
+    L11 A   100.1 ( 749,  91) |   30.4   65.8    2.7
+    L11 B   113.3 ( 775,  88) |   34.0   80.9    2.6
+    L12 A   101.2 ( 730, 112) |   32.3   68.5    2.6
+    L12 B   103.3 ( 684,  85) |   32.4   67.3    2.7
+    L13 A    78.5 ( 595, 113) |   35.8   43.1    2.4
+    L13 B    83.9 ( 649,  91) |   35.4   44.3    2.5
+    L14 A    92.6 ( 675, 111) |   61.6   33.0    2.6
+    L14 B   124.0 ( 834,  93) |   62.9   87.0    2.7
+    L15 A    64.9 ( 479, 106) |   36.8   25.5    2.4
+    L15 B    68.6 ( 509,  93) |   39.2   34.0    2.8
+    L16 A   103.6 ( 717,  96) |   34.7   70.1    2.5
+    L16 B   101.2 ( 722,  95) |   34.5   71.1    2.6
+    L17 A    87.6 ( 675, 109) |   30.2   56.4    2.7
+    L17 B   107.0 ( 704,  99) |   31.0   73.0    2.7
+    L18 A   110.8 ( 771, 103) |   33.9   74.5    2.5
+    L18 B   113.9 ( 868,  96) |   36.3   77.1    2.5
+    L19 A    60.2 ( 450,  92) |   37.0   23.3    2.4
+    L19 B    56.0 ( 398,  88) |   37.5   10.9    2.5
+    L20 A    96.6 ( 699,  99) |   53.7   51.1    2.3
+    L20 B   104.5 ( 760,  78) |   55.6   68.1    2.4
+    L21 A    73.6 ( 553,  91) |   39.1   29.3    2.3
+    L21 B    63.2 ( 452,  66) |   44.4   31.7    2.3
+    L22 A    84.5 ( 608,  89) |   31.7   46.8    2.6
+    L22 B    90.9 ( 625,  77) |   38.0   53.2    2.6
+    L23 A    79.7 ( 594, 110) |   37.5   34.3    2.4
+    L23 B    70.4 ( 532,  97) |   45.2   28.6    2.3
+    L24 A    62.9 ( 469,  84) |   42.0   17.2    2.2
+    L24 B    71.6 ( 506,  65) |   45.8   26.3    2.2
+    L25 A    53.2 ( 367,  75) |   45.5   11.3    2.1
+    L25 B    77.4 ( 524,  58) |   42.5   41.0    2.4
+    L26 A    63.2 ( 418,  74) |   36.7   22.4    2.4
+    L26 B    72.4 ( 473,  68) |   41.1   33.9    2.4
+    L27 A    82.6 ( 591, 112) |   38.6   39.8    2.4
+    L27 B    88.8 ( 561,  86) |   43.1   54.1    2.3
+    L28 A    76.6 ( 512,  90) |   35.0   33.4    2.5
+    L28 B    99.3 ( 635,  70) |   43.6   62.9    2.3
+    L29 A    79.8 ( 518,  99) |   36.4   39.5    2.5
+    L29 B    71.5 ( 493,  76) |   40.6   31.4    2.5
+    L30 A    82.5 ( 539, 103) |   40.4   39.9    2.3
+    L30 B    59.6 ( 422,  72) |   42.5   21.1    2.4
+    L31 A    95.7 ( 619, 105) |   38.7   57.5    2.3
+    L31 B    70.5 ( 515,  74) |   38.5   29.0    2.6
+    L32 A    52.0 ( 358,  91) |   41.9    8.4    2.2
+    L32 B    77.4 ( 492,  66) |   43.5   43.9    2.4
+    L33 A   115.2 ( 755, 109) |   34.3   75.1    2.6
+    L33 B    91.9 ( 600,  84) |   40.4   59.0    2.5
+    L34 A    80.1 ( 589, 112) |   32.9   40.8    2.6
+    L34 B    76.6 ( 545,  98) |   39.5   36.2    2.6
+    L35 A   104.9 ( 704, 108) |   40.3   63.1    2.3
+    L35 B    86.6 ( 549,  96) |   41.7   49.2    2.4
+    L36 A    86.2 ( 611,  98) |   38.3   46.1    2.4
+    L36 B    74.9 ( 547,  83) |   40.2   40.2    2.5
+    L37 A    80.8 ( 587, 106) |   34.8   43.9    2.5
+    L37 B    93.1 ( 652,  89) |   37.1   56.5    2.7
+    L38 A    82.1 ( 606,  90) |   36.7   45.3    2.4
+    L38 B    82.9 ( 613,  79) |   36.8   47.1    2.6
+    L39 A    60.9 ( 437,  97) |   36.2   20.1    2.6
+    L39 B    66.2 ( 478,  75) |   40.9   64.0    2.5
+
+chunk 1: 512 tokens at 512, 9.31 s = 55.0 t/s
+  host   CPU experts    8.90 s  95.6%  (gate/up 5.86, down 2.83, inputs and activation 0.15)
+         issuing fronts    0.29 s   3.1%   the backs without the CPU experts    0.06 s   0.6%   engram fetch    0.03 s   0.3%   outside these    0.06 s   0.7%
+  die 0  its own work    3.80 s  40.8%   waiting for the CPU experts    5.38 s  57.8%   for the other dies    0.07 s   0.8%   idle or outside the groups    0.06 s   0.6%
+         attn.core 1.02  ffn.shared 0.77  attn.out 0.68  attn.indexer 0.41  attn.q 0.23  attn.compressor 0.19  hc 0.13  ffn.cpu_rows_copy 0.09  ffn.router 0.09  engram 0.08  attn.kv 0.04  ffn.dispatch 0.03  ffn.add 0.03
+  GPU 0 experts (second stream)    busy    0.79 s   8.5%    14702 pairs   53.8 us per pair
+  GPU 1 experts                    busy    0.67 s   7.2%    15814 pairs   42.2 us per pair
+  GPU 2 experts                    busy    0.69 s   7.4%    15367 pairs   44.6 us per pair
+  GPU 3 experts                    busy    0.72 s   7.7%    16263 pairs   44.1 us per pair
+  CPU    60734 pairs, 0.146 ms per pair, 9.0 pairs per distinct expert (per layer and half)
+
+chunk 2: 512 tokens at 1024, 8.00 s = 64.0 t/s
+  host   CPU experts    7.42 s  92.8%  (gate/up 4.81, down 2.40, inputs and activation 0.14)
+         issuing fronts    0.46 s   5.7%   the backs without the CPU experts    0.06 s   0.8%   engram fetch    0.03 s   0.4%   outside these    0.06 s   0.8%
+  die 0  its own work    4.21 s  52.7%   waiting for the CPU experts    3.63 s  45.4%   for the other dies    0.09 s   1.2%   idle or outside the groups    0.06 s   0.7%
+         attn.core 1.14  ffn.shared 0.89  attn.out 0.69  attn.indexer 0.60  attn.q 0.23  attn.compressor 0.20  hc 0.13  ffn.router 0.09  ffn.cpu_rows_copy 0.08  engram 0.08  attn.kv 0.04  ffn.dispatch 0.03  ffn.add 0.03
+  GPU 0 experts (second stream)    busy    0.89 s  11.1%    17568 pairs   50.4 us per pair
+  GPU 1 experts                    busy    0.72 s   9.0%    17266 pairs   41.6 us per pair
+  GPU 2 experts                    busy    0.75 s   9.4%    17276 pairs   43.6 us per pair
+  GPU 3 experts                    busy    0.82 s  10.2%    19138 pairs   42.8 us per pair
+  CPU    51632 pairs, 0.144 ms per pair, 7.7 pairs per distinct expert (per layer and half)
+
+chunk 3: 452 tokens at 1536, 5.54 s = 81.6 t/s
+  host   CPU experts    4.95 s  89.3%  (gate/up 3.17, down 1.63, inputs and activation 0.10)
+         issuing fronts    0.42 s   7.6%   the backs without the CPU experts    0.11 s   2.0%   engram fetch    0.03 s   0.5%   outside these    0.06 s   1.1%
+  die 0  its own work    3.85 s  69.5%   waiting for the CPU experts    1.52 s  27.5%   for the other dies    0.11 s   1.9%   idle or outside the groups    0.06 s   1.1%
+         attn.core 1.01  ffn.shared 0.90  attn.out 0.62  attn.indexer 0.53  attn.q 0.21  attn.compressor 0.17  hc 0.12  ffn.router 0.08  engram 0.07  ffn.cpu_rows_copy 0.05  ffn.dispatch 0.03  attn.kv 0.03  ffn.add 0.02
+  GPU 0 experts (second stream)    busy    0.87 s  15.8%    18950 pairs   46.2 us per pair
+  GPU 1 experts                    busy    0.68 s  12.3%    17104 pairs   39.7 us per pair
+  GPU 2 experts                    busy    0.74 s  13.4%    17992 pairs   41.1 us per pair
+  GPU 3 experts                    busy    0.79 s  14.3%    19532 pairs   40.6 us per pair
+  CPU    34902 pairs, 0.142 ms per pair, 6.0 pairs per distinct expert (per layer and half)
+
+all 4 chunks, 1988 tokens: ms per prompt token
+  wall                                  14.99
+  CPU experts                           13.97
+  issuing fronts                         0.74
+  backs without the CPU experts          0.15
+  die 0's own work                       7.62
+  die 0 waiting for the CPU experts      7.05
+  die 0 waiting for the other dies       0.19
+  die 0 by group: attn.core 1.90  ffn.shared 1.76  attn.out 1.34  attn.indexer 0.83  attn.q 0.48  attn.compressor 0.38  hc 0.26  ffn.router 0.17  engram 0.15  ffn.cpu_rows_copy 0.15  attn.kv 0.07  ffn.dispatch 0.07  ffn.add 0.05
+  GPU 0 experts (second stream)          1.75  (11.7% of the wall time)
+  GPU 1 experts                          1.46  (9.8% of the wall time)
+  GPU 2 experts                          1.50  (10.0% of the wall time)
+  GPU 3 experts                          1.58  (10.5% of the wall time)
+  pairs on the CPU: 192766 of 477120 (40.4%)

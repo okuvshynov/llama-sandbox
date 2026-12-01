@@ -162,6 +162,9 @@ class Runtime {
   // main stream (the profile groups per layer), die 0's expert stream and the other dies (their
   // experts per layer). GPU times come from events, placed on the host clock by a reference
   // event per device recorded when the step starts (the devices are idle then).
+  // A prompt chunk (README step 212): its two halves are named in every span ("attn.core L5 A",
+  // "layer 5 A front" / "back", "experts L5 B", "CPU experts L5 A"), and the host's row has the
+  // chunk and, per layer and half, the calls that issue its front and its back.
   void set_trace(const std::string& path);
   void trace_host(const char* name, std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b,
                   int tid, const std::string& args = "");
@@ -351,6 +354,10 @@ class Runtime {
   void mark(const char* group);
   std::vector<std::pair<const char*, hipEvent_t>> marks;
   std::vector<int> mark_layer;  // the layer of each mark (trace)
+  // a prompt chunk's half and part of each mark (trace, README step 212): half * 2 + part (0 = a
+  // layer's front, block_pre; 1 = its back, block_post), or -1 outside the two halves
+  std::vector<int> mark_part;
+  int cur_part = 0;
   std::vector<double> mark_host;  // host time each mark was issued, us since trace_epoch (trace; README step 65)
   // host-bound estimate (trace, generation): time in groups whose next group started on the GPU
   // within 30 us of being issued (the GPU had run dry), by that next group's name; the lag histogram
@@ -369,13 +376,17 @@ class Runtime {
   // after the GPU passes tr_staged); the smallest bound of the step is used (else the issue time)
   double step_t0_us = 0, step_anchor_us = 0;
   hipEvent_t tr_staged = nullptr;
+  hipEvent_t tr_staged_half[2] = {nullptr, nullptr};  // a prompt chunk's halves: one each, as ev_staged (step 212)
+  hipEvent_t tr_stg() const { return cur_half >= 0 ? tr_staged_half[cur_half] : tr_staged; }
+  // " A" / " B" in a prompt chunk's half, "" elsewhere: the suffix of its spans' names
+  const char* half_tag() const { return cur_half == 0 ? " A" : cur_half == 1 ? " B" : ""; }
   struct DieTrace {
     hipStream_t st = nullptr;
     hipEvent_t base = nullptr;
     double base_us = 0;
     std::vector<hipEvent_t> pool;
     size_t used = 0;
-    struct Span { int L; hipEvent_t a, b; std::string args; };  // args: the die's experts and pairs
+    struct Span { int L; hipEvent_t a, b; std::string args; int half = -1; };  // args: the die's experts and pairs
     std::vector<Span> spans;
   };
   std::vector<DieTrace> die_trace;  // per die

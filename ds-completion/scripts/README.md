@@ -14,6 +14,7 @@ results file); docs/reproduce.md names each by its path.
 | `serve.sh` | the HTTP server with the same settings, `--cache-wait` and a context of 262,144 tokens (`MAX_CTX`), and all its logs (the request log, dumps, `/metrics` every minute) in a new directory per start, for a client such as pi (step 167) |
 | `spec-measure.sh`, `spec_analysis.py` | the held-out prompts with speculation and the cache, logged per step, and its analysis; the measurement most steps before 129 used |
 | `trace_compare.py`, `trace_critpath.py` | read `--trace` files: two traces side by side, a verify step's critical path |
+| `trace_prefill.py` | reads a `--trace` file's prompt chunks: per chunk the host's, die 0's and the other dies' time, the CPU's pairs; `--layers`: by layer and half (step 212) |
 | `profile_verify.py` | the `--profile` output of verify steps as a per-group timeline |
 | `route_stats.py` | read `--log-routing` files (also imported by the simulators under `results/`); writes placement files (`--emit-placement`) |
 | `fans_full.sh`, `set_vega_freq.sh` | the Mac Pro after a boot, with sudo: the four fans at full speed; the GPU clock fixed at one level (6) on the four dies. Before any GPU program (QUICKSTART, "What it needs") |

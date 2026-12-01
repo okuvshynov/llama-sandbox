@@ -67,6 +67,7 @@ void Runtime::set_trace(const std::string& path) {
   trace_epoch = Clock::now();
   if (cache && cache->loader_ptr()) cache->loader_ptr()->trace_on = true;  // README step 86
   CHECK(hipEventCreate(&tr_staged));
+  for (hipEvent_t& e : tr_staged_half) CHECK(hipEventCreate(&e));
   die_trace.resize(dies.size());
   for (size_t i = 0; i < dies.size(); i++) {
     DieTrace& t = die_trace[i];
@@ -132,7 +133,7 @@ void Runtime::trace_step_end() {
       CHECK(hipEventElapsedTime(&a, marks[0].second, die_trace[i].base));
       die_trace[i].base_us = t0 + a * 1000.0;
     }
-  if (step_anchor_us < 1e299)  // generation (anchored clocks): the issue-to-start lags
+  if (step_anchor_us < 1e299 && !in_prefill)  // generation (anchored clocks): the issue-to-start lags
     for (size_t i = 0; i + 1 < marks.size(); i++) {
       const double dur = at[i + 1] - at[i], lag = at[i + 1] - mark_host[i + 1];
       gen_gpu_us += dur;
@@ -144,14 +145,16 @@ void Runtime::trace_step_end() {
       }
     }
   for (size_t i = 0; i + 1 < marks.size(); i++) {
-    const int L = mark_layer[i];
-    if (L >= 0 && (i == 0 || mark_layer[i - 1] != L)) {
+    const int L = mark_layer[i], P = mark_part[i];
+    // a prompt chunk's half (README step 212): its front and its back of a layer are a span each
+    const std::string half = P < 0 ? "" : P / 2 ? " B" : " A";
+    if (L >= 0 && (i == 0 || mark_layer[i - 1] != L || mark_part[i - 1] != P)) {
       size_t j = i;
-      while (j + 1 < marks.size() && mark_layer[j] == L) j++;
-      trace_evs.push_back({"layer " + std::to_string(L), 2, at[i], at[j] - at[i], ""});
+      while (j + 1 < marks.size() && mark_layer[j] == L && mark_part[j] == P) j++;
+      trace_evs.push_back({"layer " + std::to_string(L) + (P < 0 ? "" : half + (P % 2 ? " back" : " front")), 2, at[i], at[j] - at[i], ""});
     }
     std::string name = marks[i].first;
-    if (L >= 0) name += " L" + std::to_string(L);
+    if (L >= 0) name += " L" + std::to_string(L) + half;
     trace_evs.push_back({name, 2, at[i], at[i + 1] - at[i], ""});
   }
   for (size_t i = 0; i < die_trace.size(); i++) {
@@ -162,7 +165,8 @@ void Runtime::trace_step_end() {
       CHECK(hipEventSynchronize(sp.b));
       CHECK(hipEventElapsedTime(&a, t.base, sp.a));
       CHECK(hipEventElapsedTime(&d, sp.a, sp.b));
-      trace_evs.push_back({"experts L" + std::to_string(sp.L), 10 + (int)i, t.base_us + a * 1000.0, d * 1000.0, sp.args});
+      trace_evs.push_back({"experts L" + std::to_string(sp.L) + (sp.half < 0 ? "" : sp.half ? " B" : " A"), 10 + (int)i,
+                           t.base_us + a * 1000.0, d * 1000.0, sp.args});
     }
   }
   CHECK(hipSetDevice(opt.gpu));
@@ -221,6 +225,8 @@ void Runtime::mark(const char* group) {
   marks.emplace_back(group, e);
   if (mark_layer.size() < marks.size()) mark_layer.resize(marks.size());
   mark_layer[marks.size() - 1] = cur_layer;
+  if (mark_part.size() < marks.size()) mark_part.resize(marks.size());
+  mark_part[marks.size() - 1] = cur_half < 0 ? -1 : cur_half * 2 + cur_part;
   if (!trace_path.empty()) {
     if (mark_host.size() < marks.size()) mark_host.resize(marks.size());
     mark_host[marks.size() - 1] = std::chrono::duration<double, std::micro>(Clock::now() - trace_epoch).count();

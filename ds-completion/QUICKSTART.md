@@ -178,7 +178,8 @@ Options:
   CPU for the host thread and the HIP runtime and is much slower (README step 18).
 - `--profile`: a per-step time breakdown, the CPU's misses per layer and what they cost (README
   step 50).
-- `--trace FILE`: a Chrome trace of every step (open in ui.perfetto.dev; README step 51).
+- `--trace FILE`: a Chrome trace of every step and every prompt chunk (open in ui.perfetto.dev; README steps 51,
+  212; `scripts/trace_critpath.py` reads a verify step from it, `scripts/trace_prefill.py` a prompt chunk).
 - Time per kernel on the device, HIP call counts, memory copies: AMD's `rocprofv3` in front of the
   command ([docs/rocprof.md](docs/rocprof.md), README steps 140-141). It slows generation by 21-26%;
   with hardware counters (`--pmc`) to 4-7 t/s.

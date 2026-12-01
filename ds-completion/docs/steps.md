@@ -8054,3 +8054,67 @@ like generation's (`--trace` leaves the prompt out today). The order after that 
 the cache between chunks, then die 0's work (the indexer batched, the canonical shared expert,
 the attention core), then the dense work on several dies. Not tried again: experts streamed
 inside a chunk (step 44) and chunks of 1,024 (step 46).
+
+## Step 212: a prompt chunk in the trace
+
+Generation has `--trace` (steps 51, 84-88) and `scripts/trace_critpath.py`; the prompt round
+needs the same picture of a chunk. In step 211 I wrote that `--trace` leaves the prompt out.
+That was wrong: a chunk's groups on die 0 and the dies' expert spans were in the file. Missing
+were the CPU's experts (the side that sets the pace), which half a span belongs to, the dies'
+pair counts, the clock anchor, and any span of the host's own calls.
+
+**The change** (`src/rt.cpp`, `src/rt.h`, `src/rt_trace.cpp`; only code that runs with `--trace`):
+- every span of a chunk names its half: `attn.core L5 A`, `experts L5 B`, `CPU experts L5 A`;
+  die 0's row has `layer 5 A front` and `layer 5 A back` where it had one `layer 5` per run of
+  marks (the fronts of A and B came out as one span);
+- the CPU's experts of a chunk are spans with their phases and counts, as in generation; the
+  dies' spans carry distinct experts, pairs and tokens (each half finds its own span);
+- die 0's clock is anchored in a chunk as in generation, with one event per half (the halves
+  already had their own staging events, step 38);
+- the host's row has `prompt chunk: N tokens at P` and in it, per layer and half, the call that
+  issues a front and the call that computes the CPU's experts and issues a back.
+- found on the way: without `--canon` the one-token CPU kernel does not set its phase times, so
+  every generated token's layer repeated the last chunk's `cpu.*` spans (302 copies in an 8-token
+  run). The phases are written only when the layer's own call set them. Generation traces were
+  always taken with `--canon`, which is why it was not seen.
+
+`scripts/trace_prefill.py TRACE [--layers]` reads the chunks: per chunk the host's time, die 0's
+groups and waits, each die's busy time and pairs, the CPU's pairs; then ms per prompt token.
+
+**Checked:** the outputs of traced runs are the stored bytes in both numerics (128 tokens, step
+211's files); between the builds before and after, generation's part of a trace has the same
+span names per row (146,814 spans); the reader's sums against step 211's `--profile` run:
+CPU experts 13.97 against 13.84 ms per token, die 0's work 7.62 against 7.63, pairs on the CPU
+192,766 in both; `scripts/check.py default` passes. Tracing costs the prompt ~3% with `--canon`
+(66.6 against 68-69 t/s) and ~7% fast (89.4 against 96-101).
+
+**What the traces say** (`results/trace/prefill/`, 1,989 tokens, four chunks):
+
+| per prompt token | `--canon` | fast |
+|---|---|---|
+| wall | 14.99 ms | 11.16 |
+| the host: CPU experts | 13.97 | 10.09 |
+| the host: issuing the fronts | 0.74 | 0.73 |
+| the host: the backs without the CPU experts | 0.15 | 0.22 |
+| die 0: its own work | 7.62 | 6.74 |
+| die 0: waiting for the CPU's experts | 7.05 | 4.12 |
+| die 0: waiting for the other dies | 0.19 | 0.18 |
+| each die's experts, busy share of the wall time | 9.8-11.7% | 16.2-20.1% |
+| a pair on a die, with its copies | 40-54 us | 49-68 us |
+
+- The host is never idle and never waits for a GPU: CPU experts 87-96% of a chunk, issuing
+  the fronts 3-9%. Those 0.74 ms per token of issuing are the host's single thread making die
+  0's launches (the compressor and the indexer run token by token: ~152,000 of a file's 170,000
+  spans), and the CPU's sixteen threads wait while it does.
+- The chunks of one prompt differ by half: with `--canon` 73.6, 55.0, 64.0 and 81.6 t/s, with
+  45,498, 60,734, 51,632 and 34,902 pairs on the CPU (the second chunk: 49% of its pairs). Die 0
+  waits for the CPU 50%, 58%, 45% and 28% of them.
+- A pair on a die costs 40-54 us with `--canon` and 49-68 us fast, the copies included (fast:
+  the copy back too), not the 18 us of the kernel alone that step 211 assumed. So the dies are
+  10-12% and 16-20% busy, not under 10%: still mostly idle, and a pair there is a third of the
+  CPU's 143 us with `--canon`, about half of its 105 us fast, on four devices at once.
+- Die 0's own work is as the profile had it: attention core 1.90 ms, shared expert 1.76
+  (`--canon`; 0.70 fast), attention output 1.34, indexer 0.83, q 0.48, compressor 0.38.
+
+Next (plan item 37, A): the cache adapting between chunks, with a second routing log through
+the model first, and the dies' measured cost per pair in its estimate.

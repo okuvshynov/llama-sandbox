@@ -139,8 +139,9 @@ fast one per (token, expert) pair, so only the CPU side helps there.
 plain generation after the prompt: a prompt token costs a fifth to a third of a generated one.
 Die 0's work per prompt token: the attention core 1.9 ms, its output 1.35, the indexer 0.8 (1.2 at
 6,106 tokens), the shared expert 0.7 (1.8 with `--canon`), q 0.5, the compressor 0.4, hc 0.3. The
-CPU sets the pace in both numerics; dies 1-3 run their experts for about a tenth of the time
-(an estimate: pairs x 18 us). What an expert cache adapting between chunks would change: plan.md,
+CPU sets the pace in both numerics; dies 1-3 run their experts 10-12% of the time with `--canon` and
+16-20% fast (step 212's traces: 40-54 and 49-68 us per pair with the copies; `results/trace/prefill/`).
+The host issues the fronts for 0.74 ms per token and never waits for a GPU. What an expert cache adapting between chunks would change: plan.md,
 "Prompt processing, again".
 
 **Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s (it took ~30 min token by token).

@@ -15,7 +15,8 @@
 # distinct experts, pairs, tokens). GPU times are placed on the host
 # clock where host and GPU meet (die 0: the host's per-layer wait for the staged lists; dies 1-3: a reference event
 # waited for at each step's start): aligned to ~10-30 us in generation. The prompt's chunks are in it too (issue-time
-# anchor there: die 0 can come out a few tenths of a ms early).
+# anchor there: die 0 can come out a few tenths of a ms early; since step 212 anchored as generation, with the halves named
+# and the CPU's experts as spans: prefill/README.txt).
 # since step 86: steps (host) also commit and its parts, 'draft: issue', and the loop's spans after verify and after commit;
 # GPU 0 main stream also the draft ('draft (GPU)', 'draft layer N', draft.* parts); 'GPU d cache loads (host view)': each background load
 # since step 87: steps (host) also the verify step's tail ('tail: the head's wait and the ids to host', 'tail: cache step',
