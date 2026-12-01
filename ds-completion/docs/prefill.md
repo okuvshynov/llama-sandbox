@@ -1,0 +1,118 @@
+# How the prompt is processed (2026-12-01, step 217)
+
+A short description of the code as it is. The measurements and the reasons are in
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-217 for the rest); what is planned is
+in [plan.md](plan.md), item 37.
+
+## The task
+
+A prompt of T tokens: T - 1 of them only have to leave the sequence's state behind (per layer:
+the attention's window, the compressor's state, the compressed caches). The last one goes
+through the generation path and gives the first logits. `Runtime::prefill` (`src/rt.cpp`) does
+the first part in one of three ways and always ends with `decode(last token)`.
+
+The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. Die 0
+does the dense work of every layer (attention, router, shared expert). The routed experts run
+where they are: on a die that holds them (6,523 of the 15,360 with `placements/study30.txt`) or
+on the CPU.
+
+| | option | 1,989 tokens, `--canon` / fast | what limits it |
+|---|---|---|---|
+| chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
+| layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
+| layer by layer, experts loaded | `--prefill-load` | 97 / 120 | die 0's dense work |
+
+With `--canon` the three give the same bytes. Plain generation is 22 t/s.
+
+## Chunk by chunk (the default)
+
+`forward_chunk`: 512 tokens (`--prefill-chunk`) through all 40 layers, then the next 512.
+
+A chunk is two halves, A and B, and a layer of a half is a front and a back:
+- **front** (`block_pre`): attention, the router, the shared expert, and the dispatch that
+  splits each token's 6 experts by where they live. The dies start their experts.
+- **back** (`block_post`): the CPU's experts (the host computes them here), the sum, the
+  residual stream's update.
+
+The host issues `front(L, A) front(L, B) back(L, A) front(L+1, A) back(L, B) ...`, so while it
+computes one half's CPU experts, die 0 runs the other half's front (step 38). Per-token buffers
+have a region per half (`set_half`).
+
+Within a front the attention's core runs 8 tokens per launch; the compressor and the indexer
+run token by token.
+
+After a chunk: the cache takes a step, the draft's rings are seeded from the chunk's hiddens,
+and a stop (`prefill_stop`, a cancelled request) is looked at. A stopped prompt keeps its
+finished chunks.
+
+## Layer by layer (`--prefill-layers`, step 215)
+
+`prefill_layers`: every token through layer L, then every token through layer L + 1.
+
+Within a layer it is the same machinery. The prompt is cut into chunks (a short one first, so
+the last is whole), each chunk into two halves; these units take the two buffer regions in
+turn and run as `front(u0) front(u1) back(u0) front(u2) back(u1) ...`. A layer's own state sees
+the tokens in order, as before.
+
+What a token carries from one layer to the next waits in pinned host memory (`LayerCarry`),
+copied to die 0 before a unit's front and back after its back:
+- the residual stream and the next block's pre-mix (82 KB per token);
+- the selection an index-source layer made, for the layers that attend through it;
+- the candidate blocks (past 16,384 tokens).
+
+Differences from the chunk path:
+- the engram rows are fetched per unit at the two engram layers;
+- the draft's rings are seeded once, from the last chunk;
+- the cache takes one step for the whole prompt;
+- a stop is looked at between two layers, and a stopped prompt returns to where it began
+  (nothing of it is kept);
+- with `--log-routing`, or a chunk shorter than the draft's window, the chunk path runs.
+
+By itself this is 1-3% slower with `--canon` and 4-10% fast (the stream's copies).
+
+## With the experts loaded (`--prefill-load`, step 216)
+
+The layer-by-layer path, and no expert runs on the CPU: before a layer runs, its experts that
+no die holds are loaded onto dies 1-3 (`load_begin` .. `load_end`).
+
+- The prompt borrows 768 slots: the placement's lowest-ranked experts on dies 1-3. They leave
+  the table the dispatch reads.
+- Between two layers, when nothing is in flight: the last layer's loaded experts leave the
+  table and free their slots; the host waits for this layer's loads; they enter the table; the
+  next layer's loads start, and run while this layer computes.
+- At the end, or at a stop, the 768 borrowed experts are loaded back.
+
+Per prompt 9,605 loads, 195 GB over the bus, whatever the length. From about 2,000 tokens the
+host waits 0.3 s for them in all and the way back takes under 1 s. A short prompt waits for
+the bus: 364 tokens take 13 s against 4.8 chunk by chunk; the two cross near 1,000 tokens (not
+measured in between).
+
+Not with the adaptive cache (`--cache-loads`): the prompt then runs as `--prefill-layers`.
+
+## Where the time goes now
+
+`--prefill-load`, 1,989 tokens, `--canon` (step 217's trace): 10.3 ms per token.
+- Die 0's own work 8.2 ms: the attention's core 1.9, the shared expert 1.8, the attention's
+  output 1.35, the indexer 0.9, the stream's mixing and copies 0.76, the rest 1.5.
+- Die 0 waiting for the other dies' experts 1.9 ms (0.47 fast).
+- Dies 1-3 are busy with experts 25-29% of the time, and with loads about half of it.
+- The eight index-source layers take 0.64-0.83 s against 0.45 for the others: the indexer and
+  the compressor work token by token there.
+
+On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
+
+## Looking at it
+
+- `--profile`: one line per chunk, or one for the prompt layer by layer, with die 0's groups.
+- `--trace FILE` and `scripts/trace_prefill.py FILE`: per chunk or per layer, the host, die 0,
+  the dies and the loads. Stored traces: `results/trace/prefill/` (chunk by chunk),
+  `results/trace/prefill-load/`.
+- `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any
+  command, e.g. `scripts/check.py default` ([testing.md](testing.md)).
+
+## Open
+
+- `--prefill-load` with the adaptive cache, which is how the product usually runs.
+- A prompt length below which the chunk path runs.
+- The dense work off die 0: it is the limit now.
+- The indexer and the compressor per token (about 1.9 s of a 20.4 s prompt).

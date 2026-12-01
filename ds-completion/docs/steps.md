@@ -8406,3 +8406,12 @@ printed.
   streams are busy 25-29% of the prompt (`--canon`), 35-37% fast, at 39-45 us per pair.
 - The loads: 3,276-3,652 per die, 3.1-3.6 ms each, in flight 10-13 s of the 21.6 s. The host
   waits for them once, 0.29 s before layer 0.
+
+## Step 218: a page on how the prompt is processed
+
+No code and no measurement. Three paths process a prompt now (chunk by chunk, the default;
+`--prefill-layers`; `--prefill-load`), and what they do was spread over steps 37-45 and
+211-217. [prefill.md](prefill.md) describes the code as it is on one page: the task, each
+path and how it differs from the one before, where the time goes, how to look at it
+(`--profile`, `--trace`, the environment switches), and what is open. Its figures are those of
+steps 211-217. A change to the prompt's paths updates it, as the other documents.
