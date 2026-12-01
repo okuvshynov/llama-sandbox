@@ -11,7 +11,7 @@ many users at once.
 
 How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-11-23)
+## Status (2026-12-01)
 
 - **Speed:** 44.6 t/s mean (34-55) on the 8 held-out prompts with speculative decoding
   and the adaptive expert cache, every output byte-identical to plain greedy decoding
@@ -26,8 +26,9 @@ How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 - **Depends on** llama.cpp for the tokenizer, the GGUF reader and, in the reference path, ggml:
   upstream, at one commit of its main branch (steps 168, 175); ROCm 6.3.4; Python's standard
   library for the server.
-- **Prompt processing** in chunks of 512: 93 t/s on a 1,989-token prompt, 63 with `--canon`
-  (steps 37-45, 68).
+- **Prompt processing** in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69 with `--canon`
+  (step 211's runs; steps 37-45, 68, 98). Per token that is 3-5 times plain generation, and the CPU's
+  experts set the pace in both numerics (step 211).
 - **Long context:** 65,536 tokens by default, up to 1M; gated against the reference at 20,000
   tokens (steps 34-35, again in 174-175).
 - **Sampling:** temperature and top-p with a seed; one seed gives one output with or without

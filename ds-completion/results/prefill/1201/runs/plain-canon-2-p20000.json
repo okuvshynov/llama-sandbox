@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "label": {"config": "plain-canon", "prompt": "p20000"},
+  "args": {"mode": "raw", "effort": 75, "n": 128, "threads": 16, "runtime": true, "canon": true, "spec": false,
+           "placement": "placements/study30.txt", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 6106, "hash": "fnv1a64:af28ba56142f4018"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": null,
+  "experts": {"gpu_uses": 988308, "cpu_uses": 507612, "dies": [0, 1, 2, 3], "placed": [1228, 1765, 1765, 1765],
+               "cache": null},
+  "output": {"tokens": 128, "hash": "fnv1a64:fe0c921740af8aca"},
+  "counters": {"load_s": 9.510, "prompt_s": 76.6003, "prompt_tps": 79.713, "gen_tokens": 128, "gen_s": 5.5990, "gen_tps": 22.861}
+}

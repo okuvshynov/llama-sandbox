@@ -4,7 +4,7 @@ Status: **done**, **next** (agreed, in order), **planned** (agreed, later), **id
 decided). Today (sclk 6, 16 CPU threads): `--spec` with the adaptive cache (`--canon
 --cache-loads 800 --cache-period 8`) 44.57 t/s mean on the 8 held-out prompts (33.9-55.0; README
 step 104; every decode change on the same ruler: `results/heldout-history/`). Prompt processing
-93 t/s (63 `--canon`; 1,989 tokens, README step 68). Where a token's time goes today: docs/timing.md.
+93 t/s (63 `--canon`; 1,989 tokens, README step 68; 96-101 and 68-69 at step 211). Where a token's time goes today: docs/timing.md.
 
 This file is the list of items with their status, the dated plans ("The testing process", "The product and the tools", "Observability of the
 server"), the list of ideas still open ("Further optimization ideas") and "Two machines", kept
@@ -71,7 +71,36 @@ Features and limits
 | 33 | Observability of the server | started (steps 1-3 of 4 done, steps 164-166) | a metrics page in the Prometheus format, the engine's choice of context in the protocol and the log, a log of requests as JSON lines: "Observability of the server" below (README step 162) |
 | 34 | The product and the tools | the three small steps done (steps 169-171), `fakequant` in two (172), the CPU path as its own program `ds-ref` (173). Open: where `ds-test` belongs, directory moves, a tokenizer without libllama | say and then make true which code is the product and which checks or measures it: "The product and the tools" below |
 | 35 | The testing process: the same guarantees in less time | done as a split (steps 186-190): `unit`, `default`, `speed`, `complete`; each to be improved | a full pass is ~3.5 h, most of it loads of the model, with overlapping runs and comparisons written by hand per step: "The testing process" below |
+| 37 | Prompt processing, again | planned (2026-12-01; measured in step 211) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
+
+## Prompt processing, again (2026-12-01)
+
+Measured in step 211 (`results/prefill/1201/`). The earlier round (steps 37-46, 66-68, 98) and its
+options P1-P9: `git show 64f5e05:ds-completion/PLAN.md`, "Prompt processing: where it stands and
+the options".
+
+**Today:** 96-101 t/s fast and 68-69 with `--canon` at 1,989 tokens, 104 and 80-81 at 6,106, against
+22-23 t/s of plain generation. Per prompt token the host computes CPU experts for 9.2 ms (fast)
+or 13.8 ms (`--canon`), die 0 works 6.8 or 7.6 ms and waits for the CPU 3.2 or 6.9 ms. Dies 1-3
+hold 60-66% of the expert uses and are busy about a tenth of the time. The cache, as it is, hardly
+moves that share during a prompt (60 -> 62% with ~3,000 loads).
+
+**The steps, in the order proposed:**
+
+| | step | expected | check |
+|---|---|---|---|
+| 0 | traces of a prompt chunk, as generation has them (`--trace`, which skips the prompt today) | the picture of one chunk: the two halves, what each die does when, where die 0 waits | read against `--profile`'s sums |
+| A | the cache adapts between prompt chunks: its planned loads finish at a chunk boundary, usage counted over the prompt so far | the model on a 6,106-token prose prompt: pairs on the CPU 37% -> 13-15% with 3,400-4,200 loads, 8-10% in the later chunks (`cache-sim.txt`). Then die 0 sets the pace: ~105-110 t/s `--canon` (from 80), ~115-125 fast (from 104); less on a 4-chunk prompt, whose first chunk gains nothing | `--canon` outputs byte for byte; a second routing log (code) through the model first; `default` |
+| B | die 0's work, which is the limit after A: the indexer batched (one token per launch, growing with the context), the canonical shared expert (1.8 ms against the fast 0.7), the attention core past 8 tokens per launch | each a part of 7-8 ms per token | every output identical; `--profile` |
+| C | the dense work on several dies (layers in a pipeline over the four dies) | the only step past ~140 t/s; the largest change | after B |
+
+**Not again:** experts streamed inside a chunk (step 44: loads 3x slower next to the dies'
+compute; dropped as too complicated), chunks of 1,024 (step 46: slower).
+
+**Limits of the model in A:** one prompt of prose; which experts die 0 holds is approximated (its
+static share is 37.1%, the records say 34.6%); the cost of the loads themselves (3-4 s at ~1 ms
+each) and of rarer experts on the CPU (fewer tokens per expert, more per pair) is not in it.
 
 ## The load (2026-11-23)
 
@@ -702,6 +731,7 @@ Step 207 (item 35): the two 3-prompt sampling matrices (33 processes, 53 min) ar
 Step 208 (item 35): the sessions check's ten single runs (`-f`, 24 min) are ten cases with the reply's bytes against the stored sessions; 57 cases in 13 min 7 s; waiting starts 38 -> 28.
 Step 209 (item 35): `tests/requests_test.py` imports what it shared with `tests/engine.py` (paths, rendering, hash, configurations); it stays one scenario, not cases; 67 of 67 in both modes.
 Step 210 (item 35): `scripts/check.py complete` whole, the first time since step 198: all checks passed in 4,320 s (72 min; 6 h 43 min then), `speed` in it 980 s, mean 44.84 t/s against the baseline's 44.88. Next in the round: `speed` on one engine (an idea), loads from the first token (item 36, A).
+Step 211 (item 37): prompt processing measured against generation in both numerics (96-104 t/s fast, 68-81 `--canon`, 22-23 plain generation), profiled, and a model of a cache that adapts between prompt chunks (pairs on the CPU 37% -> 13-15%). Next: traces of a prompt chunk.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

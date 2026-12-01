@@ -1,0 +1,38 @@
+# results/prefill/1201/run.sh (README step 211); commit 6cc83bf; sclk 6,6,6,6; 2026-12-01, booted 09:48 (after check.py complete: the page cache whole).
+# 16 runs, one process each: the plain loop on placements/study30.txt (plain-*), the fastest settings (full-*), fast = without --canon;
+# p6000 / p20000: the first 6,000 / 20,000 bytes of prompts/ds-completion-readme-ddf9b43.md (1,989 / 6,106 tokens); -n 128.
+# runs/: each run's record (.json), stdout (.out) and stderr (.err; the *-prof runs: --profile, the "# prompt profile" line and the steps).
+#
+running plain-fast-1 p6000 (11:22:34)
+  exit 0  prompt: 1989 tokens in 19.71 s = 100.91 t/s; generation: 128 tokens in 5.82 s = 21.98 t/s
+running plain-canon-1 p6000 (11:23:14)
+  exit 0  prompt: 1989 tokens in 29.11 s = 68.33 t/s; generation: 128 tokens in 5.74 s = 22.28 t/s
+running plain-fast-1 p20000 (11:24:02)
+  exit 0  prompt: 6106 tokens in 58.63 s = 104.15 t/s; generation: 128 tokens in 5.72 s = 22.38 t/s
+running plain-canon-1 p20000 (11:25:20)
+  exit 0  prompt: 6106 tokens in 75.69 s = 80.67 t/s; generation: 128 tokens in 5.58 s = 22.95 t/s
+running full-fast-1 p6000 (11:26:55)
+  exit 0  prompt: 1989 tokens in 21.36 s = 93.11 t/s; generation: 128 tokens in 4.17 s = 30.72 t/s
+running full-canon-1 p6000 (11:28:15)
+  exit 0  prompt: 1989 tokens in 28.94 s = 68.73 t/s; generation: 128 tokens in 3.71 s = 34.49 t/s
+running plain-fast-2 p6000 (11:29:41)
+  exit 0  prompt: 1989 tokens in 20.72 s = 96.00 t/s; generation: 128 tokens in 5.83 s = 21.97 t/s
+running plain-canon-2 p6000 (11:30:21)
+  exit 0  prompt: 1989 tokens in 28.73 s = 69.22 t/s; generation: 128 tokens in 5.77 s = 22.18 t/s
+running plain-fast-2 p20000 (11:31:10)
+  exit 0  prompt: 6106 tokens in 58.70 s = 104.02 t/s; generation: 128 tokens in 5.63 s = 22.73 t/s
+running plain-canon-2 p20000 (11:32:28)
+  exit 0  prompt: 6106 tokens in 76.60 s = 79.71 t/s; generation: 128 tokens in 5.60 s = 22.86 t/s
+running full-fast-2 p6000 (11:34:03)
+  exit 0  prompt: 1989 tokens in 21.34 s = 93.22 t/s; generation: 128 tokens in 3.82 s = 33.51 t/s
+running full-canon-2 p6000 (11:35:23)
+  exit 0  prompt: 1989 tokens in 29.10 s = 68.35 t/s; generation: 128 tokens in 3.71 s = 34.51 t/s
+running plain-fast-prof p6000 (11:36:49)
+  exit 0  prompt: 1989 tokens in 20.39 s = 97.54 t/s; generation: 128 tokens in 6.43 s = 19.89 t/s
+running plain-canon-prof p6000 (11:37:30)
+  exit 0  prompt: 1989 tokens in 29.49 s = 67.44 t/s; generation: 128 tokens in 6.33 s = 20.21 t/s
+running plain-fast-prof p20000 (11:38:19)
+  exit 0  prompt: 6106 tokens in 61.10 s = 99.93 t/s; generation: 128 tokens in 6.28 s = 20.37 t/s
+running plain-canon-prof p20000 (11:39:40)
+  exit 0  prompt: 6106 tokens in 78.77 s = 77.52 t/s; generation: 128 tokens in 6.15 s = 20.82 t/s
+done

@@ -1,0 +1,6 @@
+e-3 | 1e-2..3e-2 | 1e-2..3e-2 | the real reference's own bf16 noise |
+
+- **The fp8-flip outliers are understood, not bugs.** They are the same phenomenon as the
+  reference's own bf16 noise, and they are why the fp32 variant exists.
+- **The expert kernel is the one inexact op.** ggml's mxfp4 `mul_mat_id` re-quantizes activations
+  to int8. That is the 1e-3..1e-2 in f

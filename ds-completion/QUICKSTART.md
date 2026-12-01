@@ -301,7 +301,7 @@ Means over all 17 steps: 1.8e-2 to 2.5e-2 for every mode.
 - **The runtime is also gated per layer:** attention and FFN output within ~1e-7 of the fp32 +
   fake-quant reference. It has no inexact op left, and repeated runs are bit-identical.
 - **Prompt processing** (chunks of 512, the CPU's experts overlapped with the GPU's
-  work; README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens; 97 / 73 at 6,106; sclk 6),
+  work; README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens; 97 / 73 at 6,106; sclk 6; in step 211's runs 96-101 / 68-69 and 104 / 80),
   output byte-identical to token-by-token processing; ~7.7 t/s on the CPU alone (`ds-ref`, removed). The
   runtime's mean KL varies run to run with fp8 rounding flips (README step 10); every exact mode
   scatters the same way.

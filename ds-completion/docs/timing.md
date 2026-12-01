@@ -113,7 +113,7 @@ README step 58, which adds ~5%):
 (The router was 1.1 ms per token before its top-k went into one launch, README step 53. Since
 step 68 the attention core runs 8 tokens per launch: this prompt at 93 t/s fast, 63 `--canon`.) The two
 sides are close in the fast numerics, the CPU now slightly the slower, so halving the GPU's work
-alone gains nothing:
+alone gains nothing (the table after this one is step 58's; step 211's follows it):
 
 | if | wall per token | t/s |
 |---|---|---|
@@ -124,6 +124,24 @@ alone gains nothing:
 
 With `--canon` the CPU is the limit (15.0 vs ~10.3 ms): its exact integer kernel costs ~1.5x the
 fast one per (token, expert) pair, so only the CPU side helps there.
+
+**Today (step 211, `results/prefill/1201/`, the plain loop on the fixed placement, `--profile`):**
+
+| per token | generation, one plain step | prompt, fast | prompt, `--canon` |
+|---|---|---|---|
+| the host computing CPU experts | ~21 ms | 9.2 ms (0.095 ms per pair) | 13.8 ms (0.143) |
+| die 0's own work | ~29 ms | 6.8 ms | 7.6 ms |
+| die 0 waiting for the CPU's experts | (in the step) | 3.2 ms | 6.9 ms |
+| wall | ~50 ms profiled, 45 without | 10.2 ms | 14.8 ms |
+
+(1,989 tokens; at 6,106 tokens: CPU 8.6 / 11.6 ms, die 0's work 7.4 / 8.3 ms.) Without the profile:
+96-101 t/s fast and 68-69 `--canon` at 1,989 tokens, 104 and 80-81 at 6,106, against 22-23 t/s of
+plain generation after the prompt: a prompt token costs a fifth to a third of a generated one.
+Die 0's work per prompt token: the attention core 1.9 ms, its output 1.35, the indexer 0.8 (1.2 at
+6,106 tokens), the shared expert 0.7 (1.8 with `--canon`), q 0.5, the compressor 0.4, hc 0.3. The
+CPU sets the pace in both numerics; dies 1-3 run their experts for about a tenth of the time
+(an estimate: pairs x 18 us). What an expert cache adapting between chunks would change: plan.md,
+"Prompt processing, again".
 
 **Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s (it took ~30 min token by token).
 10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min

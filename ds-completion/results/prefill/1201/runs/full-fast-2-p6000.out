@@ -1,0 +1,10 @@
+ | 1.1 GiB | 0.5 GB |
+| dense (q/kv/o, engram proj) | bf16 (original **fp8**) | 1.4 GiB | 1.5 GB |
+
+The GGUF is a lossless repack of the original fp8/fp4 weights. The reference
+dequantizes to bf16 and computes in bf16. The CPU path does the same. The GPU
+runtime keeps the original fp8 and fp4 exactly (NUMERICS.md).
+
+## Steps
+
+Each step: what was done, what was measured. The

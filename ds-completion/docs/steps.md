@@ -7977,3 +7977,80 @@ With this the second part of the testing round is done (steps 205-210). Of what 
 make faster, `speed` is the largest part that starts processes: 16 of the 28 waiting starts,
 980 s of which 749 are loads. Next by the plan: `speed` on one engine, to be shown equal to
 fresh processes within the 2% first (an idea); loads from the first token (item 36, A).
+
+## Step 211: prompt processing against generation, today
+
+A new round on the prompt (branch `dsprefill`), started by measuring: no change to the code.
+The last numbers were step 68's (93 t/s fast, 63 with `--canon`, 1,989 tokens).
+
+**Runs** (`results/prefill/1201/run.sh`, `run.txt`, `runs/`; one process each, two repeats; the
+first 6,000 and 20,000 bytes of `prompts/ds-completion-readme-ddf9b43.md`, 128 tokens generated):
+
+| | fast | `--canon` |
+|---|---|---|
+| prompt, 1,989 tokens, the plain loop on `placements/study30.txt` | 100.9, 96.0 t/s | 68.3, 69.2 |
+| prompt, 6,106 tokens | 104.2, 104.0 | 80.7, 79.7 |
+| plain generation after it | 22.0-22.7 | 22.2-23.0 |
+| prompt, 1,989 tokens, the fastest settings (cache, speculation) | 93.1, 93.2 | 68.7, 68.4 |
+| generation after it, the fastest settings | 30.7, 33.5 | 34.5, 34.5 |
+
+So a prompt token costs between a fifth and a third of a plainly generated one, and half to a
+third of one generated with the fastest settings. The `--canon` outputs of the plain and the full
+runs are the same bytes. Faster than step 68's by 3-10%; not attributed to a step (98's
+compressor projections are one candidate).
+
+**Profiles** (`runs/plain-*-prof-*.err`, `--profile`, which costs 1-4% here):
+
+| per prompt token | fast, 1,989 | `--canon`, 1,989 | fast, 6,106 | `--canon`, 6,106 |
+|---|---|---|---|---|
+| the host computing CPU experts | 9.2 ms | 13.8 | 8.6 | 11.6 |
+| per (token, expert) pair on the CPU | 0.095 ms | 0.143 | 0.106 | 0.143 |
+| pairs on the CPU | 40.1% | 40.4% | 33.7% | 34.0% |
+| die 0's own work | 6.8 ms | 7.6 | 7.4 | 8.3 |
+| die 0 waiting for the CPU's experts | 3.2 ms | 6.9 | 2.3 | 4.3 |
+| wall | 10.2 ms | 14.8 | 10.0 | 12.9 |
+
+Die 0's work per token (fast, 1,989): attention core 1.93 ms, attention output 1.35, indexer
+0.83 (1.16 at 6,106), shared expert 0.70 (1.76 with `--canon`), q 0.52, compressor 0.38, hc 0.28,
+the sum of experts 0.25, router 0.17, engram 0.16, the rest 0.2. A plain generation step in the
+same runs: ~50 ms profiled, of it CPU experts ~21 ms (95 pairs at 0.22 ms) and die 0's work ~29
+(attention output 4.9, hc 4.3, core 4.2, q 4.0, shared expert 3.8, head 2.0). Batching gains die 0
+4.3 times and the CPU 2.3 times.
+
+What it says:
+- The CPU sets the pace in both numerics: the host computes experts for 86-94% of the wall time.
+  timing.md had the two sides close in fast numerics; die 0 now waits 31% of the time there and
+  47% with `--canon`.
+- Dies 1-3 hold 60-66% of the pairs and are nearly idle: 285,000 pairs at the ~18 us of the GPU
+  kernel (step 39's estimate, not measured here) are ~5 s over three dies in a 20 s prompt.
+- The cache hardly helps a prompt: the full runs made 2,937-3,077 loads and the GPU share of
+  expert uses (prompt and reply) went 60.0 -> 62.0%. It counts a window of 256 tokens and is
+  stepped once per chunk of 512.
+
+**A model: the cache adapting between chunks** (`cache_sim.py`, `cache-sim.txt`; the routing
+log of the 6,106-token prompt). After each chunk, up to N experts not on a GPU replace the least
+used residents of dies 1-3, by their use in the prompt so far:
+
+| chunk | N per boundary | pairs on the CPU | by chunk | loads |
+|---|---|---|---|---|
+| 512 | 0 (today) | 37.1% | 40, 53, 46, 36, 36, 31 .. 33 | 0 |
+| 512 | 500 | 14.7% | 40, 30, 18, 16, 10, 9 .. 8 | 3,380 |
+| 512 | 1,000 | 13.3% | 40, 22, 12, 12, 10, 9 .. 8 | 4,212 |
+| 512 | all | 12.6% | 40, 15, 10, 12, 10, 9 .. 8 | 5,231 |
+| 256 | 500 | 12.1% | | 4,564 |
+| 128 | 500 | 10.6% | | 5,805 |
+
+The prompt uses 13,698 of the 15,360 experts at least once, so a floor of 8-10% stays on the
+CPU. The model's static share is 37.1% where the records say 34.6%: it takes the placement's top
+802 as die 0's, which is not read from the engine. One prompt, prose.
+
+By this the CPU side would fall below die 0's 7-8 ms per token, and die 0 would set the pace:
+my estimate ~105-110 t/s with `--canon` (from 80) and ~115-125 fast (from 104) at 6,106 tokens,
+less at 1,989, whose first chunk of four gains nothing. Not in the estimate: the loads' own time
+(3-4 s at ~1 ms each) and the higher cost per pair of the rare experts that stay.
+
+**Decided with the person:** this is recorded, and the next thing is traces of a prompt chunk
+like generation's (`--trace` leaves the prompt out today). The order after that is plan item 37:
+the cache between chunks, then die 0's work (the indexer batched, the canonical shared expert,
+the attention core), then the dense work on several dies. Not tried again: experts streamed
+inside a chunk (step 44) and chunks of 1,024 (step 46).

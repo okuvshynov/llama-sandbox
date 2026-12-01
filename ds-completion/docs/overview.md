@@ -58,7 +58,7 @@ per token) crossed 10 GbE. Each machine then held ~88% of its half's experts on 
 went: the machines took turns (no parallelism), a long run whose cache had adapted gained
 nothing, and nothing built after it (sampling with `--spec`, the server, records) ran on it.
 
-Prompt processing (chunks of 512, README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens, sclk 6),
+Prompt processing (chunks of 512, README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens, sclk 6; 96-101 and 68-69 in step 211's runs),
 output byte-identical to token by token (which ran at ~17 t/s). Startup: ~15 s, plus 10-30 s to upload
 experts with a placement; with the cache, its loads start after the experts' memory is registered
 (~95-135 s in the background; README step 43). The fastest settings per job: QUICKSTART.md.

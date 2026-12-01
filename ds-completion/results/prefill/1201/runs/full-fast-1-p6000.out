@@ -1,0 +1,10 @@
+ | 1.1 GiB | 0.5 GB |
+| dense (q/kv/o, engram proj) | bf16 (original **fp8**) | 1.2 GiB | 1.2 GB |
+
+The GGUF is lossless for the experts and the engram table. The fp8 parts were
+converted to bf16, which is lossless too. The reference runs the fp8 parts in
+bf16, so the fork's CPU path is the reference.
+
+## Steps
+
+### 1. 2026-10-26: the fork builds and runs on
