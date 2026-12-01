@@ -758,8 +758,8 @@ void Runtime::setup_experts() {
 Runtime::~Runtime() {
   fatal_phase("runtime: the last synchronize, trace and reports");
   (void)hipStreamSynchronize(s);
-  ll.loader.reset();  // its threads, before the pools they load into
   trace_write();
+  ll.loader.reset();  // its threads, before the pools they load into
   if (attn_check)
     fprintf(stderr, "# attention check (README step 68): %ld launches, %ld tokens, %ld differ from one-token launches\n",
             attn_check_calls, attn_check_tokens, attn_check_bad);
@@ -1690,6 +1690,7 @@ bool Runtime::load_begin() {
         std::vector<ExpertPool*> pools;
         for (Die& d : dies) pools.push_back(&d.pool);
         ll.loader.reset(new ExpertLoader(m, pools, false));
+        if (!trace_path.empty()) ll.loader->trace_on = true;
         CHECK(hipSetDevice(opt.gpu));
       }
     }
@@ -1915,14 +1916,22 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, h, (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, s));
       CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, s));
     };
+    auto timed = [&](bool front, int k) {  // --trace: the host's side of a unit's front or back
+      const auto ta = Clock::now();
+      if (front) pre_u(units[k]);
+      else post_u(units[k]);
+      if (!trace_path.empty())
+        trace_host(((front ? "front L" : "back L") + std::to_string(L) + (units[k].slot < 0 ? "" : units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
+                    (front ? " (issue)" : " (experts, issue)")).c_str(), ta, Clock::now(), 3);
+    };
     if (halves) {  // a unit's front is issued before the unit before it gets its back
-      pre_u(units[0]);
+      timed(true, 0);
       for (int k = 0; k < U; k++) {
-        if (k + 1 < U) pre_u(units[k + 1]);
-        post_u(units[k]);
+        if (k + 1 < U) timed(true, k + 1);
+        timed(false, k);
       }
     } else {
-      for (int k = 0; k < U; k++) pre_u(units[k]), post_u(units[k]);
+      for (int k = 0; k < U; k++) timed(true, k), timed(false, k);
     }
     set_half(-1, 0);
     pos = n_past_;

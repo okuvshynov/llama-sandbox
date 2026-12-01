@@ -18,7 +18,12 @@ of the host's row) this prints, in seconds and as a share of the chunk:
 and, over all the chunks, ms per prompt token. With --layers, the first chunk's layers: per
 layer and half the CPU's time and die 0's wait for it.
 
-  scripts/trace_prefill.py TRACE.json[.gz] [--layers] [--chunk N]
+A prompt processed layer by layer (--prefill-layers, --prefill-load; README steps 215-216) has
+"prompt layer" spans instead: each is read as a chunk is, one line per layer unless --each,
+then the totals. With --prefill-load: the host's wait for each layer's loads, and per die the
+loads (the loader thread's view: from taking a request to its copies and unpack done).
+
+  scripts/trace_prefill.py TRACE.json[.gz] [--layers] [--chunk N] [--each]
 """
 import argparse, gzip, json, re
 from collections import defaultdict
@@ -28,26 +33,38 @@ ap = argparse.ArgumentParser()
 ap.add_argument('trace')
 ap.add_argument('--layers', action='store_true', help='per layer and half of one chunk')
 ap.add_argument('--chunk', type=int, default=0, help='the chunk --layers prints (default 0)')
+ap.add_argument('--each', action='store_true', help='layer by layer: the full block per layer, not one line')
 a = ap.parse_args()
 op = gzip.open if a.trace.endswith('.gz') else open
 doc = json.load(op(a.trace, 'rt'))
 names = {e['tid']: e['args']['name'] for e in doc['traceEvents'] if e['ph'] == 'M'}
 ev = sorted((e for e in doc['traceEvents'] if e['ph'] == 'X'), key=lambda e: e['ts'])
 chunks = [e for e in ev if e['tid'] == STEPS and e['name'].startswith('prompt chunk')]
+by_layer = not chunks
+if by_layer:
+    chunks = [e for e in ev if e['tid'] == STEPS and e['name'].startswith('prompt layer')]
 if not chunks:
     raise SystemExit('no "prompt chunk" spans: a trace of a build before README step 212, or no prompt of 3 tokens or more')
-strip = lambda n: re.sub(r' L\d+( [AB])?$', '', n)  # "attn.core L5 A" -> "attn.core"
+strip = lambda n: re.sub(r' L\d+( [AB])?( unit \d+.*)?$', '', n)  # "attn.core L5 A" -> "attn.core"
 half = lambda n: (re.search(r' L\d+ ([AB])', n) or [None, '-'])[1]
 layer = lambda n: int(re.search(r' L(\d+)', n)[1])
 s = lambda us: us / 1e6
 
 tot = defaultdict(float)
 tokens = 0
-print(f'# {a.trace}: {len(chunks)} prompt chunks')
+print(f'# {a.trace}: {len(chunks)} prompt {"layers" if by_layer else "chunks"}')
+quiet = by_layer and not a.each
+if quiet:
+    print('layer   wall s    t/s | host: fronts  backs | die 0: own work  wait CPU  wait dies | the dies: busy s (us per pair) ... | wait for loads')
+_print = print
+def print(*x, **k):  # (the per-chunk blocks: not in the one-line-per-layer form)
+    if not quiet or k.pop('always', False): _print(*x, **k)
+load_wait = {int(re.search(r'layer (\d+)', e['name'])[1]): e['dur'] for e in ev if e['tid'] == STEPS and e['name'].startswith('waiting for the loads')}
 for ci, c in enumerate(chunks):
     t0, t1 = c['ts'], c['ts'] + c['dur']
     n = int(re.search(r'(\d+) tokens', c['name'])[1])
-    tokens += n
+    tokens += 0 if by_layer and ci else n  # (layer by layer: the same tokens in every span)
+    line = []
     inn = [e for e in ev if t0 <= e['ts'] < t1 and e is not c]
     by = defaultdict(float)
     for e in inn:
@@ -72,6 +89,7 @@ for ci, c in enumerate(chunks):
         pairs = sum(e.get('args', {}).get('pairs', 0) for e in sp)
         print(f'  {names[tid]:32s} busy {pc(busy)}   {pairs:6d} pairs' + (f'  {busy / pairs:5.1f} us per pair' if pairs else ''))
         tot[names[tid]] += busy
+        line.append(f'{s(busy):5.2f} ({busy / pairs:4.1f})' if pairs else f'{s(busy):5.2f} (   -)')
         tot['gpu pairs'] += pairs
     cs = [e for e in inn if e['tid'] == HOST and e['name'].startswith('CPU experts')]
     cp = sum(e['args']['pairs'] for e in cs)
@@ -84,7 +102,9 @@ for ci, c in enumerate(chunks):
     tot['cpu pairs'] += cp
     for k, v in g0.items():
         tot['die 0: ' + k] += v
-    if a.layers and ci == a.chunk:
+    if quiet:
+        _print(f'{ci:5d} {s(w):8.3f} {n / s(w):6.0f} | {s(front):12.3f} {s(back):6.3f} | {s(work):15.3f} {s(wc):9.3f} {s(wg):10.3f} | ' + '  '.join(line) + f' | {s(load_wait.get(ci, 0)):.3f}')
+    if a.layers and ci == a.chunk and not by_layer:
         print('  per layer and half: CPU experts ms (pairs, distinct) | die 0: front ms, wait for the CPU ms, back after the wait ms')
         row = defaultdict(lambda: defaultdict(float))
         for e in inn:
@@ -102,11 +122,23 @@ for ci, c in enumerate(chunks):
         for (L, h), r in sorted(row.items()):
             print(f'    L{L:<2d} {h}  {r["cpu"] / 1e3:6.1f} ({int(r["pairs"]):4d}, {int(r["distinct"]):3d}) | {r["front"] / 1e3:6.1f} {r["wait"] / 1e3:6.1f} {(r["back"] - r["wait"]) / 1e3:6.1f}')
 
-print(f'\nall {len(chunks)} chunks, {tokens} tokens: ms per prompt token')
+print = _print
+print(f'\nall {len(chunks)} {"layers" if by_layer else "chunks"}, {tokens} tokens: ms per prompt token')
 for k in ('wall', 'CPU experts', 'issuing fronts', 'backs without the CPU experts', "die 0's own work", 'die 0 waiting for the CPU experts',
           'die 0 waiting for the other dies'):
     print(f'  {k:36s} {tot[k] / 1e3 / tokens:6.2f}')
 print('  die 0 by group: ' + '  '.join(f'{k[7:]} {v / 1e3 / tokens:.2f}' for k, v in sorted(tot.items(), key=lambda kv: -kv[1]) if k.startswith('die 0: ')))
 for k in sorted(k for k in tot if k.startswith('GPU ')):
     print(f'  {k:36s} {tot[k] / 1e3 / tokens:6.2f}  ({100 * tot[k] / tot["wall"]:.1f}% of the wall time)')
-print(f'  pairs on the CPU: {int(tot["cpu pairs"])} of {int(tot["cpu pairs"] + tot["gpu pairs"])} ({100 * tot["cpu pairs"] / (tot["cpu pairs"] + tot["gpu pairs"]):.1f}%)')
+if by_layer:
+    span = chunks[-1]['ts'] + chunks[-1]['dur'] - chunks[0]['ts']
+    print(f'  the layers\' spans cover {s(tot["wall"]):.2f} s of {s(span):.2f} s from the first layer\'s start to the last one\'s end')
+if load_wait:
+    print(f'  the host waiting for loads between layers: {s(sum(load_wait.values())):.2f} s ({sum(load_wait.values()) / 1e3 / tokens:.2f} ms per token)')
+    for tid in sorted(t for t in names if 20 <= t < 30):
+        ld = [e for e in ev if e['tid'] == tid and e['name'].startswith('load ')]
+        if ld:
+            busy, sp = sum(e['dur'] for e in ld), ld[-1]['ts'] + ld[-1]['dur'] - ld[0]['ts']
+            print(f'  {names[tid]:36s} {len(ld)} loads, {s(busy):.2f} s in loads over {s(sp):.2f} s ({busy / len(ld) / 1e3:.2f} ms per load)')
+if tot["cpu pairs"] + tot["gpu pairs"]:
+  print(f'  pairs on the CPU: {int(tot["cpu pairs"])} of {int(tot["cpu pairs"] + tot["gpu pairs"])} ({100 * tot["cpu pairs"] / (tot["cpu pairs"] + tot["gpu pairs"]):.1f}%)')

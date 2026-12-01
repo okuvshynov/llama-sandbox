@@ -8377,3 +8377,32 @@ the outputs are equal. The same slip as in step 215's run.
 
 Open, in this order: the loads with the adaptive cache (the product's usual configuration);
 a prompt length below which the chunk path runs; then the dense work off die 0.
+
+## Step 217: traces of the prompt with the loads
+
+`--trace` on the layer-by-layer path, for `--prefill-load`. New traces of the 1,989-token
+prompt in both numerics are in `results/trace/prefill-load/`; step 212's traces of the chunk
+path stay in `results/trace/prefill/`.
+
+Added to the trace (trace-only code): on the steps row a span per unit's front and back
+(`front L5 A unit 3 (issue)`), next to step 215's `prompt layer L` and step 216's `waiting for
+the loads of layer L`; and a row per die with the prompt's loads (`load L6 e17`, the loader
+thread's view). `scripts/trace_prefill.py` reads this form too: one line per layer, then the
+totals (`--each`: the full block per layer); on a trace of the chunk path it prints what it
+printed.
+
+**What they show** (`p6000-canon.txt`, `p6000-fast.txt`; traced: 91.3 t/s `--canon`, 110.7 fast):
+- A layer takes 0.45 s with `--canon` and 0.36 fast, die 0's own work 0.32-0.44 s of it.
+- Eight layers take longer, 0.64-0.83 s with `--canon`: 2, 8, 14, 20, 24, 28, 32, 36. In them the
+  host spends 0.32-0.74 s issuing fronts against 0.016 elsewhere, and die 0's own work is
+  0.53-0.68 s. They are the eight index sources: the layers whose indexer selects for the layers
+  after them, token by token (130-198 ms of die 0 in each against 14 in the others), and in
+  the first four the compressor fills the compressed cache too (100 ms against 14). About
+  1.9 s of the 20.4 s more than eight ordinary layers: plan item 37 B, now a visible share.
+  (Two guesses of mine were wrong before the groups were read per layer: the engram fetch,
+  which is 0.17 s in all, in layers 1 and 14; and "the layers with a compressor and an
+  indexer", which is every layer from 2 on.)
+- Die 0 waits for the other dies 1.9 ms per token with `--canon`, 0.47 fast; the dies' expert
+  streams are busy 25-29% of the prompt (`--canon`), 35-37% fast, at 39-45 us per pair.
+- The loads: 3,276-3,652 per die, 3.1-3.6 ms each, in flight 10-13 s of the 21.6 s. The host
+  waits for them once, 0.29 s before layer 0.

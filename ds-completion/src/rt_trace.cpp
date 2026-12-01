@@ -190,6 +190,11 @@ void Runtime::trace_write() {
     for (const ExpertLoader::LoadSpan& l : cache->loader_ptr()->take_trace())
       trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);
   }
+  if (ll.loader) {  // README step 216: the prompt's loads, per die
+    for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " prompt loads (host view)");
+    for (const ExpertLoader::LoadSpan& l : ll.loader->take_trace())
+      trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);
+  }
   // start and end rounded to 0.1 us each, so a span that ends where its parent ends still nests
   for (const TraceEv& e : trace_evs) {
     const double a = std::round(e.ts * 10) / 10, b = std::round((e.ts + e.dur) * 10) / 10;
