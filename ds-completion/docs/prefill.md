@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-01, step 220)
+# How the prompt is processed (2026-12-01, step 221)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-220 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-221 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -20,7 +20,7 @@ on the CPU.
 |---|---|---|---|
 | chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
 | layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded | `--prefill-load` | 119 / 119 | die 0's dense work |
+| layer by layer, experts loaded | `--prefill-load` | 126 / 126 | die 0's dense work |
 
 With `--canon` the three give the same bytes. Plain generation is 22 t/s.
 
@@ -38,8 +38,9 @@ The host issues `front(L, A) front(L, B) back(L, A) front(L+1, A) back(L, B) ...
 computes one half's CPU experts, die 0 runs the other half's front (step 38). Per-token buffers
 have a region per half (`set_half`).
 
-Within a front the attention's core runs 8 tokens per launch; the compressor and the indexer
-run token by token.
+Within a front the attention's core runs 8 tokens per launch and the indexer 32 queries per
+launch (step 221; a query reads only the keys of its own position); the compressor's state
+is updated token by token.
 
 With `--canon` a die's rows are copied back when the host knows their number, in the back;
 the next unit's experts are queued on that die after this copy, not in front of it (step 219).
@@ -93,8 +94,8 @@ the host waits 0.3 s for them in all; at 2,000 tokens 0.9-1.0 s, and the loaders
 takes under 1 s. A short prompt waits for the bus: 364 tokens take 14.5 s against 4.8 chunk
 by chunk; the two cross near 1,000 tokens (not measured in between).
 
-By length, `--canon` (fast is within 1%): 119 t/s at 1,989 tokens, 130 at 6,106, 118 at
-30,504, against 68, 80 and 77 chunk by chunk.
+By length, `--canon` (fast is within 1%): 126 t/s at 1,989 tokens, 145 at 6,106, 128 at
+30,504, against 68, 84 and 77 chunk by chunk.
 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
@@ -113,6 +114,9 @@ same within 0.1.
 - The eight index-source layers take 0.53-0.71 s against 0.35 for the others: the indexer and
   the compressor work token by token there.
 
+Since step 221 the indexer is 0.41 ms per token instead of 1.17 and a token costs 6.9 ms at
+6,106 tokens; the figures above and below are from before it.
+
 By kernel at 6,106 tokens (step 220; 8.2 ms per token there): the batched fp8 matrix products
 2.5 ms, the attention core 2.1, the indexer's scores and top-k 0.7, about 105 small launches
 per token 1.0, idle between launches about 1.4, waiting for the dies 0.5. The size of a unit
@@ -126,6 +130,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--trace FILE` and `scripts/trace_prefill.py FILE`: per chunk or per layer, the host, die 0,
   the dies and the loads. Stored traces: `results/trace/prefill/` (chunk by chunk),
   `results/trace/prefill-home/` (this state; step 217's: `results/trace/prefill-load/`).
+- `DS_IDX_CHECK=1`: the unit's indexer against one-query launches ([testing.md](testing.md)).
 - `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any
   command, e.g. `scripts/check.py default` ([testing.md](testing.md)).
 
@@ -134,6 +139,6 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
 - The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The indexer and the compressor per token: launch-bound, up to 2.5-3 of the 8.2 ms (step 220).
+- The compressor's per-token part (0.41 ms per token); the indexer is done (step 221).
 - The fp8 matrix kernel at the prompt's sizes, then the attention core.
 - The loads at about 2,000 tokens: little slack left.

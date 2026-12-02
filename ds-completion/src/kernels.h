@@ -96,6 +96,12 @@ void k_index_scores(const float* q, int n_head, int dim, const float* keys, int 
 // torch.topk indices); ties at the k-th value go to the lower index. Any n (one block: a radix
 // select on the scores' bits, then a compaction in index order). k <= n.
 void k_topk(const float* score, int n, int k, int* idx, hipStream_t s);
+// M queries at positions pos0 .., each with its own (pos + 1) / ratio keys (README step 221): row y of
+// q [M][n_head][dim], w [M][n_head], score [M][stride]; k_topk_m: k of each row (every row has more
+// than k keys) into idx [M][k]. Every row as the one-query kernels, bit for bit
+void k_index_scores_m(const float* q, int n_head, int dim, const float* keys, int pos0, int ratio, int M, const float* w,
+                      float wscale, float* score, int stride, hipStream_t s);
+void k_topk_m(const float* score, int stride, int pos0, int ratio, int k, int M, int* idx, hipStream_t s);
 // Candidate blocks (the reference's select_candidate_blocks, one query at decode): blocks of
 // `block` positions scored by their best position, the newest (partly filled) block pinned in;
 // keep[b] = 1 for the top `topk_blocks` blocks (those with a score above -inf), else 0. bidx: the

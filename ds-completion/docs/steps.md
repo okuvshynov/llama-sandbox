@@ -8553,3 +8553,59 @@ Next, in this order: the indexer and the compressor batched over a unit (each to
 exactly the compressed positions of its own position); the fp8 matrix kernel against the
 die's limits at the prompt's sizes, the two 4 ms products first (`bench-fp8 --gemm`); the
 attention core last.
+
+## Step 221: the indexer for a unit at once
+
+The first of step 220's list. In the eight index-source layers every prompt token issued
+seven launches of its own: the query's projection, its rotation, its fake quantization, the
+head weights' projection (two launches), the scores, the top-k. Now a unit's tokens do this
+together, 32 queries per launch (`Runtime::attention`, after the per-token loop that still
+runs the compressor).
+
+**Why it is exact.** A query at position p scores the first (p + 1) / ratio keys. The keys
+are only ever appended, so after the unit's compressor has run, the keys a query may read are
+all there and unchanged, and the ones past its count are not read. Per query the arithmetic
+is the one-query kernel's:
+- `index_scores_m_kernel`, `k_topk_m` (`src/kernels.hip`): a row of blocks per query, each with
+  its own key count; the scores are the same sums, and the selection is a function of the
+  scores alone (`topk_kernel` got the row form as a parameter).
+- The projections and the rotation use the kernels the prompt already uses for many tokens
+  (`fp8_gemm` / `fp8_gemv`, `k_rope_m`, `k_gemv_bf16_m`), each documented and tested to give
+  one-token bits; the fake quantization works on blocks of 32 values and a query is a
+  multiple of that.
+
+Left one query per launch: a token whose indexer uses candidate blocks (past 16,384
+compressed positions: prompts beyond about 65,000 tokens), a single token (decode), and
+`DS_IDX_PER_TOKEN=1` (the old path, for comparisons). Speculative decoding's verify steps
+(2-8 tokens) take the new path.
+
+**Checked.** `DS_IDX_CHECK=1` computes every unit query again with the one-query kernels and
+compares the selections (`results/prefill/1201-indexer/run.txt`): 0 differ of 167,794 at
+30,504 tokens, of 43,205 at 6,106 tokens on the load path, on the chunk path and in fast
+numerics, and of 11,341 with the draft and speculative decoding. The `--canon` outputs are
+the reference bytes at 1,989, 6,106 and 30,504 tokens, on the chunk path and with the draft;
+in fast numerics the outputs with and without the change are equal.
+`scripts/check.py default`: all checks passed, with and without `DS_PREFILL_LOAD=1`.
+
+**Speed** (`--prefill-load`, two repeats; t/s):
+
+| | before (step 219) | now | |
+|---|---|---|---|
+| 1,989 tokens, `--canon` | 119.2, 118.7 | 126.2, 126.7 | +6% |
+| 1,989 tokens, fast | 119.0, 118.8 | 126.6, 126.5 | +6% |
+| 6,106 tokens, `--canon` (one binary, in turn) | 130.4, 130.2 | 144.5, 144.6 | +11% |
+| 6,106 tokens, fast (one binary, in turn) | 130.8, 130.9 | 145.1, 145.2 | +11% |
+| 30,504 tokens, `--canon` (one run) | 117.8 | 128.3 | +9% |
+| 6,106 tokens, `--canon`, chunk by chunk | 79.6, 80.9 | 84.0, 83.2 | +4% |
+
+The gain is smaller at 1,989 tokens because a query only selects once there are more than
+top-k keys: the first tokens of a prompt had no indexer work to save.
+
+In `--profile` at 6,106 tokens the indexer's group fell from 7.15 s to 2.50 s (1.17 to
+0.41 ms per token) and nothing else moved. What remains is less than the 0.69 ms of device
+time the scores and the top-k alone had in step 220, so the kernels themselves run faster
+many queries at a time, beside the saved launches and the idle time between them; the split
+was not measured again. A prompt token now costs 6.9 ms.
+
+Next on step 220's list: the compressor's per-token copies and per-group kernels (0.41 ms
+per token), then the fp8 matrix kernel, then the attention core.

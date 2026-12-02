@@ -321,6 +321,13 @@ class Runtime {
   Codes A, B;
   float *cmp_kvn, *cmp_sc, *lat, *ik, *iq, *iw, *iscore, *gate, *up, *act, *router_logits, *rw, *erows, *ekv;
   int *rids, *iota;
+  static constexpr int kIdxSlice = 32;  // queries per launch of a unit's indexer (README step 221)
+  float *iscore_m = nullptr, *iq_m = nullptr, *iw_m = nullptr;  // [slice][..]; iscore_m: idx_m_floats in all
+  size_t idx_m_floats = 0;
+  bool idx_per_token = false;  // DS_IDX_PER_TOKEN: the indexer one query per launch in a prompt too (as before step 221)
+  bool idx_unit = false;  // attention() -> attn_prep: leave such tokens' indexer to the unit
+  int idx_t = 0;          // the token's index in the unit
+  int idx_defer = -1, idx_defer_end = 0;  // attention(): the first token of the unit whose indexer runs with the unit's (-1: none)
   std::map<int, int*> topk_buf;  // [index source] its selection buffers, [kChunk][idx_topk]
   // [token of the chunk][index source] its selection (topk_buf or iota)
   std::vector<std::map<int, const int*>> topk_cur = std::vector<std::map<int, const int*>>(kChunk);
@@ -373,6 +380,9 @@ class Runtime {
   bool attn_check = false;           // DS_ATTN_CHECK: the batched attention against one-token launches
   float* attn_check_buf = nullptr;
   long attn_check_calls = 0, attn_check_tokens = 0, attn_check_bad = 0;
+  bool idx_check = false;            // DS_IDX_CHECK: a unit's indexer against one-query launches (README step 221)
+  int* idx_check_buf = nullptr;
+  long idx_check_tokens = 0, idx_check_bad = 0;
   // the routed + shared experts of the chunk's M tokens (x [M][E] staged in d_moe.x)
   void moe_launch(int L, int M);                           // GPU: router .. the dies' experts, shared expert
   void moe_finish(int L, float* out, int M, Taps* taps);  // host: the CPU's experts, then the sum

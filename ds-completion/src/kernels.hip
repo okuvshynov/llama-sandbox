@@ -709,6 +709,50 @@ void k_index_scores(const float* q, int n_head, int dim, const float* keys, int 
   index_scores_kernel<<<cdiv(n, 64), 256, 0, s>>>(q, n_head, dim, keys, n, w, wscale, score);
 }
 
+// M queries in one launch (README step 221): block row y is the query at position pos0 + y, which
+// scores its own n = (pos0 + y + 1) / ratio keys into score + y * stride. Each score is
+// index_scores_kernel's, bit for bit (the same tile and the same sums)
+__global__ void index_scores_m_kernel(const float* q, int n_head, int dim, const float* keys, int pos0, int ratio,
+                                      const float* w, float wscale, float* score, int stride) {
+  constexpr int TILE = 64, DIM = 128, HEADS = 32;
+  __shared__ float qT[DIM][HEADS + 1];
+  __shared__ float kt[TILE][DIM + 1];
+  const int n = (pos0 + (int)blockIdx.y + 1) / ratio;
+  const int c0 = blockIdx.x * TILE;
+  if (c0 >= n) return;
+  q += (size_t)blockIdx.y * n_head * DIM;
+  w += (size_t)blockIdx.y * n_head;
+  score += (size_t)blockIdx.y * stride;
+  for (int i = threadIdx.x; i < HEADS * DIM; i += blockDim.x) {
+    const int hh = i / DIM, d = i % DIM;
+    qT[d][hh] = hh < n_head ? q[hh * DIM + d] : 0.0f;
+  }
+  for (int i = threadIdx.x; i < TILE * DIM; i += blockDim.x) {
+    const int k = i / DIM, d = i % DIM;
+    kt[k][d] = c0 + k < n ? keys[(size_t)(c0 + k) * DIM + d] : 0.0f;
+  }
+  __syncthreads();
+  const int h = threadIdx.x & 31, grp = threadIdx.x >> 5, n_grp = blockDim.x >> 5;
+  const float wh = h < n_head ? w[h] * wscale : 0.0f;
+  for (int k = grp; k < TILE; k += n_grp) {
+    float d = 0;
+#pragma unroll 16
+    for (int i = 0; i < DIM; i++) d += qT[i][h] * kt[k][i];
+    float v = fmaxf(d, 0.0f) * wh;
+#pragma unroll
+    for (int o = 16; o > 0; o >>= 1) v += __shfl_xor(v, o, 32);
+    if (h == 0 && c0 + k < n) score[c0 + k] = v;
+  }
+}
+
+void k_index_scores_m(const float* q, int n_head, int dim, const float* keys, int pos0, int ratio, int M, const float* w,
+                      float wscale, float* score, int stride, hipStream_t s) {
+  if (dim != 128 || n_head > 32) abort();  // written for the model's indexer shape
+  const int n_max = (pos0 + M) / ratio;
+  if (n_max > stride) abort();
+  index_scores_m_kernel<<<dim3(cdiv(n_max, 64), M), 256, 0, s>>>(q, n_head, dim, keys, pos0, ratio, w, wscale, score, stride);
+}
+
 // order-preserving key of a float: larger float -> larger unsigned (-inf lowest, +inf highest)
 __device__ inline uint32_t topk_key(float f) {
   const uint32_t u = __float_as_uint(f);
@@ -743,8 +787,16 @@ __device__ inline int block_exclusive_scan(int v, int* tmp, int* total) {
   return before;
 }
 
-// one block of 1024 threads; thread i owns positions [i * per, (i + 1) * per)
-__global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, int k, int* idx) {
+// one block of 1024 threads per selection; thread i owns positions [i * per, (i + 1) * per).
+// pos0 < 0: one selection of k from score[0 .. n). Else (README step 221) block y is the query at
+// position pos0 + y: its n = (pos0 + y + 1) / ratio scores at score + y * stride, k of them
+// (k < n) into idx + y * k. The selection is a function of the scores alone
+__global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, int k, int* idx, int pos0, int ratio, int stride) {
+  if (pos0 >= 0) {
+    n = (pos0 + (int)blockIdx.x + 1) / ratio;
+    score += (size_t)blockIdx.x * stride;
+    idx += (size_t)blockIdx.x * k;
+  }
   __shared__ int hist[256];
   __shared__ int tmp[32];
   __shared__ uint32_t s_prefix;
@@ -791,7 +843,11 @@ __global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, i
   }
 }
 
-void k_topk(const float* score, int n, int k, int* idx, hipStream_t s) { topk_kernel<<<1, 1024, 0, s>>>(score, n, k, idx); }
+void k_topk(const float* score, int n, int k, int* idx, hipStream_t s) { topk_kernel<<<1, 1024, 0, s>>>(score, n, k, idx, -1, 1, 0); }
+void k_topk_m(const float* score, int stride, int pos0, int ratio, int k, int M, int* idx, hipStream_t s) {
+  if ((pos0 + 1) / ratio <= k) abort();  // every query selects (the caller's rule)
+  topk_kernel<<<M, 1024, 0, s>>>(score, 0, k, idx, pos0, ratio, stride);
+}
 
 __global__ void block_max_kernel(const float* score, int n, int block, float* bscore, int nb) {
   const int b = blockIdx.x * blockDim.x + threadIdx.x;

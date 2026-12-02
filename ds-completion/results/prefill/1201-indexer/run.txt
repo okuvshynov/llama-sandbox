@@ -1,0 +1,36 @@
+# The indexer of a prompt unit's tokens in slices of 32 queries per launch (README step 221) against one query per launch (DS_IDX_PER_TOKEN=1);
+# commit 0e1d77e + step 221's change (the commit that adds this file); sclk 6,6,6,6 (manual); 2026-12-01, booted 09:48.
+# B = bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt; p6000 / p20000: results/prefill/1201/runs/<name>.txt (1,989 / 6,106 tokens), -n 128;
+# long: prompts/ds-completion-readme-ddf9b43.md (30,504 tokens), -n 64. runs/<name>.err: each run's stderr.
+#   chk-long     DS_IDX_CHECK=1 B --canon --prefill-load, the long prompt            chk-chunk  DS_IDX_CHECK=1 B --canon, p20000 (the chunk path)
+#   chk-spec     DS_IDX_CHECK=1 B --canon --dspark $D --spec --prefill-load, p6000   chk-fast   DS_IDX_CHECK=1 B --prefill-load, p20000
+#   canon-<rep>  B --canon --prefill-load       fast-<rep>  B --prefill-load         fasttok-<rep>  DS_IDX_PER_TOKEN=1 B --prefill-load
+#   chunk-<rep>  B --canon (the chunk path)     long  B --canon --prefill-load       prof  B --canon --prefill-load --profile -n 8
+# "the reference bytes": cmp with results/prefill/1201/runs/plain-canon-1-<prompt>.out (step 211); chk-long and long: with the chunk path's output
+# of step 219's verification; chk-spec: with the chunk path's output with the draft of the same.
+# DS_IDX_CHECK: every query of a unit again with the one-query kernels, the selections compared (a run with it is not a timing).
+#
+chk-long exit 0 prompt: 30504 tokens in 270.80 s = 112.65 t/s; generation: 7 tokens in 0.43 s = 16.35 t/s | DS_IDX_CHECK: 167794 queries of prompt units against one-query launches, 0 selections differ | the reference bytes
+chk-chunk exit 0 prompt: 6106 tokens in 81.67 s = 74.77 t/s; generation: 128 tokens in 5.65 s = 22.66 t/s | DS_IDX_CHECK: 43205 queries of prompt units against one-query launches, 0 selections differ | the reference bytes
+chk-spec exit 0 prompt: 1989 tokens in 17.10 s = 116.31 t/s; generation: 128 tokens in 5.43 s = 23.58 t/s | DS_IDX_CHECK: 11341 queries of prompt units against one-query launches, 0 selections differ | the reference bytes
+chk-fast exit 0 prompt: 6106 tokens in 47.88 s = 127.52 t/s; generation: 128 tokens in 5.52 s = 23.18 t/s | DS_IDX_CHECK: 43205 queries of prompt units against one-query launches, 0 selections differ | 
+canon-1-p6000 exit 0 prompt: 1989 tokens in 15.76 s = 126.20 t/s; generation: 128 tokens in 5.81 s = 22.02 t/s |  | the reference bytes
+fast-1-p6000 exit 0 prompt: 1989 tokens in 15.72 s = 126.56 t/s; generation: 128 tokens in 5.81 s = 22.02 t/s |  | 
+fast-1-p20000 exit 0 prompt: 6106 tokens in 42.09 s = 145.05 t/s; generation: 128 tokens in 5.59 s = 22.89 t/s |  | 
+fasttok-1-p20000 exit 0 prompt: 6106 tokens in 46.70 s = 130.75 t/s; generation: 128 tokens in 5.56 s = 23.02 t/s |  | 
+  fast: unit and per-token outputs equal
+chunk-1-p20000 exit 0 prompt: 6106 tokens in 72.73 s = 83.95 t/s; generation: 128 tokens in 5.68 s = 22.55 t/s |  | the reference bytes
+canon-2-p6000 exit 0 prompt: 1989 tokens in 15.70 s = 126.70 t/s; generation: 128 tokens in 5.81 s = 22.02 t/s |  | the reference bytes
+fast-2-p6000 exit 0 prompt: 1989 tokens in 15.72 s = 126.52 t/s; generation: 128 tokens in 5.79 s = 22.10 t/s |  | 
+fast-2-p20000 exit 0 prompt: 6106 tokens in 42.07 s = 145.15 t/s; generation: 128 tokens in 5.63 s = 22.75 t/s |  | 
+fasttok-2-p20000 exit 0 prompt: 6106 tokens in 46.66 s = 130.85 t/s; generation: 128 tokens in 5.62 s = 22.79 t/s |  | 
+  fast: unit and per-token outputs equal
+chunk-2-p20000 exit 0 prompt: 6106 tokens in 73.41 s = 83.18 t/s; generation: 128 tokens in 5.65 s = 22.65 t/s |  | the reference bytes
+long exit 0 prompt: 30504 tokens in 237.75 s = 128.30 t/s; generation: 7 tokens in 0.42 s = 16.57 t/s |  | the reference bytes
+prof-p20000 exit 0 prompt: 6106 tokens in 45.44 s = 134.38 t/s; generation: 8 tokens in 0.39 s = 20.59 t/s |  | 
+#
+# Before these, on the same build, --canon --prefill-load, p20000, per token and per unit in turn (runs/canontok-ab-*.err: the second pair):
+#   DS_IDX_PER_TOKEN=1: 130.39, 130.23 t/s; default: 144.47, 144.61 t/s; all four the reference bytes.
+#   DS_IDX_CHECK=1 (runs/chk-load-p20000.err): 43205 queries, 0 selections differ, the reference bytes.
+# --profile, p20000 (runs/prof-p20000.err): attn.indexer 2,504 ms of 45,372 (step 220: 7,151 of 50,047); the other groups within 1%.
+# scripts/check.py default: all checks passed (275 s); with DS_PREFILL_LOAD=1: all checks passed (277 s).

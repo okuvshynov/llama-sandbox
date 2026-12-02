@@ -280,6 +280,11 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   iq = dalloc<float>(hp.idx_heads * hp.idx_dim);
   iw = dalloc<float>(hp.idx_heads);
   iscore = dalloc<float>(opt.max_ctx);  // one indexer's scores: up to max_ctx compressed positions (ratio 1)
+  // a slice of a prompt unit's queries at once (README step 221)
+  idx_m_floats = std::max<size_t>(opt.max_ctx, (size_t)1 << 22);
+  iscore_m = dalloc<float>(idx_m_floats);
+  iq_m = dalloc<float>((size_t)kIdxSlice * hp.idx_heads * hp.idx_dim);
+  iw_m = dalloc<float>((size_t)kIdxSlice * hp.idx_heads);
   if (hp.cand_source >= 0) {
     const size_t nb = (size_t)opt.max_ctx / hp.cand_block + 1;
     cand_keep = dalloc<uint8_t>((size_t)C * nb);
@@ -316,6 +321,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   for (int L : hp.index_source_layers)
     if (L < hp.n_layer && m.layers[L].loaded) topk_buf[L] = dalloc<int>((size_t)C * hp.idx_topk);
   attn_check = getenv("DS_ATTN_CHECK") != nullptr;  // README step 68
+  idx_check = getenv("DS_IDX_CHECK") != nullptr;
+  idx_per_token = getenv("DS_IDX_PER_TOKEN") != nullptr;
   mem_mark("activations and scratch (sized for 512-token chunks)");
   // the sequence state, zeroed (masked-out slots must hold finite values: 0 x NaN would leak)
   S.resize(hp.n_layer);
@@ -763,6 +770,8 @@ Runtime::~Runtime() {
   if (attn_check)
     fprintf(stderr, "# attention check (README step 68): %ld launches, %ld tokens, %ld differ from one-token launches\n",
             attn_check_calls, attn_check_tokens, attn_check_bad);
+  if (idx_check)
+    fprintf(stderr, "# DS_IDX_CHECK: %ld queries of prompt units against one-query launches, %ld selections differ\n", idx_check_tokens, idx_check_bad);
   if (n_gather_dies)
     fprintf(stderr, "# short forwards: %ld of %ld (die, layer) results needed a second copy (%d rows per token in the first)\n",
             n_gather_more, n_gather_dies, early_rows_per_tok);
@@ -861,7 +870,7 @@ Runtime::~Runtime() {
   for (void* p : {(void*)h, (void*)h2, (void*)pre, (void*)a_pre, (void*)a_post, (void*)a_comb, (void*)f_pre, (void*)f_post,
                   (void*)f_comb, (void*)mixes, (void*)x, (void*)t1, (void*)qr, (void*)q, (void*)kvv, (void*)o, (void*)oa,
                   (void*)y, (void*)ysh, (void*)yr, (void*)canon_rows, (void*)canon_where, (void*)logits_d, (void*)next_d, (void*)partial, (void*)A.q, (void*)A.s, (void*)B.q, (void*)B.s, (void*)cmp_kvn,
-                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)gate, (void*)up,
+                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)gate, (void*)up,
                   (void*)act, (void*)router_logits, (void*)d_moe.lists, (void*)rw, (void*)rids, (void*)att_scratch, (void*)erows, (void*)ekv, (void*)iota,
                   fp8_buf, (void*)freqs_buf})
     (void)hipFree(p);
@@ -1013,10 +1022,53 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
     k_gemv_f32_m(w.cmp_kv, HD, E, xin, M, cmp_kvn, partial, s, f32_row_stride(E));
     if (kind.ratio > 1) k_gemv_f32_m(w.cmp_gate, HD, E, xin, M, cmp_sc, partial, s, f32_row_stride(E));
   }
+  idx_defer = -1;
+  idx_unit = M > 1 && !idx_per_token;
   for (int t = 0; t < M; t++) {
     pos = p0 + t;
+    idx_t = t;
     attn_prep(L, tok_base + t, xin + (size_t)t * E, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32},
               att_K[t], att_topk[t], cmp_kvn + (size_t)t * HD, cmp_sc + (size_t)t * HD);
+  }
+  // README step 221: the indexer of the unit's tokens from idx_defer on (attn_prep left them: they
+  // select among more keys than top-k and have no candidate blocks), a slice per launch. The keys
+  // are complete by now (this unit's compressor ran above) and a query reads only its own count
+  if (idx_defer >= 0) {
+    mark("attn.indexer");
+    const int r = kind.ratio, IH = hp.idx_heads, ID = hp.idx_dim;
+    const float* keys = S[kind.kv_from].idx_k;
+    const float wscale = 1.0f / sqrtf((float)ID) / sqrtf((float)IH);
+    for (int t0 = idx_defer; t0 < idx_defer_end;) {
+      int n = std::min(kIdxSlice, idx_defer_end - t0);
+      while (n > 1 && (size_t)n * ((p0 + t0 + n) / r) > idx_m_floats) n--;
+      const int stride = (p0 + t0 + n) / r;  // the slice's last query has the most keys
+      gemv8(w.idx_q_b, Codes{B.q + (size_t)t0 * hp.q_lora, B.s + (size_t)t0 * hp.q_lora / 32}, iq_m, 0, n);
+      k_rope_m(iq_m, n, IH, ID, RD, w.freqs, p0 + t0, false, s);
+      k_fq4(iq_m, n * IH * ID, false, s);
+      k_gemv_bf16_m(w.idx_proj, IH, E, xin + (size_t)t0 * E, n, iw_m, partial, s);
+      k_index_scores_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, iscore_m, stride, s);
+      k_topk_m(iscore_m, stride, p0 + t0, r, hp.idx_topk, n, topk_buf.at(L) + (size_t)(tok_base + t0) * hp.idx_topk, s);
+      if (idx_check) {  // each query again alone: the same selection (DS_IDX_CHECK)
+        const int TK = hp.idx_topk;
+        if (!idx_check_buf) idx_check_buf = dalloc<int>((size_t)kIdxSlice * TK);
+        for (int i = 0; i < n; i++) {
+          const int t = t0 + i, n_comp = (p0 + t + 1) / r;
+          gemv8(w.idx_q_b, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32}, iq);
+          k_rope(iq, IH, ID, RD, w.freqs, p0 + t, false, s);
+          k_fq4(iq, IH * ID, false, s);
+          k_gemv_bf16(w.idx_proj, IH, E, xin + (size_t)t * E, iw, partial, s);
+          k_index_scores(iq, IH, ID, keys, n_comp, iw, wscale, iscore, s);
+          k_topk(iscore, n_comp, TK, idx_check_buf + (size_t)i * TK, s);
+        }
+        std::vector<int> a((size_t)n * TK), b(a.size());
+        CHECK(hipMemcpyAsync(a.data(), topk_buf.at(L) + (size_t)(tok_base + t0) * TK, a.size() * 4, hipMemcpyDeviceToHost, s));
+        CHECK(hipMemcpyAsync(b.data(), idx_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
+        CHECK(hipStreamSynchronize(s));
+        idx_check_tokens += n;
+        for (int i = 0; i < n; i++) idx_check_bad += memcmp(a.data() + (size_t)i * TK, b.data() + (size_t)i * TK, (size_t)TK * 4) != 0;
+      }
+      t0 += n;
+    }
   }
   mark("attn.core");
   const float scale = 1.0f / sqrtf((float)HD);
@@ -1108,6 +1160,12 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
     if (k.index_source && K > 0 && K == n_comp && !cands) {
       if (k.cand_source) cand_cur[t] = nullptr;
       tcur[L] = iota;
+    } else if (k.index_source && K > 0 && idx_unit && !cands && K < n_comp) {
+      // with the unit's other queries, in attention() (README step 221); the selection's place is known now
+      if (idx_defer < 0) idx_defer = idx_t;
+      idx_defer_end = idx_t + 1;  // (a run of tokens: the key count and the candidate rule only grow)
+      if (k.cand_source) cand_cur[t] = nullptr;
+      tcur[L] = topk_buf.at(L) + (size_t)t * hp.idx_topk;
     } else if (k.index_source && K > 0) {  // Indexer.forward, one query
       gemv8(w.idx_q_b, qr_t, iq);
       k_rope(iq, hp.idx_heads, hp.idx_dim, RD, w.freqs, pos, false, s);
