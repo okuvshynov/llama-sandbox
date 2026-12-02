@@ -179,10 +179,12 @@ Options:
   step 215: the order a later layout of the prompt needs; not a gain by itself). `DS_PREFILL_LAYERS=1` in the
   environment does the same, for running the checks on this path.
 - `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
-  (README step 216): no CPU experts in the prompt. 97-99 t/s with `--canon` against 69-80 and 120 against 94-106 on
-  prompts of 2,000-6,000 tokens, the same `--canon` outputs; slower below roughly 1,000 tokens (195 GB cross the bus
-  whatever the prompt's length: 13 s for 364 tokens against 4.8). Not with `--cache-loads` (the prompt then runs as
-  with `--prefill-layers`). `DS_PREFILL_LOAD=1` in the environment does the same.
+  (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
+  experts in the prompt. 119-130 t/s with `--canon` against 68-81 and 119-131 against 94-102 on prompts of
+  2,000-6,000 tokens, the same `--canon` outputs; slower below roughly 1,000 tokens (218 GB cross the bus whatever
+  the prompt's length: 14.5 s for 364 tokens against 4.8). Not with `--cache-loads` (the prompt then runs as with
+  `--prefill-layers`). `DS_PREFILL_LOAD=1` in the environment does the same; `DS_PREFILL_HOME_EXPERTS=1` leaves
+  GPU 0's experts on it (as in step 216).
 - `-t`: CPU threads; the default 16 (one per physical core) is best. 32 leaves no
   CPU for the host thread and the HIP runtime and is much slower (README step 18).
 - `--profile`: a per-step time breakdown, the CPU's misses per layer and what they cost (README

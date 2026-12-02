@@ -666,6 +666,7 @@ static int run(int argc, char** argv) {
     ro.prefill_chunk = args.prefill_chunk;
     ro.prefill_overlap = args.prefill_overlap;
     ro.prefill_load = args.prefill_load || getenv("DS_PREFILL_LOAD") != nullptr;
+    ro.prefill_load_home = getenv("DS_PREFILL_HOME_EXPERTS") == nullptr;  // (the variable: the home die runs its own experts in the prompt, as in step 216)
     ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || getenv("DS_PREFILL_LAYERS") != nullptr;  // (the variable: for running the checks on this path)
     ro.cache_loads = args.cache_loads;
     ro.cache_period = args.cache_period;

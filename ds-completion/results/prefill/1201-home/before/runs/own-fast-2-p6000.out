@@ -1,0 +1,11 @@
+ | 1.1 GiB | 0.5 GB |
+| **total** | | **471 GiB** | **~18 GB** |
+
+The GGUF is a lossless repack of the original fp8/fp4 weights. The attention
+and shared-expert weights are stored as bf16, but their values are exactly
+fp8 x 2^e8m0. `bin/fp8pack` recovers that form (20 s, 9.6 GiB), and the GPU
+runtime uses it.
+
+## Steps
+
+Each step: what was done, then what was measured.

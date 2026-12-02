@@ -8415,3 +8415,93 @@ No code and no measurement. Three paths process a prompt now (chunk by chunk, th
 path and how it differs from the one before, where the time goes, how to look at it
 (`--profile`, `--trace`, the environment switches), and what is open. Its figures are those of
 steps 211-217. A change to the prompt's paths updates it, as the other documents.
+
+## Step 219: die 0's experts out of the prompt, and a copy back that stood in the wrong place
+
+With `--prefill-load` die 0 was busy for the whole prompt (step 216), and 1,228 of the
+placement's experts live on it: in the prompt it ran its own routed experts beside all the
+dense work. This step loads those onto dies 1-3 too, layer by layer, so that die 0 runs no
+routed expert in the prompt. That alone made `--canon` slower. The reason was an ordering on
+the dies' streams, older than the layer path; with it fixed, `--canon` is as fast as fast
+numerics.
+
+**Die 0's experts moved** (`load_submit`, `load_table`). A layer's experts on die 0 are
+loaded into the borrowed slots like its missing ones, and the table points at the copy while
+the layer runs; after it the entry is die 0's slot again (nothing on die 0 is overwritten).
+10,833 loads per prompt instead of 9,605, 218 GB instead of 195. This is the default with
+`--prefill-load`; `DS_PREFILL_HOME_EXPERTS=1` in the environment keeps step 216's behaviour.
+
+**The prediction failed.** Step 216's profile had the shared expert at 3.6 s of a 21.6 s
+prompt with `--canon`, slowed by die 0's experts; I expected +10-15%. Measured
+(`results/prefill/1201-home/before/run.txt`): the shared expert fell to 1.2 s, die 0's wait
+for the other dies rose from 3.8 to 7.0 s, and `--canon` was 4% slower (93.2 t/s against 97.0
+at 1,989 tokens, 93.1 against 98.7 at 6,106). Fast numerics gained 8% at 6,106 tokens.
+
+**Why.** My first guess, that the wait had been for die 0's own experts all along, was wrong.
+A temporary mark that split the wait, and the trace's timeline, showed this: with `--canon` a
+die's rows are copied back by `moe_finish`, when the host knows how many there are. The units
+of a layer run as `front(u0) front(u1) back(u0) front(u2) back(u1)`, and `front(u1)` had
+queued u1's experts on the die's stream before `back(u0)` queued u0's copy. So every copy
+back stood behind the next unit's experts, and die 0 waited one expert run of a die for rows
+that were ready. The chunk path has the same order with `--canon`; there the CPU's experts
+hide it. Fast numerics copy a fixed size at the launch and never had it.
+
+**First fix, discarded: a second stream per die** for the copy back, waiting for an event
+of the unit's kernel (`results/prefill/1201-home/stream/run.txt`). At 6,106 tokens it gave
+129.8 t/s. At 1,989 tokens the host now waited 3.2-6.7 s for the loads instead of 0.3-1.0,
+in fast numerics too, where the stream is created and never used: 101 t/s against 119.5 with
+die 0 running its experts. One binary with a switch: without the stream 336 ms of waiting
+(119.7 t/s), with it 3,315 ms (102.1 t/s). A second stream on a die slows the loader's copies
+to that die by enough to matter when the loads have little slack. Why, I do not know;
+`GPU_MAX_HW_QUEUES=8` did not help, `=2` restored the loads and slowed die 0. The full
+verification had passed on this build; only its timing showed it.
+
+**The fix kept: the next unit's experts are issued after the copy.** `moe_launch` with
+`--canon` holds a unit's launch back when the unit before it still owes its copy back
+(`Die::owed`, `Die::pending`), and `moe_finish` issues it right after that copy. One stream
+per die as before, and the host reaches that point microseconds later. On the chunk path
+with `--canon` the order changes in the same way.
+
+**Speed** (`results/prefill/1201-home/run.txt`; two repeats, the three forms in turn; t/s):
+
+| | chunk by chunk | die 0 runs its experts | moved (the default) | step 216 |
+|---|---|---|---|---|
+| 1,989 tokens, `--canon` | 67.9, 68.6 | 112.2, 112.2 | 119.2, 118.7 | 96.9, 97.1 |
+| 1,989 tokens, fast | 94.4, 94.4 | 119.8, 119.9 | 119.0, 118.8 | 119.7, 119.5 |
+| 6,106 tokens, `--canon` | 79.6, 80.9 | 112.3, 112.2 | 130.2, 130.2 | 98.8, 98.7 |
+| 6,106 tokens, fast | 102.5, 102.1 | 120.6, 120.8 | 130.9, 130.8 | 120.6, 120.8 |
+| 30,504 tokens, `--canon` (one run) | 77.4 | | 117.8 | 90.5 |
+| 1,989 tokens, `--canon`, with the draft (one run) | 63.0 | | 117.2 | 95.2 |
+| 364 tokens, `--canon` (one run) | 76.4 (4.8 s) | | 25.1 (14.5 s) | 27.9 (13.0 s) |
+
+The order of the copy is worth 15% with `--canon` (97 to 112); moving die 0's experts 6% at
+1,989 tokens and 16% at 6,106 with `--canon`, 8% at 6,106 fast, nothing at 1,989 fast. With
+both, `--canon` costs nothing in the prompt: it is +74% on the chunk path at 1,989 tokens,
++62% at 6,106 and +52% at 30,504.
+
+**The loads are close to their limit at 2,000 tokens.** With die 0's experts moved the host
+waits 0.9-1.0 s for loads at 1,989 tokens (0.3 at 6,106 and 30,504), and the dies' loaders
+are busy 65-82% of the prompt (the trace). A faster prompt of this length would wait for the
+bus. The short prompt lost a little more: 14.5 s for 364 tokens against 13.0.
+
+**Traces** of this state: `results/trace/prefill-home/` (1,989 tokens, both numerics; step
+217's stay in `results/trace/prefill-load/`). Per token with `--canon`: 8.07 ms of wall time
+(10.26 in step 217), die 0's own work 7.08 (8.19; the shared expert 0.60 against 1.81), its
+wait for the other dies 0.81 (1.90). A layer takes 0.35 s, the eight index-source layers
+0.53-0.71. Dies 1-3 run experts 39-42% of the time. Both numerics now look the same: 8.04 ms
+per token fast, die 0's own work 7.29.
+
+**Checked** on the committed build. With `--canon` every output is the chunk path's bytes:
+1,989 and 6,106 tokens (the stored outputs, two repeats, both forms of the load path),
+30,504 tokens, 364 tokens at chunk sizes 1, 8, 200, 512 and with `--no-overlap` on the load
+path and on the chunk path, with the draft (the same draft statistics), and the full
+configuration with the cache on the chunk path (the stored bytes). `scripts/check.py default`
+with and without `DS_PREFILL_LOAD=1`: all checks passed. The request test, 67 of 67 on both
+paths (the load path on step 215's copy). `tests/sessions_check.py`: six of six.
+
+A slip of mine on the way: one test of the stream compared two runs of one binary, because
+`make product` without `HIP=1` builds nothing for `bin-hip/` and says so in one line.
+
+Open: as after step 216 (the loads with the adaptive cache; a prompt length below which the
+chunk path runs; the dense work off die 0, which is 7.1 of the 8.1 ms per token), and why a
+second stream on a die slows its loads.

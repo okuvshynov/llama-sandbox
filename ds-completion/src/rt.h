@@ -48,6 +48,9 @@ struct RtOptions {
   // before the layer runs, into slots borrowed from the placement's last pairs, and those are
   // loaded back when the prompt ends. Not with the adaptive cache (cache_loads)
   bool prefill_load = false;
+  // with prefill_load (README step 219): the home die's experts of a layer are loaded onto the
+  // other dies too, so the home die runs no routed expert in the prompt (false: it runs its own)
+  bool prefill_load_home = true;
   // routed experts on GPUs (expert_pool.h): a ranked placement file fills these dies' free
   // memory, keeping `reserve_gb` free on each; empty = every routed expert on the CPU
   std::string placement;
@@ -241,7 +244,8 @@ class Runtime {
     std::deque<int> free;
     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
-    std::vector<std::vector<std::pair<int, int>>> held;  // [layer]: (pair, slot index) loaded or loading for it
+    struct Held { int key, slot, was; };  // was: the pair's table entry outside the prompt's layer (-1, or its slot on the home die)
+    std::vector<std::vector<Held>> held;  // [layer]: loaded or loading for it
     std::unique_ptr<ExpertLoader> loader;
     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
@@ -278,6 +282,11 @@ class Runtime {
     char* d_in = nullptr;        // the staged block on dev
     float *d_y = nullptr, *h_y = nullptr;
     hipEvent_t done_more = nullptr;  // a short forward's rows past the early copy are in h_y (step 97)
+    // canon, a chunk's halves (README step 219): a unit's rows are copied back by moe_finish, when
+    // the counts are known. The next unit's experts are issued after that copy, not at their
+    // moe_launch: on the one stream they would run in front of it
+    int owed = 0;                    // units launched whose copy back is not issued yet
+    std::function<void()> pending;   // the launch held back
   };
   std::vector<Die> dies;
   std::vector<int> h_table;              // host copy of d_table (the cache edits it)

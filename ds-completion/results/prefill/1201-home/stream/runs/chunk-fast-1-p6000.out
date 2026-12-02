@@ -1,0 +1,10 @@
+ | 1.1 GiB | 0.5 GB |
+| MTP / DSpark draft | absent | - | - |
+
+The GGUF is 472 GiB. The original fp8 weights are 4.5x smaller than bf16, so
+the bf16 parts are repacked to fp8 (`bin/fp8pack`, PLAN.md B0).
+
+## The reference (the llama.cpp fork)
+
+- `ref/llama.cpp` is the fork at `ref/llama.cpp/.git` (branch `deepseek-v4`).
+  It is the source of truth for the math

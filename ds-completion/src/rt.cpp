@@ -1210,34 +1210,49 @@ void Runtime::moe_launch(int L, int M) {
       continue;
     }
     // another die: starts when the block is in host memory, no host involvement
-    CHECK(hipSetDevice(d.dev));
-    CHECK(hipStreamWaitEvent(d.st, ev_staged, 0));
-    hipEvent_t tr_a = nullptr;
-    if (!trace_path.empty()) CHECK(hipEventRecord(tr_a = trace_ev(i), d.st));
     const MoeList* dl = (const MoeList*)(d.d_in + (early_gather ? short_lists_off() : 0));  // as on the home die
-    if (early_gather) {
-      CHECK(hipMemcpyAsync((void*)dl, h_moe.lists, short_bytes, hipMemcpyHostToDevice, d.st));
-    } else {
-      CHECK(hipMemcpyAsync(d.d_in, h_moe.lists, lists_bytes, hipMemcpyHostToDevice, d.st));
-      CHECK(hipMemcpyAsync(d.d_in + moe_lists_bytes, h_moe.x, (size_t)M * E * 4, hipMemcpyHostToDevice, d.st));
-    }
     const float* dx = (const float*)(d.d_in + moe_lists_bytes);
-    if (opt.canon) {  // the copy back waits for the counts (moe_finish), unless early
-      fp4_moe_canon_rows(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d.d_y, d.scratch, d.st);
-      if (early_gather) {
-        CHECK(hipMemcpyAsync(d.h_y, d.d_y, early_rows * E * 4, hipMemcpyDeviceToHost, d.st));
+    // (by value: a deferred launch runs when the buffers are the other half's)
+    auto issue = [this, i, L, M, KE, E, sel, dl, dx, early_rows, lists_bytes, short_bytes, d_in = d.d_in, d_y = d.d_y, h_y = d.h_y,
+                  h_lists = h_moe.lists, h_x = h_moe.x, staged = ev_staged, early = early_gather, half = cur_half] {
+      Die& d = dies[i];
+      CHECK(hipSetDevice(d.dev));
+      CHECK(hipStreamWaitEvent(d.st, staged, 0));
+      hipEvent_t tr_a = nullptr;
+      if (!trace_path.empty()) CHECK(hipEventRecord(tr_a = trace_ev(i), d.st));
+      if (early) {
+        CHECK(hipMemcpyAsync((void*)dl, h_lists, short_bytes, hipMemcpyHostToDevice, d.st));
+      } else {
+        CHECK(hipMemcpyAsync(d_in, h_lists, lists_bytes, hipMemcpyHostToDevice, d.st));
+        CHECK(hipMemcpyAsync(d_in + moe_lists_bytes, h_x, (size_t)M * E * 4, hipMemcpyHostToDevice, d.st));
+      }
+      if (opt.canon) {  // the copy back waits for the counts (moe_finish), unless early
+        fp4_moe_canon_rows(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
+        if (early) {
+          CHECK(hipMemcpyAsync(h_y, d_y, early_rows * E * 4, hipMemcpyDeviceToHost, d.st));
+          CHECK(hipEventRecord(d.done, d.st));
+        }
+      } else {
+        fp4_moe_chunk(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
+        CHECK(hipMemcpyAsync(h_y, d_y, (size_t)M * E * 4, hipMemcpyDeviceToHost, d.st));
         CHECK(hipEventRecord(d.done, d.st));
       }
+      if (tr_a) {  // copy in and the kernel (fast: and the copy back)
+        hipEvent_t tr_b = trace_ev(i);
+        CHECK(hipEventRecord(tr_b, d.st));
+        die_trace[i].spans.push_back({L, tr_a, tr_b, "", half});
+      }
+      CHECK(hipSetDevice(opt.gpu));
+    };
+    // canon, a chunk's halves (README step 219): the unit before this one still owes its copy back,
+    // which moe_finish issues once the counts are known. Issued now, this unit's experts would
+    // stand in front of that copy on the die's stream; moe_finish issues them after it
+    if (opt.canon && !early_gather && d.owed) {
+      d.pending = issue;
     } else {
-      fp4_moe_chunk(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d.d_y, d.scratch, d.st);
-      CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)M * E * 4, hipMemcpyDeviceToHost, d.st));
-      CHECK(hipEventRecord(d.done, d.st));
+      issue();
     }
-    if (tr_a) {  // copy in and the kernel (fast: and the copy back)
-      hipEvent_t tr_b = trace_ev(i);
-      CHECK(hipEventRecord(tr_b, d.st));
-      die_trace[i].spans.push_back({L, tr_a, tr_b, "", cur_half});
-    }
+    if (opt.canon && !early_gather) d.owed++;
     CHECK(hipSetDevice(opt.gpu));
     if (early_gather) {
       CHECK(hipStreamWaitEvent(s_gather, d.done, 0));
@@ -1330,6 +1345,11 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
       if (n_rows[i]) CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)n_rows[i] * E * 4, hipMemcpyDeviceToHost, d.st));
       CHECK(hipEventRecord(d.done, d.st));
       CHECK(hipSetDevice(opt.gpu));
+      d.owed--;
+      if (d.pending) {  // the next unit's experts, held back by moe_launch
+        d.pending();
+        d.pending = nullptr;
+      }
     }
   // the host: the CPU's misses; a chunk at once (each expert's rows read once for all its
   // tokens, the same bits as token by token), a single token directly
@@ -1713,8 +1733,12 @@ bool Runtime::load_begin() {
 void Runtime::load_submit(int L) {
   if (L >= n_run || !m.layers[L].gate_exps) return;
   const int X = hp.n_expert;
+  bool others = false;
+  for (const Die& d : dies) others |= d.dev != opt.gpu;
   for (int e = 0; e < X; e++) {
-    if (h_table[(size_t)L * X + e] >= 0) continue;
+    const int was = h_table[(size_t)L * X + e];
+    // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
+    if (was >= 0 && !(opt.prefill_load_home && others && dies[was >> 16].dev == opt.gpu)) continue;
     if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
       ll.short_of++;
       continue;
@@ -1723,7 +1747,7 @@ void Runtime::load_submit(int L) {
     ll.free.pop_front();
     ll.tag[i] = L;
     ll.waiting[L]++;
-    ll.held[L].push_back({L * X + e, i});
+    ll.held[L].push_back({L * X + e, i, was});
     ll.loader->submit({ll.slots[i].die, ll.slots[i].slot, L, e});
     ll.loads++;
   }
@@ -1743,9 +1767,9 @@ void Runtime::load_wait(int tag) {
 
 void Runtime::load_table(int L, bool on) {
   if (L < 0 || L >= n_run || ll.held[L].empty()) return;
-  for (auto [key, i] : ll.held[L]) {
-    h_table[key] = on ? ll.slots[i].die << 16 | ll.slots[i].slot : -1;
-    if (!on) ll.free.push_back(i);
+  for (const LayerLoad::Held& hd : ll.held[L]) {
+    h_table[hd.key] = on ? ll.slots[hd.slot].die << 16 | ll.slots[hd.slot].slot : hd.was;
+    if (!on) ll.free.push_back(hd.slot);
   }
   if (!on) ll.held[L].clear();
   const size_t row = (size_t)L * hp.n_expert;

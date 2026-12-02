@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-01, step 217)
+# How the prompt is processed (2026-12-01, step 219)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-217 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-219 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -20,7 +20,7 @@ on the CPU.
 |---|---|---|---|
 | chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
 | layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded | `--prefill-load` | 97 / 120 | die 0's dense work |
+| layer by layer, experts loaded | `--prefill-load` | 119 / 119 | die 0's dense work |
 
 With `--canon` the three give the same bytes. Plain generation is 22 t/s.
 
@@ -40,6 +40,9 @@ have a region per half (`set_half`).
 
 Within a front the attention's core runs 8 tokens per launch; the compressor and the indexer
 run token by token.
+
+With `--canon` a die's rows are copied back when the host knows their number, in the back;
+the next unit's experts are queued on that die after this copy, not in front of it (step 219).
 
 After a chunk: the cache takes a step, the draft's rings are seeded from the chunk's hiddens,
 and a stop (`prefill_stop`, a cancelled request) is looked at. A stopped prompt keeps its
@@ -70,33 +73,44 @@ Differences from the chunk path:
 
 By itself this is 1-3% slower with `--canon` and 4-10% fast (the stream's copies).
 
-## With the experts loaded (`--prefill-load`, step 216)
+## With the experts loaded (`--prefill-load`, steps 216 and 219)
 
-The layer-by-layer path, and no expert runs on the CPU: before a layer runs, its experts that
-no die holds are loaded onto dies 1-3 (`load_begin` .. `load_end`).
+The layer-by-layer path, and no expert runs on the CPU or on die 0: before a layer runs, its
+experts that no die holds, and those die 0 holds, are loaded onto dies 1-3 (`load_begin` ..
+`load_end`). Die 0 does the dense work alone. (`DS_PREFILL_HOME_EXPERTS=1`: die 0 runs its
+own experts, as in step 216.)
 
 - The prompt borrows 768 slots: the placement's lowest-ranked experts on dies 1-3. They leave
   the table the dispatch reads.
 - Between two layers, when nothing is in flight: the last layer's loaded experts leave the
-  table and free their slots; the host waits for this layer's loads; they enter the table; the
+  table (die 0's point at die 0 again) and free their slots; the host waits for this layer's loads; they enter the table; the
   next layer's loads start, and run while this layer computes.
 - At the end, or at a stop, the 768 borrowed experts are loaded back.
 
-Per prompt 9,605 loads, 195 GB over the bus, whatever the length. From about 2,000 tokens the
-host waits 0.3 s for them in all and the way back takes under 1 s. A short prompt waits for
-the bus: 364 tokens take 13 s against 4.8 chunk by chunk; the two cross near 1,000 tokens (not
-measured in between).
+Per prompt 10,833 loads, 218 GB over the bus, whatever the length. At 6,000 tokens and more
+the host waits 0.3 s for them in all; at 2,000 tokens 0.9-1.0 s, and the loaders are busy
+65-82% of the prompt: a faster prompt of that length would wait for the bus. The way back
+takes under 1 s. A short prompt waits for the bus: 364 tokens take 14.5 s against 4.8 chunk
+by chunk; the two cross near 1,000 tokens (not measured in between).
+
+By length, `--canon` (fast is within 1%): 119 t/s at 1,989 tokens, 130 at 6,106, 118 at
+30,504, against 68, 80 and 77 chunk by chunk.
+
+One stream per die for the experts, and no second one: a second stream on a die slows the
+loads to it (step 219; the reason is not known).
 
 Not with the adaptive cache (`--cache-loads`): the prompt then runs as `--prefill-layers`.
 
 ## Where the time goes now
 
-`--prefill-load`, 1,989 tokens, `--canon` (step 217's trace): 10.3 ms per token.
-- Die 0's own work 8.2 ms: the attention's core 1.9, the shared expert 1.8, the attention's
-  output 1.35, the indexer 0.9, the stream's mixing and copies 0.76, the rest 1.5.
-- Die 0 waiting for the other dies' experts 1.9 ms (0.47 fast).
-- Dies 1-3 are busy with experts 25-29% of the time, and with loads about half of it.
-- The eight index-source layers take 0.64-0.83 s against 0.45 for the others: the indexer and
+`--prefill-load`, 1,989 tokens, `--canon` (step 219's trace): 8.1 ms per token; fast is the
+same within 0.1.
+- Die 0's own work 7.1 ms: the attention's core 1.9, the attention's output 1.35, the indexer
+  0.93, the stream's mixing and copies 0.80, the shared expert 0.60, the compressor 0.48, the
+  queries 0.47, the rest 0.5.
+- Die 0 waiting for the other dies' experts 0.8 ms (0.6 fast).
+- Dies 1-3 are busy with experts 39-42% of the time, and with loads 65-82% of it.
+- The eight index-source layers take 0.53-0.71 s against 0.35 for the others: the indexer and
   the compressor work token by token there.
 
 On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
@@ -106,7 +120,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--profile`: one line per chunk, or one for the prompt layer by layer, with die 0's groups.
 - `--trace FILE` and `scripts/trace_prefill.py FILE`: per chunk or per layer, the host, die 0,
   the dies and the loads. Stored traces: `results/trace/prefill/` (chunk by chunk),
-  `results/trace/prefill-load/`.
+  `results/trace/prefill-home/` (this state; step 217's: `results/trace/prefill-load/`).
 - `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any
   command, e.g. `scripts/check.py default` ([testing.md](testing.md)).
 
@@ -114,5 +128,6 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
-- The dense work off die 0: it is the limit now.
-- The indexer and the compressor per token (about 1.9 s of a 20.4 s prompt).
+- The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
+- The indexer and the compressor per token (about 1.8 s of a 16 s prompt).
+- The loads at about 2,000 tokens: little slack left.

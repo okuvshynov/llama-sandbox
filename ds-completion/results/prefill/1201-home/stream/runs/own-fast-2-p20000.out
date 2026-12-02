@@ -1,0 +1,6 @@
+e-3 | 1e-2..3e-2 | 1e-2..3e-2 | the reference's own bf16 rounding |
+
+- **The expert kernel is the one inexact op.** ggml's mxfp4 `mul_mat_id` re-quantizes activations
+  to int8, which costs 1e-3..1e-2. The reference keeps them fp8.
+- **End to end** (`results/e2e-hello.txt`): mean KL vs the reference is 1.8e-2 with exact
+  quantization and 3

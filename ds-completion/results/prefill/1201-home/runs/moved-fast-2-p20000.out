@@ -1,0 +1,6 @@
+e-3 | 1e-2..1e-1 | 1e-2..1e-1 | the noise floor of the real reference itself |
+
+- **The expert kernel is the one inexact op.** ggml's mxfp4 `mul_mat_id` re-quantizes activations
+  to int8, which costs 1e-3..1e-2 per layer. The reference's fp8 x fp4 GEMM is exact.
+- **Discrete decisions:** expert ids agree 100% in all modes. The indexer's top-512 agrees 100%
+  in
