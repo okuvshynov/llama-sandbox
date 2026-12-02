@@ -1,0 +1,18 @@
+# bin-hip/bench-slices 50 (README step 223; tools/bench_slices.cpp, added by the commit that adds this file); commit bd1195d; sclk 6,6,6,6 (manual); 2026-12-01 night, booted 2026-12-01 09:48.
+# A prompt unit's 32 slices of 8 tokens back to back on die 0, nothing else running; two rounds. The kernels' own time in the engine
+# (rocprofv3, base.txt): the mixing's projection 12.0 + 7.3 us; the attention core with compressed keys 336 + 86 us.
+#
+mixing: 24 x 20480 f32, rows 81920 B apart                           19.0 us per slice of 8
+mixing, rows 16 floats further apart                                 19.1 us per slice of 8
+mixing, one slice at a time (M = 8, 32 calls)                        19.0 us per slice of 8
+router-sized: 384 x 5120 f32 (padded rows)                           33.7 us per slice of 8
+compressor-sized: 512 x 5120 f32 (padded rows)                       42.7 us per slice of 8
+attention core: window 128 + 512 compressed keys                    382.7 us per slice of 8
+attention core: window only                                         132.0 us per slice of 8
+mixing: 24 x 20480 f32, rows 81920 B apart                           19.4 us per slice of 8
+mixing, rows 16 floats further apart                                 19.4 us per slice of 8
+mixing, one slice at a time (M = 8, 32 calls)                        19.3 us per slice of 8
+router-sized: 384 x 5120 f32 (padded rows)                           33.7 us per slice of 8
+compressor-sized: 512 x 5120 f32 (padded rows)                       42.6 us per slice of 8
+attention core: window 128 + 512 compressed keys                    382.7 us per slice of 8
+attention core: window only                                         132.0 us per slice of 8

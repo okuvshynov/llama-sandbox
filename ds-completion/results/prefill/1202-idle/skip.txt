@@ -1,0 +1,30 @@
+# scripts/kernel_trace.py <dir>/k_kernel_trace.csv 6106 --idle (README step 223); commit bd1195d; sclk 6,6,6,6 (manual); 2026-12-01 night, booted 2026-12-01 09:48.
+# As base.txt without --profile, on bd1195d + results/prefill/1201-kernels/skip-home.patch with DS_EXP_SKIP_HOME=1: die 0 does not launch
+# its expert kernels with empty lists (146.9 t/s under the profiler; runs/skip.err). The trace is not stored (150 MB).
+#
+the home die's main stream, 41.04 s: 52.5 launches per token, device 5.404 ms per token, idle 1.317 ms per token
+  kernel (blocks in x)                          launches/tok  device ms/tok  avg us | idle before: ms/tok  gaps over 200 us: count  avg us  ms/tok
+  attn_partial_kernel                    x8         5.01        1.683     335.9 |      0.021                  0        0   0.000
+  void fp8_gemm_kernel<64, 2, 8, 1>      x640       0.16        0.684    4353.0 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<64, 2, 8, 1>      x1024      0.16        0.626    3984.5 |      0.000                  0        0   0.000
+   gemv_partial_m_kernel<float, 4, 8, 1> x6         9.98        0.120      12.0 |      0.496                911     3323   0.496
+  moe_combine_kernel                     x20        0.16        0.053     322.7 |      0.529                960     3364   0.529
+  attn_combine_kernel                    x64        5.01        0.430      85.7 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<64, 2, 8, 1>      x288       0.31        0.409    1300.2 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<8, 2, 16, 3>      x512       0.16        0.327    2077.3 |      0.000                  1      372   0.000
+   gemv_partial_m_kernel<float, 4, 8, 1> x96        4.99        0.150      30.0 |      0.000                  0        0   0.000
+  repeat_kernel                          x20        0.00        0.000       5.3 |      0.147                  1   899899   0.147
+  void fp8_gemm_kernel<64, 2, 8, 1>      x3200      0.01        0.130   16596.4 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<64, 2, 8, 1>      x160       0.16        0.115     730.5 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<16, 2, 16, 3>     x160       0.16        0.108     686.9 |      0.000                  0        0   0.000
+  split_sum_m_kernel                     x1        11.22        0.084       7.5 |      0.000                  0        0   0.000
+  quant_act_kernel                       x5120      0.29        0.007      25.9 |      0.060                880      413   0.060
+  void fp8_gemm_kernel<64, 2, 8, 1>      x64        0.16        0.048     303.7 |      0.000                  0        0   0.000
+  rope_kernel                            x8         0.33        0.035     106.5 |      0.001                  0        0   0.000
+   gemv_partial_m_kernel<float, 4, 8, 1> x128       0.87        0.035      40.1 |      0.000                  0        0   0.000
+  hc_post_kernel                         x20        0.33        0.032      97.8 |      0.000                  0        0   0.000
+  quant_act_kernel                       x6144      0.01        0.000      32.1 |      0.031                 44     4367   0.031
+  split_sum_m_kernel                     x2         5.89        0.030       5.1 |      0.000                  0        0   0.000
+  quant_act_kernel                       x32768     0.14        0.021     148.4 |      0.001                  0        0   0.000
+  engram_kernel                          x4         2.00        0.022      10.9 |      0.000                  0        0   0.000
+  hc_split_kernel                        x256       0.29        0.021      73.9 |      0.000                  0        0   0.000

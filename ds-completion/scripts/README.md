@@ -15,7 +15,7 @@ results file); docs/reproduce.md names each by its path.
 | `spec-measure.sh`, `spec_analysis.py` | the held-out prompts with speculation and the cache, logged per step, and its analysis; the measurement most steps before 129 used |
 | `trace_compare.py`, `trace_critpath.py` | read `--trace` files: two traces side by side, a verify step's critical path |
 | `trace_prefill.py` (also the layer-by-layer form, steps 215-217) | reads a `--trace` file's prompt chunks: per chunk the host's, die 0's and the other dies' time, the CPU's pairs; `--layers`: by layer and half (step 212) |
-| `kernel_trace.py` | reads a `rocprofv3 --kernel-trace` file of a prompt: per die and stream the launches and device time, the home die by kernel (`--sizes`: by launch grid; step 220) |
+| `kernel_trace.py` | reads a `rocprofv3 --kernel-trace` file of a prompt: per die and stream the launches and device time, the home die by kernel (`--sizes`: by launch grid; step 220; `--idle`: the main stream's idle time in front of each kernel, step 223) |
 | `profile_verify.py` | the `--profile` output of verify steps as a per-group timeline |
 | `route_stats.py` | read `--log-routing` files (also imported by the simulators under `results/`); writes placement files (`--emit-placement`) |
 | `fans_full.sh`, `set_vega_freq.sh` | the Mac Pro after a boot, with sudo: the four fans at full speed; the GPU clock fixed at one level (6) on the four dies. Before any GPU program (QUICKSTART, "What it needs") |

@@ -1,0 +1,30 @@
+# scripts/kernel_trace.py <dir>/k_kernel_trace.csv 6106 --idle (README step 223); commit bd1195d; sclk 6,6,6,6 (manual); 2026-12-01 night, booted 2026-12-01 09:48.
+# /opt/rocm-6.3.4/bin/rocprofv3 --kernel-trace --stats -d <dir> -o k --output-format csv -- bin-hip/ds-completion -m $M --rt $F8
+#   --placement placements/study30.txt --canon --prefill-load --profile -f results/prefill/1201/runs/p20000.txt -n 1     (136.3 t/s under the profiler; runs/base.err)
+#
+the home die's main stream, 44.28 s: 52.5 launches per token, device 5.419 ms per token, idle 1.833 ms per token
+  kernel (blocks in x)                          launches/tok  device ms/tok  avg us | idle before: ms/tok  gaps over 200 us: count  avg us  ms/tok
+  attn_partial_kernel                    x8         5.01        1.683     335.8 |      0.384                728     3058   0.365
+  void fp8_gemm_kernel<64, 2, 8, 1>      x640       0.16        0.684    4352.7 |      0.000                  0        0   0.000
+   gemv_partial_m_kernel<float, 4, 8, 1> x6         9.98        0.120      12.0 |      0.539                911     3610   0.539
+  void fp8_gemm_kernel<64, 2, 8, 1>      x1024      0.16        0.626    3983.6 |      0.000                  0        0   0.000
+  moe_combine_kernel                     x20        0.16        0.052     320.4 |      0.526                960     3344   0.526
+  attn_combine_kernel                    x64        5.01        0.430      85.8 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<64, 2, 8, 1>      x288       0.31        0.415    1318.4 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<8, 2, 16, 3>      x512       0.16        0.326    2075.8 |      0.000                  1      712   0.000
+  repeat_kernel                          x20        0.00        0.000       5.4 |      0.154                  1   937942   0.154
+   gemv_partial_m_kernel<float, 4, 8, 1> x96        4.99        0.150      30.0 |      0.002                  0        0   0.000
+  void fp8_gemm_kernel<64, 2, 8, 1>      x3200      0.01        0.130   16594.0 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<16, 2, 16, 3>     x160       0.16        0.120     763.2 |      0.000                  0        0   0.000
+  void fp8_gemm_kernel<64, 2, 8, 1>      x160       0.16        0.115     730.2 |      0.000                  0        0   0.000
+  split_sum_m_kernel                     x1        11.22        0.082       7.3 |      0.001                  0        0   0.000
+  quant_act_kernel                       x5120      0.29        0.009      31.8 |      0.062                880      416   0.060
+  void fp8_gemm_kernel<16, 2, 16, 3>     x128       0.22        0.013      60.3 |      0.044                 88     3029   0.044
+  void fp8_gemm_kernel<64, 2, 8, 1>      x64        0.16        0.048     303.8 |      0.002                  0        0   0.000
+   gemv_partial_m_kernel<float, 4, 8, 1> x128       0.87        0.035      40.1 |      0.000                  0        0   0.000
+  rope_kernel                            x8         0.33        0.035     105.7 |      0.001                  0        0   0.000
+  hc_post_kernel                         x20        0.33        0.031      96.1 |      0.004                  0        0   0.000
+  quant_act_kernel                       x6144      0.01        0.000      30.4 |      0.034                 44     4757   0.034
+  compress_pool_kernel                   x2         0.02        0.000       5.4 |      0.034                 72     2892   0.034
+  split_sum_m_kernel                     x2         5.89        0.028       4.7 |      0.000                  0        0   0.000
+  quant_act_kernel                       x32768     0.14        0.021     148.0 |      0.002                  0        0   0.000

@@ -71,7 +71,10 @@ The stats files are small; a spreadsheet or a few lines of Python read them:
     " prof/k_kernel_stats.csv
 
 For a prompt, `scripts/kernel_trace.py DIR/k_kernel_trace.csv TOKENS` prints the home die's kernels per
-stream and per prompt token (step 220; there the profiler cost 2%, with ~130 launches per token).
+stream and per prompt token (step 220; there the profiler cost 2%, with ~130 launches per token); `--idle`
+adds the stream's idle time in front of each kernel (step 223). Two cautions from that step: a copy from or to
+host memory is not a kernel and shows as idle time, and with kernels on a second stream of the same die the
+profiler itself delayed the first (8% there).
 
 ## The timeline
 

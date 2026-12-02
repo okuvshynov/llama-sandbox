@@ -56,7 +56,7 @@ ifeq ($(HIP),1)
 PRODUCT += $(BIN)/ds-completion
 TESTS  += $(BIN)/ds-test $(BIN)/test-topk
 TOOLS  += $(BIN)/bench-fp8 $(BIN)/bench-kernels $(BIN)/bench-fp4-moe $(BIN)/bench-expert-pool $(BIN)/bench-expert-load \
-          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-wave-slots
+          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-wave-slots
 endif
 
 all: product tests tools
@@ -93,6 +93,9 @@ endif
 $(BIN)/bench-kernels: tools/bench_kernels.cpp src/kernels.hip src/fp8_gemv.hip src/kernels.h src/fp8_gemv.h
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_kernels.cpp src/kernels.hip src/fp8_gemv.hip
+$(BIN)/bench-slices: tools/bench_slices.cpp src/kernels.hip src/kernels.h
+	@mkdir -p $(BIN)
+	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_slices.cpp src/kernels.hip
 
 $(BIN)/bench-row-stride: tools/bench_row_stride.hip
 	@mkdir -p $(BIN)

@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 222)
+# How the prompt is processed (2026-12-02, step 223)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-222 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-223 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -115,13 +115,14 @@ same within 0.1.
 - The eight index-source layers take 0.53-0.71 s against 0.35 for the others: the indexer and
   the compressor work token by token there.
 
-Since steps 221-222 the indexer is 0.41 ms per token instead of 1.17, the compressor 0.28
-instead of 0.41, and a token costs 6.8 ms at 6,106 tokens; the figures above and below are from before it.
+Since steps 221-222 the indexer is 0.41 ms per token instead of 1.17 and the compressor 0.28
+instead of 0.41; the trace figures above are from before them.
 
-By kernel at 6,106 tokens (step 220; 8.2 ms per token there): the batched fp8 matrix products
-2.5 ms, the attention core 2.1, the indexer's scores and top-k 0.7, about 105 small launches
-per token 1.0, idle between launches about 1.4, waiting for the dies 0.5. The size of a unit
-hardly matters: 32 tokens instead of 256 is 5% slower.
+By kind at 6,106 tokens now (step 223; 6.8 ms per token): the batched fp8 matrix products
+2.5 ms, the attention core 2.1, the other kernels 0.8, waiting for the dies' experts 0.5, the
+residual stream's copies from and to host memory 0.5 (3.3 ms once per unit and layer, on the
+main stream), between layers and the rest 0.4. The size of a unit hardly matters: 32 tokens
+instead of 256 is 5% slower (step 220).
 
 On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
 
@@ -141,7 +142,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
 - The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The f32 projection kernel, 8 inputs per launch (the stream mixing, the compressor's
-  projections): where its launches are, then more inputs per launch.
+- The residual stream's copies (0.5 ms per token): beside the compute, or the stream kept on
+  die 0 between layers.
 - The fp8 matrix kernel at the prompt's sizes, then the attention core.
 - The loads at about 2,000 tokens: little slack left.

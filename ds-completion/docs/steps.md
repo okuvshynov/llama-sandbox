@@ -8665,3 +8665,60 @@ step 220's trace has it at 15.9 launches per prompt token on die 0, and the grid
 most of them are the stream mixing's (the `hc` group, 0.77 ms per token), not the
 compressor's. To confirm with the profiler before building a many-input version. Then the
 fp8 matrix kernel and the attention core, as before.
+
+## Step 223: the idle time on die 0's main stream
+
+A measurement, no change to the engine. Step 222 ended on a guess: that the 8-input
+projection kernel's launches, most of them the stream mixing's, were what kept die 0 idle.
+The profiler again on the current build (6,106 tokens, `--prefill-load --canon`), now with
+the stream's idle time in front of each kernel (`scripts/kernel_trace.py --idle`,
+`results/prefill/1202-idle/base.txt`): 52.5 launches per token (132 before steps 221-222),
+5.42 ms of device time and 1.83 ms idle.
+
+The idle time stood in front of three kernels: 0.54 ms per token before the stream mixing's
+projection (24 rows of 20,480 values; "54 us per launch"), 0.38 before the attention core's
+first kernel, 0.53 before the expert sum (the wait for the other dies, real). The same
+projection kernel at the router's and the compressor's sizes had under 1 us in front of it,
+and the compressor's projections are 0.035 ms per token of device time: they are not what is
+left of that group, as step 222 supposed.
+
+**In isolation there is no gap** (new `bin-hip/bench-slices`, `slices.txt`): a unit's 32
+slices back to back on an idle die. A slice of the mixing's projection takes 19.0-19.4 us,
+its two kernels' own 12 + 7; the row spacing and the call pattern change nothing. The
+attention core with 512 compressed keys: 383 us per slice, no more than its kernels' time
+in the engine.
+
+**The mixing's idle time is the layer path's copies.** The 54 us was an average over a
+distribution I had not looked at: the median gap is 0, and 911 gaps of 3.3-3.6 ms, one per
+unit and layer, hold all of it. They stand in front of a unit's first projection, behind
+the copies of the residual stream on the main stream: 21 MB in from host memory before a
+unit's front, 21 MB out after the unit before it. A copy is not a kernel, so the kernel
+trace shows it as idle. 0.50 ms per token, 7% of the prompt: the cost of step 215's order,
+which its text gave as "1-3% slower" when the CPU's experts hid most of it.
+
+**The attention core's idle time is the profiler's.** With die 0's empty expert launches
+skipped (step 220's patch; `skip.txt`) it falls from 0.38 to 0.02 ms per token, 728 gaps of
+3.1 ms to none, and the profiled run goes from 136.3 to 146.9 t/s. Without the profiler the
+same patch gave 0.2% (step 220), and the attention core's group in `--profile` is 2.13 ms per
+token against 2.11 of device time: no room for 0.38. So under `rocprofv3` a second stream
+with kernels on the same die delays the first; the profiler's cost was 2% in step 220 and
+8% here. Why it grew is not looked at. A profiled run is not a timing, as `docs/rocprof.md`
+says; this is a case of it.
+
+**A prompt token at 6,106 tokens** (6.8 ms; the kernels from the profiler, the rest from
+`--profile` and the gaps):
+
+| | ms |
+|---|---|
+| the fp8 matrix products | 2.5 |
+| the attention core | 2.1 |
+| the other kernels | 0.8 |
+| waiting for the other dies' experts | 0.5 |
+| the stream's copies to and from host memory | 0.5 |
+| between layers (loads, the synchronize) and the rest | 0.4 |
+
+Next: the copies. They are on the main stream, where nothing else runs while they land.
+Either beside the compute (the next unit's copy in on a stream of its own; the units already
+alternate between two buffer regions), which has to be measured against what step 219 found
+about a second stream on a die; or the stream kept on die 0 between layers when it fits
+(500 MB at 6,106 tokens). Then the fp8 matrix kernel and the attention core.
