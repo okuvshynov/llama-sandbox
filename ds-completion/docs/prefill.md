@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 223)
+# How the prompt is processed (2026-12-02, step 224)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-223 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-224 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -20,7 +20,7 @@ on the CPU.
 |---|---|---|---|
 | chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
 | layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded | `--prefill-load` | 129 / 129 | die 0's dense work |
+| layer by layer, experts loaded | `--prefill-load` | 130 / 129-130 | die 0's dense work, and at this length the loads |
 
 With `--canon` the three give the same bytes. Plain generation is 22 t/s.
 
@@ -65,6 +65,14 @@ copied to die 0 before a unit's front and back after its back:
 - the selection an index-source layer made, for the layers that attend through it;
 - the candidate blocks (past 16,384 tokens).
 
+The stream, the pre-mix and the selection on its way in travel on a stream of their own
+(`LayerCarry::st`, step 224), beside the compute: a unit's rows land in a stage on the device
+while the unit before it in the same buffer slot computes, and the front takes them with a
+device copy; a back leaves its result in an out stage the same way. Events order the two
+streams per slot, and the host waits for both at a layer's end. Any copy from host memory
+left on the main stream between a unit's kernels holds it about 3 ms, whatever its size.
+(`DS_CARRY_MAIN=1`: the copies on the main stream, as before.)
+
 Differences from the chunk path:
 - the engram rows are fetched per unit at the two engram layers;
 - the draft's rings are seeded once, from the last chunk;
@@ -73,7 +81,8 @@ Differences from the chunk path:
   (nothing of it is kept);
 - with `--log-routing`, or a chunk shorter than the draft's window, the chunk path runs.
 
-By itself this is 1-3% slower with `--canon` and 4-10% fast (the stream's copies).
+By itself this is 1-3% slower with `--canon` and 4-10% fast (measured in step 215, with the
+copies on the main stream; step 224 changed nothing here with `--canon`, fast not rerun).
 
 ## With the experts loaded (`--prefill-load`, steps 216 and 219)
 
@@ -90,13 +99,13 @@ own experts, as in step 216.)
 - At the end, or at a stop, the 768 borrowed experts are loaded back.
 
 Per prompt 10,833 loads, 218 GB over the bus, whatever the length. At 6,000 tokens and more
-the host waits 0.3 s for them in all; at 2,000 tokens 0.9-1.0 s, and the loaders are busy
-65-82% of the prompt: a faster prompt of that length would wait for the bus. The way back
+the host waits 0.3 s for them in all; at 2,000 tokens 1.6-1.7 s (1.0 before step 224): a
+faster prompt of that length waits for the bus. The way back
 takes under 1 s. A short prompt waits for the bus: 364 tokens take 14.5 s against 4.8 chunk
 by chunk; the two cross near 1,000 tokens (not measured in between).
 
-By length, `--canon` (fast is within 1%): 129 t/s at 1,989 tokens, 147 at 6,106, 130 at
-30,504, against 68, 84 and 77 chunk by chunk.
+By length, `--canon` (fast is within 1% at 6,106): 130 t/s at 1,989 tokens, 156 at 6,106,
+137 at 30,504, against 68, 84 and 77 chunk by chunk.
 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
@@ -118,10 +127,10 @@ same within 0.1.
 Since steps 221-222 the indexer is 0.41 ms per token instead of 1.17 and the compressor 0.28
 instead of 0.41; the trace figures above are from before them.
 
-By kind at 6,106 tokens now (step 223; 6.8 ms per token): the batched fp8 matrix products
-2.5 ms, the attention core 2.1, the other kernels 0.8, waiting for the dies' experts 0.5, the
-residual stream's copies from and to host memory 0.5 (3.3 ms once per unit and layer, on the
-main stream), between layers and the rest 0.4. The size of a unit hardly matters: 32 tokens
+By kind at 6,106 tokens now (step 224; 6.4 ms per token): the batched fp8 matrix products
+2.5 ms, the attention core 2.1, the other kernels 0.9, waiting for the dies' experts 0.5,
+what is left of the stream's copies 0.1 (they were 0.5 on the main stream, step 223),
+between layers and the rest 0.3. The size of a unit hardly matters: 32 tokens
 instead of 256 is 5% slower (step 220).
 
 On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
@@ -142,7 +151,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
 - The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The residual stream's copies (0.5 ms per token): beside the compute, or the stream kept on
-  die 0 between layers.
-- The fp8 matrix kernel at the prompt's sizes, then the attention core.
-- The loads at about 2,000 tokens: little slack left.
+- The fp8 matrix kernel at the prompt's sizes, then the attention core: 4.6 of the 6.4 ms.
+- The wait for the dies' experts (0.5 ms per token).
+- The loads at about 2,000 tokens: the host waits 1.6 s of 15.3 for them.
+- Why a small copy from host memory holds the main stream 3 ms (step 224).

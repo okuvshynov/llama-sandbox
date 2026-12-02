@@ -231,7 +231,18 @@ class Runtime {
     std::map<int, std::vector<uint8_t>> topk_kind;
     uint8_t* cand = nullptr;
     std::vector<uint8_t> cand_on;
+    // README step 224: the residual stream's copies from and to host memory on a stream of their
+    // own, beside the compute. Per buffer slot a device stage each way: a unit's stream lands in
+    // `in` while the unit before it computes and is taken from there by a device copy; its result
+    // is put in `out` by a device copy and leaves from there
+    hipStream_t st = nullptr;
+    float *in[2] = {nullptr, nullptr}, *out[2] = {nullptr, nullptr};
+    float *pre_in[2] = {nullptr, nullptr}, *pre_out[2] = {nullptr, nullptr};  // the pre-mix, the same way
+    int* topk_in[2] = {nullptr, nullptr};                                      // an index source's selection, in
+    int stage_cap = 0;  // tokens a stage holds
+    hipEvent_t ev_in[2] = {}, ev_taken[2] = {}, ev_out[2] = {}, ev_left[2] = {};
   } carry;
+  void carry_stages(int unit_tokens);
   void carry_reserve(int T);
   // RtOptions::prefill_load. The borrowed slots (on the dies other than the home die, the
   // placement's lowest-ranked pairs there, the dies in turn), which of them are free, and what

@@ -1,0 +1,51 @@
+# The residual stream's copies of the layer-by-layer prompt beside the compute (README step 224) against on the main stream (DS_CARRY_MAIN=1);
+# commit 36e119f + step 224's change (the commit that adds this file); sclk 6,6,6,6 (manual); run 2026-12-02 01:06-01:50, booted 2026-12-01 09:48.
+# B = bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt; p6000 / p20000: results/prefill/1201/runs/<name>.txt (1,989 / 6,106 tokens), -n 128;
+# long: prompts/ds-completion-readme-ddf9b43.md (30,504 tokens), -n 64; short: a 364-token prompt. runs/<name>.err: each run's stderr.
+#   canon-<rep>-<prompt>  B --canon --prefill-load       canonmain-<rep>-<prompt>: with DS_CARRY_MAIN=1
+#   fast-<rep>-p20000     B --prefill-load               fastmain-<rep>-p20000:    with DS_CARRY_MAIN=1
+#   long    B --canon --prefill-load                     layers-p20000 / layersmain-p20000: B --canon --prefill-layers (the CPU's experts; without / with DS_CARRY_MAIN=1)
+#   spec    B --canon --dspark $D --spec --prefill-load, p6000
+#   c<N>    B --canon --prefill-load --prefill-chunk N, p6000        noov, noov-c100: B --canon --prefill-load --no-overlap [--prefill-chunk 100], p6000
+#   short   B --canon --prefill-load                     prof-p20000: B --canon --prefill-load --profile, -n 8
+# Columns: the run, its exit code, the speeds, the host's wait for the prompt's loads, the output against the reference.
+# "the reference bytes": cmp with results/prefill/1201/runs/plain-canon-1-<prompt>.out (step 211); long, spec and short: with the chunk path's
+# outputs of step 219's verification.
+#
+canon-1-p6000 exit 0 prompt: 1989 tokens in 15.30 s = 130.04 t/s; generation: 128 tokens in 5.80 s = 22.05 t/s | the host waited 1686 ms | the reference bytes
+canonmain-1-p6000 exit 0 prompt: 1989 tokens in 15.45 s = 128.74 t/s; generation: 128 tokens in 5.81 s = 22.04 t/s | the host waited 1043 ms | the reference bytes
+canon-1-p20000 exit 0 prompt: 6106 tokens in 39.04 s = 156.38 t/s; generation: 128 tokens in 5.65 s = 22.67 t/s | the host waited 334 ms | the reference bytes
+canonmain-1-p20000 exit 0 prompt: 6106 tokens in 41.45 s = 147.31 t/s; generation: 128 tokens in 5.66 s = 22.62 t/s | the host waited 321 ms | the reference bytes
+fast-1-p20000 exit 0 prompt: 6106 tokens in 38.86 s = 157.12 t/s; generation: 128 tokens in 5.52 s = 23.21 t/s | the host waited 323 ms | 
+fastmain-1-p20000 exit 0 prompt: 6106 tokens in 41.28 s = 147.91 t/s; generation: 128 tokens in 5.56 s = 23.02 t/s | the host waited 338 ms | 
+  fast: outputs equal
+canon-2-p6000 exit 0 prompt: 1989 tokens in 15.29 s = 130.06 t/s; generation: 128 tokens in 5.86 s = 21.85 t/s | the host waited 1626 ms | the reference bytes
+canonmain-2-p6000 exit 0 prompt: 1989 tokens in 15.39 s = 129.23 t/s; generation: 128 tokens in 5.81 s = 22.01 t/s | the host waited 981 ms | the reference bytes
+canon-2-p20000 exit 0 prompt: 6106 tokens in 38.96 s = 156.73 t/s; generation: 128 tokens in 5.66 s = 22.62 t/s | the host waited 328 ms | the reference bytes
+canonmain-2-p20000 exit 0 prompt: 6106 tokens in 41.44 s = 147.33 t/s; generation: 128 tokens in 5.64 s = 22.69 t/s | the host waited 345 ms | the reference bytes
+fast-2-p20000 exit 0 prompt: 6106 tokens in 38.86 s = 157.13 t/s; generation: 128 tokens in 5.54 s = 23.09 t/s | the host waited 330 ms | 
+fastmain-2-p20000 exit 0 prompt: 6106 tokens in 41.28 s = 147.91 t/s; generation: 128 tokens in 5.59 s = 22.91 t/s | the host waited 330 ms | 
+  fast: outputs equal
+long exit 0 prompt: 30504 tokens in 222.18 s = 137.29 t/s; generation: 7 tokens in 0.42 s = 16.47 t/s | the host waited 324 ms | the reference bytes
+layers-p20000 exit 0 prompt: 6106 tokens in 73.48 s = 83.10 t/s; generation: 128 tokens in 5.67 s = 22.59 t/s |  | the reference bytes
+layersmain-p20000 exit 0 prompt: 6106 tokens in 73.00 s = 83.64 t/s; generation: 128 tokens in 5.66 s = 22.61 t/s |  | the reference bytes
+spec exit 0 prompt: 1989 tokens in 15.39 s = 129.24 t/s; generation: 128 tokens in 5.22 s = 24.53 t/s | the host waited 1583 ms | the reference bytes
+c200 exit 0 prompt: 1989 tokens in 15.26 s = 130.34 t/s; generation: 128 tokens in 5.80 s = 22.05 t/s | the host waited 1792 ms | the reference bytes
+c100 exit 0 prompt: 1989 tokens in 15.40 s = 129.13 t/s; generation: 128 tokens in 5.82 s = 22.01 t/s | the host waited 1323 ms | the reference bytes
+c14 exit 0 prompt: 1989 tokens in 17.68 s = 112.50 t/s; generation: 128 tokens in 5.81 s = 22.05 t/s | the host waited 366 ms | the reference bytes
+c1 exit 0 prompt: 1989 tokens in 57.62 s = 34.52 t/s; generation: 128 tokens in 5.82 s = 21.99 t/s | the host waited 362 ms | the reference bytes
+noov exit 0 prompt: 1989 tokens in 26.58 s = 74.83 t/s; generation: 128 tokens in 5.81 s = 22.03 t/s | the host waited 360 ms | the reference bytes
+noov-c100 exit 0 prompt: 1989 tokens in 19.69 s = 101.00 t/s; generation: 128 tokens in 5.80 s = 22.08 t/s | the host waited 348 ms | the reference bytes
+short exit 0 prompt: 364 tokens in 14.48 s = 25.14 t/s; generation: 10 tokens in 0.50 s = 19.90 t/s | the host waited 10925 ms | the reference bytes
+prof-p20000 exit 0 prompt: 6106 tokens in 42.22 s = 144.62 t/s; generation: 8 tokens in 0.39 s = 20.64 t/s | the host waited 336 ms | 
+#
+# --profile, p20000 (runs/prof-p20000.err): hc (the stream mixing, where the copies were counted) 2,209 ms of the prompt; step 222: 4,711. The other groups within 3%.
+# scripts/check.py default: all checks passed (243 s); with DS_PREFILL_LOAD=1: all checks passed (273 s); with DS_PREFILL_LAYERS=1: all checks passed (235 s).
+# tests/requests_test.py with DS_PREFILL_LOAD=1, on a copy without the condition "kept is a multiple of 512" (a cancelled prompt keeps nothing on this path): 67 of 67.
+#
+# Before these, 2026-12-02 00:46-01:05, --canon --prefill-load, p20000, DS_CARRY_MAIN=1 and the default in turn (runs/first-*.err), all the reference bytes:
+#   a: only the stream's two large copies (21 MB each way per unit) on the new stream; the pre-mix (4 KB) and the selection (0.5 MB) still on the main stream:
+#      main 147.44 t/s, aside 147.13 (the second pair of two; the first not stored). --profile (first-p-*.err): hc 4,711 / 4,508 ms.
+#   b: those two as well (this step's state): main 147.34, aside 156.27 (the second pair of two; the first not stored).
+#   r: on top of b, the dies' result rows to die 0 on the gather stream instead of the main stream (r-main: DS_ROWS_MAIN=1, the rows as before):
+#      r-main 156.57, r-aside 153.43. Slower; taken out again.

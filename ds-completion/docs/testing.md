@@ -328,6 +328,7 @@ in the environment turns it on for any command: `DS_PREFILL_LAYERS=1 scripts/che
 same stored ids on that path. One check of `tests/requests_test.py` cannot pass there: a cancelled prompt keeps nothing.
 `DS_IDX_CHECK=1` (step 221): every indexer query of a prompt unit again with the one-query kernels, the selections compared; the count of differences is printed at the end (0 expected; not a timing). `DS_IDX_PER_TOKEN=1`: the indexer one query per launch, as before step 221.
 `DS_CMP_CHECK=1` (step 222): after a prompt unit's compressor the same tokens one by one over its result; the cache rows, the index keys and the group state must not change (the count of units that differ is printed at the end, 0 expected; not a timing). `DS_CMP_PER_TOKEN=1`: the compressor token by token, as before step 222.
+`DS_CARRY_MAIN=1` (step 224): on the layer paths the residual stream's copies from and to host memory on die 0's main stream, as before that step (for comparisons; the outputs are the same).
 `DS_PREFILL_LOAD=1` does the same for `--prefill-load` (steps 216, 219); the runs with the adaptive cache then load nothing.
 
 **Cases** (step 205). A check that needs a reply of the product need not start a process: it is

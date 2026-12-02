@@ -26,7 +26,7 @@ How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 - **Depends on** llama.cpp for the tokenizer, the GGUF reader and, in the reference path, ggml:
   upstream, at one commit of its main branch (steps 168, 175); ROCm 6.3.4; Python's standard
   library for the server.
-- **Prompt processing** in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69 with `--canon`; with `--prefill-load` (steps 216, 219, 221, 222; not the default) 129 in both
+- **Prompt processing** in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69 with `--canon`; with `--prefill-load` (steps 216, 219, 221, 222, 224; not the default) 129-130 in both
   (step 211's runs; steps 37-45, 68, 98). Per token that is 3-5 times plain generation, and the CPU's
   experts set the pace in both numerics (step 211).
 - **Long context:** 65,536 tokens by default, up to 1M; gated against the reference at 20,000

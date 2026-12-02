@@ -885,6 +885,15 @@ Runtime::~Runtime() {
   for (void* p : {(void*)carry.h, (void*)carry.pre, (void*)carry.cand})
     if (p) (void)hipHostFree(p);
   for (auto& [L, p] : carry.topk) (void)hipHostFree(p);
+  if (carry.st) {
+    (void)hipStreamSynchronize(carry.st);
+    for (void* p : {(void*)carry.in[0], (void*)carry.in[1], (void*)carry.out[0], (void*)carry.out[1], (void*)carry.pre_in[0], (void*)carry.pre_in[1],
+                    (void*)carry.pre_out[0], (void*)carry.pre_out[1], (void*)carry.topk_in[0], (void*)carry.topk_in[1]})
+      if (p) (void)hipFree(p);
+    for (hipEvent_t* evs : {carry.ev_in, carry.ev_taken, carry.ev_out, carry.ev_left})
+      for (int i = 0; i < 2; i++) (void)hipEventDestroy(evs[i]);
+    (void)hipStreamDestroy(carry.st);
+  }
   for (hipEvent_t e : ev_pool) (void)hipEventDestroy(e);
   (void)hipStreamDestroy(s);
   (void)hipStreamSynchronize(s_engram);
@@ -1824,6 +1833,30 @@ void Runtime::carry_reserve(int T) {
   carry.cap = (int)n;
 }
 
+// the device stages of the residual stream's copies (LayerCarry), for units of up to `n` tokens
+void Runtime::carry_stages(int n) {
+  if (!carry.st) {
+    CHECK(hipStreamCreateWithFlags(&carry.st, hipStreamNonBlocking));
+    for (hipEvent_t* evs : {carry.ev_in, carry.ev_taken, carry.ev_out, carry.ev_left})
+      for (int i = 0; i < 2; i++) {
+        CHECK(hipEventCreateWithFlags(&evs[i], hipEventDisableTiming));
+        CHECK(hipEventRecord(evs[i], s));
+      }
+  }
+  if (n <= carry.stage_cap) return;
+  const size_t hb = (size_t)hp.n_embd * hp.hc_mult;
+  for (float** b : {carry.in, carry.out, carry.pre_in, carry.pre_out})
+    for (int i = 0; i < 2; i++) {
+      if (b[i]) CHECK(hipFree(b[i]));
+      b[i] = dalloc<float>((size_t)n * (b == carry.in || b == carry.out ? hb : (size_t)hp.hc_mult));
+    }
+  for (int i = 0; i < 2; i++) {
+    if (carry.topk_in[i]) CHECK(hipFree(carry.topk_in[i]));
+    carry.topk_in[i] = dalloc<int>((size_t)n * hp.idx_topk);
+  }
+  carry.stage_cap = n;
+}
+
 // README step 216. The slots a prompt borrows: 2 x n_expert of them (a layer misses at most
 // n_expert, and the next layer's loads run while a layer computes), the placement's last pairs
 // on the dies other than the home die (its experts slow its dense work, step 213).
@@ -1969,6 +2002,30 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   const int U = (int)units.size();
   auto base = [&](const Unit& u) { return u.slot == 1 ? kChunk / 2 : 0; };
   carry_reserve(T);
+  // README step 224: the stream's copies beside the compute (DS_CARRY_MAIN: on the main stream, as before)
+  static const bool carry_main = getenv("DS_CARRY_MAIN") != nullptr;
+  const bool aside = !carry_main;
+  const int same_slot = halves ? 2 : 1;  // units[k + same_slot] is the next one in unit k's buffer slot
+  auto slot = [&](const Unit& u) { return u.slot < 0 ? 0 : u.slot; };
+  if (aside) {
+    int n_max = 0;
+    for (const Unit& u : units) n_max = std::max(n_max, u.n);
+    carry_stages(n_max);
+  }
+  // unit k's stream from host memory into its slot's stage, once the unit before it there has taken its own
+  const LayerKind* fetch_kind = nullptr;  // the layer in work
+  auto fetch = [&](int k) {
+    if (!aside || k >= U) return;
+    const Unit& u = units[k];
+    const int sl = slot(u);
+    CHECK(hipStreamWaitEvent(carry.st, carry.ev_taken[sl], 0));
+    CHECK(hipMemcpyAsync(carry.in[sl], carry.h + (size_t)u.t0 * hb, (size_t)u.n * hb * 4, hipMemcpyHostToDevice, carry.st));
+    CHECK(hipMemcpyAsync(carry.pre_in[sl], carry.pre + (size_t)u.t0 * HC, (size_t)u.n * HC * 4, hipMemcpyHostToDevice, carry.st));
+    if (fetch_kind->ratio && !fetch_kind->index_source)
+      CHECK(hipMemcpyAsync(carry.topk_in[sl], carry.topk.at(fetch_kind->idx_from) + (size_t)u.t0 * hp.idx_topk, (size_t)u.n * hp.idx_topk * 4,
+                           hipMemcpyHostToDevice, carry.st));
+    CHECK(hipEventRecord(carry.ev_in[sl], carry.st));
+  };
   // layer 0's input: each token's embedding in every copy of the stream, the first pre-mix copy 0
   for (int t = 0; t < T; t++) {
     const ggml_bf16_t* row = (const ggml_bf16_t*)((const char*)m.tok_embd->data + (size_t)toks[t] * m.tok_embd->nb[1]);
@@ -2025,12 +2082,20 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     auto pre_u = [&](const Unit& u) {
       at(u);
       const int tb = base(u);
-      CHECK(hipMemcpyAsync(h, carry.h + (size_t)u.t0 * hb, (size_t)u.n * hb * 4, hipMemcpyHostToDevice, s));
-      CHECK(hipMemcpyAsync(pre, carry.pre + (size_t)u.t0 * HC, (size_t)u.n * HC * 4, hipMemcpyHostToDevice, s));
+      if (aside) {
+        const int sl = slot(u);
+        CHECK(hipStreamWaitEvent(s, carry.ev_in[sl], 0));
+        CHECK(hipMemcpyAsync(h, carry.in[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
+        CHECK(hipMemcpyAsync(pre, carry.pre_in[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
+      } else {
+        CHECK(hipMemcpyAsync(h, carry.h + (size_t)u.t0 * hb, (size_t)u.n * hb * 4, hipMemcpyHostToDevice, s));
+        CHECK(hipMemcpyAsync(pre, carry.pre + (size_t)u.t0 * HC, (size_t)u.n * HC * 4, hipMemcpyHostToDevice, s));
+      }
       if (kind.ratio && !kind.index_source) {  // the selection of the index source it uses
         const int src = kind.idx_from;
         int* rows = topk_buf.at(src) + (size_t)tb * hp.idx_topk;
-        CHECK(hipMemcpyAsync(rows, carry.topk.at(src) + (size_t)u.t0 * hp.idx_topk, (size_t)u.n * hp.idx_topk * 4, hipMemcpyHostToDevice, s));
+        if (aside) CHECK(hipMemcpyAsync(rows, carry.topk_in[slot(u)], (size_t)u.n * hp.idx_topk * 4, hipMemcpyDeviceToDevice, s));
+        else CHECK(hipMemcpyAsync(rows, carry.topk.at(src) + (size_t)u.t0 * hp.idx_topk, (size_t)u.n * hp.idx_topk * 4, hipMemcpyHostToDevice, s));
         for (int t = 0; t < u.n; t++) {
           const uint8_t k = carry.topk_kind.at(src)[u.t0 + t];
           if (k) topk_cur[tb + t][src] = k == 1 ? iota : rows + (size_t)t * hp.idx_topk;
@@ -2041,6 +2106,10 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
         uint8_t* rows = cand_keep + (size_t)tb * cand_nb;
         CHECK(hipMemcpyAsync(rows, carry.cand + (size_t)u.t0 * cand_nb, (size_t)u.n * cand_nb, hipMemcpyHostToDevice, s));
         for (int t = 0; t < u.n; t++) cand_cur[tb + t] = carry.cand_on[u.t0 + t] ? rows + (size_t)t * cand_nb : nullptr;
+      }
+      if (aside) {
+        CHECK(hipEventRecord(carry.ev_taken[slot(u)], s));
+        fetch((int)(&u - units.data()) + same_slot);  // the slot's next unit lands while this one computes
       }
       if (kind.engram >= 0) {  // this layer's engram rows of the unit (fetch_engram_rows, one slot), on the main stream:
         const auto te = Clock::now();  // the slot's host rows are free, its last unit's back has waited for its front
@@ -2081,8 +2150,20 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     auto post_u = [&](const Unit& u) {
       at(u);
       block_post(L, nullptr, u.n);
-      CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, h, (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, s));
-      CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, s));
+      if (aside) {
+        const int sl = slot(u);
+        CHECK(hipStreamWaitEvent(s, carry.ev_left[sl], 0));  // the slot's last result has left the stage
+        CHECK(hipMemcpyAsync(carry.out[sl], h, (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
+        CHECK(hipMemcpyAsync(carry.pre_out[sl], pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
+        CHECK(hipEventRecord(carry.ev_out[sl], s));
+        CHECK(hipStreamWaitEvent(carry.st, carry.ev_out[sl], 0));
+        CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, carry.out[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, carry.st));
+        CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, carry.pre_out[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, carry.st));
+        CHECK(hipEventRecord(carry.ev_left[sl], carry.st));
+      } else {
+        CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, h, (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, s));
+        CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, s));
+      }
     };
     auto timed = [&](bool front, int k) {  // --trace: the host's side of a unit's front or back
       const auto ta = Clock::now();
@@ -2092,6 +2173,8 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
         trace_host(((front ? "front L" : "back L") + std::to_string(L) + (units[k].slot < 0 ? "" : units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
                     (front ? " (issue)" : " (experts, issue)")).c_str(), ta, Clock::now(), 3);
     };
+    fetch_kind = &kind;
+    for (int k = 0; k < same_slot; k++) fetch(k);  // the first unit of each slot
     if (halves) {  // a unit's front is issued before the unit before it gets its back
       timed(true, 0);
       for (int k = 0; k < U; k++) {
@@ -2106,6 +2189,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     cur_layer = -1;
     mark("end");
     CHECK(hipStreamSynchronize(s));
+    if (aside) CHECK(hipStreamSynchronize(carry.st));  // the last results are in host memory
     if (profile) {
       for (size_t i = 0; i + 1 < marks.size(); i++) {
         float ms;

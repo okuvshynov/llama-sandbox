@@ -8722,3 +8722,90 @@ Either beside the compute (the next unit's copy in on a stream of its own; the u
 alternate between two buffer regions), which has to be measured against what step 219 found
 about a second stream on a die; or the stream kept on die 0 between layers when it fits
 (500 MB at 6,106 tokens). Then the fp8 matrix kernel and the attention core.
+
+## Step 224: the stream's copies beside the compute
+
+Step 223's first candidate. On the layer-by-layer path a unit's residual stream came from
+pinned host memory on die 0's main stream before its front and went back after its back:
+one gap of 3.3 ms per unit and layer in which die 0 computed nothing, 0.50 ms per token.
+
+**Now** the copies from and to host memory run on a stream of their own (`LayerCarry::st`),
+with a stage on the device each way per buffer slot (`carry_stages`; 4 x 21 MB for units of
+256 tokens):
+- **in**: while unit k computes, the stream of the next unit in its slot (k + 2) lands in the
+  slot's stage. A unit's front takes it from there with a device copy, after the event that
+  says it has landed, and marks the stage free.
+- **out**: a unit's back puts its result in the slot's out stage with a device copy; the copy
+  to host memory follows on the new stream. The next back in the slot waits for the stage.
+- The same for the pre-mix (4 KB per unit) and, in the layers that attend through an index
+  source, its selection (0.5 MB).
+- At a layer's start the first unit of each slot is fetched; at its end the host waits for
+  the new stream too, so the next layer reads complete rows.
+- Still on the main stream: an index-source layer's selection on its way out, the candidate
+  blocks past 16,384 tokens, the engram rows.
+- `DS_CARRY_MAIN=1` in the environment: the copies on the main stream, as before.
+
+Step 219 found that a second stream on a die slows the loads to that die. Die 0 gets no loads
+in the prompt with `--prefill-load`, and it already has other streams (its experts', the
+gather's, the engram's).
+
+**The first form gained nothing**, and that is worth keeping. With only the two large copies
+moved and the two small ones left on the main stream: 147.1 t/s against 147.4, and the stream
+mixing's group in `--profile` 4,508 ms against 4,711. With the small ones moved as well:
+156.3 against 147.3. So the gap was not the 21 MB's transfer time: a copy of 4 KB from host
+memory on the main stream held it as long. My reading is that a host copy on the main stream
+waits for the die's host copies in flight on the other stream; that is not tested.
+
+**Checked** (`results/prefill/1202-copies/run.txt`). Nothing in the arithmetic changes, so
+the test is the outputs: with `--canon` the reference bytes at 1,989, 6,106 and 30,504 tokens,
+on `--prefill-layers` without loads, with the draft and speculative decoding, with chunks of
+200, 100, 14 and 1 tokens (the stages' events taken thousands of times), with `--no-overlap`
+(one slot) and on a 364-token prompt; in fast numerics the outputs with and without the change
+are equal. `scripts/check.py default`: all checks passed on the chunk path, with
+`DS_PREFILL_LOAD=1` and with `DS_PREFILL_LAYERS=1`. The request test on the load path: 67 of
+67, with the cancelled prompt.
+
+**Speed** (`--prefill-load`, one binary, `DS_CARRY_MAIN=1` and the default in turn; t/s):
+
+| | on the main stream | beside the compute | |
+|---|---|---|---|
+| 1,989 tokens, `--canon` | 128.7, 129.2 | 130.0, 130.1 | +1% |
+| 6,106 tokens, `--canon` | 147.3, 147.3 | 156.4, 156.7 | +6% |
+| 6,106 tokens, fast | 147.9, 147.9 | 157.1, 157.1 | +6% |
+| 30,504 tokens, `--canon` (one run; before: step 222) | 130.1 | 137.3 | +5.5% |
+
+- **At 1,989 tokens the loads take the gain.** The host waited 1.63-1.69 s for them against
+  0.98-1.04 s: the layers got shorter and the loads did not. This is the limit step 219 saw
+  coming (the loaders busy 65-82% of the prompt). That the new stream's copies slow the loads
+  is not excluded by these runs; at 6,106 tokens the wait is unchanged (0.33 s).
+- **`--prefill-layers` without loads does not gain**: 83.1 t/s against 83.6 at 6,106 tokens
+  (one run each). The CPU's experts set the pace there, and die 0 has time to spare.
+- `--profile` at 6,106 tokens: the stream mixing's group 2,209 ms of the prompt (4,711); the
+  other groups within 3%.
+
+**The profiler again** (`idle.txt`; 155.3 t/s under it): die 0's main stream is idle 0.88 ms
+per token (1.83 in step 223). 0.53 of that is the wait for the other dies' experts. In front
+of a unit's first kernel there are now 880 gaps of 0.4 ms (0.06 ms per token) where there
+were 911 of 3.3 ms; about 0.07 more is in some 180 gaps of 1.5-3.6 ms, a few per layer; one
+gap of 0.9 s is the prompt's start.
+
+The attention core's idle time is 0.02 ms per token in this trace, with die 0's empty expert
+launches still on their stream. Step 223 called its 0.38 the profiler's because it went away
+when those launches were skipped. It goes away with the copies off the main stream as well,
+and the profiler's cost fell from 8% to 1%. So that delay needed both; what it is, I have not
+looked at. Unprofiled, skipping the launches gave 0.2% (step 220), which still stands.
+
+**A prompt token at 6,106 tokens** (6.4 ms; 6.8 in step 223):
+
+| | ms |
+|---|---|
+| the fp8 matrix products | 2.5 |
+| the attention core | 2.1 |
+| the other kernels | 0.9 |
+| waiting for the other dies' experts | 0.5 |
+| the stream's copies (what is left in front of a unit) | 0.1 |
+| between layers (loads, the synchronize) and the rest | 0.3 |
+
+Next: the two kernels that are 4.6 of the 6.4 ms, the fp8 matrix product at the prompt's
+sizes first; the wait for the dies' experts (with `--canon` a unit's rows go die -> host
+memory -> die 0); and at about 2,000 tokens the loads.
