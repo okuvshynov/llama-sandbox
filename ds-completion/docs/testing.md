@@ -331,7 +331,7 @@ same stored ids on that path. One check of `tests/requests_test.py` cannot pass 
 `DS_ATTN_TOK=8` (step 227): the attention core at 8 tokens per launch, as before that step; `DS_ATTN_OLD=1`: its first partial kernel at any number; `DS_ATTN_NEW_FROM=N` (step 228): the second kernel from N tokens per launch, 16 by default (for comparisons; the same bits, which `DS_ATTN_CHECK=1` checks per token against one-token launches).
 `DS_FP8_GEMM_VIRT=0` (step 226): the many-input fp8 kernel of step 40 for 64-lane rows (for comparisons; the same bits).
 `DS_CARRY_MAIN=1` (step 224): on the layer paths the residual stream's copies from and to host memory on die 0's main stream, as before that step (for comparisons; the outputs are the same).
-`DS_PREFILL_LOAD=1` does the same for `--prefill-load` (steps 216, 219); the runs with the adaptive cache then load nothing.
+`DS_PREFILL_LOAD=1` does the same for `--prefill-load` (steps 216, 219); since step 230 the runs with the adaptive cache load too.
 
 **Cases** (step 205). A check that needs a reply of the product need not start a process: it is
 a line in the table of `tests/cases_check.py` (a run, a configuration, a key, the request's
@@ -387,8 +387,8 @@ table: the prompt's speed and generation's by commit, and the points. That file 
 the artifact <https://claude.ai/artifact/8FdxLAnKUSZzNXmKEcU2EZ> (slug
 `3abb2837-6a8a-490b-a417-10690423a73e`); publishing is not part of the check: it is done from a
 Claude Code session, which republishes the file to that slug. The two measurements use different
-settings, because `--prefill-load` does not run with the adaptive cache yet; when it does, one
-set of runs can give both columns. The decode history up to step 104 is the older page
+settings, because generation after `--prefill-load` with the adaptive cache is slower still (step 230);
+when it is not, one set of runs can give both columns. The decode history up to step 104 is the older page
 (`results/heldout-history/`, step 72).
 
 What `unit` needs outside the repository: ROCm and the GPUs (two checks run kernels),

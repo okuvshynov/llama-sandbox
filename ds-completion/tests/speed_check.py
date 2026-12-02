@@ -11,8 +11,8 @@ boot prompts read from storage while generating, README step 178); the second is
   --cache-wait, the draft and speculation, --canon). ~41 minutes, most of it the 16 starts
   (README step 189).
 - Prompt processing (step 225): two long prompts, 1,989 and 6,106 tokens, on the fastest prompt
-  path (tests/data/speed/prefill.matrix: --canon --prefill-load, which does not run with the
-  adaptive cache, so their generation is the plain loop's). ~5 minutes.
+  path (tests/data/speed/prefill.matrix: --canon --prefill-load without the adaptive cache: with it generation
+  starts slower, step 230; so their generation is the plain loop's). ~5 minutes.
 
 Verdict for generation, on the mean of the second repeat against tests/data/speed/baseline.tsv:
   slower by more than 2%   FAIL

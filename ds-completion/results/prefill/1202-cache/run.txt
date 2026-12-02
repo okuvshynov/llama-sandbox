@@ -1,0 +1,36 @@
+# --prefill-load with the adaptive cache (README step 230): the prompt's and generation's speed, chunk by chunk against --prefill-load.
+# Commit e778c57 + the step's change in four builds (below); sclk 6,6,6,6 (manual); 2026-12-02, booted 2026-12-01 09:48.
+# bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --dspark $D --spec --canon --cache-loads 800 --cache-period 8 --cache-wait
+#   [--prefill-load] -f results/prefill/1201/runs/<p20000|p6000>.txt -n 300      (6,106 and 1,989 tokens; each run a fresh process)
+# The outputs: with and without --prefill-load the same bytes in every run of a prompt and length (md5 of p20000 at 300: 3b3a401c, p6000: eb103712).
+# runs/<name>.err: each run's stderr without the per-kernel tables.
+#
+# builds:  first   = the cache lends 768 slots, the lenders loaded back at the end, the cache counts the whole prompt (runs/load-*)
+#          refill  = first, and the slots get the prompt's most used experts instead of the lenders (runs/re*)
+#          window  = refill, and the cache counts the prompt's last 256 tokens only: the step's commit (runs/rw*, lload, static)
+#          age     = window, and the earlier tokens' experts remembered as last used then: no change, not kept (runs/ra-*, nload)
+#
+#                                   prompt t/s        generation t/s (300 tokens)   verify steps
+# 6,106 tokens  chunk by chunk      111.30  111.36    40.06  39.53                  136
+#               first               201.19  201.06    35.42  35.54                  124
+#               refill              201.35  201.21    36.34  36.41                  120
+#               window              201.87  201.64    36.50  36.95                  121, 120
+#               age                 201.25  201.78    36.76  36.94                  120
+# 1,989 tokens  chunk by chunk       69.62   70.63    34.11  34.11
+#               first               136.88  136.49    29.51  30.14
+#               refill              136.50  136.31    30.74  30.87                  162
+#               window              140.65  141.49    33.34  33.47                  146, 147
+#               age                 140.63            33.51                         147
+#
+# 6,106 tokens, -n 1200 (1,053 generated): chunk by chunk 110.33 and 37.81 t/s, 515 verify steps, verify cost fit 28.1 + 17.5 n ms (runs/lchunk)
+#                                          window         201.13 and 36.03,     488,              29.1 + 18.2 n      (runs/lload)
+#                                          age            201.25 and 36.09,     487,              29.0 + 18.3 n      (runs/ra-p20000-1200)
+#
+# Without the draft and speculation (--canon --cache-loads 800 --cache-period 8 --cache-wait, -n 600), 6,106 tokens, the age build, twice:
+#   chunk by chunk   118.14, 118.09 t/s   generation 28.21, 28.19 t/s   cache: 5680, 5679 loads started in the run (the prompt's among them)
+#   --prefill-load   203.44, 203.08       26.14, 26.08                  4773, 4781 (all of them in generation); 8774, 8784 expert uses on the CPU
+#
+# Without the cache (--dspark $D --spec --canon, -n 300), 6,106 tokens, the first build: generation after the prompt does not depend on its path
+#   chunk by chunk 76.38 t/s and 26.69, 138 verify steps; --prefill-layers 76.80 and 26.59, 138; --prefill-load 201.97 and 26.51, 137
+#
+# The plain loop (--canon --prefill-load, -n 128), the step's commit: 203.14 t/s, the bytes of results/prefill/1201/runs/plain-canon-1-p20000.out (runs/static)

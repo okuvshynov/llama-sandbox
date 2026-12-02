@@ -1474,7 +1474,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     last.cpu_experts += lt[n_dies].count;
     total_cpu_experts += lt[n_dies].count;
   }
-  if (cache) cache->observe(L, h_moe.lists, M, n_dies);
+  if (cache && cache_observe) cache->observe(L, h_moe.lists, M, n_dies);
   // a short forward's dies with more rows than the early copies took (step 97): the rest now
   const int early_rows = M * std::min(KE, early_rows_per_tok);
   std::vector<char> more(n_dies, 0);
@@ -1864,13 +1864,19 @@ void Runtime::carry_stages(int n) {
 // on the dies other than the home die (its experts slow its dense work, step 213).
 bool Runtime::load_begin() {
   const int X = hp.n_expert;
-  if (!ll.tried) {
+  const size_t want = 2 * (size_t)X;
+  std::vector<std::vector<LayerLoad::Slot>> per(dies.size());
+  size_t n = 0;
+  bool picked = false;
+  if (cache) {  // step 230: the cache's least used experts lend their slots, chosen anew for every prompt
+    picked = true;
+    for (const ExpertCache::Lent& l : cache->lend(want)) per[l.die].push_back({l.die, l.slot, l.key}), n++;
+  }
+  else if (!ll.tried) {
     ll.tried = true;
-    if (!opt.placement.empty() && !cache && !dies.empty()) {
+    if (!opt.placement.empty() && !dies.empty()) {
+      picked = true;
       const std::vector<std::pair<int, int>> ranked = read_placement(opt.placement);
-      std::vector<std::vector<LayerLoad::Slot>> per(dies.size());
-      const size_t want = 2 * (size_t)X;
-      size_t n = 0;
       bool others = false;
       for (const Die& d : dies) others |= d.dev != opt.gpu;
       for (size_t i = ranked.size(); i-- > 0 && n < want;) {
@@ -1881,17 +1887,21 @@ bool Runtime::load_begin() {
         per[die].push_back({die, h_table[key] & 0xFFFF, key});
         n++;
       }
-      for (size_t k = 0; n > 0; k++)  // the dies in turn: a layer's loads and its pairs spread over them
-        for (auto& p : per)
-          if (k < p.size()) ll.slots.push_back(p[k]), n--;
-      for (size_t i = 0; i < ll.slots.size(); i++) ll.index[ll.slots[i].die << 16 | ll.slots[i].slot] = (int)i;
-      if (!ll.slots.empty()) {
-        std::vector<ExpertPool*> pools;
-        for (Die& d : dies) pools.push_back(&d.pool);
-        ll.loader.reset(new ExpertLoader(m, pools, false));
-        if (!trace_path.empty()) ll.loader->trace_on = true;
-        CHECK(hipSetDevice(opt.gpu));
-      }
+    }
+  }
+  if (picked) {
+    ll.slots.clear();
+    ll.index.clear();
+    for (size_t k = 0; n > 0; k++)  // the dies in turn: a layer's loads and its pairs spread over them
+      for (auto& p : per)
+        if (k < p.size()) ll.slots.push_back(p[k]), n--;
+    for (size_t i = 0; i < ll.slots.size(); i++) ll.index[ll.slots[i].die << 16 | ll.slots[i].slot] = (int)i;
+    if (!ll.slots.empty() && !ll.loader) {
+      std::vector<ExpertPool*> pools;
+      for (Die& d : dies) pools.push_back(&d.pool);
+      ll.loader.reset(new ExpertLoader(m, pools, false));
+      if (!trace_path.empty()) ll.loader->trace_on = true;
+      CHECK(hipSetDevice(opt.gpu));
     }
   }
   if (ll.slots.empty()) return false;
@@ -1948,6 +1958,7 @@ void Runtime::load_table(int L, bool on) {
   if (L < 0 || L >= n_run || ll.held[L].empty()) return;
   for (const LayerLoad::Held& hd : ll.held[L]) {
     h_table[hd.key] = on ? ll.slots[hd.slot].die << 16 | ll.slots[hd.slot].slot : hd.was;
+    if (cache) cache->lent_holds(ll.slots[hd.slot].die, ll.slots[hd.slot].slot, on ? hd.key : -1);  // its uses are counted
     if (!on) ll.free.push_back(hd.slot);
   }
   if (!on) ll.held[L].clear();
@@ -1955,13 +1966,23 @@ void Runtime::load_table(int L, bool on) {
   CHECK(hipMemcpy(d_table + row, h_table.data() + row, hp.n_expert * sizeof(int), hipMemcpyHostToDevice));
 }
 
-void Runtime::load_end(int L_on) {
+void Runtime::load_end(int L_on, bool adapt) {
   const auto t0 = Clock::now();
   const int X = hp.n_expert;
   load_table(L_on, false);
   for (int L = 0; L < n_run; L++) {  // loads still in flight (the next layer's): their slots are written in order, the pair after them
     if (ll.waiting[L] > 0) load_wait(L);
     ll.held[L].clear();
+  }
+  if (cache && adapt) {  // step 230: not the lenders back but what the prompt used most (the cache has its counts)
+    std::vector<ExpertCache::Lent> lent;
+    for (const LayerLoad::Slot& sl : ll.slots) lent.push_back({sl.die, sl.slot, sl.key});
+    const std::vector<int> keys = cache->refill(lent);  // (as many as slots: the lenders are candidates)
+    ll.refilled = 0;
+    for (size_t i = 0; i < ll.slots.size() && i < keys.size(); i++) {
+      ll.refilled += keys[i] != ll.slots[i].key;
+      ll.slots[i].key = keys[i];
+    }
   }
   for (size_t i = 0; i < ll.slots.size(); i++) {
     const LayerLoad::Slot& sl = ll.slots[i];
@@ -1970,7 +1991,10 @@ void Runtime::load_end(int L_on) {
     ll.loader->submit({sl.die, sl.slot, sl.key / X, sl.key % X});
   }
   load_wait(hp.n_layer);
-  for (const LayerLoad::Slot& sl : ll.slots) h_table[sl.key] = sl.die << 16 | sl.slot;
+  for (const LayerLoad::Slot& sl : ll.slots) {
+    h_table[sl.key] = sl.die << 16 | sl.slot;
+    if (cache) cache->lent_holds(sl.die, sl.slot, sl.key);
+  }
   CHECK(hipMemcpy(d_table, h_table.data(), h_table.size() * sizeof(int), hipMemcpyHostToDevice));
   ll.back_ms = ms_since(t0);
 }
@@ -2151,7 +2175,11 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     };
     auto post_u = [&](const Unit& u) {
       at(u);
+      // step 230: with loads the cache counts the prompt's last tokens only (its window), as it
+      // would have at the end of a prompt it followed chunk by chunk
+      cache_observe = !load || u.t0 + u.n > T - opt.cache_window;
       block_post(L, nullptr, u.n);
+      cache_observe = true;
       if (aside) {
         const int sl = slot(u);
         CHECK(hipStreamWaitEvent(s, carry.ev_left[sl], 0));  // the slot's last result has left the stage
@@ -2206,7 +2234,10 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     if (!trace_path.empty()) trace_host(("prompt layer " + std::to_string(L) + ": " + std::to_string(T) + " tokens").c_str(), t0, Clock::now(), 3);
   }
   chunked = false;
-  if (load) load_end(n_run - 1);
+  if (load) {
+    if (cache) cache->tokens_in(std::min(T, opt.cache_window));
+    load_end(n_run - 1, true);
+  }
   if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk
     for (int k = last_chunk_unit; k < U; k++)
       for (int j = 0; j < units[k].n; j++) dspark->seed(n_past_ + units[k].t0 + j, dspark->hid_chunk + (size_t)(base(units[k]) + j) * nh);
@@ -2214,7 +2245,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(base(ul) + ul.n - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
     CHECK(hipStreamSynchronize(s));
   }
-  if (cache) cache->step(T);  // one boundary for the prompt: no forward is in flight only here
+  if (cache) cache->step(load ? 0 : T);  // one boundary for the prompt: no forward is in flight only here (with loads: its tokens are in)
   n_past_ += T;
   tokens_.insert(tokens_.end(), toks.begin(), toks.end());
   last.total_ms = ms_since(t_all);
@@ -2225,8 +2256,9 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     fprintf(stderr, "\n");
   }
   if (load)
-    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%.1f GB), the host waited %.0f ms for them; the borrowed pairs back in %.0f ms%s\n",
+    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%.1f GB), the host waited %.0f ms for them; the borrowed pairs back in %.0f ms%s%s\n",
             ll.loads, ll.slots.size(), (ll.loads + ll.slots.size()) * 3.0 * (hp.n_embd * (double)hp.n_ff_exp / 32 * 17) / 1e9, ll.wait_ms, ll.back_ms,
+            cache ? (" (" + std::to_string(ll.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
             ll.short_of ? (std::string("; ") + std::to_string(ll.short_of) + " pairs found no free slot").c_str() : "");
   return true;
 }

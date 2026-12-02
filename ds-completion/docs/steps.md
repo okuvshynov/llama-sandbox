@@ -9152,3 +9152,55 @@ Next: the wait for the other dies' experts, which is the dies' own time more tha
 back: what an expert unit costs there (0.53 ms per token of `canon_gate_up_kernel` alone on
 die 0's empty launches in step 224's trace says the kernel has a floor worth looking at);
 the attention core's scores; and the loads at short prompts.
+
+## Step 230: `--prefill-load` with the adaptive cache
+
+The fastest prompt path did not run with the cache, which the fastest generation needs
+(step 216: the borrowed slots were the placement's last pairs, and the cache moves those).
+Now it does (`results/prefill/1202-cache/run.txt`):
+
+- **The cache lends the slots** (`ExpertCache::lend`): its 768 least used experts on the
+  dies that adapt leave the table, chosen anew for every prompt. While a layer's experts are
+  in them the cache knows which (`lent_holds`), so their uses are counted.
+- **At the end the slots get the prompt's most used experts**, not the lenders (`refill`):
+  the same 768 loads, 0.9 s. Without a cache the lenders come back, as before.
+- **The cache counts the prompt's last 256 tokens only** (its window), as it would have at the
+  end of a prompt it followed chunk by chunk. Counting all of a 6,106-token prompt as one
+  block outweighs generation's own uses until 256 new tokens push it out.
+
+With the draft, speculation, `--canon` and the cache at 800 loads/s, 300 generated tokens,
+two runs each, the same output bytes on both paths:
+
+| prompt | | prompt t/s | generation t/s |
+|---|---|---|---|
+| 6,106 tokens | chunk by chunk | 111.3, 111.4 | 40.1, 39.5 |
+| | `--prefill-load`, the lenders back, the whole prompt counted | 201.2, 201.1 | 35.4, 35.5 |
+| | the slots refilled | 201.4, 201.2 | 36.3, 36.4 |
+| | and the last 256 tokens counted (this commit) | 201.9, 201.6 | 36.5, 37.0 |
+| 1,989 tokens | chunk by chunk | 69.6, 70.6 | 34.1, 34.1 |
+| | `--prefill-load`, the lenders back, the whole prompt counted | 136.9, 136.5 | 29.5, 30.1 |
+| | the slots refilled | 136.5, 136.3 | 30.7, 30.9 |
+| | and the last 256 tokens counted (this commit) | 140.7, 141.5 | 33.3, 33.5 |
+
+The prompt's speed is the plain loop's (203 and 137). Prompt and 300 tokens together: 38.5 s
+against 62.4 at 6,106 tokens, 23.1 against 37.4 at 1,989.
+
+**Generation after it is slower, and it is the cache's state.** Without the draft (600
+tokens, 6,106-token prompt, twice): 28.2 t/s after a prompt chunk by chunk, 26.1 after
+`--prefill-load`, 7.5%. The cache that follows a prompt chunk by chunk has made its swaps
+when generation starts; here only the 768 slots are the prompt's, and about 4,800 loads run
+during the 600 tokens, with more experts on the CPU meanwhile. Without a cache generation
+does not depend on the prompt's path (26.7, 26.6, 26.5 t/s with the draft).
+
+With the draft the gap is two things: a verify step costs 4% more (the fit: 29.1 + 18.2 n ms
+against 28.1 + 17.5 n over 1,053 tokens), and the rule that picks the draft's length takes
+another path (672 drafts verified for 566 kept, against 619 for 536).
+
+Tried, not kept: the experts of the tokens before the last 256 remembered as last used then
+(the cache orders its unused victims by that). No change: 36.8, 36.9 t/s; 36.1 over 1,053.
+
+`DS_PREFILL_LOAD=1 scripts/check.py default` now exercises the loads in the runs with the
+cache too: all checks passed (465 s).
+
+Next: the cache's swaps during the prompt, layer by layer: after a layer its counts are
+final and the layers before it need their residents no more.

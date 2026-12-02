@@ -58,6 +58,19 @@ class ExpertCache {
   // the n most used (in the window) experts of layer L that are not on a GPU, most used first
   // (ties: most recently used); read-only (README step 52's prefetch prediction)
   std::vector<int> top_nonresident(int L, int n) const;
+  // README step 230. A prompt borrows slots for its layers' experts (Runtime::load_begin): the n
+  // least used experts on the dies that adapt (not loading) leave the table and their slots have
+  // no owner. The caller uploads the table, says what a slot holds while the prompt runs
+  // (lent_holds: observe() counts by it) and loads the experts back before the next step().
+  struct Lent { int die, slot, key; };
+  std::vector<Lent> lend(size_t n);
+  void lent_holds(int die, int slot, int key) { slot_owner[die][slot] = key; }  // key: the pair, or -1
+  // the first part of step(): the forward's M tokens enter the window. For a prompt with lent
+  // slots, before refill(); the step() after it then takes 0 tokens
+  void tokens_in(int M);
+  // what to load into n lent slots when the prompt ends: the most used experts that are on no
+  // die (the lenders among them), most used first (ties: most recent, then the lenders)
+  std::vector<int> refill(const std::vector<Lent>& lent) const;
   struct Stats {
     long loads_started = 0, loads_published = 0, rebalances = 0, swaps_planned = 0;
     std::vector<long> started_by_die;  // loads_started per die (index into pools); 0 on the fixed die

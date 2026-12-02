@@ -1,0 +1,13 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: 6088 experts (39.6% of the loaded layers' pairs) on GPUs (0: 793, 1: 1765, 2: 1765, 3: 1765), loaded in 6.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+# loaded in 12.7 s; prompt 6106 tokens; fake-quant on; 16 threads
+
+# drafts verified per step: 0: 29 1: 63 2: 27 3: 14 4: 1 5: 4 (of the 0s, 16 plain steps without a draft); verify cost fit 42.0 + 25.2 n ms
+# speculative: 138 verify steps, 1.17 drafts accepted per step, 2.17 tokens per step; draft 6.8 ms per step
+# routed experts: 63.0% on GPUs (971048 of 1542480)
+# prompt: 6106 tokens in 79.50 s = 76.80 t/s; generation: 300 tokens in 11.28 s = 26.59 t/s
+# short forwards: 107 of 16680 (die, layer) results needed a second copy (3 rows per token in the first)

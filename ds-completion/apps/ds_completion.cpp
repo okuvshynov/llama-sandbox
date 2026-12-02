@@ -225,7 +225,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--max-ctx") args.max_ctx_set = true, args.opt.max_ctx = atoi(next());
     else if (a == "--prefill-chunk") args.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
     else if (a == "--no-overlap") args.prefill_overlap = false;  // runtime: prompt chunks without the CPU/GPU overlap
-    else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README step 216)
+    else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README steps 216, 230)
     else if (a == "--prefill-layers") args.prefill_by_layer = true;  // runtime: the prompt layer by layer (README step 215)
     else if (a == "--record") args.record_path = next();  // the run as one JSON object (docs/record.md)
     else if (a == "--record-label") {  // key=value[,key=value...]: the caller's names for the run, written back

@@ -46,7 +46,8 @@ struct RtOptions {
   bool prefill_by_layer = false;
   // with prefill_by_layer (README step 216): a layer's experts that no die holds are loaded
   // before the layer runs, into slots borrowed from the placement's last pairs, and those are
-  // loaded back when the prompt ends. Not with the adaptive cache (cache_loads)
+  // loaded back when the prompt ends. With the adaptive cache (step 230): its least used experts
+  // lend the slots, and the prompt's most used experts fill them at the end
   bool prefill_load = false;
   // with prefill_load (README step 219): the home die's experts of a layer are loaded onto the
   // other dies too, so the home die runs no routed expert in the prompt (false: it runs its own)
@@ -258,14 +259,17 @@ class Runtime {
     struct Held { int key, slot, was; };  // was: the pair's table entry outside the prompt's layer (-1, or its slot on the home die)
     std::vector<std::vector<Held>> held;  // [layer]: loaded or loading for it
     std::unique_ptr<ExpertLoader> loader;
+    int refilled = 0;                     // with a cache: slots that got another expert than they lent
     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
   } ll;
-  bool load_begin();            // false: not possible here (no placement, a cache, no slots)
+  bool load_begin();            // false: not possible here (no placement, no slots)
   void load_submit(int L);      // start the loads of layer L's missing experts
   void load_wait(int tag);
   void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
-  void load_end(int L_on);      // everything back as load_begin found it (L_on: the layer in the table, or -1)
+  // everything back as load_begin found it (L_on: the layer in the table, or -1). adapt, with a
+  // cache: the slots get the experts the prompt used most instead (step 230)
+  void load_end(int L_on, bool adapt = false);
   bool has_engram = false;  // an engram layer among the loaded ones (else no rows are fetched)
   int mark_past[kMarks] = {-1, -1, -1};  // mark()'s positions
   std::vector<int32_t> tokens_;  // all tokens so far
@@ -374,6 +378,7 @@ class Runtime {
 
   // verification (verify / commit)
   bool verifying = false;
+  bool cache_observe = true;  // false: moe_finish does not count this forward's experts for the cache
   bool chunked = false;  // in forward_chunk: per-token draft hiddens go to dspark->hid_chunk
   int verify_p0 = 0, verify_m = 0;
   int ring_n = 0;  // slots of each layer's window ring: window + kChunk (README step 66)

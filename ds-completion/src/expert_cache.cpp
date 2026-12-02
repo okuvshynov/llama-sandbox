@@ -63,7 +63,39 @@ void ExpertCache::rebalance() {
   st.swaps_planned += (long)plan.size();
 }
 
-void ExpertCache::step(int M) {
+std::vector<ExpertCache::Lent> ExpertCache::lend(size_t n) {
+  std::vector<int> res;
+  for (int k = 0; k < n_pairs; k++)
+    if (table[k] >= 0 && (table[k] >> 16) != opt.fixed_die && !loading[k]) res.push_back(k);
+  // the victims' order: least used first (ties: least recent)
+  std::sort(res.begin(), res.end(), [&](int a, int b) {
+    return count[a] != count[b] ? count[a] < count[b] : last_use[a] != last_use[b] ? last_use[a] < last_use[b] : a < b;
+  });
+  if (res.size() > n) res.resize(n);
+  std::vector<Lent> out;
+  for (int k : res) {
+    const int die = table[k] >> 16, slot = table[k] & 0xFFFF;
+    out.push_back({die, slot, k});
+    table[k] = -1;
+    slot_owner[die][slot] = -1;
+  }
+  return out;
+}
+
+std::vector<int> ExpertCache::refill(const std::vector<Lent>& lent) const {
+  std::vector<int8_t> was(n_pairs, 0);
+  for (const Lent& l : lent) was[l.key] = 1;
+  std::vector<int> cand;
+  for (int k = 0; k < n_pairs; k++)
+    if (table[k] < 0 && !loading[k] && (was[k] || count[k] > 0)) cand.push_back(k);
+  std::sort(cand.begin(), cand.end(), [&](int a, int b) {
+    return count[a] != count[b] ? count[a] > count[b] : last_use[a] != last_use[b] ? last_use[a] > last_use[b] : was[a] != was[b] ? was[a] > was[b] : a < b;
+  });
+  if (cand.size() > lent.size()) cand.resize(lent.size());
+  return cand;
+}
+
+void ExpertCache::tokens_in(int M) {
   // the forward's tokens enter the window, the oldest leave it
   for (int k : cur) {
     count[k]++;
@@ -78,6 +110,10 @@ void ExpertCache::step(int M) {
     hist_tokens -= hist.front().first;
     hist.pop_front();
   }
+}
+
+void ExpertCache::step(int M) {
+  tokens_in(M);
   // 1. publish finished loads
   for (const ExpertLoader::Request& r : loader->take_done()) {
     const int key = r.layer * n_expert + r.expert;

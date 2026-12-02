@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 229)
+# How the prompt is processed (2026-12-02, step 230)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-229 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-230 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -111,7 +111,12 @@ By length, `--canon` (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
 
-Not with the adaptive cache (`--cache-loads`): the prompt then runs as `--prefill-layers`.
+With the adaptive cache (`--cache-loads`, step 230): the cache's 768 least used experts lend
+the slots, at the end the slots get the experts the prompt's last 256 tokens used most, and
+the cache counts those tokens only. The prompt's speed is the same (201 t/s at 6,106 tokens
+with the draft and speculation, 141 at 1,989; chunk by chunk 111 and 70). Generation starts
+slower than after a prompt the cache followed chunk by chunk (36.7 against 39.8 t/s over 300
+tokens at 6,106, 33.4 against 34.1 at 1,989): its swaps run during generation.
 
 ## Where the time goes now
 
@@ -148,10 +153,9 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
-- `--prefill-load` with the adaptive cache, which is how the product usually runs.
+- The cache's swaps during the prompt, layer by layer, so that generation starts as after a prompt chunk by chunk (step 230).
 - A prompt length below which the chunk path runs.
 - What an expert unit costs on dies 1-3: they are busy 60-64% of a long prompt, and die 0 waits 0.6 ms per token for them.
 - The attention core's scores. (The query's second matrix: measured in step 229, nothing to take.)
-- The wait for the dies' experts (0.6 ms per token).
 - The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them.
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

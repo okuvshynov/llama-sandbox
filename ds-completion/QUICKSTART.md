@@ -179,7 +179,7 @@ Options:
   chunk; the same outputs, 1-3% slower with `--canon` and 4-10% without, and a stopped prompt keeps nothing (README
   step 215: the order a later layout of the prompt needs; not a gain by itself). `DS_PREFILL_LAYERS=1` in the
   environment does the same, for running the checks on this path.
-- `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
+- `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs (with `--cache-loads` too, step 230: the cache lends the slots; generation then starts 2-8% slower than after a prompt chunk by chunk)
   (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
   experts in the prompt. 134-203 t/s (step 228) with `--canon` against 70-84, and 208 at 6,000 tokens without it against 94-104, on prompts of
   2,000-6,000 tokens, the same `--canon` outputs; slower below roughly 1,000 tokens (218 GB cross the bus whatever

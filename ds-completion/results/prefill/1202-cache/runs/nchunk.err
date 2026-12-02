@@ -1,0 +1,13 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6514 experts (42.4% of the loaded layers' pairs) on GPUs (0: 1219, 1: 1765, 2: 1765, 3: 1765), loaded in 5.0 s
+# expert loader: 288.8 GB of expert tensors registered in 34.8 s (direct loads from now)
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+# loaded in 44.5 s; prompt 6106 tokens; fake-quant on; 16 threads
+# routed experts: 80.0% on GPUs (1287168 of 1609200)
+# prompt: 6106 tokens in 51.71 s = 118.09 t/s; generation: 600 tokens in 21.28 s = 28.19 t/s
+# short forwards: 2798 of 72000 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 87 rebalances, 26145 swaps planned, 5679 loads started, 5637 published
+# expert loader: 4308 pieces unregistered in 0.0 s
