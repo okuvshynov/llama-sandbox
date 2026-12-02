@@ -1,0 +1,19 @@
+# Die 0 in the prompt with --prefill-load: the unit's size, and one experiment (README step 220); commit 8187954; sclk 6,6,6,6; 2026-12-01, booted 09:48.
+# bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --canon --prefill-load --prefill-chunk <N> --profile
+#   -f results/prefill/1201/runs/p20000.txt -n 8        (6,106 tokens; one run each; runs/chunk<N>.err)
+#
+--prefill-chunk 512 (units of 256): prompt: 6106 tokens in 50.12 s = 121.84 t/s; generation: 8 tokens in 0.39 s = 20.57 t/s
+  prompt profile: layer by layer, 24 units of up to 256, 50047 ms (cpu experts 0, waiting for the GPU 32744; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 2525 attn.core 12999 attn.indexer 7151 attn.kv 450 attn.out 8187 attn.q 2778 engram 937 ffn.add 327 ffn.dispatch 416 ffn.router 1083 ffn.shared 3447 ffn.wait_for_gpu_experts 3094 hc 4682
+--prefill-chunk 256 (units of 128): prompt: 6106 tokens in 50.36 s = 121.25 t/s; generation: 8 tokens in 0.39 s = 20.45 t/s
+  prompt profile: layer by layer, 48 units of up to 128, 50294 ms (cpu experts 0, waiting for the GPU 38860; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 2517 attn.core 13036 attn.indexer 7155 attn.kv 473 attn.out 8256 attn.q 2841 engram 946 ffn.add 256 ffn.dispatch 461 ffn.router 1113 ffn.shared 3525 ffn.wait_for_gpu_experts 2845 hc 5006
+--prefill-chunk 128 (units of 64): prompt: 6106 tokens in 51.25 s = 119.14 t/s; generation: 8 tokens in 0.39 s = 20.57 t/s
+  prompt profile: layer by layer, 96 units of up to 64, 51184 ms (cpu experts 0, waiting for the GPU 43165; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 2533 attn.core 13108 attn.indexer 7170 attn.kv 601 attn.out 8371 attn.q 2937 engram 959 ffn.add 242 ffn.dispatch 561 ffn.router 1168 ffn.shared 3702 ffn.wait_for_gpu_experts 2790 hc 5101
+--prefill-chunk 64 (units of 32): prompt: 6106 tokens in 52.84 s = 115.55 t/s; generation: 8 tokens in 0.39 s = 20.67 t/s
+  prompt profile: layer by layer, 192 units of up to 32, 52778 ms (cpu experts 0, waiting for the GPU 43014; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 2507 attn.core 13040 attn.indexer 7149 attn.kv 632 attn.out 8629 attn.q 3152 engram 987 ffn.add 228 ffn.dispatch 754 ffn.router 1286 ffn.shared 3931 ffn.wait_for_gpu_experts 2843 hc 5710
+#
+# Experiment, not kept (skip-home.patch on 8187954, DS_EXP_SKIP_HOME=1): with --canon, no launch of die 0's expert kernels for a layer
+# with no expert of its own in the table. The same command without --prefill-chunk and --profile, -n 128; base, skip, base, skip on one binary:
+#   base 130.31 and 130.38 t/s, skip 130.52 and 130.72 t/s; all four the bytes of results/prefill/1201/runs/plain-canon-1-p20000.out.
+#   runs/home-<base|skip>.err: the second run of each.
+#   prompt: 6106 tokens in 46.83 s = 130.38 t/s; generation: 128 tokens in 5.64 s = 22.69 t/s
+#   prompt: 6106 tokens in 46.71 s = 130.72 t/s; generation: 128 tokens in 5.62 s = 22.78 t/s

@@ -1,0 +1,124 @@
+# scripts/kernel_trace.py <dir>/k_kernel_trace.csv 6106 -all --sizes (README step 220); commit 8187954; sclk 6,6,6,6; 2026-12-01, booted 09:48.
+# The trace (152 MB, not stored; k_kernel_stats.csv beside this file is the profiler's own per-kernel table over all dies):
+# /opt/rocm-6.3.4/bin/rocprofv3 --kernel-trace --stats -d <dir> -o k --output-format csv -- bin-hip/ds-completion -m $M --rt $F8
+#   --placement placements/study30.txt --canon --prefill-load --profile -f results/prefill/1201/runs/p20000.txt -n 1
+# 6,106 tokens; under the profiler 119.9 t/s (runs/rocprof.err), without it and with --profile 121.8.
+# agent 1: die 0. Its queue 1: the main stream; queue 10: the expert stream (empty lists in the prompt since step 219).
+# agents 2-4: dies 1-3, their expert stream (4,000 launches) and the loader's.
+#
+window 50.29 s, 6106 tokens
+
+agent 1 queue 1: 803901 launches (131.7 per token), device time 38.69 s (6.336 ms per token), union 38.69 s
+  void fp8_gemm_kernel<64, 2, 8, 1>                  5808 launches    0.95/tok  avg   2121.5 us  total  12.32 s  2.018 ms/tok
+  attn_partial_kernel                               30600 launches    5.01/tok  avg    335.6 us  total  10.27 s  1.682 ms/tok
+  attn_combine_kernel                               30600 launches    5.01/tok  avg     85.6 us  total   2.62 s  0.429 ms/tok
+  topk_kernel                                       43213 launches    7.08/tok  avg     54.8 us  total   2.37 s  0.388 ms/tok
+  void fp8_gemm_kernel<8, 2, 16, 3>                   960 launches    0.16/tok  avg   2074.0 us  total   1.99 s  0.326 ms/tok
+  void gemv_partial_m_kernel<float, 4, 8, 1>        96774 launches   15.85/tok  avg     19.1 us  total   1.85 s  0.303 ms/tok
+  index_scores_kernel                               43213 launches    7.08/tok  avg     42.3 us  total   1.83 s  0.300 ms/tok
+  void fp8_gemm_kernel<16, 2, 16, 3>                  960 launches    0.16/tok  avg    762.4 us  total   0.73 s  0.120 ms/tok
+  void fq4_kernel<32, false>                        58478 launches    9.58/tok  avg     11.9 us  total   0.70 s  0.114 ms/tok
+  split_sum_m_kernel                                97155 launches   15.91/tok  avg      6.5 us  total   0.64 s  0.104 ms/tok
+  rope_kernel                                       75743 launches   12.40/tok  avg      7.0 us  total   0.53 s  0.087 ms/tok
+  void fp8_gemv_kernel<16, 1, 1>                    43252 launches    7.08/tok  avg     10.8 us  total   0.47 s  0.077 ms/tok
+  moe_combine_kernel                                  999 launches    0.16/tok  avg    320.4 us  total   0.32 s  0.052 ms/tok
+  __amd_rocclr_copyBuffer                           74271 launches   12.16/tok  avg      3.8 us  total   0.28 s  0.046 ms/tok
+  quant_act_kernel                                   6048 launches    0.99/tok  avg     44.3 us  total   0.27 s  0.044 ms/tok
+  split_sum_kernel                                  58478 launches    9.58/tok  avg      4.3 us  total   0.25 s  0.042 ms/tok
+  void gemv_partial_kernel<unsigned short, 8>       43213 launches    7.08/tok  avg      4.6 us  total   0.20 s  0.033 ms/tok
+  hc_post_kernel                                     1999 launches    0.33/tok  avg     96.5 us  total   0.19 s  0.032 ms/tok
+  rms_norm_kernel                                   31530 launches    5.16/tok  avg      4.8 us  total   0.15 s  0.025 ms/tok
+  hc_split_kernel                                    2000 launches    0.33/tok  avg     69.2 us  total   0.14 s  0.023 ms/tok
+  engram_kernel                                     12212 launches    2.00/tok  avg     10.8 us  total   0.13 s  0.022 ms/tok
+  void fq4_kernel<16, true>                         15265 launches    2.50/tok  avg      7.4 us  total   0.11 s  0.019 ms/tok
+  hc_pre_kernel                                      2000 launches    0.33/tok  avg     46.4 us  total   0.09 s  0.015 ms/tok
+  void gemv_partial_kernel<float, 4>                15265 launches    2.50/tok  avg      4.5 us  total   0.07 s  0.011 ms/tok
+  kv_finish_kernel                                   1000 launches    0.16/tok  avg     44.2 us  total   0.04 s  0.007 ms/tok
+  compress_pool_kernel                               9159 launches    1.50/tok  avg      4.5 us  total   0.04 s  0.007 ms/tok
+  void router_kernel<6, 6>                           1000 launches    0.16/tok  avg     23.7 us  total   0.02 s  0.004 ms/tok
+  moe_dispatch_kernel                                1000 launches    0.16/tok  avg     19.3 us  total   0.02 s  0.003 ms/tok
+  swiglu_kernel                                       999 launches    0.16/tok  avg     17.2 us  total   0.02 s  0.003 ms/tok
+  void fp8_gemv_kernel<64, 1, 1>                      240 launches    0.04/tok  avg     30.6 us  total   0.01 s  0.001 ms/tok
+  void fp8_gemv_kernel<8, 1, 1>                        40 launches    0.01/tok  avg     67.8 us  total   0.00 s  0.000 ms/tok
+  void gemv_partial_m_kernel<float, 4, 5, 1>          127 launches    0.02/tok  avg     19.3 us  total   0.00 s  0.000 ms/tok
+  void gemv_partial_m_kernel<float, 4, 4, 1>          127 launches    0.02/tok  avg     17.2 us  total   0.00 s  0.000 ms/tok
+  void gemv_partial_m_kernel<float, 4, 1, 1>          134 launches    0.02/tok  avg      8.9 us  total   0.00 s  0.000 ms/tok
+  copy16_kernel                                        38 launches    0.01/tok  avg      9.3 us  total   0.00 s  0.000 ms/tok
+  repeat_kernel                                         1 launches    0.00/tok  avg      5.4 us  total   0.00 s  0.000 ms/tok
+
+agent 1 queue 10: 4000 launches (0.7 per token), device time 4.56 s (0.746 ms per token), union 4.56 s
+  canon_gate_up_kernel                               1000 launches    0.16/tok  avg   3209.4 us  total   3.21 s  0.526 ms/tok
+  canon_down_kernel                                  1000 launches    0.16/tok  avg   1171.0 us  total   1.17 s  0.192 ms/tok
+  canon_act_kernel                                   1000 launches    0.16/tok  avg    149.0 us  total   0.15 s  0.024 ms/tok
+  canon_quant_kernel                                 1000 launches    0.16/tok  avg     28.5 us  total   0.03 s  0.005 ms/tok
+
+agent 1 queue 3: 1 launches (0.0 per token), device time 0.00 s (0.000 ms per token), union 0.00 s
+  __amd_rocclr_fillBufferAligned                        1 launches    0.00/tok  avg      5.6 us  total   0.00 s  0.000 ms/tok
+
+agent 2 queue 19: 10971 launches (1.8 per token), device time 0.27 s (0.044 ms per token), union 0.27 s
+  unpack_blocks_kernel                              10971 launches    1.80/tok  avg     24.7 us  total   0.27 s  0.044 ms/tok
+
+agent 2 queue 5: 4000 launches (0.7 per token), device time 18.73 s (3.068 ms per token), union 18.73 s
+  canon_gate_up_kernel                               1000 launches    0.16/tok  avg  10623.2 us  total  10.62 s  1.740 ms/tok
+  canon_down_kernel                                  1000 launches    0.16/tok  avg   7967.6 us  total   7.97 s  1.305 ms/tok
+  canon_act_kernel                                   1000 launches    0.16/tok  avg    113.1 us  total   0.11 s  0.019 ms/tok
+  canon_quant_kernel                                 1000 launches    0.16/tok  avg     30.2 us  total   0.03 s  0.005 ms/tok
+
+agent 2 queue 16: 1520 launches (0.2 per token), device time 0.03 s (0.005 ms per token), union 0.03 s
+  unpack_blocks_kernel                               1520 launches    0.25/tok  avg     18.7 us  total   0.03 s  0.005 ms/tok
+
+agent 3 queue 20: 11556 launches (1.9 per token), device time 0.31 s (0.050 ms per token), union 0.31 s
+  unpack_blocks_kernel                              11556 launches    1.89/tok  avg     26.5 us  total   0.31 s  0.050 ms/tok
+
+agent 3 queue 7: 4000 launches (0.7 per token), device time 18.57 s (3.041 ms per token), union 18.57 s
+  canon_gate_up_kernel                               1000 launches    0.16/tok  avg  10501.6 us  total  10.50 s  1.720 ms/tok
+  canon_down_kernel                                  1000 launches    0.16/tok  avg   7920.8 us  total   7.92 s  1.297 ms/tok
+  canon_act_kernel                                   1000 launches    0.16/tok  avg    112.9 us  total   0.11 s  0.018 ms/tok
+  canon_quant_kernel                                 1000 launches    0.16/tok  avg     31.0 us  total   0.03 s  0.005 ms/tok
+
+agent 3 queue 14: 1507 launches (0.2 per token), device time 0.03 s (0.005 ms per token), union 0.03 s
+  unpack_blocks_kernel                               1507 launches    0.25/tok  avg     22.1 us  total   0.03 s  0.005 ms/tok
+
+agent 4 queue 18: 12276 launches (2.0 per token), device time 0.33 s (0.053 ms per token), union 0.33 s
+  unpack_blocks_kernel                              12276 launches    2.01/tok  avg     26.6 us  total   0.33 s  0.053 ms/tok
+
+agent 4 queue 9: 4000 launches (0.7 per token), device time 18.24 s (2.987 ms per token), union 18.24 s
+  canon_gate_up_kernel                               1000 launches    0.16/tok  avg  10351.2 us  total  10.35 s  1.695 ms/tok
+  canon_down_kernel                                  1000 launches    0.16/tok  avg   7744.2 us  total   7.74 s  1.268 ms/tok
+  canon_act_kernel                                   1000 launches    0.16/tok  avg    111.7 us  total   0.11 s  0.018 ms/tok
+  canon_quant_kernel                                 1000 launches    0.16/tok  avg     31.0 us  total   0.03 s  0.005 ms/tok
+
+agent 4 queue 15: 1507 launches (0.2 per token), device time 0.03 s (0.005 ms per token), union 0.03 s
+  unpack_blocks_kernel                               1507 launches    0.25/tok  avg     22.2 us  total   0.03 s  0.005 ms/tok
+
+the home die by kernel and grid (x, y):
+  attn_partial_kernel                         2048 x  20   25692 launches  avg    366.2 us  total   9.41 s
+  void fp8_gemm_kernel<64, 2, 8, 1>         163840 x  32     880 launches  avg   4375.5 us  total   3.85 s
+  void fp8_gemm_kernel<64, 2, 8, 1>         262144 x  32     880 launches  avg   4002.9 us  total   3.52 s
+  canon_gate_up_kernel                       18432 x  12    1000 launches  avg   3209.4 us  total   3.21 s
+  attn_combine_kernel                        16384 x   8   30480 launches  avg     85.8 us  total   2.62 s
+  topk_kernel                                 1024 x   1   43213 launches  avg     54.8 us  total   2.37 s
+  void fp8_gemm_kernel<64, 2, 8, 1>          73728 x  32    1760 launches  avg   1325.0 us  total   2.33 s
+  void fp8_gemm_kernel<8, 2, 16, 3>         131072 x  16     880 launches  avg   2085.0 us  total   1.83 s
+  canon_down_kernel                          40960 x   6    1000 launches  avg   1171.0 us  total   1.17 s
+  id gemv_partial_m_kernel<float, 4, 8, 1>   24576 x   7   30480 launches  avg     29.9 us  total   0.91 s
+  void fp8_gemm_kernel<64, 2, 8, 1>         819200 x  32      44 launches  avg  16681.9 us  total   0.73 s
+  id gemv_partial_m_kernel<float, 4, 8, 1>    1536 x  27   60960 launches  avg     11.9 us  total   0.73 s
+  void fq4_kernel<32, false>                   256 x   1   58478 launches  avg     11.9 us  total   0.70 s
+  void fp8_gemm_kernel<16, 2, 16, 3>         40960 x  16     880 launches  avg    765.8 us  total   0.67 s
+  void fp8_gemm_kernel<64, 2, 8, 1>          40960 x  32     880 launches  avg    734.9 us  total   0.65 s
+  void fp8_gemv_kernel<16, 1, 1>             65536 x   1   43213 launches  avg     10.8 us  total   0.47 s
+  split_sum_m_kernel                           256 x   8   60960 launches  avg      7.6 us  total   0.47 s
+  void fp8_gemm_kernel<64, 2, 8, 1>         163840 x  30      80 launches  avg   4094.2 us  total   0.33 s
+  void fp8_gemm_kernel<64, 2, 8, 1>         262144 x  30      80 launches  avg   3742.7 us  total   0.30 s
+  moe_combine_kernel                          5120 x 256     880 launches  avg    336.2 us  total   0.30 s
+  __amd_rocclr_copyBuffer                      512 x   1   74272 launches  avg      3.8 us  total   0.28 s
+  void fp8_gemm_kernel<64, 2, 8, 1>          16384 x  32     880 launches  avg    306.2 us  total   0.27 s
+  split_sum_kernel                             256 x   1   58478 launches  avg      4.3 us  total   0.25 s
+  id gemv_partial_m_kernel<float, 4, 8, 1>   32768 x   4    5334 launches  avg     39.9 us  total   0.21 s
+  void fp8_gemm_kernel<64, 2, 8, 1>          73728 x  30     160 launches  avg   1244.2 us  total   0.20 s
+  d gemv_partial_kernel<unsigned short, 8>    2048 x   4   43213 launches  avg      4.6 us  total   0.20 s
+  rope_kernel                                 2048 x 256    1760 launches  avg    110.5 us  total   0.19 s
+  rope_kernel                                 1024 x   1   43213 launches  avg      4.4 us  total   0.19 s
+  hc_post_kernel                              5120 x 256    1760 launches  avg    100.4 us  total   0.18 s
+  split_sum_m_kernel                           512 x   8   35814 launches  avg      4.7 us  total   0.17 s

@@ -1,0 +1,28 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6523 experts (42.5% of the loaded layers' pairs) on GPUs (0: 1228, 1: 1765, 2: 1765, 3: 1765), loaded in 4.9 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             1.92   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.83   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.00   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.13   0.32   0.32   0.32
+#   expert slots                                                    23.10  33.20  33.20  33.20
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.76   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+# loaded in 9.7 s; prompt 6106 tokens; fake-quant on; 16 threads
+# prompt profile: layer by layer, 24 units of up to 256, 50835 ms (cpu experts 0, waiting for the GPU 14688; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 2827 attn.core 13120 attn.indexer 7416 attn.kv 456 attn.out 8189 attn.q 2774 engram 936 ffn.add 331 ffn.dispatch 420 ffn.router 1092 ffn.shared 3452 ffn.wait_for_gpu_experts 3104 hc 4740
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 335 ms for them; the borrowed pairs back in 944 ms
+# routed experts: 100.0% on GPUs (1465329 of 1465440)
+# prompt: 6106 tokens in 50.91 s = 119.93 t/s; generation: 1 tokens in 0.00 s = 9128.67 t/s
+# short forwards: 1 of 120 (die, layer) results needed a second copy (3 rows per token in the first)
+[0;31mE20261201 22:02:55.284435 130599909058816 output_file.cpp:102] Opened result file: data/prefill/k1/prof/k_agent_info.csv
+[m[0;31mE20261201 22:02:55.484553 130599909058816 output_file.cpp:102] Opened result file: data/prefill/k1/prof/k_kernel_stats.csv
+[m[0;31mE20261201 22:02:55.484817 130599909058816 output_file.cpp:102] Opened result file: data/prefill/k1/prof/k_kernel_trace.csv
+[m[0;31mE20261201 22:02:56.678865 130599909058816 output_file.cpp:102] Opened result file: data/prefill/k1/prof/k_domain_stats.csv
+[m

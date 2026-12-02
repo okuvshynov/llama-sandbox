@@ -1,0 +1,19 @@
+diff --git a/ds-completion/src/rt.cpp b/ds-completion/src/rt.cpp
+index 8eeca4d..364c111 100644
+--- a/ds-completion/src/rt.cpp
++++ b/ds-completion/src/rt.cpp
+@@ -1193,6 +1193,14 @@ void Runtime::moe_launch(int L, int M) {
+   for (int i = 0; i < n_dies; i++) {
+     Die& d = dies[i];
+     if (!d.st) {  // the home die: its lists on the second stream, next to the shared expert
++      if (opt.canon && getenv("DS_EXP_SKIP_HOME")) {  // EXPERIMENT: no expert of this layer on the home die: no launch
++        bool none = true;
++        for (int e = 0; e < hp.n_expert && none; e++) {
++          const int v = h_table[(size_t)L * hp.n_expert + e];
++          none = v < 0 || (v >> 16) != i;
++        }
++        if (none) continue;
++      }
+       local = true;
+       CHECK(hipStreamWaitEvent(s_local, ev_dispatched, 0));
+       hipEvent_t tr_a = nullptr;

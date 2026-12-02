@@ -8505,3 +8505,51 @@ A slip of mine on the way: one test of the stream compared two runs of one binar
 Open: as after step 216 (the loads with the adaptive cache; a prompt length below which the
 chunk path runs; the dense work off die 0, which is 7.1 of the 8.1 ms per token), and why a
 second stream on a die slows its loads.
+
+## Step 220: die 0 in the prompt, by kernel
+
+A measurement, no change to the engine. With the CPU's experts gone and die 0's own experts
+moved (step 219), a prompt token costs 8.2 ms at 6,106 tokens and die 0's dense work is nearly
+all of it. Before optimizing: is that time kernels, launches, or the size of a unit?
+
+**The unit's size is not a lever** (`results/prefill/1201-kernels/run.txt`; `--prefill-load
+--canon --profile`, one run each). Units of 256 tokens (the default): 121.8 t/s; 128: 121.3;
+64: 119.1; 32: 115.6. Eight times smaller costs 5%, so larger than 256 gains about nothing.
+The groups that run token by token (attention core, indexer, compressor) do not change at
+all with the unit.
+
+**By kernel** (`kernels.txt`: AMD's `rocprofv3 --kernel-trace` on the same run, read by the
+new `scripts/kernel_trace.py`; the profiler cost 2%: 119.9 t/s). Die 0's main stream, per
+prompt token:
+
+| | ms | launches |
+|---|---|---|
+| the batched fp8 matrix products (`fp8_gemm`: every dense projection, the shared expert) | 2.46 | 1.3 |
+| the attention core (`attn_partial` 1.68, `attn_combine` 0.43; 8 tokens per launch) | 2.11 | 10 |
+| the indexer's scores and top-k (`index_scores`, `topk`), per token | 0.69 | 14 |
+| the other small kernels: the indexer's and compressor's projections, rotations, fake quantization, device copies | ~1.0 | ~105 |
+| stream mixing, quantizing the activations, router, dispatch, combine | ~0.1 | 1.5 |
+| **the device busy** | **6.34** | **132** |
+| waiting for the other dies' experts (`--profile`) | 0.51 | |
+| idle between launches (the rest) | ~1.4 | |
+| **wall** | **8.24** | |
+
+- The matrix products are the largest item, ahead of the attention. Six or seven launches
+  per layer and unit, 0.3-4.4 ms each for 256 tokens; two of them take 4.0-4.4 ms and are
+  0.6 ms per token each. Not yet compared with what the die can do at these sizes.
+- The attention core is the kernel's own work: a launch of 8 tokens runs 366 us in a layer
+  with compressed keys and 85 us in a window-only layer.
+- The small kernels are bound by launches: about 120 per token carry 1.7 ms of device time,
+  and most of the 1.4 ms of idle time lies between them (about 11 us per launch). These are
+  the indexer and the compressor, token by token (plan item 37 B). Batched over a unit they
+  could give back up to 2.5-3 ms of the 8.2.
+
+**One experiment, not kept** (`skip-home.patch`). Die 0 still launches its expert kernels in
+the prompt, with empty lists, and the profiler shows 0.75 ms per token of device time on that
+stream. Not launching them: 130.5 and 130.7 t/s against 130.3 and 130.4, the same bytes. The
+device time there is two streams sharing a die, not work.
+
+Next, in this order: the indexer and the compressor batched over a unit (each token must see
+exactly the compressed positions of its own position); the fp8 matrix kernel against the
+die's limits at the prompt's sizes, the two 4 ms products first (`bench-fp8 --gemm`); the
+attention core last.

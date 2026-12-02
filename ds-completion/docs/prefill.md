@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-01, step 219)
+# How the prompt is processed (2026-12-01, step 220)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-219 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-220 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -113,6 +113,11 @@ same within 0.1.
 - The eight index-source layers take 0.53-0.71 s against 0.35 for the others: the indexer and
   the compressor work token by token there.
 
+By kernel at 6,106 tokens (step 220; 8.2 ms per token there): the batched fp8 matrix products
+2.5 ms, the attention core 2.1, the indexer's scores and top-k 0.7, about 105 small launches
+per token 1.0, idle between launches about 1.4, waiting for the dies 0.5. The size of a unit
+hardly matters: 32 tokens instead of 256 is 5% slower.
+
 On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
 
 ## Looking at it
@@ -129,5 +134,6 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
 - The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The indexer and the compressor per token (about 1.8 s of a 16 s prompt).
+- The indexer and the compressor per token: launch-bound, up to 2.5-3 of the 8.2 ms (step 220).
+- The fp8 matrix kernel at the prompt's sizes, then the attention core.
 - The loads at about 2,000 tokens: little slack left.

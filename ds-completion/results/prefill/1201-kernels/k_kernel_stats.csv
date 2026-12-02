@@ -1,0 +1,43 @@
+"Name","Calls","TotalDurationNs","AverageNs","Percentage","MinNs","MaxNs","StdDev"
+"canon_gate_up_kernel(GpuMatrix, GpuMatrix, ExpertSel, int, CanonActDev, float*)",4000,34685496777,8671374.194250,34.65,4000,19892271,9617008.493894
+"canon_down_kernel(GpuMatrix, ExpertSel, int, CanonActDev, float*)",4000,24803505312,6200876.328000,24.77,4320,14466088,7115503.672279
+"void fp8_gemm_kernel<64, 2, 8, 1>(unsigned char const*, unsigned char const*, int, int, int, int, int, unsigned char const*, float const*, float*)",5808,12321652672,2121496.672176,12.31,283359,16774681,2929521.941724
+"attn_partial_kernel(float const*, int, float const*, int, int, int, float const*, AttnToks, float, float*, float*, int)",30600,10269266205,335596.934804,10.26,38080,383200,323544.430672
+"attn_combine_kernel(float const*, float const*, int, AttnToks, int, int, int, float const*, float*)",30600,2618526459,85572.760098,2.62,6400,110560,16362.869831
+"topk_kernel(float const*, int, int, int*)",43213,2369365804,54829.930900,2.37,18560,91520,10543.348990
+"void fp8_gemm_kernel<8, 2, 16, 3>(unsigned char const*, unsigned char const*, int, int, int, int, int, unsigned char const*, float const*, float*)",960,1991080127,2074041.798958,1.99,1941114,2095197,36822.069028
+"void gemv_partial_m_kernel<float, 4, 8, 1>(float const*, int, int, int, int, int, float const*, float*)",96774,1852359386,19141.085271,1.85,10720,50560,9719.719120
+"index_scores_kernel(float const*, int, int, float const*, int, float const*, float, float*)",43213,1829704361,42341.525953,1.83,33760,79200,13700.324276
+"unpack_blocks_kernel(unsigned char const*, unsigned long, unsigned char*, unsigned char*)",54372,1326972725,24405.442599,1.33,17440,99998,8162.524803
+"void fp8_gemm_kernel<16, 2, 16, 3>(unsigned char const*, unsigned char const*, int, int, int, int, int, unsigned char const*, float const*, float*)",960,731878241,762373.167708,0.7310,653118,821598,43298.348848
+"void fq4_kernel<32, false>(float*, int)",58478,695568819,11894.538442,0.6948,9120,24800,1329.282233
+"split_sum_m_kernel(float const*, int, int, float*)",97155,636038349,6546.635263,0.6353,2880,20640,1886.175936
+"rope_kernel(float*, int, int, int, float const*, int, bool, int)",75743,533235667,7040.065313,0.5326,2560,127359,16523.326236
+"canon_act_kernel(float const*, ExpertSel, int, float, int, int, CanonActDev)",4000,486734717,121683.679250,0.4862,3040,253599,33640.215519
+"void fp8_gemv_kernel<16, 1, 1>(unsigned char const*, unsigned char const*, int, int, int, int, unsigned char const*, float const*, float*)",43253,468402216,10829.357871,0.4679,9760,27039,828.546775
+"moe_combine_kernel(float const*, float const*, int, MoeList const*, int const*, int, int, float*, int)",1000,320121253,320121.253000,0.3197,7200,344799,64652.321117
+"__amd_rocclr_copyBuffer",74272,279736589,3766.380184,0.2794,2080,23200,1141.361122
+"quant_act_kernel(float const*, unsigned char*, float*, int, int)",6050,268148462,44322.059835,0.2678,2720,152639,46052.750212
+"split_sum_kernel(float const*, int, int, float*)",58479,253993017,4343.320115,0.2537,2080,19360,878.083390
+"void gemv_partial_kernel<unsigned short, 8>(unsigned short const*, int, int, int, int, int, float const*, float*)",43214,200855101,4647.917365,0.2006,3680,1932637,9302.710014
+"hc_post_kernel(float const*, float const*, float const*, float const*, int, float*)",2000,192837647,96418.823500,0.1926,3680,149760,24859.522475
+"rms_norm_kernel(float const*, float const*, float*, int, float)",31531,151550653,4806.401732,0.1514,3200,18400,1380.093653
+"hc_split_kernel(float const*, int, float const*, float const*, float const*, float, float, int, float*, float*, float*)",2000,138382068,69191.034000,0.1382,15200,98720,14190.261272
+"engram_kernel(float*, float const*, float const*, int, int, float)",12212,131614018,10777.433508,0.1315,9920,15200,880.244502
+"canon_quant_kernel(float const*, signed char*, signed char*, signed char*, float*, int)",4000,120726199,30181.549750,0.1206,3200,105758,6080.315043
+"void fq4_kernel<16, true>(float*, int)",15265,113632189,7443.969145,0.1135,6080,19520,1047.088175
+"hc_pre_kernel(float const*, float const*, int, float const*, int, float, float*, bool)",2001,92850681,46402.139430,0.0927,8000,58400,7985.786103
+"void gemv_partial_kernel<float, 4>(float const*, int, int, int, int, int, float const*, float*)",15265,68348965,4477.495251,0.0683,3040,21760,1049.283645
+"kv_finish_kernel(float const*, float const*, int, int, float const*, int, float, float*, int)",1000,44244203,44244.203000,0.0442,6400,65920,12691.936414
+"compress_pool_kernel(float const*, float const*, int, int, float*)",9159,40813173,4456.073043,0.0408,3200,15520,1089.014017
+"void router_kernel<6, 6>(float const*, float const*, int, bool, float, int*, float*, int)",1000,23652261,23652.261000,0.0236,16960,28639,1294.279665
+"moe_dispatch_kernel(int const*, float const*, int, int const*, int, MoeList*, int*)",1000,19340906,19340.906000,0.0193,10560,31200,2019.264882
+"swiglu_kernel(float const*, float const*, float, int, float*)",1000,17215156,17215.156000,0.0172,4160,28800,3023.109832
+"void fp8_gemv_kernel<64, 1, 1>(unsigned char const*, unsigned char const*, int, int, int, int, unsigned char const*, float const*, float*)",242,7379509,30493.838843,7.371e-03,7520,209759,24982.578274
+"void fp8_gemv_kernel<8, 1, 1>(unsigned char const*, unsigned char const*, int, int, int, int, unsigned char const*, float const*, float*)",40,2711835,67795.875000,2.709e-03,64160,69760,1000.096974
+"void gemv_partial_m_kernel<float, 4, 5, 1>(float const*, int, int, int, int, int, float const*, float*)",127,2455035,19330.984252,2.452e-03,10400,63360,10841.588694
+"void gemv_partial_m_kernel<float, 4, 4, 1>(float const*, int, int, int, int, int, float const*, float*)",127,2189915,17243.425197,2.187e-03,9440,62880,10512.356341
+"__amd_rocclr_fillBufferAligned",119,2028153,17043.302521,2.026e-03,3200,378719,40234.394308
+"void gemv_partial_m_kernel<float, 4, 1, 1>(float const*, int, int, int, int, int, float const*, float*)",134,1195035,8918.171642,1.194e-03,5280,14400,3549.911655
+"copy16_kernel(HIP_vector_type<unsigned int, 4u>*, HIP_vector_type<unsigned int, 4u> const*, unsigned long)",39,359680,9222.564103,3.593e-04,5440,15200,2462.754895
+"repeat_kernel(float const*, int, int, float*)",1,5440,5440.000000,5.434e-06,5440,5440,0.00000000e+00

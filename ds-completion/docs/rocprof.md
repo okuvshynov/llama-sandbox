@@ -70,6 +70,9 @@ The stats files are small; a spreadsheet or a few lines of Python read them:
               r['Calls'], float(r['AverageNs']) / 1e3, float(r['Percentage'])))
     " prof/k_kernel_stats.csv
 
+For a prompt, `scripts/kernel_trace.py DIR/k_kernel_trace.csv TOKENS` prints the home die's kernels per
+stream and per prompt token (step 220; there the profiler cost 2%, with ~130 launches per token).
+
 ## The timeline
 
 Open `NAME_results.pftrace` at https://ui.perfetto.dev ("Open trace file"; the file is read by
