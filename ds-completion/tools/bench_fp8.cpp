@@ -1,6 +1,6 @@
 // bench-fp8: the fp8 GEMV (fp8_gemv.hip) on real weights from dense-fp8.gguf (fp8pack output).
 //
-//   bench-fp8 <dense-fp8.gguf> [--dev D] [--layer L] [--ms 1,2,4,8] [--reps 200] [--bitwise | --gemm [--sweep] | --sweep | --waves | --virt]
+//   bench-fp8 <dense-fp8.gguf> [--dev D] [--layer L] [--ms 1,2,4,8] [--reps 200] [--bitwise | --gemm [--sweep] | --gemm-virt | --sweep | --waves | --virt]
 //
 // Per tensor and batch size M:
 //   - the device activation quantizer must equal the host one (src/fakequant.cpp rules) bit for bit;
@@ -12,6 +12,8 @@
 // --gemm: the many-input kernel (fp8_gemm, prompt chunks) for each M of --ms: every token's
 // result against a one-token fp8_gemv call, bit for bit; time against fp8_gemv in slices of 8;
 // with --sweep every (rows per lane group, inputs per tile) instance.
+// --gemm-virt: --gemm, and for the 64-lane tensors fp8_gemm_virt at every (physical lanes, rows per lane
+// group, inputs per tile): bits against one-input calls, us per call. README step 226.
 // --virt: the 64-lane tensors at M >= 2 through fp8_gemv_virt, every physical-lane layout: bits
 // against one-input calls ("!" marks a difference) and us per call. README step 104.
 // --waves: time only, the built-in split over fewer rows (the launch 0, 4, 32, ... 512 waves
@@ -52,7 +54,7 @@ int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
   if (argc < 2) { fprintf(stderr, "usage: bench-fp8 <dense-fp8.gguf> [--dev D] [--layer L] [--ms 1,2,4,8] [--reps N]\n"); return 2; }
   int dev = 0, layer = 2, reps = 200;
-  bool sweep = false, bitwise = false, gemm = false, waves = false, virt = false;
+  bool sweep = false, bitwise = false, gemm = false, waves = false, virt = false, gvirt = false;
   std::vector<int> ms = {1, 2, 4, 8};
   for (int i = 2; i < argc; i++) {
     std::string a = argv[i];
@@ -64,6 +66,7 @@ int main(int argc, char** argv) {
     else if (a == "--gemm") gemm = true;
     else if (a == "--waves") waves = true;
     else if (a == "--virt") virt = true;
+    else if (a == "--gemm-virt") gemm = gvirt = true;
     else if (a == "--ms") { ms.clear(); for (char* p = argv[++i]; *p;) { ms.push_back((int)strtol(p, &p, 10)); if (*p == ',') p++; } }
   }
   CHECK(hipSetDevice(dev));
@@ -182,6 +185,22 @@ int main(int argc, char** argv) {
           fp8_gemm_cfg(dw, ds, N, K, rpg, act, M, dy, st, r, mt, mb, WST);
           const long diff = check();
           printf("  gemm %d/%d/%d: %8.1f us (%.1fx) %s", r, mt, mb, us, us8 / us, diff ? "DIFFERS" : "same");
+        }
+        if (gvirt && fp8_lpr(N, K) == 64) {  // README step 226: (physical lanes, rows per lane group, inputs per tile)
+          const int vc[][3] = {{8, 1, 8}, {8, 2, 8}, {16, 1, 8}, {16, 2, 8}, {16, 1, 16}, {32, 1, 8}, {32, 2, 8}, {32, 1, 16}, {32, 2, 16}, {32, 4, 8}, {32, 2, 4}, {32, 2, 6}, {32, 2, 12}};
+          double best = 1e30;
+          int bi = -1, i = 0;
+          printf("\n    gemm-virt");
+          for (const auto& c : vc) {
+            CHECK(hipMemsetAsync(dy, 0, (size_t)M * N * 4, st));
+            if (!fp8_gemm_virt(dw, ds, N, K, rpg, act, M, dy, st, c[0], c[1], c[2], WST)) { i++; continue; }
+            const long diff = check();
+            const double us = timed([&]() { fp8_gemm_virt(dw, ds, N, K, rpg, act, M, dy, st, c[0], c[1], c[2], WST); });
+            printf("  %d/%d/%d: %7.1f%s", c[0], c[1], c[2], us, diff ? " DIFFERS" : "");
+            if (!diff && us < best) best = us, bi = i;
+            i++;
+          }
+          if (bi >= 0) printf("  | best %d/%d/%d %.1f us", vc[bi][0], vc[bi][1], vc[bi][2], best);
         }
         printf("\n");
         CHECK(hipFree(dy1));

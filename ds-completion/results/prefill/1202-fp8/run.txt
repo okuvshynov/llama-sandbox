@@ -1,0 +1,49 @@
+# The many-input fp8 kernel for 64-lane rows on 32 physical lanes (README step 226) against the kernel of step 40 (DS_FP8_GEMM_VIRT=0);
+# commit 30fd781 + step 226's change (the commit that adds this file); sclk 6,6,6,6 (manual); run 2026-12-02 about 10:00-10:40, booted 2026-12-01 09:48.
+# B = bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt; p6000 / p20000: results/prefill/1201/runs/<name>.txt (1,989 / 6,106 tokens), -n 128;
+# long: prompts/ds-completion-readme-ddf9b43.md (30,504 tokens), -n 64. runs/<name>.err: each run's stderr. OLD = DS_FP8_GEMM_VIRT=0.
+#   canon-<rep>-<prompt>  B --canon --prefill-load      canonold-<rep>-<prompt>: OLD      fast-, fastold-<rep>-p20000: the same without --canon
+#   chunk-<rep>-p6000     B --canon (the chunk path)    chunkold-: OLD                    chunkfast-, chunkfastold-: without --canon
+#   long    B --canon --prefill-load                    spec  B --canon --dspark $D --spec --prefill-load, p6000
+#   c<N>    B --canon --prefill-load --prefill-chunk N, p6000    c100-chunk: B --canon --prefill-chunk 100    noov: B --canon --prefill-load --no-overlap
+#   prof-p20000: B --canon --prefill-load --profile, -n 8
+# Columns: the run, its exit code, the speeds, the host's wait for the prompt's loads, the output against the reference
+# ("the reference bytes": cmp with results/prefill/1201/runs/plain-canon-1-<prompt>.out; long and spec: the chunk path's outputs of step 219's verification).
+#
+canon-1-p6000 exit 0 prompt: 1989 tokens in 15.04 s = 132.27 t/s; generation: 128 tokens in 5.81 s = 22.05 t/s | the host waited 2800 ms | the reference bytes
+canonold-1-p6000 exit 0 prompt: 1989 tokens in 15.31 s = 129.94 t/s; generation: 128 tokens in 5.80 s = 22.08 t/s | the host waited 1658 ms | the reference bytes
+canon-1-p20000 exit 0 prompt: 6106 tokens in 34.48 s = 177.07 t/s; generation: 128 tokens in 5.63 s = 22.73 t/s | the host waited 344 ms | the reference bytes
+canonold-1-p20000 exit 0 prompt: 6106 tokens in 39.01 s = 156.53 t/s; generation: 128 tokens in 5.65 s = 22.64 t/s | the host waited 323 ms | the reference bytes
+fast-1-p20000 exit 0 prompt: 6106 tokens in 34.37 s = 177.65 t/s; generation: 128 tokens in 5.52 s = 23.18 t/s | the host waited 332 ms | 
+fastold-1-p20000 exit 0 prompt: 6106 tokens in 38.85 s = 157.19 t/s; generation: 128 tokens in 5.56 s = 23.03 t/s | the host waited 337 ms | 
+  fast: outputs equal
+chunk-1-p6000 exit 0 prompt: 1989 tokens in 28.25 s = 70.40 t/s; generation: 128 tokens in 5.80 s = 22.06 t/s |  | the reference bytes
+chunkold-1-p6000 exit 0 prompt: 1989 tokens in 28.57 s = 69.61 t/s; generation: 128 tokens in 5.82 s = 21.99 t/s |  | the reference bytes
+chunkfast-1-p6000 exit 0 prompt: 1989 tokens in 19.26 s = 103.30 t/s; generation: 128 tokens in 5.71 s = 22.41 t/s |  | 
+chunkfastold-1-p6000 exit 0 prompt: 1989 tokens in 20.41 s = 97.45 t/s; generation: 128 tokens in 5.71 s = 22.41 t/s |  | 
+  chunk fast: outputs equal
+canon-2-p6000 exit 0 prompt: 1989 tokens in 15.04 s = 132.24 t/s; generation: 128 tokens in 5.80 s = 22.06 t/s | the host waited 2810 ms | the reference bytes
+canonold-2-p6000 exit 0 prompt: 1989 tokens in 15.32 s = 129.81 t/s; generation: 128 tokens in 5.79 s = 22.10 t/s | the host waited 1663 ms | the reference bytes
+canon-2-p20000 exit 0 prompt: 6106 tokens in 34.51 s = 176.94 t/s; generation: 128 tokens in 5.65 s = 22.66 t/s | the host waited 336 ms | the reference bytes
+canonold-2-p20000 exit 0 prompt: 6106 tokens in 39.00 s = 156.56 t/s; generation: 128 tokens in 5.65 s = 22.64 t/s | the host waited 332 ms | the reference bytes
+fast-2-p20000 exit 0 prompt: 6106 tokens in 34.41 s = 177.44 t/s; generation: 128 tokens in 5.55 s = 23.06 t/s | the host waited 331 ms | 
+fastold-2-p20000 exit 0 prompt: 6106 tokens in 38.87 s = 157.08 t/s; generation: 128 tokens in 5.57 s = 23.00 t/s | the host waited 335 ms | 
+  fast: outputs equal
+chunk-2-p6000 exit 0 prompt: 1989 tokens in 28.19 s = 70.57 t/s; generation: 128 tokens in 5.81 s = 22.04 t/s |  | the reference bytes
+chunkold-2-p6000 exit 0 prompt: 1989 tokens in 28.52 s = 69.75 t/s; generation: 128 tokens in 5.80 s = 22.05 t/s |  | the reference bytes
+chunkfast-2-p6000 exit 0 prompt: 1989 tokens in 20.42 s = 97.41 t/s; generation: 128 tokens in 5.73 s = 22.32 t/s |  | 
+chunkfastold-2-p6000 exit 0 prompt: 1989 tokens in 19.31 s = 103.00 t/s; generation: 128 tokens in 5.74 s = 22.29 t/s |  | 
+  chunk fast: outputs equal
+long exit 0 prompt: 30504 tokens in 199.14 s = 153.18 t/s; generation: 7 tokens in 0.43 s = 16.47 t/s | the host waited 337 ms | the reference bytes
+spec exit 0 prompt: 1989 tokens in 15.10 s = 131.72 t/s; generation: 128 tokens in 5.23 s = 24.50 t/s | the host waited 2681 ms | the reference bytes
+c200 exit 0 prompt: 1989 tokens in 15.02 s = 132.46 t/s; generation: 128 tokens in 5.99 s = 21.37 t/s | the host waited 3000 ms | the reference bytes
+c100 exit 0 prompt: 1989 tokens in 15.13 s = 131.49 t/s; generation: 128 tokens in 5.81 s = 22.05 t/s | the host waited 2528 ms | the reference bytes
+c14 exit 0 prompt: 1989 tokens in 17.65 s = 112.72 t/s; generation: 128 tokens in 5.80 s = 22.07 t/s | the host waited 355 ms | the reference bytes
+c100-chunk exit 0 prompt: 1989 tokens in 29.61 s = 67.17 t/s; generation: 128 tokens in 5.84 s = 21.92 t/s |  | the reference bytes
+noov exit 0 prompt: 1989 tokens in 25.38 s = 78.38 t/s; generation: 128 tokens in 5.79 s = 22.10 t/s | the host waited 318 ms | the reference bytes
+prof-p20000 exit 0 prompt: 6106 tokens in 37.73 s = 161.82 t/s; generation: 8 tokens in 0.39 s = 20.67 t/s | the host waited 352 ms | 
+#
+# --profile, p20000 (runs/prof-p20000.err), ms of the prompt, step 224 -> now: attn.out 8,188 -> 5,176; ffn.shared 3,367 -> 2,360; attn.q 2,807 -> 2,552;
+#   attn.kv 453 -> 350; engram 941 -> 650; attn.core 12,989 -> 12,988; the others within 4%.
+# scripts/check.py default: all checks passed (232 s); with DS_PREFILL_LOAD=1: all checks passed (276 s).
+# Before these (runs/first-*.err), --canon --prefill-load, p20000, OLD and the default in turn: 156.59, 156.65 against 177.04, 176.82 t/s (the second pair stored), the reference bytes.

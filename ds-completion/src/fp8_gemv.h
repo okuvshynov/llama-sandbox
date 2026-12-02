@@ -67,5 +67,10 @@ int fp8_lpr(int N, int K);
 // r / mt = 0: the built-in choice; minb: blocks per CU the registers must allow (0 = 1).
 void fp8_gemm_cfg(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
                   float* y, hipStream_t stream, int r, int mt, int minb = 0, int w_stride = 0);
+// Many inputs over 64-lane rows on `phys` physical lanes per row (8, 16, 32), r rows per lane group,
+// tiles of mt inputs (README step 226); the bits of fp8_gemv on each input alone. False: no such
+// instance or the shape does not allow it; nothing launched.
+bool fp8_gemm_virt(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
+                   float* y, hipStream_t stream, int phys, int r, int mt, int w_stride = 0);
 void fp8_gemm(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
               float* y, hipStream_t stream, int w_stride = 0);

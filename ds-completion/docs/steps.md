@@ -8852,3 +8852,87 @@ waiting 47 s): all checks passed.
 - Generation: mean 44.80 t/s against the baseline's 44.88 (step 209's commit: 44.84). The
   prompt work has not moved it.
 - The prompt: 129.75 t/s at 1,989 tokens and 156.46 at 6,106, both 0.2% under step 224's.
+
+## Step 226: the many-input fp8 kernel on step 104's layout
+
+The fp8 matrix products were 2.5 of a prompt token's 6.4 ms (step 224). First the kernel
+alone at the prompt's size, 256 inputs, at today's clock (`bin-hip/bench-fp8 --gemm`,
+`results/prefill/1202-fp8/bench.txt`), and the first table already had the finding:
+
+| matrix (us per call, 256 inputs) | many inputs, as it was | 8-input slices | now |
+|---|---|---|---|
+| attention output A (8,192 x 4,096) | 4,058 | 2,883 | 2,585 |
+| attention output B (5,120 x 8,192) | 4,497 | 3,249 | 3,013 |
+| shared expert gate, up (2,304 x 5,120) | 1,303 | 1,350 | 832 |
+| query A (1,280 x 5,120) | 731 | 974 | 460 |
+| key/value (512 x 5,120) | 303 | 799 | 185 |
+| engram (25,600 x 6,144) | 17,192 | 11,929 | 11,557 |
+
+On the largest matrices the many-input kernel was slower than the one it replaced. It was
+tuned in step 40, at clock level 2. Since then the 8-input kernel got row padding (step 101)
+and step 104's layout: a row's 64 specification lanes on fewer physical lanes, several
+accumulators per lane, so a block covers more rows and the decoded inputs in shared memory
+serve more of them. The many-input kernel kept the old layout for rows of 64 lanes: a block
+of 8 rows decoding a tile of inputs for itself. The matrices whose rows use 8 or 16 lanes
+reach 4-5 G multiply-adds per ms at 256 inputs; these got 2.2-2.5.
+
+**Now** (`fp8_gemm_virt_kernel`): the many-input kernel with step 104's layout, the input tile
+picked by the grid's second dimension. The same steps per specification lane in the same
+order and the same tree, so every result is bit-identical to a one-input call.
+- Swept (`--gemm-virt`): 8, 16 or 32 physical lanes, 1, 2 or 4 rows per lane group, tiles of
+  4 to 16 inputs. 32 lanes, 2 rows, 8 inputs is the fastest on every matrix, and a sharp
+  optimum: tiles of 6 and 12 are 15-35% slower, 16 nearly 2x.
+- It is the built-in choice for rows of 64 lanes (`fp8_gemm`, called for more than 8 inputs);
+  `DS_FP8_GEMM_VIRT=0` gives step 40's kernel. The matrices with 8- and 16-lane rows are
+  untouched.
+- Against 8-input slices of the same layout the gain is the grid: 1.1x on the large matrices,
+  1.6-4.3x where a slice has too few rows to fill the die.
+
+**Checked.** In the benchmark every result against one-input calls bit for bit, at 8, 64,
+100, 256 and 512 inputs. In the engine (`run.txt`): the `--canon` outputs are the reference
+bytes at 1,989, 6,106 and 30,504 tokens, on the chunk path (also with chunks of 100), with the
+draft and speculative decoding, with chunks of 200, 100 and 14 and with `--no-overlap`; fast
+outputs with the old and the new kernel are equal on both paths. `scripts/check.py default`:
+all checks passed, with and without `DS_PREFILL_LOAD=1`.
+
+**Speed** (`--prefill-load`, one binary, `DS_FP8_GEMM_VIRT=0` and the default in turn; t/s):
+
+| | step 40's kernel | now | |
+|---|---|---|---|
+| 1,989 tokens, `--canon` | 129.9, 129.8 | 132.3, 132.2 | +2% |
+| 6,106 tokens, `--canon` | 156.5, 156.6 | 177.1, 176.9 | +13% |
+| 6,106 tokens, fast | 157.2, 157.1 | 177.7, 177.4 | +13% |
+| 30,504 tokens, `--canon` (one run; before: step 224) | 137.3 | 153.2 | +12% |
+
+- **At 1,989 tokens the loads are the limit.** The host waited 2.8 s of the 15.0 for them
+  (1.66 s with the old kernel, 1.0 before step 224): each gain in compute since step 222 has
+  gone mostly into that wait.
+- **The chunk path**: +1% with `--canon` (70.4, 70.6 against 69.6, 69.8 t/s at 1,989 tokens;
+  the CPU's experts set the pace). In fast numerics the two repeats disagree (103.3 against
+  97.5, then 97.4 against 103.0): that path has two speeds from run to run (step 211), and
+  two pairs do not separate them.
+- `--profile` at 6,106 tokens, ms of the prompt: the attention output 8,188 -> 5,176, the
+  shared expert 3,367 -> 2,360, the query 2,807 -> 2,552, the engram 941 -> 650. The
+  attention core, unchanged at 12,988, is 38% of the prompt.
+- Generation uses the kernel only above 8 inputs, so it should not move; `check.py speed`
+  after this commit measures it.
+
+**A prompt token at 6,106 tokens** (5.65 ms; 6.4 in step 224; the fp8 line is step 224's less
+what the benchmark says was saved, the profiler was not run again):
+
+| | ms |
+|---|---|
+| the attention core | 2.1 |
+| the fp8 matrix products | 1.7 |
+| the other kernels | 0.9 |
+| waiting for the other dies' experts | 0.5 |
+| the stream's copies | 0.1 |
+| between layers and the rest | 0.3 |
+
+What this step says about method: a kernel choice measured at one clock and before two
+later improvements of its neighbour was still "the built-in choice" five weeks on. The
+benchmark that would have shown it took four seconds.
+
+Next: the attention core (2.1 ms: `attn_partial_kernel` 1.68, `attn_combine_kernel` 0.43);
+the query's second matrix (8-lane rows, 2.2 ms per unit and layer, now the largest fp8 call);
+the loads at about 2,000 tokens.

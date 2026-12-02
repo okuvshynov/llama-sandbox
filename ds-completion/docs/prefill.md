@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 224)
+# How the prompt is processed (2026-12-02, step 226)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-224 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-226 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -20,7 +20,7 @@ on the CPU.
 |---|---|---|---|
 | chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
 | layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded | `--prefill-load` | 130 / 129-130 | die 0's dense work, and at this length the loads |
+| layer by layer, experts loaded | `--prefill-load` | 132 / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work |
 
 With `--canon` the three give the same bytes. Plain generation is 22 t/s.
 
@@ -38,7 +38,8 @@ The host issues `front(L, A) front(L, B) back(L, A) front(L+1, A) back(L, B) ...
 computes one half's CPU experts, die 0 runs the other half's front (step 38). Per-token buffers
 have a region per half (`set_half`).
 
-Within a front the attention's core runs 8 tokens per launch and the indexer 32 queries per
+The fp8 matrices take a unit's tokens in one launch each (`fp8_gemm`; since step 226 the
+matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs 8 tokens per launch and the indexer 32 queries per
 launch (step 221; a query reads only the keys of its own position); the compressor does the
 groups that lie inside the unit in one launch per kernel (step 222), and token by token the
 few tokens that complete a group begun before it.
@@ -99,13 +100,13 @@ own experts, as in step 216.)
 - At the end, or at a stop, the 768 borrowed experts are loaded back.
 
 Per prompt 10,833 loads, 218 GB over the bus, whatever the length. At 6,000 tokens and more
-the host waits 0.3 s for them in all; at 2,000 tokens 1.6-1.7 s (1.0 before step 224): a
-faster prompt of that length waits for the bus. The way back
+the host waits 0.3 s for them in all; at 2,000 tokens 2.8 s of 15 (1.0 before step 224, 1.7
+before step 226): a faster prompt of that length waits for the bus. The way back
 takes under 1 s. A short prompt waits for the bus: 364 tokens take 14.5 s against 4.8 chunk
 by chunk; the two cross near 1,000 tokens (not measured in between).
 
-By length, `--canon` (fast is within 1% at 6,106): 130 t/s at 1,989 tokens, 156 at 6,106,
-137 at 30,504, against 68, 84 and 77 chunk by chunk.
+By length, `--canon` (fast is within 1% at 6,106): 132 t/s at 1,989 tokens, 177 at 6,106,
+153 at 30,504, against 70, 84 and 77 chunk by chunk.
 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
@@ -127,10 +128,10 @@ same within 0.1.
 Since steps 221-222 the indexer is 0.41 ms per token instead of 1.17 and the compressor 0.28
 instead of 0.41; the trace figures above are from before them.
 
-By kind at 6,106 tokens now (step 224; 6.4 ms per token): the batched fp8 matrix products
-2.5 ms, the attention core 2.1, the other kernels 0.9, waiting for the dies' experts 0.5,
-what is left of the stream's copies 0.1 (they were 0.5 on the main stream, step 223),
-between layers and the rest 0.3. The size of a unit hardly matters: 32 tokens
+By kind at 6,106 tokens now (step 226; 5.65 ms per token): the attention core 2.1 ms, the
+batched fp8 matrix products 1.7 (2.5 before step 226), the other kernels 0.9, waiting for the
+dies' experts 0.5, what is left of the stream's copies 0.1 (they were 0.5 on the main stream,
+step 223), between layers and the rest 0.3. The size of a unit hardly matters: 32 tokens
 instead of 256 is 5% slower (step 220).
 
 On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
@@ -151,7 +152,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
 - The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The fp8 matrix kernel at the prompt's sizes, then the attention core: 4.6 of the 6.4 ms.
+- The attention core: 2.1 of the 5.65 ms. Then the query's second matrix (8-lane rows).
 - The wait for the dies' experts (0.5 ms per token).
-- The loads at about 2,000 tokens: the host waits 1.6 s of 15.3 for them.
+- The loads at about 2,000 tokens: the host waits 2.8 s of 15.0 for them.
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

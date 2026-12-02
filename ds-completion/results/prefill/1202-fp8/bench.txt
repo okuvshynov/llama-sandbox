@@ -1,0 +1,67 @@
+# bin-hip/bench-fp8 $F8 --gemm-virt --ms 256, and --gemm --ms 8,64,100,256,512 (README step 226); commit 30fd781 + step 226's change; sclk 6,6,6,6 (manual); 2026-12-02.
+# First part: per 64-lane matrix, 8-input slices (gemv x8) and the built-in many-input kernel before this step (gemm 0/0/0: run with the built-in choice
+# still step 40's), then fp8_gemm_virt at (physical lanes / rows per lane group / inputs per tile), us per call; DIFFERS would mark a result that is
+# not the one-input calls' bits (none). Second part: the built-in choice after the step at five input counts, "same" = the one-input calls' bits.
+#
+attn_q_a             5120   1280  256 lpr 64  gemv x8:    976.7 us  gemm 0/0/0:    730.7 us (1.3x) same
+    gemm-virt  8/1/8:   612.7  8/2/8:   580.6  16/1/8:   483.5  16/2/8:   545.2  16/1/16:   926.6  32/1/8:   704.2  32/2/8:   459.4  32/1/16:  1237.8  32/2/16:   895.0  32/4/8:   529.7  32/2/4:   656.8  32/2/6:   632.7  32/2/12:   572.9  | best 32/2/8 459.4 us
+attn_q_b             1280  32768  256 lpr  8  gemv x8:   2788.7 us  gemm 0/0/0:   2181.6 us (1.3x) same
+attn_kv              5120    512  256 lpr 64  gemv x8:    801.0 us  gemm 0/0/0:    303.1 us (2.6x) same
+    gemm-virt  8/1/8:   241.2  8/2/8:   234.7  16/1/8:   197.3  16/2/8:   214.6  16/1/16:   364.9  32/1/8:   278.4  32/2/8:   185.9  32/1/16:   556.9  32/2/16:   353.3  32/4/8:   206.4  32/2/4:   241.9  32/2/6:   250.2  32/2/12:   233.6  | best 32/2/8 185.9 us
+attn_output_a        4096   8192  256 lpr 64  gemv x8:   2884.2 us  gemm 0/0/0:   4061.5 us (0.7x) same
+    gemm-virt  8/1/8:  3410.0  8/2/8:  2900.9  16/1/8:  2663.2  16/2/8:  3017.2  16/1/16:  5080.7  32/1/8:  3824.4  32/2/8:  2583.7  32/1/16:  6787.3  32/2/16:  4977.4  32/4/8:  2837.7  32/2/4:  3710.8  32/2/6:  3437.8  32/2/12:  3125.6  | best 32/2/8 2583.7 us
+attn_output_b        8192   5120  256 lpr 64  gemv x8:   3249.6 us  gemm 0/0/0:   4493.0 us (0.7x) same
+    gemm-virt  8/1/8:  4174.5  8/2/8:  3465.1  16/1/8:  3211.9  16/2/8:  3592.2  16/1/16:  5809.2  32/1/8:  4519.0  32/2/8:  2998.6  32/1/16:  8627.7  32/2/16:  5406.0  32/4/8:  3184.3  32/2/4:  4438.4  32/2/6:  4010.9  32/2/12:  3504.7  | best 32/2/8 2998.6 us
+indexer.attn_q_b     1280   4096  256 lpr 16  gemv x8:    629.3 us  gemm 0/0/0:    345.5 us (1.8x) same
+ffn_gate_shexp       5120   2304  256 lpr 64  gemv x8:   1350.1 us  gemm 0/0/0:   1305.1 us (1.0x) same
+    gemm-virt  8/1/8:  1168.3  8/2/8:  1031.5  16/1/8:   865.3  16/2/8:  1042.3  16/1/16:  1700.2  32/1/8:  1263.2  32/2/8:   834.4  32/1/16:  2185.8  32/2/16:  1628.5  32/4/8:   971.7  32/2/4:  1229.4  32/2/6:  1129.7  32/2/12:  1028.5  | best 32/2/8 834.4 us
+ffn_down_shexp       2304   5120  256 lpr 16  gemv x8:   1130.1 us  gemm 0/0/0:    684.1 us (1.7x) same
+engram_kv            6144  25600  256 lpr 64  gemv x8:  11937.1 us  gemm 0/0/0:  17201.0 us (0.7x) same
+    gemm-virt  8/1/8: 15697.5  8/2/8: 14098.0  16/1/8: 12132.9  16/2/8: 14172.6  16/1/16: 22911.6  32/1/8: 16852.0  32/2/8: 11565.5  32/1/16: 31103.1  32/2/16: 21393.7  32/4/8: 12721.8  32/2/4: 17199.5  32/2/6: 15420.9  32/2/12: 13882.7  | best 32/2/8 11565.5 us
+#
+# after the step: bin-hip/bench-fp8 $F8 --gemm --ms 8,64,100,256,512
+attn_q_a             5120   1280    8 lpr 64  gemv x8:     30.8 us  gemm 0/0/0:     35.7 us (0.9x) same
+attn_q_a             5120   1280   64 lpr 64  gemv x8:    244.3 us  gemm 0/0/0:    125.2 us (2.0x) same
+attn_q_a             5120   1280  100 lpr 64  gemv x8:    390.3 us  gemm 0/0/0:    197.9 us (2.0x) same
+attn_q_a             5120   1280  256 lpr 64  gemv x8:    975.6 us  gemm 0/0/0:    459.6 us (2.1x) same
+attn_q_a             5120   1280  512 lpr 64  gemv x8:   1951.1 us  gemm 0/0/0:    910.3 us (2.1x) same
+attn_q_b             1280  32768    8 lpr  8  gemv x8:     85.7 us  gemm 0/0/0:    138.4 us (0.6x) same
+attn_q_b             1280  32768   64 lpr  8  gemv x8:    679.0 us  gemm 0/0/0:    530.5 us (1.3x) same
+attn_q_b             1280  32768  100 lpr  8  gemv x8:   1089.1 us  gemm 0/0/0:    924.5 us (1.2x) same
+attn_q_b             1280  32768  256 lpr  8  gemv x8:   2806.2 us  gemm 0/0/0:   2207.8 us (1.3x) same
+attn_q_b             1280  32768  512 lpr  8  gemv x8:   5781.8 us  gemm 0/0/0:   4413.4 us (1.3x) same
+attn_kv              5120    512    8 lpr 64  gemv x8:     21.7 us  gemm 0/0/0:     27.0 us (0.8x) same
+attn_kv              5120    512   64 lpr 64  gemv x8:    180.4 us  gemm 0/0/0:     57.8 us (3.1x) same
+attn_kv              5120    512  100 lpr 64  gemv x8:    294.3 us  gemm 0/0/0:     85.4 us (3.4x) same
+attn_kv              5120    512  256 lpr 64  gemv x8:    799.3 us  gemm 0/0/0:    185.6 us (4.3x) same
+attn_kv              5120    512  512 lpr 64  gemv x8:   1620.4 us  gemm 0/0/0:    361.8 us (4.5x) same
+attn_output_a        4096   8192    8 lpr 64  gemv x8:     90.4 us  gemm 0/0/0:     92.4 us (1.0x) same
+attn_output_a        4096   8192   64 lpr 64  gemv x8:    720.4 us  gemm 0/0/0:    621.8 us (1.2x) same
+attn_output_a        4096   8192  100 lpr 64  gemv x8:   1145.1 us  gemm 0/0/0:   1003.5 us (1.1x) same
+attn_output_a        4096   8192  256 lpr 64  gemv x8:   2883.2 us  gemm 0/0/0:   2615.2 us (1.1x) same
+attn_output_a        4096   8192  512 lpr 64  gemv x8:   5844.5 us  gemm 0/0/0:   5238.9 us (1.1x) same
+attn_output_b        8192   5120    8 lpr 64  gemv x8:    100.6 us  gemm 0/0/0:    103.6 us (1.0x) same
+attn_output_b        8192   5120   64 lpr 64  gemv x8:    803.1 us  gemm 0/0/0:    709.6 us (1.1x) same
+attn_output_b        8192   5120  100 lpr 64  gemv x8:   1287.1 us  gemm 0/0/0:   1182.8 us (1.1x) same
+attn_output_b        8192   5120  256 lpr 64  gemv x8:   3250.1 us  gemm 0/0/0:   3030.1 us (1.1x) same
+attn_output_b        8192   5120  512 lpr 64  gemv x8:   6601.3 us  gemm 0/0/0:   6055.3 us (1.1x) same
+indexer.attn_q_b     1280   4096    8 lpr 16  gemv x8:     19.9 us  gemm 0/0/0:     32.2 us (0.6x) same
+indexer.attn_q_b     1280   4096   64 lpr 16  gemv x8:    156.9 us  gemm 0/0/0:     95.9 us (1.6x) same
+indexer.attn_q_b     1280   4096  100 lpr 16  gemv x8:    251.6 us  gemm 0/0/0:    156.2 us (1.6x) same
+indexer.attn_q_b     1280   4096  256 lpr 16  gemv x8:    628.1 us  gemm 0/0/0:    344.8 us (1.8x) same
+indexer.attn_q_b     1280   4096  512 lpr 16  gemv x8:   1255.5 us  gemm 0/0/0:    675.2 us (1.9x) same
+ffn_gate_shexp       5120   2304    8 lpr 64  gemv x8:     42.5 us  gemm 0/0/0:     44.1 us (1.0x) same
+ffn_gate_shexp       5120   2304   64 lpr 64  gemv x8:    338.8 us  gemm 0/0/0:    217.2 us (1.6x) same
+ffn_gate_shexp       5120   2304  100 lpr 64  gemv x8:    539.0 us  gemm 0/0/0:    342.8 us (1.6x) same
+ffn_gate_shexp       5120   2304  256 lpr 64  gemv x8:   1349.9 us  gemm 0/0/0:    819.6 us (1.6x) same
+ffn_gate_shexp       5120   2304  512 lpr 64  gemv x8:   2700.2 us  gemm 0/0/0:   1719.5 us (1.6x) same
+ffn_down_shexp       2304   5120    8 lpr 16  gemv x8:     35.6 us  gemm 0/0/0:     57.8 us (0.6x) same
+ffn_down_shexp       2304   5120   64 lpr 16  gemv x8:    282.3 us  gemm 0/0/0:    185.4 us (1.5x) same
+ffn_down_shexp       2304   5120  100 lpr 16  gemv x8:    451.6 us  gemm 0/0/0:    311.6 us (1.4x) same
+ffn_down_shexp       2304   5120  256 lpr 16  gemv x8:   1128.6 us  gemm 0/0/0:    683.3 us (1.7x) same
+ffn_down_shexp       2304   5120  512 lpr 16  gemv x8:   2258.3 us  gemm 0/0/0:   1368.6 us (1.7x) same
+engram_kv            6144  25600    8 lpr 64  gemv x8:    351.8 us  gemm 0/0/0:    363.5 us (1.0x) same
+engram_kv            6144  25600   64 lpr 64  gemv x8:   2886.0 us  gemm 0/0/0:   2906.3 us (1.0x) same
+engram_kv            6144  25600  100 lpr 64  gemv x8:   4687.7 us  gemm 0/0/0:   4676.6 us (1.0x) same
+engram_kv            6144  25600  256 lpr 64  gemv x8:  11945.5 us  gemm 0/0/0:  11561.9 us (1.0x) same
+engram_kv            6144  25600  512 lpr 64  gemv x8:  23956.9 us  gemm 0/0/0:  23095.8 us (1.0x) same

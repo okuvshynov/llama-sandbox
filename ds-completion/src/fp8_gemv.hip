@@ -406,6 +406,110 @@ __global__ void __launch_bounds__(256, MINB) fp8_gemm_kernel(const uint8_t* __re
     }
 }
 
+// README step 226. Many inputs over 64-lane rows, the layout of fp8_gemv_virt_kernel: a row's 64
+// specification lanes on P physical lanes (V = 64 / P accumulators each), so a block covers
+// 4 * V * R rows and the decoded tile of MT inputs is shared by that many more rows. blockIdx.y
+// picks the input tile. Every result bit-identical to a one-input call: the same steps per
+// specification lane in increasing order, the same tree. K a multiple of 1024.
+template <int P, int R, int MT>
+__global__ void __launch_bounds__(256) fp8_gemm_virt_kernel(const uint8_t* __restrict__ w, const uint8_t* __restrict__ ws,
+                                                            int N, int K, int ST, int rpg, int M, const uint8_t* __restrict__ xq,
+                                                            const float* __restrict__ xs, float* __restrict__ y) {
+  constexpr int KT = 1024, V = 64 / P, ROWS = 4 * (64 / P) * R;
+  __shared__ uint4 xlo[MT][KT / 16], xhi[MT][KT / 16];
+  __shared__ float st[MT][KT / 32];
+  const int lane = threadIdx.x & 63;
+  const int set = (blockIdx.x * (blockDim.x >> 6) + (threadIdx.x >> 6)) * (64 / P) + lane / P;
+  const int row0 = set * R;
+  const int l = lane % P;
+  const bool live = row0 < N;
+  const int r0 = live ? row0 : N - R;
+  const int g = (blockIdx.x * ROWS) / rpg;
+  const int K_total = K * (N / rpg);
+  const int m0 = blockIdx.y * MT, mc = min(MT, M - m0);
+  const uint8_t* wr = w + (size_t)r0 * ST;
+  const uint8_t* sr = ws + (size_t)(r0 / 32) * (K / 32);
+  const uint8_t* xg = xq + (size_t)m0 * K_total + (size_t)g * K;
+  const float* xsg = xs + (size_t)m0 * (K_total / 32) + (size_t)g * (K / 32);
+  float acc[V][R][MT];
+#pragma unroll
+  for (int s = 0; s < V; s++)
+#pragma unroll
+    for (int i = 0; i < R; i++)
+#pragma unroll
+      for (int m = 0; m < MT; m++) acc[s][i][m] = 0.0f;
+
+  for (int k0 = 0; k0 < K; k0 += KT) {
+    __syncthreads();
+    for (int i = threadIdx.x; i < MT * (KT / 16); i += blockDim.x) {
+      const int m = i / (KT / 16), j = i % (KT / 16);
+      uint32_t h[8] = {};
+      if (m < mc) decode16(*(const uint4*)(xg + (size_t)m * K_total + k0 + j * 16), h);
+      xlo[m][j] = make_uint4(h[0], h[1], h[2], h[3]);
+      xhi[m][j] = make_uint4(h[4], h[5], h[6], h[7]);
+    }
+    for (int i = threadIdx.x; i < MT * (KT / 32); i += blockDim.x) {
+      const int m = i / (KT / 32), j = i % (KT / 32);
+      st[m][j] = m < mc ? xsg[(size_t)m * (K_total / 32) + k0 / 32 + j] : 0.0f;
+    }
+    __syncthreads();
+#pragma unroll
+    for (int s = 0; s < V; s++) {
+      const int j = l + s * P, k = k0 + j * 16;  // spec lane j's step of this tile
+      const float wscale = __uint_as_float((uint32_t)sr[k / 32] << 23) * 65536.0f;
+      uint32_t hw[R][8];
+#pragma unroll
+      for (int i = 0; i < R; i++) decode16(*(const uint4*)(wr + (size_t)i * ST + k), hw[i]);
+#pragma unroll
+      for (int m = 0; m < MT; m++) {
+        const uint4 a = xlo[m][j], b = xhi[m][j];
+        const uint32_t hx[8] = {a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w};
+        const float sc = wscale * st[m][j / 2];
+#pragma unroll
+        for (int i = 0; i < R; i++) {
+          float p = 0.0f;
+#pragma unroll
+          for (int e = 0; e < 8; e++) p = dot2(hw[i][e], hx[e], p);
+          acc[s][i][m] += p * sc;
+        }
+      }
+    }
+  }
+#pragma unroll
+  for (int i = 0; i < R; i++)
+#pragma unroll
+    for (int m = 0; m < MT; m++) {
+#pragma unroll
+      for (int o = V / 2; o > 0; o >>= 1)  // the tree's levels 32 ... P lanes apart
+#pragma unroll
+        for (int s = 0; s < o; s++) acc[s][i][m] += acc[s + o][i][m];
+      float v = acc[0][i][m];
+#pragma unroll
+      for (int o = P / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      if (live && l == 0 && m < mc) y[(size_t)(m0 + m) * N + row0 + i] = v;
+    }
+}
+
+template <int P, int R, int MT>
+static bool launch_gemm_virt(const uint8_t* w, const uint8_t* ws, int N, int K, int ST, int rpg, Fp8Act x, int M, float* y,
+                             hipStream_t stream) {
+  const int rows_per_block = 4 * (64 / P) * R;
+  if (K % 1024 || rpg % rows_per_block) return false;
+  const dim3 grid((N + rows_per_block - 1) / rows_per_block, (M + MT - 1) / MT), block(256);
+  fp8_gemm_virt_kernel<P, R, MT><<<grid, block, 0, stream>>>(w, ws, N, K, ST, rpg, M, x.q, x.s, y);
+  return true;
+}
+
+bool fp8_gemm_virt(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
+                   float* y, hipStream_t stream, int phys, int r, int mt, int w_stride) {
+  const int ST = w_stride ? w_stride : K;
+  if (fp8_lpr(N, K) != 64) return false;
+#define V(P_, R_, MT_) if (phys == P_ && r == R_ && mt == MT_) return launch_gemm_virt<P_, R_, MT_>(w, w_scale, N, K, ST, rows_per_group, x, M, y, stream);
+  V(8, 1, 8) V(8, 2, 8) V(16, 1, 8) V(16, 2, 8) V(16, 1, 16) V(32, 1, 8) V(32, 2, 8) V(32, 1, 16) V(32, 2, 16) V(32, 4, 8) V(32, 2, 4) V(32, 2, 12) V(32, 2, 6)
+#undef V
+  return false;
+}
+
 template <int LPR, int R>
 static void launch_r(const uint8_t* w, const uint8_t* ws, int N, int K, int ST, int rpg, Fp8Act x, int M, float* y,
                      hipStream_t stream) {
@@ -483,6 +587,9 @@ void fp8_gemm_cfg(const uint8_t* w, const uint8_t* w_scale, int N, int K, int ro
   // built-in choice (results/prefill/bench-fp8-gemm*.txt): 64-lane rows 2 rows x 8 inputs; 8- and
   // 16-lane rows 2 x 16 at 3 blocks per CU
   if (r == 0 && mt == 0) {
+    // 64-lane rows: on 32 physical lanes, 2 rows, tiles of 8 (README step 226; bench-fp8 --gemm-virt). The same bits.
+    static const bool virt = !getenv("DS_FP8_GEMM_VIRT") || atoi(getenv("DS_FP8_GEMM_VIRT"));
+    if (virt && lpr == 64 && fp8_gemm_virt(w, w_scale, N, K, rows_per_group, x, M, y, stream, 32, 2, 8, w_stride)) return;
     r = 2;
     mt = lpr == 64 ? 8 : 16;
     minb = lpr == 64 ? 1 : 3;
