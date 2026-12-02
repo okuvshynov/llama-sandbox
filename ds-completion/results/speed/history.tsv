@@ -1,0 +1,39 @@
+# The second repeat of every prompt of tests/speed_check.py (scripts/check.py speed), a line per prompt and run (README step 225).
+# set: heldout = the eight held-out prompts with the fastest settings for generation; prefill = two long prompts on the fastest prompt path.
+# commit: the commit the binary was built from, with + if the sources of the engine differed from it. flags: those of the run, without the files.
+# prefill_tps: prompt tokens per second; decode_tps: generated tokens per second. scripts/speed_page.py makes the page from this file.
+# The lines before the first run of step 225 were put in by hand: heldout at 1d3c82f from the records of that day's scripts/check.py complete
+# (data/check/, not in git); prefill from the second repeats in results/prefill/{1201,1201-layers,1201-load,1201-home,1201-indexer,1202-compressor,1202-copies}/run.txt
+# (steps 211, 215, 216, 219, 221, 222, 224; each on the --canon prompt path its step was about; 6,106 tokens was not timed with --canon at f6efdcd).
+commit	date	sclk	set	flags	prompt	prompt_tokens	prefill_tps	gen_tokens	decode_tps
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25	40.88	300	54.89
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55	43.78	345	55.04
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31	37.65	300	37.30
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27	43.25	300	46.54
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49	43.27	300	47.18
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91	65.27	98	44.98
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20	35.92	300	38.77
+1d3c82f	2026-12-01T10:49:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17	27.30	300	34.06
+6cc83bf	2026-12-01	6,6,6,6	prefill	--canon	p6000	1989	69.22	128	22.18
+6cc83bf	2026-12-01	6,6,6,6	prefill	--canon	p20000	6106	79.71	128	22.86
+05b2831	2026-12-01	6,6,6,6	prefill	--canon --prefill-layers	p6000	1989	67.60	128	22.10
+05b2831	2026-12-01	6,6,6,6	prefill	--canon --prefill-layers	p20000	6106	78.28	128	22.65
+a7b35a1	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	97.06	128	22.07
+a7b35a1	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	98.71	128	22.64
+8187954	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	118.67	128	22.14
+8187954	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	130.18	128	22.64
+f6efdcd	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	126.70	128	22.02
+bd1195d	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	128.65	128	22.05
+bd1195d	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	147.33	128	22.84
+f28b1ac	2026-12-02	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	130.06	128	21.85
+f28b1ac	2026-12-02	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	156.73	128	22.62
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25	42.53	300	54.77
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55	44.17	345	54.82
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31	37.08	300	37.06
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27	43.64	300	46.65
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49	43.03	300	47.30
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91	66.02	98	44.87
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20	34.97	300	38.96
+f28b1ac	2026-12-02T08:48:00-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17	27.05	300	33.94
+f28b1ac	2026-12-02T09:04:27-05:00	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	156.46	128	22.65
+f28b1ac	2026-12-02T09:04:27-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	129.75	128	22.09

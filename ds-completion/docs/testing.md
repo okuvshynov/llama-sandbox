@@ -310,7 +310,7 @@ change. A few fixed runs, each one command with one verdict and an exit code:
 |---|---|---|---|---|
 | unit | `scripts/check.py unit` | after every change | everything of 3.1: no model files | 30 s (47 s with a build) |
 | default | `scripts/check.py default` | after every change | `unit`; the logits of the runtime at 12, 202 and 1,102 tokens, each file's sha256 against `tests/data/e2e/expected.txt` (step 187); the product's outputs: one engine with the fastest settings takes the held-out prompts, two sampled, a short `n` and a second turn as 14 cases of `tests/cases_check.py default`, every reply's token ids against `tests/data/cases/expected.json`; then one session in a fresh process, `tests/outputs_check.py` (step 188; cases since step 206) | ~5.5 min |
-| speed | `scripts/check.py speed` | a change about speed | the eight held-out prompts, each in a fresh process with the fastest settings, twice; the second repeat's mean against `tests/data/speed/baseline.tsv`: slower by more than 2% fails, within 2% is "the same", faster says so. Also: every output the stored bytes, the clock level the baseline's, the second repeat not reading from storage (step 190) | 36 min when a start waits ~135 s (step 190); 16 min when it waits 47 s (step 210) |
+| speed | `scripts/check.py speed` | a change about speed | the eight held-out prompts, each in a fresh process with the fastest settings, twice; the second repeat's mean against `tests/data/speed/baseline.tsv`: slower by more than 2% fails, within 2% is "the same", faster says so. Also: every output the stored bytes, the clock level the baseline's, the second repeat not reading from storage (step 190). Then the prompt (step 225): two long prompts (1,989 and 6,106 tokens) with `--canon --prefill-load`, twice, each prompt's speed against `tests/data/speed/prefill.tsv` by the same 2% rule, the outputs the stored bytes. A run that is a measurement adds a line per prompt to `results/speed/history.tsv` (below) | 36 min when a start waits ~135 s (step 190); 16 min when it waits 47 s (step 210); the long prompts add about 5 |
 | complete | `scripts/check.py complete` | overnight, and before anything is called done | `default`; the logits at 20,000 tokens; the request test with and without speculation; six sessions; 43 more cases (their conversations as single prompts, ten cases, ten processes until step 208; the other held-out prompts sampled on `default`'s engine; sampling across the plain loop, placements, the cache, speculation and `--spec-n 5` on that engine and four more: three matrices of 49 processes until steps 205 and 207); two sampled runs with the flags on the command line; a 2,731-token prompt from a file; `speed` (step 190) | 72 min right after a boot, a start waiting 44-54 s (step 210, `results/dist/check-complete.txt`); before the checks became cases, 6 h 43 min in a boot where the registration took 285 s per engine start (step 198) |
 | localizers | by hand | when a verdict failed | section 3.6's "where" column | |
 
@@ -371,6 +371,23 @@ server.
 `--store` on `default`, `speed` or `complete` makes what the checks gave the new expectation:
 the logits' hashes, the outputs' token ids (never a greedy reply that is not the reference's),
 the speed baseline. For a change that is meant to move them.
+
+**The speed table and its page** (step 225). `results/speed/history.tsv` has a line per prompt and
+run of `speed`: commit, date, clock, which measurement (`heldout`: generation with the fastest
+settings; `prefill`: the long prompts on the fastest prompt path) and its flags, the prompt and its
+tokens, `prefill_tps` and `decode_tps` (the second repeat). Appended when the run is a measurement
+(the outputs, the clock and the reads right), slower or faster; the commit gets a "+" when the
+engine's sources (`src`, `apps`, `tools`, `Makefile`, `placements`) differed from it. So the order
+for a change about speed is: commit, then `scripts/check.py speed`, then commit the table's new
+lines with the next change (or measure first and accept the "+").
+`scripts/speed_page.py` (run by the check at its end) writes `data/speed-page/index.html` from the
+table: the prompt's speed and generation's by commit, and the points. That file is published as
+the artifact <https://claude.ai/artifact/8FdxLAnKUSZzNXmKEcU2EZ> (slug
+`3abb2837-6a8a-490b-a417-10690423a73e`); publishing is not part of the check: it is done from a
+Claude Code session, which republishes the file to that slug. The two measurements use different
+settings, because `--prefill-load` does not run with the adaptive cache yet; when it does, one
+set of runs can give both columns. The decode history up to step 104 is the older page
+(`results/heldout-history/`, step 72).
 
 What `unit` needs outside the repository: ROCm and the GPUs (two checks run kernels),
 `~/venvs/ds-ref` (torch, for the reference's own top-k) and the model's `encoding.py` in

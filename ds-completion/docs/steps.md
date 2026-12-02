@@ -8809,3 +8809,46 @@ looked at. Unprofiled, skipping the launches gave 0.2% (step 220), which still s
 Next: the two kernels that are 4.6 of the 6.4 ms, the fp8 matrix product at the prompt's
 sizes first; the wait for the dies' experts (with `--canon` a unit's rows go die -> host
 memory -> die 0); and at about 2,000 tokens the loads.
+
+## Step 225: a table of the prompt's and generation's speed by commit, and its page
+
+Tooling, no change to the engine. The decode history had a page (step 72,
+`results/heldout-history/`); the prompt's speed lived in each step's `run.txt`. Now one table
+has both, `scripts/check.py speed` fills it, and a page shows it.
+
+**The check measures the prompt too** (`tests/speed_check.py`). After the eight held-out
+prompts it runs two long ones, 1,989 and 6,106 tokens, with `--canon --prefill-load`, each in
+a fresh process, twice (`tests/data/speed/prefill.matrix`; `scripts/run_matrix.py` takes a
+prompt from a file now: `name|file|n|PATH`).
+- The outputs must be the stored bytes (step 211's `--canon` outputs).
+- Each prompt's speed against `tests/data/speed/prefill.tsv` by generation's rule: slower by
+  more than 2% fails. Per prompt, not a mean: the two lengths have different limits (step 224).
+  The first baseline is step 224's second repeat, written by hand; `--store` writes the next.
+- About 5 minutes more.
+
+**The table** (`results/speed/history.tsv`): a line per prompt and run with the commit, the
+date, the clock, which measurement and its flags, the prompt and its tokens, `prefill_tps` and
+`decode_tps`. A run that is a measurement (the outputs, the clock, the reads) is appended,
+slower or faster. The commit gets a "+" when the engine's sources differed from it; a change
+to a script or a document does not count.
+- Put in by hand, for the history since the prompt work began: generation at step 209's
+  commit from that day's `check.py complete`, and the prompt at the commits of steps 211, 215,
+  216, 219, 221, 222 and 224 from their `run.txt` files. 6,106 tokens at step 221's commit was
+  not timed with `--canon` and is left out.
+- The two measurements use different settings: `--prefill-load` does not run with the adaptive
+  cache yet. So a held-out line's `prefill_tps` is the chunk path on 17-91 tokens, and a long
+  prompt's `decode_tps` is the plain loop's (22 t/s). When the two run together one set of
+  runs can give both columns.
+
+**The page** (`scripts/speed_page.py`, `scripts/speed_page.html`): the table as two charts
+over the commits, the prompt at both lengths and generation's held-out mean, and the points.
+The check writes it to `data/speed-page/index.html`; published as
+<https://claude.ai/artifact/8FdxLAnKUSZzNXmKEcU2EZ>. Publishing is not part of the check: a
+Claude Code session republishes the file. The page was not looked at in a browser on this
+machine (none here that runs headless); its script was only parsed.
+
+**The first run** (`results/speed/check-speed-first.txt`, commit f28b1ac, 20 min, a start
+waiting 47 s): all checks passed.
+- Generation: mean 44.80 t/s against the baseline's 44.88 (step 209's commit: 44.84). The
+  prompt work has not moved it.
+- The prompt: 129.75 t/s at 1,989 tokens and 156.46 at 6,106, both 0.2% under step 224's.

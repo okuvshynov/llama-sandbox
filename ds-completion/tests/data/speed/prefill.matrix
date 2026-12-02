@@ -1,0 +1,10 @@
+# Prompt processing on two long prompts, the fastest prompt path (README step 225): `tests/speed_check.py`
+# runs it after the held-out prompts. --prefill-load does not run with the adaptive cache (step 216), so
+# these are the plain loop's runs: their generation speed is the plain loop's.
+set M  ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
+set F8 ~/llms/ds-1017-fp8/dense-fp8.gguf
+prompts tests/data/speed/prefill-prompts.txt
+out data/speed-prefill
+reps 2
+base --rt $F8 --placement placements/study30.txt --canon
+config load --prefill-load

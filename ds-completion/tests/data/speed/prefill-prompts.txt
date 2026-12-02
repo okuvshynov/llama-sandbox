@@ -1,0 +1,4 @@
+# name|file|tokens to generate|the prompt's file: the first 6,000 / 20,000 bytes of prompts/ds-completion-readme-ddf9b43.md
+# (1,989 / 6,106 tokens; README step 211). Their --canon outputs: results/prefill/1201/runs/plain-canon-1-<name>.out
+p6000|file|128|results/prefill/1201/runs/p6000.txt
+p20000|file|128|results/prefill/1201/runs/p20000.txt

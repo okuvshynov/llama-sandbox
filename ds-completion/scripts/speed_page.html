@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prompt and Generation Speed</title>
+<!-- the template of scripts/speed_page.py (README step 225): the script puts results/speed/history.tsv, read into
+     points per commit, in place of the DATA placeholder below. Layout: one reading column; the charts are drawn to
+     the column's width with one slot per commit, so the two charts line up; the table drops columns as it narrows -->
+<style>
+:root {
+  --bg: #f7f7f4; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --s1: #2a78d6; --s2: #f47230; --ring: rgba(11,11,11,0.10);
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --s1: #3987e5; --s2: #e76624; --ring: rgba(255,255,255,0.10); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --s1: #3987e5; --s2: #e76624; --ring: rgba(255,255,255,0.10); color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--sans); }
+main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 48px; display: flex; flex-direction: column; gap: 28px; }
+h1 { font-size: 1.6rem; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; margin: 0; }
+.lede { color: var(--ink-2); margin: 6px 0 0; max-width: 72ch; line-height: 1.5; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 14px; color: var(--ink-2); font-size: 0.85rem; }
+.facts b { color: var(--ink); font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+section { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.note { color: var(--ink-2); font-size: 0.85rem; margin: 0; line-height: 1.45; max-width: 84ch; }
+.fit { min-width: 0; }
+.fit svg { display: block; width: 100%; height: auto; }
+svg text { font-family: var(--sans); }
+.mono { font-family: var(--mono); font-size: 0.82rem; }
+.legend { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 0.8rem; color: var(--ink-2); }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.tablewrap { container-type: inline-size; min-width: 0; }
+table { border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; width: 100%; }
+th, td { padding: 6px 5px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; vertical-align: bottom; }
+th.p { white-space: normal; font-size: 0.72rem; line-height: 1.2; max-width: 52px; }
+td.l, th.l { text-align: left; }
+td.what { white-space: normal; color: var(--ink-2); text-align: left; width: 99%; min-width: 0; overflow-wrap: anywhere; }
+td.none { color: var(--muted); }
+@container (max-width: 860px) { .c-prompt { display: none; } }
+@container (max-width: 560px) { .c-commit { display: none; } }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis);
+  border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; max-width: 320px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
+#tip b { font-variant-numeric: tabular-nums; }
+#tip i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+</style></head><body>
+<main>
+  <header>
+    <h1>Prompt and generation speed</h1>
+    <p class="lede">DeepSeek-V4.1-Flash-1017 on a Mac Pro 2019 (4 Vega II dies, a 16-core Xeon). Each point is one commit measured by <span class="mono">scripts/check.py speed</span>: every prompt in a fresh process, the second of two repeats, outputs checked against the stored bytes. The history starts with the work on prompt processing (step 211).</p>
+    <div class="facts" id="facts"></div>
+  </header>
+  <section>
+    <h2>Prompt processing, tokens per second</h2>
+    <div class="legend" id="legend1"></div>
+    <div class="fit" id="box1"><svg id="chart1" role="img" aria-label="Prompt processing speed by step"></svg></div>
+    <p class="note" id="note1"></p>
+  </section>
+  <section>
+    <h2>Generation, tokens per second</h2>
+    <div class="fit" id="box2"><svg id="chart2" role="img" aria-label="Generation speed by step"></svg></div>
+    <p class="note" id="note2"></p>
+  </section>
+  <section>
+    <h2>Points</h2>
+    <div class="tablewrap"><table id="tbl"></table></div>
+    <p class="note">Tokens per second, newest first. A step with "+" was measured with engine changes not yet in a commit. On a narrow screen the per-prompt columns are left out.</p>
+  </section>
+</main>
+<div id="tip" hidden></div>
+<script>
+const DATA = /*DATA*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pts = DATA.points, fx = (v, d = 1) => v == null ? "" : v.toFixed(d);
+const pre = (p, name) => p.prefill[name] ? p.prefill[name].prefill : null;
+const lastWith = f => [...pts].reverse().find(p => f(p) != null), firstWith = f => pts.find(p => f(p) != null);
+
+// the series of the two charts: name, colour variable, the value of a point
+const S1 = DATA.prefill.map(([name, label], i) => ({label, color: "--s" + (i + 1), get: p => pre(p, name)}));
+const S2 = [{label: "held-out prompts, mean", color: "--s1", get: p => p.mean}];
+
+// facts
+(() => {
+  const f = [];
+  DATA.prefill.forEach(([name, label]) => { const a = firstWith(p => pre(p, name)), b = lastWith(p => pre(p, name));
+    if (b) f.push(`<span>prompt, ${esc(label)}: <b>${fx(pre(b, name))}</b> t/s (step ${esc(b.step)}; ${fx(pre(a, name))} at step ${esc(a.step)})</span>`); });
+  const a = firstWith(p => p.mean), b = lastWith(p => p.mean);
+  if (b) f.push(`<span>generation: <b>${fx(b.mean, 2)}</b> t/s (step ${esc(b.step)}${a !== b ? `; ${fx(a.mean, 2)} at step ${esc(a.step)}` : ""})</span>`);
+  document.getElementById("facts").innerHTML = f.join("");
+  const lp = lastWith(p => p.flags.prefill), lh = lastWith(p => p.flags.heldout);
+  document.getElementById("note1").innerHTML = "Two prompts cut from one document, 128 tokens generated after each. " +
+    (lp ? `Latest flags: <span class="mono">${esc(lp.flags.prefill)}</span>. ` : "") +
+    "Each point used the prompt path its step was about, so the flags change along the line; hovering a point shows them.";
+  document.getElementById("note2").innerHTML = "Mean of the " + DATA.heldout.length + " held-out prompts, 300 generated tokens each (the reasoning prompt up to 500), with the fastest settings for generation" +
+    (lh ? `: <span class="mono">${esc(lh.flags.heldout)}</span>` : "") + ". These settings and the prompt chart's do not run together yet; the long prompts' own generation (the plain loop) is in the table.";
+  document.getElementById("legend1").innerHTML = S1.map(s => `<span><i style="background:var(${s.color})"></i>${esc(s.label)}</span>`).join("");
+})();
+
+// tooltip
+const tip = document.getElementById("tip");
+function moveTip(ev) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14; if (y + h > innerHeight - 8) y = ev.clientY - h - 14; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function pointTip(p, series, which) {
+  const vals = series.map(s => s.get(p) == null ? "" : `<div><i style="background:var(${s.color})"></i>${esc(s.label)}: <b>${fx(s.get(p), 2)}</b> t/s</div>`).join("");
+  return `<div><b>Step ${esc(p.step)}</b> <span class="mono">${esc(p.commit)}</span></div><div>${esc(p.summary)}</div>` +
+    (vals ? `<div style="margin-top:4px">${vals}</div><div class="mono" style="color:var(--ink-2);margin-top:4px">${esc(p.flags[which] || "")}</div>` : `<div style="margin-top:4px;color:var(--ink-2)">not measured at this commit</div>`);
+}
+
+// the labels that fit: every k-th slot, the last one always
+function labelSet(n, slot, need) {
+  const k = Math.max(1, Math.ceil(need / slot)), show = new Set();
+  for (let i = 0; i < n; i += k) show.add(i);
+  if (!show.has(n - 1)) { const prev = Math.floor((n - 1) / k) * k; if ((n - 1 - prev) * slot < need) show.delete(prev); show.add(n - 1); }
+  return show;
+}
+
+// a line chart over the commits: one slot per commit; a series is drawn through the commits that have it
+function drawLines(svgId, boxId, series, which) {
+  const svg = document.getElementById(svgId); svg.innerHTML = "";
+  const W = Math.max(300, Math.floor(document.getElementById(boxId).clientWidth)), narrow = W < 560;
+  const L = 38, R = series.length > 1 ? (narrow ? 22 : 96) : 22, T = 22, B = 44, H = narrow ? 210 : 250;
+  const slot = (W - L - R) / pts.length, r = slot < 20 ? 3.5 : 4.5;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const maxV = Math.max(1, ...pts.flatMap(p => series.map(s => s.get(p) || 0)));
+  const step = [1, 2, 5, 10, 20, 40, 50, 100, 200].find(s => maxV / s <= 5) || 500, top = Math.ceil(maxV / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top), x = i => L + slot * i + slot / 2;
+  for (let v = 0; v <= top; v += step) {
+    el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v ? css("--grid") : css("--axis"), "stroke-width": 1}, svg);
+    el("text", {x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: css("--muted")}, svg).textContent = v;
+  }
+  el("text", {x: 2, y: 11, "font-size": 11, fill: css("--muted")}, svg).textContent = "t/s";
+  const show = labelSet(pts.length, slot, 30);
+  pts.forEach((p, i) => {
+    el("line", {x1: x(i), x2: x(i), y1: y(0), y2: y(0) + (show.has(i) ? 5 : 3), stroke: css("--axis"), "stroke-width": 1}, svg);
+    if (show.has(i)) el("text", {x: x(i), y: y(0) + 18, "text-anchor": "middle", "font-size": 11, fill: css("--ink-2")}, svg).textContent = p.step;
+  });
+  el("text", {x: L, y: H - 6, "font-size": 11, fill: css("--muted")}, svg).textContent = "step (commit)";
+  const cross = el("line", {y1: T, y2: y(0), stroke: css("--axis"), "stroke-width": 1, visibility: "hidden"}, svg);
+  const ends = [];
+  series.forEach(s => {
+    let d = "", lastI = -1;
+    pts.forEach((p, i) => { const v = s.get(p); if (v != null) { d += (d ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); lastI = i; } });
+    if (lastI < 0) return;
+    el("path", {d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round"}, svg);
+    pts.forEach((p, i) => { const v = s.get(p); if (v != null) el("circle", {cx: x(i), cy: y(v), r, fill: css(s.color), stroke: css("--surface"), "stroke-width": 2}, svg); });
+    ends.push({s, i: lastI, v: s.get(pts[lastI])});
+  });
+  // direct labels at the line ends: the value, and the series' name where there are several and room for it
+  ends.sort((a, b) => b.v - a.v).forEach((e, k) => {
+    let ly = y(e.v) + 4;
+    if (k && ly - ends[k - 1].ly < 14) ly = ends[k - 1].ly + 14;
+    e.ly = ly;
+    if (series.length > 1 && !narrow) {
+      el("text", {x: x(e.i) + 10, y: ly, "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fx(e.v);
+      el("text", {x: x(e.i) + 10 + 36, y: ly, "font-size": 11, fill: css("--ink-2")}, svg).textContent = e.s.label.replace(" tokens", "");
+    } else {
+      el("text", {x: Math.min(W - 16, x(e.i)), y: y(e.v) - 9, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fx(e.v);
+    }
+  });
+  pts.forEach((p, i) => {
+    const g = el("rect", {x: x(i) - slot / 2, y: T, width: slot, height: H - T - B + 24, fill: "transparent"}, svg);
+    g.addEventListener("mouseenter", ev => { tip.innerHTML = pointTip(p, series, which); tip.hidden = false; moveTip(ev);
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible"); });
+    g.addEventListener("mousemove", moveTip);
+    g.addEventListener("mouseleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+  });
+}
+
+function drawTable() {
+  const H = DATA.heldout, cell = (v, cls = "", d = 1) => `<td class="${cls}${v == null ? " none" : ""}">${v == null ? "&ndash;" : fx(v, d)}</td>`;
+  let h = `<thead><tr><th class="l">step</th><th class="l c-commit">commit</th><th class="l">change</th>` +
+    DATA.prefill.slice().reverse().map(([n, label]) => `<th class="p">prompt, ${esc(label)}</th>`).join("") +
+    `<th class="p">plain gener&shy;ation</th><th class="p">gener&shy;ation, mean</th>${H.map(n => `<th class="p c-prompt">${esc(n).replace(/-/g, "-<wbr>")}</th>`).join("")}</tr></thead><tbody>`;
+  [...pts].reverse().forEach(p => {
+    const plain = Object.values(p.prefill).map(v => v.decode).filter(v => v != null);
+    h += `<tr><td class="l">${esc(p.step)}</td><td class="l mono c-commit">${esc(p.commit)}</td><td class="what">${esc(p.summary)}</td>` +
+      DATA.prefill.slice().reverse().map(([n]) => cell(pre(p, n))).join("") + cell(plain.length ? plain.reduce((a, b) => a + b) / plain.length : null) +
+      `<td${p.mean == null ? ' class="none"' : ""}>${p.mean == null ? "&ndash;" : "<b>" + fx(p.mean, 2) + "</b>"}</td>` +
+      H.map(n => cell(p.heldout[n] ? p.heldout[n].decode : null, "c-prompt")).join("") + `</tr>`;
+  });
+  document.getElementById("tbl").innerHTML = h + "</tbody>";
+}
+function drawAll() { drawLines("chart1", "box1", S1, "prefill"); drawLines("chart2", "box2", S2, "heldout"); }
+drawAll(); drawTable();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+let lastW = 0;
+new ResizeObserver(() => { const w = document.getElementById("box1").clientWidth; if (w !== lastW) { lastW = w; drawAll(); } }).observe(document.getElementById("box1"));
+new MutationObserver(drawAll).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+</script>
+</body></html>

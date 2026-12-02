@@ -85,7 +85,8 @@ so it doubles as a check of the build and the model files.
     scripts/check.py default   # ~5 min: builds; the checks without the model; logits against stored hashes;
                                # the product's outputs (held-out prompts, sampling, a second turn, a session) against stored ids
     scripts/check.py unit      # only the part without the model, 30 s
-    scripts/check.py speed     # 16-36 min: the held-out prompts' tokens per second against the stored baseline
+    scripts/check.py speed     # 21-41 min: tokens per second against the stored baselines (generation on the held-out
+                               # prompts, the prompt on two long ones); adds the run to results/speed/history.tsv
     scripts/check.py complete  # 72 min right after a boot (step 210): default, long context, sessions, sampling, the request test, speed
 
 `default` after every change: it ends with "all checks passed" or names what failed and what

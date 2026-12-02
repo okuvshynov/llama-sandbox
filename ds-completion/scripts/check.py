@@ -3,7 +3,8 @@
 
   scripts/check.py unit        no model files, under a minute
   scripts/check.py default     unit, then the checks with the model: after every change
-  scripts/check.py speed       the held-out prompts' tokens per second against a baseline (16-36 min, by how long a start waits)
+  scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on two long ones; a line per prompt
+                               into results/speed/history.tsv (21-41 min, by how long a start waits)
   scripts/check.py complete    default, then everything else with a verdict, then speed (72 min right after a boot, step 210)
   scripts/check.py default|speed|complete --store    the same, and what the checks gave becomes what is expected
 
@@ -14,6 +15,9 @@ takes the held-out prompts, sampled ones and a second turn, every reply's token 
 tests/data/cases/expected.json; then one interactive session in a fresh process (tests/outputs_check.py).
 speed (step 190; tests/speed_check.py) is the measurement the documents quote: each held-out
 prompt in a fresh process, twice, the second repeat's mean against tests/data/speed/baseline.tsv.
+Since step 225 also the prompt's speed: two long prompts with --prefill-load, twice, each against
+tests/data/speed/prefill.tsv; and every prompt's second repeat goes into results/speed/history.tsv,
+the table by commit that scripts/speed_page.py makes a page of.
 complete (step 190) adds what default leaves out: the logits at 20,000 tokens;
 the request test in both modes; six sessions; more cases (steps 205, 207, 208: on default's
 engine the other six held-out prompts sampled and the sessions' conversations as single prompts;
@@ -101,8 +105,8 @@ def cases(run):
 SESSION = ('session: one interactive session in a fresh process', [PY, 'tests/outputs_check.py'], FULL,
            'its output says where what the session printed is, and the command')
 DEFAULT = UNIT + LOGITS + [cases('default'), SESSION]
-SPEED = [('speed: the held-out prompts in fresh processes, twice', [PY, 'tests/speed_check.py'], FULL,
-          'its output has each prompt against the baseline and says how to look further')]
+SPEED = [('speed: the held-out prompts and two long prompts in fresh processes, twice', [PY, 'tests/speed_check.py'], FULL,
+          'its output has each prompt against its baseline and says how to look further')]
 PROD = ['bin-hip/ds-completion', '-m', MODEL, '--rt', F8, '--placement', 'placements/study30.txt', '--canon']
 CACHE = ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']
 COMPLETE = UNIT + LOGITS + [cases('complete'), SESSION] + [

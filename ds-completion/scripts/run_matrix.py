@@ -9,7 +9,8 @@ and ~, $NAME and {prompt} (the prompt's name) are replaced in every word:
 
   set NAME VALUE       a default for $NAME, used if the environment does not have it
   bin PATH             the program (default bin-hip/ds-completion)
-  prompts FILE         lines "name|mode|n|text" (mode: raw, chat or think; n: tokens to generate)
+  prompts FILE         lines "name|mode|n|text" (mode: raw, chat or think; n: tokens to generate), or
+                       "name|file|n|PATH": the prompt is the file PATH, raw (-f PATH; a long prompt)
   out DIR              where the records go (records of a one-off: under data/, which git ignores)
   reps N               repeats of every run (default 1)
   base ARG...          arguments of every run
@@ -19,7 +20,7 @@ and ~, $NAME and {prompt} (the prompt's name) are replaced in every word:
 
 Order: repeat by repeat, within it prompt by prompt, within it the configurations in turn, so
 that a slow drift of the machine falls on every configuration alike. Each run gets
-  -m $M -p TEXT --MODE -n N  BASE...  CONFIG...
+  -m $M -p TEXT --MODE -n N  BASE...  CONFIG...        (-f PATH -n N for a prompt from a file)
   --record DIR/CONFIG-PROMPT-REP.json --record-label config=CONFIG,prompt=PROMPT,rep=REP
 Its stdout is dropped (the record has the output's hash) unless --keep-out, which writes it to
 DIR/CONFIG-PROMPT-REP.out (to compare with a stored output file); its stderr is kept as
@@ -140,7 +141,7 @@ def main():
                 if rep > (c['reps'] or m['reps']):
                     continue
                 stem = f'{out}/{c["name"]}-{name}-{rep}'
-                cmd = [expand(m['bin']), '-m', expand('$M'), '-p', text] + ([] if mode == 'raw' else ['--' + mode]) + ['-n', n]
+                cmd = [expand(m['bin']), '-m', expand('$M')] + (['-f', expand(text)] if mode == 'file' else ['-p', text] + ([] if mode == 'raw' else ['--' + mode])) + ['-n', n]
                 cmd += [expand(w, name) for w in m['base'] + c['args']]
                 cmd += ['--record', stem + '.json', '--record-label', f'config={c["name"]},prompt={name},rep={rep}']
                 runs.append((stem, cmd, {k: expand(v, name) for k, v in c['env'].items()}, f'{c["name"]} {name} {rep}'))

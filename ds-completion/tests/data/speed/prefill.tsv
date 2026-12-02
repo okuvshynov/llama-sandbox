@@ -1,0 +1,5 @@
+# tests/speed_check.py: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; commit f28b1ac; 2026-12-02
+# (the first one written by hand from results/prefill/1202-copies/run.txt, step 224's second repeat; --store writes the next)
+# sclk [6, 6, 6, 6]
+p6000 130.060
+p20000 156.730
