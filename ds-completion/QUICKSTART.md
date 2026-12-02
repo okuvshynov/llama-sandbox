@@ -181,7 +181,7 @@ Options:
   environment does the same, for running the checks on this path.
 - `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
   (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
-  experts in the prompt. 132-177 t/s (step 226) with `--canon` against 70-84, and the same within 1% without it against 94-104, on prompts of
+  experts in the prompt. 132-195 t/s (step 227) with `--canon` against 70-84, and 198 at 6,000 tokens without it against 94-104, on prompts of
   2,000-6,000 tokens, the same `--canon` outputs; slower below roughly 1,000 tokens (218 GB cross the bus whatever
   the prompt's length: 14.5 s for 364 tokens against 4.8). Not with `--cache-loads` (the prompt then runs as with
   `--prefill-layers`). `DS_PREFILL_LOAD=1` in the environment does the same; `DS_PREFILL_HOME_EXPERTS=1` leaves

@@ -474,6 +474,7 @@ void k_hc_post(const float* x, const float* h, const float* post, const float* c
 // writes its unnormalized partial output with the chunk's max and sum. The combine kernel
 // merges the chunks and adds the per-head sink to the denominator (sparse_attn).
 constexpr int ATT_HPB = 8, ATT_CHUNK = 32;
+
 struct AttnToks {  // per token of a launch (by value): its compressed keys and their top-k list
   int K[kAttnMaxTok];
   const int* topk[kAttnMaxTok];
@@ -500,7 +501,7 @@ __device__ inline const float* att_key(int j, const float* ring, int window, int
 // row stride so the 32 keys of a head read different banks), q is in shared memory once. No
 // cross-lane sums in the score pass; the softmax per head is one 32-lane group's shuffles.
 // P @ V: each thread owns two dims (float2 per key), 8 keys in flight.
-// Up to 8 tokens of a chunk in one launch (README step 68): token blockIdx.z at position pos0 + z,
+// Up to kAttnMaxTok tokens of a chunk in one launch (README steps 68, 227): token blockIdx.z at position pos0 + z,
 // q + z * n_head * D, its own key count and top-k; its blocks are exactly a one-token launch's
 // (the same chunks of 32 keys, the same order), past its last chunk they exit.
 __global__ void __launch_bounds__(256) attn_partial_kernel(const float* q, int head_dim, const float* ring, int window,
@@ -584,6 +585,105 @@ __global__ void __launch_bounds__(256) attn_partial_kernel(const float* q, int h
     ((float2*)(part_o + ((size_t)c * gridDim.x * ATT_HPB + h0 + h) * D))[d2] = acc[h];
 }
 
+// README step 227. The same partials, every bit, from another split of the work: a block takes all
+// 64 heads against key chunk c. Thread t keeps key t % 32 against the 8 heads of group t / 32: it
+// reads its key from memory four dims at a time and the 8 heads' q from shared memory as float4,
+// so a multiply-add costs 0.28 loads where attn_partial_kernel's cost 2 (both operands from
+// shared memory, the keys copied there first). Per (head, key) the same chain over the dims in
+// order; the 32 keys of a head group are an aligned 32-lane group, so the softmax's shuffles are
+// the same trees; P @ V as before, the head groups in turn.
+__global__ void __launch_bounds__(256) attn_partial64_kernel(const float* q, const float* ring, int window, int ring_n, int pos0,
+                                                             const float* comp, AttnToks tk, float scale, float* part_o,
+                                                             float* part_ml, int max_chunks) {
+  constexpr int D = 512, DC = 64, VB = 8, NH = 64, HG = 8;
+  const int z = blockIdx.y, pos = pos0 + z, nk = window + tk.K[z];
+  const int* topk = tk.topk[z];
+  if ((int)blockIdx.x * ATT_CHUNK >= nk) return;  // the whole block, before any barrier
+  q += (size_t)z * NH * D;
+  part_o += (size_t)z * max_chunks * NH * D;
+  part_ml += (size_t)z * max_chunks * NH * 2;
+  __shared__ float4 qs[NH][DC / 4];
+  __shared__ float sc[NH][ATT_CHUNK];
+  __shared__ const float* kp[ATT_CHUNK];
+  __shared__ bool kvalid[ATT_CHUNK];
+  const int c = blockIdx.x, j0 = c * ATT_CHUNK;
+  const int n = min(ATT_CHUNK, nk - j0);
+  if (threadIdx.x < ATT_CHUNK) {
+    bool v = false;
+    const float* p = ring;
+    if ((int)threadIdx.x < n) p = att_key(j0 + threadIdx.x, ring, window, ring_n, pos, comp, topk, D, v);
+    kp[threadIdx.x] = p;
+    kvalid[threadIdx.x] = v;
+  }
+  const int hg = threadIdx.x / ATT_CHUNK, jj = threadIdx.x % ATT_CHUNK;
+  float dot[HG];
+#pragma unroll
+  for (int i = 0; i < HG; i++) dot[i] = 0.0f;
+  for (int d0 = 0; d0 < D; d0 += DC) {
+    __syncthreads();  // (the first: kp is written; later: every thread is done with the last q tile)
+    for (int i = threadIdx.x; i < NH * DC / 4; i += blockDim.x)
+      qs[i / (DC / 4)][i % (DC / 4)] = ((const float4*)(q + (size_t)(i / (DC / 4)) * D + d0))[i % (DC / 4)];
+    __syncthreads();
+    const float4* key = (const float4*)(kp[jj] + d0);
+    // multiply, then add: attn_partial_kernel's loop is not contracted to fma by this compiler, and the bits follow it
+#pragma unroll 4
+    for (int d4 = 0; d4 < DC / 4; d4++) {
+#pragma clang fp contract(off)
+      const float4 kv = key[d4];
+#pragma unroll
+      for (int i = 0; i < HG; i++) {
+        const float4 qv = qs[hg * HG + i][d4];
+dot[i] = dot[i] + qv.x * kv.x;
+        dot[i] = dot[i] + qv.y * kv.y;
+        dot[i] = dot[i] + qv.z * kv.z;
+        dot[i] = dot[i] + qv.w * kv.w;
+      }
+    }
+  }
+  // softmax pieces per head: the 32 threads of a head group are one aligned 32-lane group
+#pragma unroll
+  for (int i = 0; i < HG; i++) {
+    const float v = jj < n && kvalid[jj] ? dot[i] * scale : -INFINITY;
+    float mx = v;
+#pragma unroll
+    for (int o = 16; o > 0; o >>= 1) mx = fmaxf(mx, __shfl_xor(mx, o, 32));
+    mx = fmaxf(mx, -1e30f);  // the reference kernel's finite floor
+    const float e = expf(v - mx);
+    float sum = e;
+#pragma unroll
+    for (int o = 16; o > 0; o >>= 1) sum += __shfl_xor(sum, o, 32);
+    sc[hg * HG + i][jj] = e;
+    if (jj == 0) {
+      part_ml[((size_t)c * NH + hg * HG + i) * 2 + 0] = mx;
+      part_ml[((size_t)c * NH + hg * HG + i) * 2 + 1] = sum;
+    }
+  }
+  __syncthreads();
+  const int d2 = threadIdx.x;  // dims 2 d2, 2 d2 + 1 (256 threads x 2 = 512)
+  for (int g = 0; g < NH / HG; g++) {
+    float2 acc[HG];
+#pragma unroll
+    for (int h = 0; h < HG; h++) acc[h] = make_float2(0.0f, 0.0f);
+    for (int jb = 0; jb < n; jb += VB) {
+      float2 kv[VB];
+#pragma unroll
+      for (int u = 0; u < VB; u++) kv[u] = ((const float2*)kp[min(jb + u, n - 1)])[d2];
+#pragma unroll
+      for (int u = 0; u < VB; u++) {
+        if (jb + u >= n) break;
+#pragma unroll
+        for (int h = 0; h < HG; h++) {
+          const float p = sc[g * HG + h][jb + u];
+          acc[h].x += p * kv[u].x;
+          acc[h].y += p * kv[u].y;
+        }
+      }
+    }
+#pragma unroll
+    for (int h = 0; h < HG; h++) ((float2*)(part_o + ((size_t)c * NH + g * HG + h) * D))[d2] = acc[h];
+  }
+}
+
 __global__ void attn_combine_kernel(const float* part_o, const float* part_ml, int window, AttnToks tk, int max_chunks,
                                     int n_head, int head_dim, const float* sinks, float* o) {
   const int h = blockIdx.x, z = blockIdx.y;
@@ -620,8 +720,13 @@ void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const floa
   const int max_chunks = cdiv(window + max_k, ATT_CHUNK);
   float* part_o = scratch;                                                // [M][max_chunks][n_head][head_dim]
   float* part_ml = scratch + (size_t)M * max_chunks * n_head * head_dim;  // [M][max_chunks][n_head][2]
-  attn_partial_kernel<<<dim3(n_head / ATT_HPB, max_chunks, M), 256, 0, s>>>(q, head_dim, ring, window, ring_n, pos0, comp,
-                                                                           tk, scale, part_o, part_ml, max_chunks);
+  static const bool old = getenv("DS_ATTN_OLD") != nullptr;  // README step 227: attn_partial_kernel, as before
+  // from 32 tokens per launch it is the faster one; at 8 and below (generation) attn_partial_kernel is (bench-slices)
+  if (n_head == 64 && M > 16 && !old)
+    attn_partial64_kernel<<<dim3(max_chunks, M), 256, 0, s>>>(q, ring, window, ring_n, pos0, comp, tk, scale, part_o, part_ml, max_chunks);
+  else
+    attn_partial_kernel<<<dim3(n_head / ATT_HPB, max_chunks, M), 256, 0, s>>>(q, head_dim, ring, window, ring_n, pos0, comp,
+                                                                             tk, scale, part_o, part_ml, max_chunks);
   attn_combine_kernel<<<dim3(n_head, M), 256, 0, s>>>(part_o, part_ml, window, tk, max_chunks, n_head, head_dim, sinks, o);
 }
 

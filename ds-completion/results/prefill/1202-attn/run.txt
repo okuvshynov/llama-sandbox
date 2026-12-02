@@ -1,0 +1,58 @@
+# The attention core at up to 64 tokens per launch with the second partial kernel (README step 227) against 8 per launch (DS_ATTN_TOK=8);
+# commit 85e93ff + step 227's change (the commit that adds this file); sclk 6,6,6,6 (manual); run 2026-12-02 about 11:10-12:00, booted 2026-12-01 09:48.
+# B = bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt; p6000 / p20000: results/prefill/1201/runs/<name>.txt (1,989 / 6,106 tokens), -n 128;
+# long: prompts/ds-completion-readme-ddf9b43.md (30,504 tokens), -n 64. runs/<name>.err: each run's stderr. C = DS_ATTN_CHECK=1 (not a timing).
+#   chk-long  C B --canon --prefill-load, long        chk-fast  C B --prefill-load, p20000        chk-chunk  C B --canon, p20000 (the chunk path)
+#   chk-spec  C B --canon --dspark $D --spec --prefill-load, p6000     chk-c<N>  C B --canon --prefill-load --prefill-chunk N, p6000
+#   chk-noov  C B --canon --no-overlap, p6000
+#   canon-<rep>-<prompt>  B --canon --prefill-load    canon8-: with DS_ATTN_TOK=8    canonoldk-: with DS_ATTN_OLD=1 (64 per launch, attn_partial_kernel)
+#   fast-, fast8-<rep>-p20000: without --canon        chunk-, chunk8-<rep>-p6000: B --canon (the chunk path)
+#   long  B --canon --prefill-load                    prof-p20000  B --canon --prefill-load --profile, -n 8
+# Columns: the run, its exit code, the speeds, the host's wait for the loads, (empty), the output against the reference.
+# DS_ATTN_CHECK: every token of a launch again in a one-token launch (attn_partial_kernel), bit for bit; its line is in each chk run's .err:
+#   chk-long: attention check (README step 68): 19440 launches, 1220440 tokens, 0 differ from one-token launches
+#   chk-fast: attention check (README step 68): 8960 launches, 249320 tokens, 0 differ from one-token launches
+#   chk-chunk: attention check (README step 68): 8960 launches, 249320 tokens, 0 differ from one-token launches
+#   chk-spec: attention check (README step 68): 3640 launches, 85480 tokens, 0 differ from one-token launches
+#   chk-c200: attention check (README step 68): 6720 launches, 84640 tokens, 0 differ from one-token launches
+#   chk-c100: attention check (README step 68): 6720 launches, 84640 tokens, 0 differ from one-token launches
+#   chk-c14: attention check (README step 68): 16480 launches, 84640 tokens, 0 differ from one-token launches
+#   chk-c6: attention check (README step 68): 31680 launches, 84640 tokens, 0 differ from one-token launches
+#   chk-noov: attention check (README step 68): 6400 launches, 84640 tokens, 0 differ from one-token launches
+#
+chk-long exit 0 prompt: 30504 tokens in 332.95 s = 91.62 t/s; generation: 7 tokens in 0.55 s = 12.79 t/s | the host waited 332 ms |  | the reference bytes
+chk-fast exit 0 prompt: 6106 tokens in 60.63 s = 100.71 t/s; generation: 128 tokens in 7.59 s = 16.87 t/s | the host waited 330 ms |  | 
+chk-chunk exit 0 prompt: 6106 tokens in 119.68 s = 51.02 t/s; generation: 128 tokens in 7.51 s = 17.05 t/s |  |  | the reference bytes
+chk-spec exit 0 prompt: 1989 tokens in 20.87 s = 95.32 t/s; generation: 128 tokens in 6.44 s = 19.88 t/s | the host waited 334 ms |  | the reference bytes
+chk-c200 exit 0 prompt: 1989 tokens in 20.59 s = 96.58 t/s; generation: 128 tokens in 7.72 s = 16.58 t/s | the host waited 330 ms |  | the reference bytes
+chk-c100 exit 0 prompt: 1989 tokens in 21.05 s = 94.50 t/s; generation: 128 tokens in 7.72 s = 16.57 t/s | the host waited 356 ms |  | the reference bytes
+chk-c14 exit 0 prompt: 1989 tokens in 28.56 s = 69.65 t/s; generation: 128 tokens in 7.76 s = 16.50 t/s | the host waited 346 ms |  | the reference bytes
+chk-c6 exit 0 prompt: 1989 tokens in 39.57 s = 50.27 t/s; generation: 128 tokens in 7.75 s = 16.52 t/s | the host waited 329 ms |  | the reference bytes
+chk-noov exit 0 prompt: 1989 tokens in 46.05 s = 43.20 t/s; generation: 128 tokens in 7.72 s = 16.58 t/s |  |  | the reference bytes
+canon-1-p6000 exit 0 prompt: 1989 tokens in 15.03 s = 132.37 t/s; generation: 128 tokens in 5.82 s = 22.01 t/s | the host waited 3543 ms |  | the reference bytes
+canon8-1-p6000 exit 0 prompt: 1989 tokens in 15.15 s = 131.27 t/s; generation: 128 tokens in 5.80 s = 22.05 t/s | the host waited 2663 ms |  | the reference bytes
+canon-1-p20000 exit 0 prompt: 6106 tokens in 31.35 s = 194.78 t/s; generation: 128 tokens in 5.64 s = 22.68 t/s | the host waited 325 ms |  | the reference bytes
+canon8-1-p20000 exit 0 prompt: 6106 tokens in 34.77 s = 175.63 t/s; generation: 128 tokens in 5.66 s = 22.61 t/s | the host waited 322 ms |  | the reference bytes
+canonoldk-1-p20000 exit 0 prompt: 6106 tokens in 32.80 s = 186.18 t/s; generation: 128 tokens in 5.66 s = 22.61 t/s | the host waited 335 ms |  | the reference bytes
+fast-1-p20000 exit 0 prompt: 6106 tokens in 30.82 s = 198.12 t/s; generation: 128 tokens in 5.65 s = 22.66 t/s | the host waited 342 ms |  | 
+fast8-1-p20000 exit 0 prompt: 6106 tokens in 34.55 s = 176.72 t/s; generation: 128 tokens in 5.65 s = 22.64 t/s | the host waited 320 ms |  | 
+  fast: outputs equal
+chunk-1-p6000 exit 0 prompt: 1989 tokens in 28.19 s = 70.57 t/s; generation: 128 tokens in 5.80 s = 22.06 t/s |  |  | the reference bytes
+chunk8-1-p6000 exit 0 prompt: 1989 tokens in 28.45 s = 69.92 t/s; generation: 128 tokens in 5.81 s = 22.02 t/s |  |  | the reference bytes
+canon-2-p6000 exit 0 prompt: 1989 tokens in 14.99 s = 132.68 t/s; generation: 128 tokens in 5.79 s = 22.09 t/s | the host waited 3554 ms |  | the reference bytes
+canon8-2-p6000 exit 0 prompt: 1989 tokens in 15.10 s = 131.70 t/s; generation: 128 tokens in 5.82 s = 22.00 t/s | the host waited 2630 ms |  | the reference bytes
+canon-2-p20000 exit 0 prompt: 6106 tokens in 31.37 s = 194.65 t/s; generation: 128 tokens in 5.65 s = 22.64 t/s | the host waited 340 ms |  | the reference bytes
+canon8-2-p20000 exit 0 prompt: 6106 tokens in 34.82 s = 175.38 t/s; generation: 128 tokens in 5.64 s = 22.69 t/s | the host waited 333 ms |  | the reference bytes
+canonoldk-2-p20000 exit 0 prompt: 6106 tokens in 32.83 s = 185.96 t/s; generation: 128 tokens in 5.64 s = 22.68 t/s | the host waited 340 ms |  | the reference bytes
+fast-2-p20000 exit 0 prompt: 6106 tokens in 30.72 s = 198.77 t/s; generation: 128 tokens in 5.61 s = 22.82 t/s | the host waited 329 ms |  | 
+fast8-2-p20000 exit 0 prompt: 6106 tokens in 34.55 s = 176.70 t/s; generation: 128 tokens in 5.68 s = 22.55 t/s | the host waited 343 ms |  | 
+  fast: outputs equal
+chunk-2-p6000 exit 0 prompt: 1989 tokens in 28.21 s = 70.52 t/s; generation: 128 tokens in 5.83 s = 21.97 t/s |  |  | the reference bytes
+chunk8-2-p6000 exit 0 prompt: 1989 tokens in 28.15 s = 70.65 t/s; generation: 128 tokens in 5.81 s = 22.03 t/s |  |  | the reference bytes
+long exit 0 prompt: 30504 tokens in 181.62 s = 167.95 t/s; generation: 7 tokens in 0.43 s = 16.47 t/s | the host waited 324 ms |  | the reference bytes
+prof-p20000 exit 0 prompt: 6106 tokens in 34.18 s = 178.62 t/s; generation: 8 tokens in 0.39 s = 20.59 t/s | the host waited 335 ms |  | 
+#
+# --profile, p20000 (runs/prof-p20000.err), ms of the prompt, step 226 -> now: attn.core 12,988 -> 9,103; the others within 1%
+#   except ffn.wait_for_gpu_experts 3,330 -> 3,576.
+# scripts/check.py default: all checks passed (232 s); with DS_PREFILL_LOAD=1: all checks passed (277 s).
+# Die 0's memory in use during a p20000 run: 32,183 of 32,752 MB (mem_info_vram_used; the scratch for 64 tokens per launch is 168 MB, 21 before).

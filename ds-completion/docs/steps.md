@@ -8936,3 +8936,88 @@ benchmark that would have shown it took four seconds.
 Next: the attention core (2.1 ms: `attn_partial_kernel` 1.68, `attn_combine_kernel` 0.43);
 the query's second matrix (8-lane rows, 2.2 ms per unit and layer, now the largest fp8 call);
 the loads at about 2,000 tokens.
+
+## Step 227: the attention core, more tokens per launch and a second partial kernel
+
+The attention core was 2.1 of a prompt token's 5.65 ms (step 226): per token and layer up to
+640 keys (the window's 128 and 512 compressed ones) against 64 heads of 512 dims, once for
+the scores and once for the weighted sum of the values, 42 million multiply-adds. At 421 us
+per 8 tokens that is 0.8 G multiply-adds per ms; the fp8 kernels do 3-5.
+
+**The benchmark first** (`bin-hip/bench-slices`, `results/prefill/1202-attn/bench.txt`). It
+had zeros for values and one key for every selection; now random values and each token's own
+512 of 1,526 compressed rows: 464 us per 8 tokens instead of 383 (the engine: 421).
+- **Where the time is**, one pass switched off at a time: without the weighted sum 348,
+  without the scores 192. The score pass is the larger part, about 270 us; its thread
+  computes one (head, key) score with both operands read from shared memory, the keys copied
+  there first: two loads per multiply-add.
+- **A launch of 8 tokens does not fill the die.** The same kernel at 16, 32, 64 tokens per
+  launch: 414, 402, 391 us per 8 tokens; for a layer with the window only 133 -> 110, 91, 78.
+  8 was step 68's number, chosen for generation's verify steps.
+
+**A second partial kernel** (`attn_partial64_kernel`): a block takes all 64 heads against a
+chunk of 32 keys; a thread keeps one key against 8 heads, reads the key from memory four dims
+at a time and the heads' queries from shared memory as `float4`: 0.28 loads per multiply-add.
+The arithmetic is the first kernel's: per (head, key) the same chain over the dims, the same
+shuffles for the softmax, the same order in the weighted sum.
+- **My first version was slower and gave other bits**, and each had its own cause.
+  - Slower (559 against 464 us at 8 per launch): it has an eighth of the blocks, so a launch
+    of 8 tokens filled the die even less. From 32 tokens per launch it is the faster one: 357
+    against 402, and 340 against 391 at 64.
+  - Other bits (7.1 of 8.4 million outputs, by at most 6e-7): the compiler contracts the new
+    loop's multiply and add into one fused operation, and does not do that to the old loop.
+    With `#pragma clang fp contract(off)` in the loop the results are the old kernel's bytes.
+    So which of the two the old loop is was never written down: it is multiply, then add.
+- Not kept: the weights of a key read four heads per load (no change, 331 against 330).
+
+**Now**: up to 64 tokens per launch (`kAttnMaxTok`; `DS_ATTN_TOK=8`: as before), and the
+second kernel from 17 tokens per launch (`DS_ATTN_OLD=1`: the first kernel always). At 8 and
+below, which is all of generation, the first kernel runs as before. The scratch for the
+partials grows from 21 to 168 MB on die 0, which has 32,183 of 32,752 MB in use during a
+prompt.
+
+**Checked.** The benchmark's results as files, old and new kernel at 8 and at 64 per launch,
+three passes (512 keys, the window only, mixed key counts near position 40): the same bytes.
+In the engine `DS_ATTN_CHECK=1` (step 68: every token of a launch again in a one-token
+launch, which is the first kernel) in nine runs, 0 tokens differ: 1,220,440 at 30,504 tokens;
+6,106 tokens on the chunk path and in fast numerics; with the draft; chunks of 200, 100, 14
+and 6; `--no-overlap` (`run.txt`). The `--canon` outputs are the reference bytes in every
+run, fast outputs with and without the change are equal. `scripts/check.py default`: all
+checks passed, with and without `DS_PREFILL_LOAD=1`.
+
+**Speed** (`--prefill-load`, one binary, `DS_ATTN_TOK=8` and the default in turn; t/s):
+
+| | 8 per launch | now | |
+|---|---|---|---|
+| 1,989 tokens, `--canon` | 131.3, 131.7 | 132.4, 132.7 | +0.8% |
+| 6,106 tokens, `--canon` | 175.6, 175.4 | 194.8, 194.7 | +11% |
+| 6,106 tokens, fast | 176.7, 176.7 | 198.1, 198.8 | +12% |
+| 30,504 tokens, `--canon` (one run; before: step 226) | 153.2 | 168.0 | +10% |
+
+- The two parts at 6,106 tokens, `--canon`: 64 per launch with the first kernel 186.2, 186.0;
+  the second kernel then 194.8.
+- At 1,989 tokens the host waits 3.5 s of 15.0 for the loads (2.6 s at 8 per launch).
+- The chunk path does not move (70.6, 70.5 against 69.9, 70.7 t/s at 1,989 tokens).
+- `--profile` at 6,106 tokens: the attention core 12,988 -> 9,103 ms of the prompt.
+- Fast is 2% ahead of `--canon` now (198 against 195); they were within 1%. The wait for the
+  dies' experts is what `--canon` has more of.
+- **Not explained:** the control with 8 per launch is 175.4-175.6 t/s, and step 226 measured
+  177.0 on its build. 1%; the launch's argument grew from 96 to 768 bytes, which I have not
+  tested as the cause. Generation's launches carry it too: `check.py speed` after this commit.
+
+**A prompt token at 6,106 tokens** (5.13 ms; the attention core from `--profile`, the others
+as in step 226):
+
+| | ms |
+|---|---|
+| the fp8 matrix products | 1.7 |
+| the attention core | 1.5 |
+| the other kernels | 0.9 |
+| waiting for the other dies' experts | 0.6 |
+| the stream's copies | 0.1 |
+| between layers and the rest | 0.3 |
+
+The core is still at about 1 G multiply-adds per ms. What I would look at next in it: the
+weighted sum (it re-reads a chunk's keys once per 8 heads), and one launch per unit instead
+of four. Beside it: the query's second matrix (8-lane rows, the largest fp8 call), the wait
+for the dies' experts, and at about 2,000 tokens the loads, which now take almost every gain.

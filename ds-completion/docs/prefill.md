@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 226)
+# How the prompt is processed (2026-12-02, step 227)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-226 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-227 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -39,7 +39,7 @@ computes one half's CPU experts, die 0 runs the other half's front (step 38). Pe
 have a region per half (`set_half`).
 
 The fp8 matrices take a unit's tokens in one launch each (`fp8_gemm`; since step 226 the
-matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs 8 tokens per launch and the indexer 32 queries per
+matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs up to 64 tokens per launch (step 227; 8 before, and in generation) and the indexer 32 queries per
 launch (step 221; a query reads only the keys of its own position); the compressor does the
 groups that lie inside the unit in one launch per kernel (step 222), and token by token the
 few tokens that complete a group begun before it.
@@ -100,13 +100,13 @@ own experts, as in step 216.)
 - At the end, or at a stop, the 768 borrowed experts are loaded back.
 
 Per prompt 10,833 loads, 218 GB over the bus, whatever the length. At 6,000 tokens and more
-the host waits 0.3 s for them in all; at 2,000 tokens 2.8 s of 15 (1.0 before step 224, 1.7
-before step 226): a faster prompt of that length waits for the bus. The way back
+the host waits 0.3 s for them in all; at 2,000 tokens 3.5 s of 15 (1.0 before step 224, 1.7
+before step 226, 2.8 before step 227): a faster prompt of that length waits for the bus. The way back
 takes under 1 s. A short prompt waits for the bus: 364 tokens take 14.5 s against 4.8 chunk
 by chunk; the two cross near 1,000 tokens (not measured in between).
 
-By length, `--canon` (fast is within 1% at 6,106): 132 t/s at 1,989 tokens, 177 at 6,106,
-153 at 30,504, against 70, 84 and 77 chunk by chunk.
+By length, `--canon` (fast is 2% faster at 6,106): 132 t/s at 1,989 tokens, 195 at 6,106,
+168 at 30,504, against 70, 84 and 77 chunk by chunk.
 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
@@ -128,9 +128,9 @@ same within 0.1.
 Since steps 221-222 the indexer is 0.41 ms per token instead of 1.17 and the compressor 0.28
 instead of 0.41; the trace figures above are from before them.
 
-By kind at 6,106 tokens now (step 226; 5.65 ms per token): the attention core 2.1 ms, the
-batched fp8 matrix products 1.7 (2.5 before step 226), the other kernels 0.9, waiting for the
-dies' experts 0.5, what is left of the stream's copies 0.1 (they were 0.5 on the main stream,
+By kind at 6,106 tokens now (step 227; 5.13 ms per token): the batched fp8 matrix products
+1.7 ms (2.5 before step 226), the attention core 1.5 (2.1 before step 227), the other kernels
+0.9, waiting for the dies' experts 0.6, what is left of the stream's copies 0.1 (they were 0.5 on the main stream,
 step 223), between layers and the rest 0.3. The size of a unit hardly matters: 32 tokens
 instead of 256 is 5% slower (step 220).
 
@@ -152,7 +152,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
 - The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The attention core: 2.1 of the 5.65 ms. Then the query's second matrix (8-lane rows).
-- The wait for the dies' experts (0.5 ms per token).
-- The loads at about 2,000 tokens: the host waits 2.8 s of 15.0 for them.
+- The attention core's weighted sum, and one launch per unit. The query's second matrix (8-lane rows).
+- The wait for the dies' experts (0.6 ms per token).
+- The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them.
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

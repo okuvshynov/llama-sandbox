@@ -1,0 +1,41 @@
+# bin-hip/bench-slices 30, then DS_ATTN_OLD=1 bin-hip/bench-slices 30 (README step 227); commit 85e93ff + step 227's change (the commit that adds this file);
+# sclk 6,6,6,6 (manual); 2026-12-02, booted 2026-12-01 09:48. The attention core's lines of the second round; us per 8 tokens.
+# Values are random, each token has its own 512 of 1,526 compressed rows (until this step: zeros and one key).
+#
+# attn_partial64_kernel at every size (before the rule "from 17 tokens"):
+attention core: window 128 + 512 compressed keys, 8 per launch      558.3 us per slice of 8
+attention core: window only, 8 per launch                           243.2 us per slice of 8
+attention core: window 128 + 512 compressed keys, 16 per launch     415.5 us per slice of 8
+attention core: window only, 16 per launch                          139.6 us per slice of 8
+attention core: window 128 + 512 compressed keys, 32 per launch     357.2 us per slice of 8
+attention core: window only, 32 per launch                           78.8 us per slice of 8
+attention core: window 128 + 512 compressed keys, 64 per launch     340.2 us per slice of 8
+attention core: window only, 64 per launch                           70.7 us per slice of 8
+# attn_partial_kernel (DS_ATTN_OLD=1):
+attention core: window 128 + 512 compressed keys, 8 per launch      464.9 us per slice of 8
+attention core: window only, 8 per launch                           132.9 us per slice of 8
+attention core: window 128 + 512 compressed keys, 16 per launch     414.2 us per slice of 8
+attention core: window only, 16 per launch                          109.6 us per slice of 8
+attention core: window 128 + 512 compressed keys, 32 per launch     401.7 us per slice of 8
+attention core: window only, 32 per launch                           91.5 us per slice of 8
+attention core: window 128 + 512 compressed keys, 64 per launch     390.7 us per slice of 8
+attention core: window only, 64 per launch                           78.2 us per slice of 8
+# the committed build, default (attn_partial64_kernel from 17 tokens per launch):
+attention core: window 128 + 512 compressed keys, 8 per launch      465.0 us per slice of 8
+attention core: window only, 8 per launch                           133.0 us per slice of 8
+attention core: window 128 + 512 compressed keys, 16 per launch     414.2 us per slice of 8
+attention core: window only, 16 per launch                          109.6 us per slice of 8
+attention core: window 128 + 512 compressed keys, 32 per launch     358.1 us per slice of 8
+attention core: window only, 32 per launch                           78.6 us per slice of 8
+attention core: window 128 + 512 compressed keys, 64 per launch     341.8 us per slice of 8
+attention core: window only, 64 per launch                           70.7 us per slice of 8
+#
+# Experiments on builds that are not kept (us per 8 tokens, window + 512 keys):
+#   one pass switched off, 8 per launch, attn_partial_kernel: all 463.9; no P @ V 348.2; no scores 191.5
+#   the same at 128 per launch (kAttnMaxTok 128): attn_partial_kernel 382.8 / 270.9 / 119.6; attn_partial64_kernel 329.7 / 169.9 / 127.6
+#   tokens per launch 128 and 256: attn_partial_kernel 382.8, 380.2; attn_partial64_kernel 329.7, 324.2 (window only: 74.4, 72.9; 65.2, 62.2)
+#   attn_partial64_kernel with the weights read as float4 per key (four heads a load): 331.3 at 128 per launch (329.7 without): not kept
+#   the score loop contracted to fma (the compiler's default for the new loop): 7.1 of 8.4 million outputs differ from attn_partial_kernel's,
+#   by at most 6e-7; with "#pragma clang fp contract(off)" in the loop: the same bits.
+# Bits: DS_ATTN_DUMP=FILE [DS_ATTN_OLD=1] [DS_ATTN_PER=64] bin-hip/bench-slices 2, four files (old and new kernel, 8 and 64 per launch;
+#   three passes each: 512 keys, window only, mixed key counts at positions 40..): cmp says all four are the same bytes (100,663,296 each).

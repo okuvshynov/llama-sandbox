@@ -69,10 +69,10 @@ void k_hc_post(const float* x, const float* h, const float* post, const float* c
 // positions (sparse_attn): keys are the ring slots whose position is in (pos - window, pos],
 // then comp[topk[i]] for i < K. One softmax over all, with a per-head sink in the denominator.
 // scratch: (window + K + 31) / 32 * n_head * (head_dim + 2) floats
-// M (<= kAttnMaxTok) tokens of a chunk at positions pos0 .. in one launch (README step 68): q and o
+// M (<= kAttnMaxTok) tokens of a chunk at positions pos0 .. in one launch (README steps 68, 227): q and o
 // [M][n_head][head_dim], token t's K[t] compressed keys topk[t]; each token's result is exactly a
 // one-token call's. scratch: M x the one-token size.
-constexpr int kAttnMaxTok = 8;
+constexpr int kAttnMaxTok = 64;  // (8 until step 227: a launch of 8 tokens leaves the die half idle)
 void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const float* ring, int window, int pos0,
                      const float* comp, const int* K, const int* const* topk, const float* sinks, float scale, float* o,
                      float* scratch, hipStream_t s, int ring_n = 0);

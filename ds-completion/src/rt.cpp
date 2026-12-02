@@ -1102,8 +1102,10 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   }
   mark("attn.core");
   const float scale = 1.0f / sqrtf((float)HD);
-  for (int t0 = 0; t0 < M; t0 += kAttnMaxTok) {  // README step 68: up to 8 tokens per launch
-    const int n = std::min(kAttnMaxTok, M - t0);
+  // README steps 68, 227: up to kAttnMaxTok tokens per launch (DS_ATTN_TOK: fewer; 8 = as before step 227)
+  static const int att_per = getenv("DS_ATTN_TOK") ? std::max(1, std::min(kAttnMaxTok, atoi(getenv("DS_ATTN_TOK")))) : kAttnMaxTok;
+  for (int t0 = 0; t0 < M; t0 += att_per) {
+    const int n = std::min(att_per, M - t0);
     k_attn_decode_m(q + (size_t)t0 * NH * HD, n, NH, HD, S[L].win, WIN, p0 + t0, comp, att_K.data() + t0,
                     att_topk.data() + t0, w.sinks, scale, o + (size_t)t0 * NH * HD, att_scratch, s, ring_n);
     if (attn_check) {  // each token again alone, compared bit for bit (DS_ATTN_CHECK)
