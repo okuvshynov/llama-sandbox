@@ -277,6 +277,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   cmp_sc = dalloc<float>((size_t)C * HD);
   lat = dalloc<float>(HD);
   ik = dalloc<float>(hp.idx_dim);
+  lat_m = dalloc<float>((size_t)C * HD);  // a unit's groups at once (README step 222)
+  ik_m = dalloc<float>((size_t)C * hp.idx_dim);
   iq = dalloc<float>(hp.idx_heads * hp.idx_dim);
   iw = dalloc<float>(hp.idx_heads);
   iscore = dalloc<float>(opt.max_ctx);  // one indexer's scores: up to max_ctx compressed positions (ratio 1)
@@ -322,6 +324,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     if (L < hp.n_layer && m.layers[L].loaded) topk_buf[L] = dalloc<int>((size_t)C * hp.idx_topk);
   attn_check = getenv("DS_ATTN_CHECK") != nullptr;  // README step 68
   idx_check = getenv("DS_IDX_CHECK") != nullptr;
+  cmp_check = getenv("DS_CMP_CHECK") != nullptr;
+  cmp_per_token = getenv("DS_CMP_PER_TOKEN") != nullptr;
   idx_per_token = getenv("DS_IDX_PER_TOKEN") != nullptr;
   mem_mark("activations and scratch (sized for 512-token chunks)");
   // the sequence state, zeroed (masked-out slots must hold finite values: 0 x NaN would leak)
@@ -770,6 +774,8 @@ Runtime::~Runtime() {
   if (attn_check)
     fprintf(stderr, "# attention check (README step 68): %ld launches, %ld tokens, %ld differ from one-token launches\n",
             attn_check_calls, attn_check_tokens, attn_check_bad);
+  if (cmp_check)
+    fprintf(stderr, "# DS_CMP_CHECK: %ld units (%ld groups) of the compressor against the tokens one by one, %ld units differ\n", cmp_check_units, cmp_check_groups, cmp_check_bad);
   if (idx_check)
     fprintf(stderr, "# DS_IDX_CHECK: %ld queries of prompt units against one-query launches, %ld selections differ\n", idx_check_tokens, idx_check_bad);
   if (n_gather_dies)
@@ -870,7 +876,7 @@ Runtime::~Runtime() {
   for (void* p : {(void*)h, (void*)h2, (void*)pre, (void*)a_pre, (void*)a_post, (void*)a_comb, (void*)f_pre, (void*)f_post,
                   (void*)f_comb, (void*)mixes, (void*)x, (void*)t1, (void*)qr, (void*)q, (void*)kvv, (void*)o, (void*)oa,
                   (void*)y, (void*)ysh, (void*)yr, (void*)canon_rows, (void*)canon_where, (void*)logits_d, (void*)next_d, (void*)partial, (void*)A.q, (void*)A.s, (void*)B.q, (void*)B.s, (void*)cmp_kvn,
-                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)gate, (void*)up,
+                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)lat_m, (void*)ik_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)gate, (void*)up,
                   (void*)act, (void*)router_logits, (void*)d_moe.lists, (void*)rw, (void*)rids, (void*)att_scratch, (void*)erows, (void*)ekv, (void*)iota,
                   fp8_buf, (void*)freqs_buf})
     (void)hipFree(p);
@@ -1024,11 +1030,26 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   }
   idx_defer = -1;
   idx_unit = M > 1 && !idx_per_token;
+  // README step 222: a kv source's compressor for the unit's tokens from the first group that
+  // starts in it (cmp_head; the tokens before it complete a group begun earlier, one by one).
+  // Not when a token's own indexer reads the keys inside the loop below (candidate blocks,
+  // DS_IDX_PER_TOKEN), and not in a verify step (its rows are kept per position)
+  cmp_unit = false;
+  if (kind.ratio && kind.kv_source && idx_unit && !verifying && !cmp_per_token) {
+    const int n_last = (p0 + M) / kind.ratio;
+    cmp_head = (kind.ratio - p0 % kind.ratio) % kind.ratio;
+    cmp_unit = cmp_head < M && (n_last + hp.cand_block - 1) / hp.cand_block <= hp.cand_topk_blocks;
+  }
   for (int t = 0; t < M; t++) {
     pos = p0 + t;
     idx_t = t;
     attn_prep(L, tok_base + t, xin + (size_t)t * E, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32},
               att_K[t], att_topk[t], cmp_kvn + (size_t)t * HD, cmp_sc + (size_t)t * HD);
+  }
+  if (cmp_unit) {
+    mark("attn.compressor");
+    compress_unit(L, p0, cmp_head, M);
+    if (cmp_check) compress_unit_check(L, p0, cmp_head, M);
   }
   // README step 221: the indexer of the unit's tokens from idx_defer on (attn_prep left them: they
   // select among more keys than top-k and have no candidate blocks), a slice per launch. The keys
@@ -1099,6 +1120,107 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   gemv8(w.out_b, B, out, 0, M);
 }
 
+// Compressor.forward at decode, a kv source: the token at `pos` into its group; pool when complete
+// (its projections of xin: cmp_kvn, cmp_sc, computed for the chunk in attention())
+void Runtime::compress_token(int L, const float* cmp_kvn, const float* cmp_sc) {
+  const LayerW& w = W[L];
+  const int HD = hp.head_dim, RD = hp.rope_dim, r = m.layers[L].kind.ratio;
+  const float eps = hp.rms_eps;
+  const float* latent = nullptr;
+  if (r > 1) {
+    float* kv_state = S[L].cmp_kv;
+    float* sc_state = S[L].cmp_score;
+    CHECK(hipMemcpyAsync(kv_state + (size_t)(pos % r) * HD, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
+    CHECK(hipMemcpyAsync(sc_state + (size_t)(pos % r) * HD, cmp_sc, HD * 4, hipMemcpyDeviceToDevice, s));
+    if (verifying) {  // this chunk position's row, for commit
+      float* row = cmp_rows.at(L) + (size_t)(pos - verify_p0) * 2 * HD;
+      CHECK(hipMemcpyAsync(row, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(row + HD, cmp_sc, HD * 4, hipMemcpyDeviceToDevice, s));
+    }
+    if ((pos + 1) % r == 0) {
+      k_compress_pool(kv_state, sc_state, r, HD, lat, s);
+      latent = lat;
+    }
+  } else {
+    CHECK(hipMemcpyAsync(lat, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
+    latent = lat;
+  }
+  if (latent) {
+    const int gi = pos / r, lpos = gi * r;  // a latent stands for its group's first token
+    k_rms_norm(lat, w.cmp_norm, lat, HD, 1, eps, s);
+    // index keys from the RoPE-free latent first
+    k_gemv_f32(w.idx_k, hp.idx_dim, HD, lat, ik, partial, s);
+    k_rms_norm(ik, w.idx_k_norm, ik, hp.idx_dim, 1, eps, s);
+    k_rope(ik, 1, hp.idx_dim, RD, w.freqs, lpos, false, s);
+    k_fq4(ik, hp.idx_dim, false, s);
+    float* idx_cache = S[L].idx_k;
+    CHECK(hipMemcpyAsync(idx_cache + (size_t)gi * hp.idx_dim, ik, hp.idx_dim * 4, hipMemcpyDeviceToDevice, s));
+    k_rope(lat, 1, HD, RD, w.freqs, lpos, false, s);
+    k_fq4(lat, HD, true, s);
+    float* comp_cache = S[L].comp;
+    CHECK(hipMemcpyAsync(comp_cache + (size_t)gi * HD, lat, HD * 4, hipMemcpyDeviceToDevice, s));
+  }
+}
+
+// README step 222: compress_token for the unit's tokens t0 .. M - 1 (position p0 + t0 starts a
+// group): every complete group's latent, index key and cache rows in one launch per kernel, each
+// the one-token kernels' bits; the state rows as the tokens one by one would leave them
+void Runtime::compress_unit(int L, int p0, int t0, int M) {
+  const LayerW& w = W[L];
+  const int HD = hp.head_dim, RD = hp.rope_dim, ID = hp.idx_dim, r = m.layers[L].kind.ratio;
+  const float eps = hp.rms_eps;
+  const float* kvn = cmp_kvn + (size_t)t0 * HD;
+  const float* sc = cmp_sc + (size_t)t0 * HD;
+  const int G = (M - t0) / r, gi0 = (p0 + t0) / r;
+  if (G > 0) {
+    if (r > 1) k_compress_pool_m(kvn, sc, r, HD, G, lat_m, s);
+    else CHECK(hipMemcpyAsync(lat_m, kvn, (size_t)G * HD * 4, hipMemcpyDeviceToDevice, s));
+    k_rms_norm(lat_m, w.cmp_norm, lat_m, HD, G, eps, s);
+    k_gemv_f32_m(w.idx_k, ID, HD, lat_m, G, ik_m, partial, s);
+    k_rms_norm(ik_m, w.idx_k_norm, ik_m, ID, G, eps, s);
+    k_rope_step(ik_m, G, 1, ID, RD, w.freqs, gi0 * r, r, s);
+    k_fq4(ik_m, G * ID, false, s);
+    CHECK(hipMemcpyAsync(S[L].idx_k + (size_t)gi0 * ID, ik_m, (size_t)G * ID * 4, hipMemcpyDeviceToDevice, s));
+    k_rope_step(lat_m, G, 1, HD, RD, w.freqs, gi0 * r, r, s);
+    k_fq4(lat_m, G * HD, true, s);
+    CHECK(hipMemcpyAsync(S[L].comp + (size_t)gi0 * HD, lat_m, (size_t)G * HD * 4, hipMemcpyDeviceToDevice, s));
+  }
+  if (r > 1)  // the group state: row (position % r) holds the last token that wrote it
+    for (int t = std::max(t0, M - r); t < M; t++) {
+      CHECK(hipMemcpyAsync(S[L].cmp_kv + (size_t)((p0 + t) % r) * HD, cmp_kvn + (size_t)t * HD, HD * 4, hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(S[L].cmp_score + (size_t)((p0 + t) % r) * HD, cmp_sc + (size_t)t * HD, HD * 4, hipMemcpyDeviceToDevice, s));
+    }
+}
+
+// DS_CMP_CHECK: the same tokens one by one over the unit's result; the cache rows, the index keys
+// and the group state must not change
+void Runtime::compress_unit_check(int L, int p0, int t0, int M) {
+  const int HD = hp.head_dim, ID = hp.idx_dim, r = m.layers[L].kind.ratio;
+  const int G = (M - t0) / r, gi0 = (p0 + t0) / r;
+  const size_t n_st = r > 1 ? (size_t)r * HD : 0;
+  std::vector<float> a[2], b[2], c[2], d[2];
+  auto read = [&](int i) {
+    a[i].resize((size_t)G * HD), b[i].resize((size_t)G * ID), c[i].resize(n_st), d[i].resize(n_st);
+    if (G) CHECK(hipMemcpyAsync(a[i].data(), S[L].comp + (size_t)gi0 * HD, a[i].size() * 4, hipMemcpyDeviceToHost, s));
+    if (G) CHECK(hipMemcpyAsync(b[i].data(), S[L].idx_k + (size_t)gi0 * ID, b[i].size() * 4, hipMemcpyDeviceToHost, s));
+    if (n_st) CHECK(hipMemcpyAsync(c[i].data(), S[L].cmp_kv, n_st * 4, hipMemcpyDeviceToHost, s));
+    if (n_st) CHECK(hipMemcpyAsync(d[i].data(), S[L].cmp_score, n_st * 4, hipMemcpyDeviceToHost, s));
+    CHECK(hipStreamSynchronize(s));
+  };
+  read(0);
+  const int pos_was = pos;
+  for (int t = t0; t < M; t++) {
+    pos = p0 + t;
+    compress_token(L, cmp_kvn + (size_t)t * HD, cmp_sc + (size_t)t * HD);
+  }
+  pos = pos_was;
+  read(1);
+  auto differ = [](const std::vector<float>& x, const std::vector<float>& y) { return !x.empty() && memcmp(x.data(), y.data(), x.size() * 4) != 0; };
+  cmp_check_units++;
+  cmp_check_groups += G;
+  cmp_check_bad += differ(a[0], a[1]) || differ(b[0], b[1]) || differ(c[0], c[1]) || differ(d[0], d[1]);
+}
+
 // one token (chunk index t, at position pos): the compressor and the indexer; K and topk: the
 // compressed keys its attention takes (README step 67: the rope, the ring and the attention run
 // for the whole chunk in attention())
@@ -1114,43 +1236,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
   if (k.ratio) {
     const int r = k.ratio;
     mark("attn.compressor");
-    if (k.kv_source) {  // Compressor.forward at decode: one token into the group; pool when complete
-      // (its projections of xin: cmp_kvn, cmp_sc, computed for the chunk in attention())
-      const float* latent = nullptr;
-      if (r > 1) {
-        float* kv_state = S[L].cmp_kv;
-        float* sc_state = S[L].cmp_score;
-        CHECK(hipMemcpyAsync(kv_state + (size_t)(pos % r) * HD, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
-        CHECK(hipMemcpyAsync(sc_state + (size_t)(pos % r) * HD, cmp_sc, HD * 4, hipMemcpyDeviceToDevice, s));
-        if (verifying) {  // this chunk position's row, for commit
-          float* row = cmp_rows.at(L) + (size_t)(pos - verify_p0) * 2 * HD;
-          CHECK(hipMemcpyAsync(row, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
-          CHECK(hipMemcpyAsync(row + HD, cmp_sc, HD * 4, hipMemcpyDeviceToDevice, s));
-        }
-        if ((pos + 1) % r == 0) {
-          k_compress_pool(kv_state, sc_state, r, HD, lat, s);
-          latent = lat;
-        }
-      } else {
-        CHECK(hipMemcpyAsync(lat, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
-        latent = lat;
-      }
-      if (latent) {
-        const int gi = pos / r, lpos = gi * r;  // a latent stands for its group's first token
-        k_rms_norm(lat, w.cmp_norm, lat, HD, 1, eps, s);
-        // index keys from the RoPE-free latent first
-        k_gemv_f32(w.idx_k, hp.idx_dim, HD, lat, ik, partial, s);
-        k_rms_norm(ik, w.idx_k_norm, ik, hp.idx_dim, 1, eps, s);
-        k_rope(ik, 1, hp.idx_dim, RD, w.freqs, lpos, false, s);
-        k_fq4(ik, hp.idx_dim, false, s);
-        float* idx_cache = S[L].idx_k;
-        CHECK(hipMemcpyAsync(idx_cache + (size_t)gi * hp.idx_dim, ik, hp.idx_dim * 4, hipMemcpyDeviceToDevice, s));
-        k_rope(lat, 1, HD, RD, w.freqs, lpos, false, s);
-        k_fq4(lat, HD, true, s);
-        float* comp_cache = S[L].comp;
-        CHECK(hipMemcpyAsync(comp_cache + (size_t)gi * HD, lat, HD * 4, hipMemcpyDeviceToDevice, s));
-      }
-    }
+    if (k.kv_source && !(cmp_unit && idx_t >= cmp_head)) compress_token(L, cmp_kvn, cmp_sc);  // (else: with the unit, in attention())
     const int n_comp = (pos + 1) / r;
     K = std::min(hp.idx_topk, n_comp);
     mark("attn.indexer");

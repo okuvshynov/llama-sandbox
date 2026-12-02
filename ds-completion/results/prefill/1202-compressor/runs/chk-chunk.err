@@ -1,0 +1,23 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6522 experts (42.5% of the loaded layers' pairs) on GPUs (0: 1227, 1: 1765, 2: 1765, 3: 1765), loaded in 4.9 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             1.92   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.85   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.00   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.13   0.32   0.32   0.32
+#   expert slots                                                    23.08  33.20  33.20  33.20
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.76   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+# loaded in 9.7 s; prompt 6106 tokens; fake-quant on; 16 threads
+# routed experts: 66.1% on GPUs (988292 of 1495920)
+# prompt: 6106 tokens in 81.46 s = 74.96 t/s; generation: 128 tokens in 5.65 s = 22.67 t/s
+# DS_CMP_CHECK: 96 units (15261 groups) of the compressor against the tokens one by one, 0 units differ
+# DS_IDX_CHECK: 43205 queries of prompt units against one-query launches, 0 selections differ
+# short forwards: 155 of 15360 (die, layer) results needed a second copy (3 rows per token in the first)

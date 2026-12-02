@@ -41,6 +41,8 @@ void k_rope(float* x, int n_heads, int head_dim, int rope_dim, const float* freq
 // M tokens [M][n_heads][head_dim] at positions pos0 .. pos0 + M - 1, each as k_rope alone (README step 67)
 void k_rope_m(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, bool inverse,
               hipStream_t s);
+// row y at position pos0 + y * pos_step (the compressor's latents, one per group; README step 222)
+void k_rope_step(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, int pos_step, hipStream_t s);
 
 // ---- hyper-connections (Block.hc_mixes / hc_pre / hc_post, hc_split_sinkhorn) ----
 
@@ -115,6 +117,8 @@ void k_mask_candidates(float* score, int n, int block, const uint8_t* keep, hipS
 
 // pooled[d] = sum_i kv_state[i][d] * softmax_i(score_state[i][d]), i < ratio
 void k_compress_pool(const float* kv_state, const float* score_state, int ratio, int dim, float* pooled, hipStream_t s);
+// G groups, each of ratio consecutive rows of kv and score, into pooled [G][dim]; each as k_compress_pool (README step 222)
+void k_compress_pool_m(const float* kv, const float* score, int ratio, int dim, int G, float* pooled, hipStream_t s);
 
 // ---- MoE (Gate, Expert) ----
 

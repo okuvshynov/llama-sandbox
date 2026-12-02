@@ -8609,3 +8609,59 @@ was not measured again. A prompt token now costs 6.9 ms.
 
 Next on step 220's list: the compressor's per-token copies and per-group kernels (0.41 ms
 per token), then the fp8 matrix kernel, then the attention core.
+
+## Step 222: the compressor for a unit at once
+
+The second of step 220's list. In a layer that fills the compressed cache (a kv source) every
+prompt token copied its two projected rows into the group's state, and the token that
+completed a group issued ten more launches: the pool, the norm, the index key's projection
+(two), its norm, rotation and fake quantization, the latent's rotation and fake quantization,
+and two copies into the caches. At ratio 1 that is every token.
+
+**Now** (`Runtime::compress_unit`): the groups that start and end inside a unit are done in
+one launch per kernel. Their rows are consecutive in the unit's projection buffers, so the
+pool reads them there (`k_compress_pool_m`: a row of blocks per group); the norms take a row
+count already; the index keys go through `k_gemv_f32_m`; the rotation got a position step
+(`k_rope_step`: a latent stands at its group's first position); the cache rows of
+consecutive groups are one copy each.
+- The tokens before the first group that starts in the unit complete a group begun earlier,
+  one by one as before (`compress_token`, moved out of `attn_prep` unchanged).
+- The group state is left as the tokens would leave it: row (position % ratio) holds the
+  last token that wrote it, so the unit's last `ratio` tokens are copied in.
+- Not for a verify step (its rows are kept per position), a single token, a unit in which a
+  token's own indexer reads keys inside the per-token loop (candidate blocks,
+  `DS_IDX_PER_TOKEN`), or with `DS_CMP_PER_TOKEN=1`.
+
+The order inside a layer is now: the head tokens' compressor, the per-token loop, the unit's
+compressor, the unit's indexer (step 221). The indexer needs the unit's keys, and a query
+reads only those of its own position.
+
+**Checked.** `DS_CMP_CHECK=1`: after a unit's compressor the same tokens run one by one over
+its result, and the cache rows, the index keys and the group state must not change
+(`results/prefill/1202-compressor/run.txt`). 0 units differ: 61,563 groups at 30,504 tokens;
+15,195-15,261 at 6,106 tokens on the load path, the chunk path and in fast numerics; with
+the draft; and at 1,989 tokens with units of 100, 50, 7 and 3 tokens and with `--no-overlap`,
+where the groups of 4 and 128 straddle the units. `DS_IDX_CHECK` beside it in every run: 0
+selections differ. The `--canon` outputs are the reference bytes in each; in fast numerics
+the outputs with and without the change are equal. `scripts/check.py default`: all checks
+passed, with and without `DS_PREFILL_LOAD=1`.
+
+**Speed** (`--prefill-load`, one binary, token by token and per unit in turn; t/s):
+
+| | token by token | per unit | |
+|---|---|---|---|
+| 1,989 tokens, `--canon` | 126.1, 126.3 | 128.6, 128.7 | +2% |
+| 6,106 tokens, `--canon` | 144.4, 144.7 | 147.5, 147.3 | +2% |
+| 6,106 tokens, fast | 145.0, 145.1 | 147.9, 148.0 | +2% |
+| 30,504 tokens, `--canon` (one run; before: step 221) | 128.3 | 130.1 | +1.4% |
+
+Less than I hoped from step 220's reading. The compressor's group fell from 0.41 to 0.28 ms
+per token (`--profile`, 6,106 tokens). What is left should be the two projections of every
+token (`k_gemv_f32_m`), which already ran 8 tokens per launch: 64 launches per unit, layer
+and matrix. That split is not measured.
+
+That kernel family (`gemv_partial_m`, at most 8 inputs per launch) is the next candidate:
+step 220's trace has it at 15.9 launches per prompt token on die 0, and the grids suggest
+most of them are the stream mixing's (the `hc` group, 0.77 ms per token), not the
+compressor's. To confirm with the profiler before building a many-input version. Then the
+fp8 matrix kernel and the attention core, as before.

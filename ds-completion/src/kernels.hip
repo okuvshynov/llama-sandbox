@@ -354,9 +354,9 @@ void k_gemv_bf16(const uint16_t* W, int N, int K, const float* x, float* y, floa
 
 // token blockIdx.y of a chunk: x + y * x_stride at position pos + y (one token: y = 0)
 __global__ void rope_kernel(float* x, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos, bool inverse,
-                            int x_stride) {
+                            int x_stride, int pos_step) {
   x += (size_t)blockIdx.y * x_stride;
-  pos += blockIdx.y;
+  pos += blockIdx.y * pos_step;
   const int half = rope_dim / 2;
   const int t = blockIdx.x * blockDim.x + threadIdx.x;
   if (t >= n_heads * half) return;
@@ -371,12 +371,16 @@ __global__ void rope_kernel(float* x, int n_heads, int head_dim, int rope_dim, c
 
 void k_rope(float* x, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos, bool inverse, hipStream_t s) {
   const int n = n_heads * rope_dim / 2;
-  rope_kernel<<<cdiv(n, 256), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos, inverse, 0);
+  rope_kernel<<<cdiv(n, 256), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos, inverse, 0, 1);
 }
 void k_rope_m(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, bool inverse,
               hipStream_t s) {
   const int n = n_heads * rope_dim / 2;
-  rope_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos0, inverse, n_heads * head_dim);
+  rope_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos0, inverse, n_heads * head_dim, 1);
+}
+void k_rope_step(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, int pos_step, hipStream_t s) {
+  const int n = n_heads * rope_dim / 2;
+  rope_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos0, false, n_heads * head_dim, pos_step);
 }
 
 // ================================================================== hyper-connections
@@ -883,9 +887,13 @@ void k_mask_candidates(float* score, int n, int block, const uint8_t* keep, hipS
 
 // ================================================================== compressor
 
+// group blockIdx.y: its ratio rows of kv and sc follow the group before (one group: y = 0)
 __global__ void compress_pool_kernel(const float* kv, const float* sc, int ratio, int dim, float* out) {
   const int d = blockIdx.x * blockDim.x + threadIdx.x;
   if (d >= dim) return;
+  kv += (size_t)blockIdx.y * ratio * dim;
+  sc += (size_t)blockIdx.y * ratio * dim;
+  out += (size_t)blockIdx.y * dim;
   float mx = -INFINITY;
   for (int i = 0; i < ratio; i++) mx = fmaxf(mx, sc[(size_t)i * dim + d]);
   float num = 0, den = 0;
@@ -899,6 +907,9 @@ __global__ void compress_pool_kernel(const float* kv, const float* sc, int ratio
 
 void k_compress_pool(const float* kv_state, const float* score_state, int ratio, int dim, float* pooled, hipStream_t s) {
   compress_pool_kernel<<<cdiv(dim, 256), 256, 0, s>>>(kv_state, score_state, ratio, dim, pooled);
+}
+void k_compress_pool_m(const float* kv, const float* score, int ratio, int dim, int G, float* pooled, hipStream_t s) {
+  compress_pool_kernel<<<dim3(cdiv(dim, 256), G), 256, 0, s>>>(kv, score, ratio, dim, pooled);
 }
 
 // ================================================================== MoE
