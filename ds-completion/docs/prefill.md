@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 230)
+# How the prompt is processed (2026-12-02, step 231)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-230 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-231 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -111,12 +111,16 @@ By length, `--canon` (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
 
-With the adaptive cache (`--cache-loads`, step 230): the cache's 768 least used experts lend
-the slots, at the end the slots get the experts the prompt's last 256 tokens used most, and
-the cache counts those tokens only. The prompt's speed is the same (201 t/s at 6,106 tokens
-with the draft and speculation, 141 at 1,989; chunk by chunk 111 and 70). Generation starts
-slower than after a prompt the cache followed chunk by chunk (36.7 against 39.8 t/s over 300
-tokens at 6,106, 33.4 against 34.1 at 1,989): its swaps run during generation.
+With the adaptive cache (`--cache-loads`, steps 230-231):
+- The cache's 768 least used experts lend the slots; at the end the slots get the experts
+  the prompt's last 256 tokens used most, and the cache counts those tokens only.
+- Between two layers the cache starts its swaps among the layers done (they are not read
+  again in the prompt), at up to `--cache-loads` per second.
+- The prompt's loads go through the cache's loader (one stream per die, the direct path from
+  the registered mapping) and are served before the swaps.
+- With the draft and speculation: 201.6 t/s at 6,106 tokens and 162 at 1,989 (chunk by chunk
+  111 and 70); generation after it 38.9 against 39.8 t/s over 300 tokens, and 32.5 against
+  34.1 (at 1,989 tokens the swaps get little time in the prompt).
 
 ## Where the time goes now
 
@@ -153,7 +157,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
-- The cache's swaps during the prompt, layer by layer, so that generation starts as after a prompt chunk by chunk (step 230).
+- The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
 - A prompt length below which the chunk path runs.
 - What an expert unit costs on dies 1-3: they are busy 60-64% of a long prompt, and die 0 waits 0.6 ms per token for them.
 - The attention core's scores. (The query's second matrix: measured in step 229, nothing to take.)

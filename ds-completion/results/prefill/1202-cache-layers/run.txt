@@ -1,0 +1,46 @@
+# --prefill-load with the adaptive cache: the cache's swaps between the prompt's layers, and one loader (README step 231).
+# Commit 7f757ab + the step's change, in the builds named below; sclk 6,6,6,6 (manual); 2026-12-02, booted 2026-12-01 09:48.
+# bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt [--dspark $D --spec] --canon --cache-loads 800 --cache-period 8 --cache-wait
+#   [--prefill-load] -f results/prefill/1201/runs/<p20000|p6000>.txt -n N      (6,106 and 1,989 tokens; each run a fresh process)
+# Every output: the bytes of the run chunk by chunk with the same flags. runs/<name>.err: stderr without the per-kernel tables and the per-step lines.
+#
+# builds:  swaps = step 230 + the cache's swaps between the prompt's layers; the prompt's loads through their own (pinned) loader (runs/spec*, nospec*, ech/eld, pch/pld, xld)
+#          one   = swaps + the prompt's loads through the cache's loader, urgent: the step's commit (runs/one-*, x1, static)
+#
+# With the draft and speculation, 300 generated tokens, two runs each (chunk by chunk and step 230: ../1202-cache/run.txt):
+#                                   prompt t/s        generation t/s      host waited for loads   swaps started in the prompt (published at its end)
+# 6,106 tokens  chunk by chunk      111.30  111.36    40.06  39.53
+#               step 230            201.87  201.64    36.50  36.95        0.49 s
+#               swaps               199.34  199.65    38.61  38.57        0.47 s                  2,746 (the no-draft runs': 2,495-2,518)
+#               one                 201.83  201.45    38.80  38.92        0.39 s                  2,771 (2,726, 2,730)
+# 1,989 tokens  chunk by chunk       69.62   70.63    34.11  34.11
+#               step 230            140.65  141.49    33.34  33.47        3.3 s
+#               swaps               122.17  121.48    31.80  33.51        5.1 s                   2,822
+#               one                 161.87  161.92    32.50  32.44        1.0 s                   2,914 (1,620, 1,609)
+#
+# Without the draft, 6,106 tokens, 600 generated tokens, two runs each:
+#               chunk by chunk      118.14  118.09    28.21  28.19
+#               step 230 ("age")    203.44  203.08    26.14  26.08
+#               swaps               201.40  201.64    27.03  26.97
+#               one                 203.46  203.52    27.83  27.83
+#
+# Why "swaps" was still 4% behind (300 tokens without the draft; runs/ech = chunk by chunk, eld = swaps: 28.12 and 26.97 t/s):
+#   expert uses on the CPU in generation 4,439 and 4,450; rows per die and layer call 1.03 1.52 1.55 1.54 and 1.03 1.55 1.59 1.47 (a debug build);
+#   the cache's loads in generation 2,229 and 1,520, the busiest die's share of a step's loads 0.40 and 0.39.
+#   --profile (runs/pch, pld), per step over 299 steps in blocks of 50: die 0's wait for the dies' experts 3.3-4.2 ms and 4.3-6.1 ms.
+#
+# --trace, 200 generated tokens, without the draft: the dies' expert spans in generation (8,000 per die; python3 trace_tail.py on the traces, which
+#   are not kept: 58 MB each), us:
+#   xch | die 1 mean 126.2 p99 217 max 284 over-1ms 0 | die 2 mean 134.1 p99 254 max 335 over-1ms 0 | die 3 mean 136.0 p99 265 max 341 over-1ms 0
+#   xld | die 1 mean 131.5 p99 312 max 764 over-1ms 0 | die 2 mean 151.5 p99 827 max 1781 over-1ms 54 | die 3 mean 147.9 p99 815 max 1964 over-1ms 55
+#   xlr | die 1 mean 131.2 p99 280 max 872 over-1ms 0 | die 2 mean 145.8 p99 501 max 1817 over-1ms 48 | die 3 mean 144.6 p99 770 max 1819 over-1ms 65
+#   xnl | die 1 mean 142.0 p99 385 max 820 over-1ms 0 | die 2 mean 204.8 p99 1258 max 1952 over-1ms 142 | die 3 mean 203.3 p99 1323 max 2101 over-1ms 173
+#   xly | die 1 mean 127.0 p99 229 max 298 over-1ms 0 | die 2 mean 134.9 p99 253 max 347 over-1ms 0 | die 3 mean 130.0 p99 250 max 314 over-1ms 0
+#   x1 | die 1 mean 128.2 p99 244 max 351 over-1ms 0 | die 2 mean 138.3 p99 331 max 471 over-1ms 0 | die 3 mean 134.8 p99 336 max 456 over-1ms 0
+#   xch = chunk by chunk; xld = swaps; xlr = swaps with the prompt's loader destroyed when the prompt ends; xnl = swaps with DS_CACHE_LAYERS=0 (step 230);
+#   xly = --prefill-layers (no prompt loads); x1 = one.
+#   In xld a span that overlaps one of the cache's loads: 268, 549, 555 us on dies 1, 2, 3 (126, 128, 124 otherwise); in xch 142, 180, 184 (125, 126, 127).
+#   The spans over 1 ms come in bursts at the cache's rebalances (every 8 tokens), from layer 0 of the next step on.
+#
+# DS_PREFILL_LOAD=1 scripts/check.py default, the step's commit: all checks passed (424 s; runs/check-default-load.log).
+# The plain loop (--canon --prefill-load, -n 128), the step's commit: 202.39 t/s, the bytes of results/prefill/1201/runs/plain-canon-1-p20000.out (runs/static).

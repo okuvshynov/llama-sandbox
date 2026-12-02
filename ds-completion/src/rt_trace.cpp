@@ -190,7 +190,7 @@ void Runtime::trace_write() {
     for (const ExpertLoader::LoadSpan& l : cache->loader_ptr()->take_trace())
       trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);
   }
-  if (ll.loader) {  // README step 216: the prompt's loads, per die
+  if (ll.loader) {  // README step 216: the prompt's loads, per die (with a cache they are the cache loader's, above: step 231)
     for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " prompt loads (host view)");
     for (const ExpertLoader::LoadSpan& l : ll.loader->take_trace())
       trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);

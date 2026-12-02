@@ -9204,3 +9204,77 @@ cache too: all checks passed (465 s).
 
 Next: the cache's swaps during the prompt, layer by layer: after a layer its counts are
 final and the layers before it need their residents no more.
+
+## Step 231: the cache's swaps during the prompt, and one loader
+
+Step 230 left generation after `--prefill-load` slower than after a prompt chunk by chunk
+(36.7 against 39.8 t/s at 6,106 tokens; 7.5% without the draft). Two causes, the second
+not the one expected (`results/prefill/1202-cache-layers/run.txt`).
+
+**The swaps between the prompt's layers** (`ExpertCache::step_layer`). When layer L is
+done, its counts for the prompt's last 256 tokens are final and the prompt reads no layer up
+to L again. So between two layers the cache takes the layer's counts in, publishes the loads
+that finished and starts the swaps its policy wants among the layers done, at up to
+`--cache-loads` per second of the prompt. 2,750 swaps in a 6,106-token prompt, all the
+policy wanted. `DS_CACHE_LAYERS=0`: step 230's behaviour.
+
+Generation then starts with as few experts on the CPU as chunk by chunk (4,450 uses against
+4,439 in 300 tokens), and was still 4% behind without the draft: 27.0 against 28.2 t/s.
+
+**What the 4% was.** Not the cache's state: the CPU's uses, the rows per die and layer, the
+number of loads in generation (fewer: 1,520 against 2,229) and their spread over the dies
+were the same or better. The profile said die 0 waits longer for the dies' experts (4.3-6.1
+ms per step against 3.3-4.2), and the traces said when:
+
+| the dies' expert spans in generation, die 2 | mean us | p99 | max | over 1 ms (of 8,000) |
+|---|---|---|---|---|
+| chunk by chunk | 134 | 254 | 335 | 0 |
+| `--prefill-load`, the prompt's own loader | 152 | 827 | 1,781 | 54 |
+| that loader destroyed when the prompt ends | 146 | 501 | 1,817 | 48 |
+| `--prefill-layers` (no prompt loads) | 135 | 253 | 347 | 0 |
+| `--prefill-load`, the cache's loader (this commit) | 138 | 331 | 471 | 0 |
+
+After a prompt whose loads went through a second loader (step 216's, a memcpy into pinned
+staging and a copy from there), an expert span that overlaps one of the cache's loads takes
+0.27-0.55 ms instead of 0.14-0.18, in bursts after every rebalance. The layer path alone
+does not do it, and destroying the loader does not undo it. What state the driver keeps is
+not known; the evidence is that it is gone when that loader is never used.
+
+**One loader.** With a cache the prompt's loads go through the cache's loader: one queue
+and one stream per die (step 219's rule kept), the direct path from the registered mapping.
+A request can be urgent (`ExpertLoader::Request::urgent`): the prompt's loads are, and are
+served before the swaps, which take the time they leave. Without a cache: step 216's loader,
+unchanged (202.4 t/s, the reference bytes).
+
+With the draft, speculation, `--canon` and the cache at 800 loads/s, 300 generated tokens,
+two runs each, the same output bytes:
+
+| prompt | | prompt t/s | generation t/s |
+|---|---|---|---|
+| 6,106 tokens | chunk by chunk | 111.3, 111.4 | 40.1, 39.5 |
+| | step 230 | 201.9, 201.6 | 36.5, 37.0 |
+| | the swaps, two loaders | 199.3, 199.7 | 38.6, 38.6 |
+| | one loader (this commit) | 201.8, 201.5 | 38.8, 38.9 |
+| 1,989 tokens | chunk by chunk | 69.6, 70.6 | 34.1, 34.1 |
+| | step 230 | 140.7, 141.5 | 33.3, 33.5 |
+| | the swaps, two loaders | 122.2, 121.5 | 31.8, 33.5 |
+| | one loader (this commit) | 161.9, 161.9 | 32.5, 32.4 |
+
+Without the draft (6,106 tokens, 600 generated): 27.8 t/s against 28.2 chunk by chunk and
+26.1 in step 230.
+
+- **The short prompt is 15% faster than the plain loop's** (162 against 141 t/s): the direct
+  loads. The host waits 1.0 s for loads instead of 3.3. The plain loop has no registered
+  mapping (registering takes ~36 s at startup), so it keeps the pinned path.
+- At 1,989 tokens the swaps starve, as meant: 1,600 of 2,900 published when the prompt ends,
+  the rest during generation (32.5 t/s against 33.4 in step 230 and 34.1 chunk by chunk).
+- With two loaders the swaps cost the short prompt 14% (122 t/s): a second stream on a die
+  again (step 219).
+
+`DS_PREFILL_LOAD=1 scripts/check.py default`: all checks passed (424 s).
+
+In a trace with a cache the prompt's loads are in the rows "GPU n cache loads (host view)".
+
+Next: the direct loads for the plain loop's prompt (the registration at startup is the
+cost); what is left of generation's gap (2.5% with the draft, 1.3% without); the speed
+check's prompt runs with the cache, so that one set of runs gives both columns.

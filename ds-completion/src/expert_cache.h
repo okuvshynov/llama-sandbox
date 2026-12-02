@@ -65,14 +65,25 @@ class ExpertCache {
   struct Lent { int die, slot, key; };
   std::vector<Lent> lend(size_t n);
   void lent_holds(int die, int slot, int key) { slot_owner[die][slot] = key; }  // key: the pair, or -1
+  // README step 231: the prompt's loads go through the cache's loader (one stream per die, the
+  // direct path), before its swaps. The finished ones into lent slots, since the last call
+  void lent_load(int die, int slot, int layer, int expert) { loader->submit({die, slot, layer, expert, true}); }
+  std::vector<ExpertLoader::Request> lent_done();
+  void lent_end() { is_lent.clear(); }  // the slots are the cache's again (their last loads are done)
   // the first part of step(): the forward's M tokens enter the window. For a prompt with lent
   // slots, before refill(); the step() after it then takes 0 tokens
   void tokens_in(int M);
   // what to load into n lent slots when the prompt ends: the most used experts that are on no
   // die (the lenders among them), most used first (ties: most recent, then the lenders)
   std::vector<int> refill(const std::vector<Lent>& lent) const;
+  // README step 231. Between two layers of a prompt with lent slots, layer L done (and out of
+  // the lent slots): its counts are final and no layer up to L is read again in the prompt, so
+  // the swaps among those layers start now, at up to `rate` per second of the prompt, and
+  // finished loads are published. Uploads the table: nothing may be in flight on the dies
+  void step_layer(int L);
   struct Stats {
     long loads_started = 0, loads_published = 0, rebalances = 0, swaps_planned = 0;
+    long layer_swaps = 0, layer_wanted = 0;  // step_layer: swaps started; those the policy wanted (the rate allows fewer)
     std::vector<long> started_by_die;  // loads_started per die (index into pools); 0 on the fixed die
   };
   Stats stats() const { return st; }
@@ -89,6 +100,10 @@ class ExpertCache {
   std::vector<int64_t> last_use;             // [pair]: token index of the last use
   std::deque<std::pair<int, std::vector<int>>> hist;  // (tokens, keys) per forward, in the window
   std::vector<int> cur;                      // keys of the current forward
+  std::vector<std::vector<int8_t>> is_lent;  // [die][slot], empty outside a prompt with lent slots
+  std::vector<ExpertLoader::Request> lent_fin; // finished loads into lent slots, not taken yet
+  std::vector<int> counted;                  // step_layer: keys of the current forward that are in count already
+  std::chrono::steady_clock::time_point layer_tick;  // lend() or the last step_layer()
   int hist_tokens = 0;
   int64_t tokens = 0, next_rebalance = 0;
   struct Swap { int pair, victim; };
@@ -102,4 +117,5 @@ class ExpertCache {
  private:
   Stats st;
   void rebalance();
+  void publish();
 };

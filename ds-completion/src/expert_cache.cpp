@@ -73,13 +73,85 @@ std::vector<ExpertCache::Lent> ExpertCache::lend(size_t n) {
   });
   if (res.size() > n) res.resize(n);
   std::vector<Lent> out;
+  is_lent.assign(n_dies, {});
+  for (int d = 0; d < n_dies; d++) is_lent[d].assign(pools[d]->n_slots, 0);
   for (int k : res) {
     const int die = table[k] >> 16, slot = table[k] & 0xFFFF;
     out.push_back({die, slot, k});
+    is_lent[die][slot] = 1;
     table[k] = -1;
     slot_owner[die][slot] = -1;
   }
+  layer_tick = std::chrono::steady_clock::now();
   return out;
+}
+
+void ExpertCache::step_layer(int L) {
+  for (int k : cur) {
+    count[k]++;
+    last_use[k] = tokens;
+  }
+  counted.insert(counted.end(), cur.begin(), cur.end());
+  cur.clear();
+  publish();
+  // the policy of rebalance() among the layers up to L
+  std::vector<int> cand, res;
+  for (int k = 0; k < (L + 1) * n_expert && k < n_pairs; k++) {
+    if (loading[k]) continue;
+    if (table[k] >= 0) {
+      if ((table[k] >> 16) != opt.fixed_die) res.push_back(k);
+    }
+    else if (count[k] >= opt.min_count) cand.push_back(k);
+  }
+  std::sort(cand.begin(), cand.end(), [&](int a, int b) { return count[a] != count[b] ? count[a] > count[b] : last_use[a] > last_use[b]; });
+  std::sort(res.begin(), res.end(), [&](int a, int b) { return count[a] != count[b] ? count[a] < count[b] : last_use[a] < last_use[b]; });
+  const auto now = std::chrono::steady_clock::now();
+  const size_t allowed = loader->direct_ready() ? (size_t)(opt.rate * std::chrono::duration<double>(now - layer_tick).count()) : 0;
+  layer_tick = now;
+  std::vector<ExpertLoader::Request> start;
+  for (size_t i = 0; i < cand.size() && i < res.size(); i++) {
+    if (count[cand[i]] <= count[res[i]]) break;
+    st.layer_wanted++;
+    if (i >= allowed) continue;
+    const int die = table[res[i]] >> 16, slot = table[res[i]] & 0xFFFF;
+    table[res[i]] = -1;
+    slot_owner[die][slot] = -1;
+    loading[cand[i]] = 1;
+    start.push_back({die, slot, cand[i] / n_expert, cand[i] % n_expert});
+  }
+  st.swaps_planned += (long)start.size();
+  st.layer_swaps += (long)start.size();
+  if (table_dirty || !start.empty()) {
+    CHECK(hipMemcpy(d_table, table.data(), table.size() * sizeof(int), hipMemcpyHostToDevice));
+    table_dirty = false;
+  }
+  for (const ExpertLoader::Request& r : start) {
+    loader->submit(r);
+    st.started_by_die[r.die]++;
+  }
+  st.loads_started += (long)start.size();
+}
+
+std::vector<ExpertLoader::Request> ExpertCache::lent_done() {
+  publish();
+  std::vector<ExpertLoader::Request> out;
+  out.swap(lent_fin);
+  return out;
+}
+
+void ExpertCache::publish() {
+  for (const ExpertLoader::Request& r : loader->take_done()) {
+    if (!is_lent.empty() && is_lent[r.die][r.slot]) {  // a prompt's load: the runtime's
+      lent_fin.push_back(r);
+      continue;
+    }
+    const int key = r.layer * n_expert + r.expert;
+    slot_owner[r.die][r.slot] = key;
+    loading[key] = 0;
+    table[key] = r.die << 16 | r.slot;
+    table_dirty = true;
+    st.loads_published++;
+  }
 }
 
 std::vector<int> ExpertCache::refill(const std::vector<Lent>& lent) const {
@@ -101,6 +173,8 @@ void ExpertCache::tokens_in(int M) {
     count[k]++;
     last_use[k] = tokens;
   }
+  cur.insert(cur.end(), counted.begin(), counted.end());  // (step_layer's: counted already)
+  counted.clear();
   hist.emplace_back(M, std::move(cur));
   cur.clear();
   hist_tokens += M;
@@ -115,14 +189,7 @@ void ExpertCache::tokens_in(int M) {
 void ExpertCache::step(int M) {
   tokens_in(M);
   // 1. publish finished loads
-  for (const ExpertLoader::Request& r : loader->take_done()) {
-    const int key = r.layer * n_expert + r.expert;
-    slot_owner[r.die][r.slot] = key;
-    loading[key] = 0;
-    table[key] = r.die << 16 | r.slot;
-    table_dirty = true;
-    st.loads_published++;
-  }
+  publish();
   // 2. rebalance when due
   if (opt.rate > 0 && tokens >= next_rebalance) {
     rebalance();

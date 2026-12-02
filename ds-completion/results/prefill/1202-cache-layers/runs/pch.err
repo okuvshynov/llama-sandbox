@@ -1,0 +1,17 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6514 experts (42.4% of the loaded layers' pairs) on GPUs (0: 1219, 1: 1765, 2: 1765, 3: 1765), loaded in 5.0 s
+# expert loader: 288.8 GB of expert tensors registered in 35.8 s (direct loads from now)
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+# loaded in 45.5 s; prompt 6106 tokens; fake-quant on; 16 threads
+# prompt profile: 12 chunks of up to 512, 53700 ms (cpu experts 45922, waiting for the GPU 4527; expert-tokens gpu 1151645 cpu 313555); GPU timeline: attn.compressor 1514 attn.core 7416 attn.indexer 2354 attn.kv 337 attn.out 5173 attn.q 2533 engram 647 ffn.add 332 ffn.cpu_rows_copy 495 ffn.dispatch 409 ffn.router 1064 ffn.shared 10857 ffn.wait_for_cpu_experts 17135 ffn.wait_for_gpu_experts 1397 hc 1618
+
+# prompt: 6106 tokens in 53.75 s = 113.60 t/s; generation: 300 tokens in 11.87 s = 25.28 t/s
+# short forwards: 1451 of 36000 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 49 rebalances, 24287 swaps planned, 4187 loads started, 4187 published
+# expert loader: 4308 pieces unregistered in 0.0 s
+# CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+# prefetch prediction (generation): tokens in the forward: layers, with CPU experts; the guess among them: cache's top-1 non-resident, any of its top 3, previous forward's top CPU expert; guesses on layers without any
+# CPU experts, batched: 960 calls, 313555 pairs over 67418 experts (by tokens: 1 26255, 2-3 19549, 4-7 12184, 8-15 5958, 16+ 3472); ms: prep 314 inputs 190 gate_up 29529 act 797 down 14991 sum 3 (0.146 ms per pair)

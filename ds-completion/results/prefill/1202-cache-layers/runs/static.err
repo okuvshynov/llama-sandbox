@@ -1,0 +1,10 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6514 experts (42.4% of the loaded layers' pairs) on GPUs (0: 1219, 1: 1765, 2: 1765, 3: 1765), loaded in 4.9 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+# loaded in 9.6 s; prompt 6106 tokens; fake-quant on; 16 threads
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 329 ms for them; the borrowed pairs back in 955 ms
+# routed experts: 99.4% on GPUs (1486509 of 1495920)
+# prompt: 6106 tokens in 30.17 s = 202.39 t/s; generation: 128 tokens in 5.67 s = 22.57 t/s
+# short forwards: 163 of 15360 (die, layer) results needed a second copy (3 rows per token in the first)

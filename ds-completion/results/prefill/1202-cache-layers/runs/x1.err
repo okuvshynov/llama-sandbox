@@ -1,0 +1,21 @@
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6514 experts (42.4% of the loaded layers' pairs) on GPUs (0: 1219, 1: 1765, 2: 1765, 3: 1765), loaded in 5.0 s
+# expert loader: 288.8 GB of expert tensors registered in 35.6 s (direct loads from now)
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+# loaded in 45.5 s; prompt 6106 tokens; fake-quant on; 16 threads
+# expert cache in the prompt: 2746 swaps started between its layers so far (the policy wanted 2746, summed over the layers), 2709 loads published so far
+# prompt profile: layer by layer, 24 units of up to 256, 33206 ms (cpu experts 0, waiting for the GPU 27832; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 2005 attn.core 7453 attn.indexer 2835 attn.kv 353 attn.out 5173 attn.q 2559 engram 654 ffn.add 329 ffn.dispatch 435 ffn.router 1105 ffn.shared 2370 ffn.wait_for_gpu_experts 3609 hc 2257
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 396 ms for them; the borrowed pairs back in 711 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts: 99.8% on GPUs (1510334 of 1513200)
+# prompt: 6106 tokens in 33.26 s = 183.61 t/s; generation: 200 tokens in 8.11 s = 24.66 t/s
+# trace: 689107 events in data/c231/x1.json (open in ui.perfetto.dev)
+# GPU 0 issue-to-start lag per group (generation): <0 5, 0-30 us 13273, 30-100 9336, 100-300 43605, 300-1000 57071, >1 ms 689
+# host-bound estimate: 843.5 of 7806.9 ms on GPU 0's stream (10.8%) in groups whose next group started within 30 us of being issued; by that group: ffn.cpu_rows_copy 683.8 ffn.wait_for_gpu_experts 59.2 hc 38.6 engram 26.7 ffn.add 15.1 ffn.shared 12.8 ffn.wait_for_cpu_experts 6.2 head 0.9 ms
+# short forwards: 998 of 24000 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 26 rebalances, 3564 swaps planned, 3564 loads started, 3533 published
+# expert loader: 4308 pieces unregistered in 0.0 s
+# CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+# prefetch prediction (generation): tokens in the forward: layers, with CPU experts; the guess among them: cache's top-1 non-resident, any of its top 3, previous forward's top CPU expert; guesses on layers without any

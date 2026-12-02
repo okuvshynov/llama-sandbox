@@ -1,0 +1,19 @@
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: 6088 experts (39.6% of the loaded layers' pairs) on GPUs (0: 793, 1: 1765, 2: 1765, 3: 1765), loaded in 6.1 s
+# expert loader: 288.8 GB of expert tensors registered in 34.9 s (direct loads from now)
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+# loaded in 47.6 s; prompt 6106 tokens; fake-quant on; 16 threads
+# expert cache in the prompt: 2771 swaps started between its layers so far (the policy wanted 2771, summed over the layers), 2730 loads published so far
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 398 ms for them; the borrowed pairs back in 718 ms (768 of the slots with other experts than before: the prompt's most used)
+
+# drafts verified per step: 0: 19 1: 59 2: 36 3: 12 4: 4 5: 3 (of the 0s, 10 plain steps without a draft); verify cost fit 31.1 + 15.9 n ms
+# speculative: 133 verify steps, 1.25 drafts accepted per step, 2.26 tokens per step; draft 7.4 ms per step
+# routed experts: 99.6% on GPUs (1539124 of 1544880)
+# prompt: 6106 tokens in 30.31 s = 201.45 t/s; generation: 300 tokens in 7.71 s = 38.92 t/s
+# short forwards: 486 of 16080 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 38 rebalances, 4864 swaps planned, 4718 loads started, 4639 published
+# expert loader: 4308 pieces unregistered in 0.0 s

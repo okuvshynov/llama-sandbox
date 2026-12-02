@@ -168,7 +168,9 @@ void ExpertLoader::submit(const Request& r) {
     for (int d = 0; d < (int)pools.size(); d++) workers.emplace_back([this, d] { work(d); });
   {
     std::lock_guard<std::mutex> lk(mu);
-    queues[r.die].push_back(r);
+    auto& q = queues[r.die];
+    if (!r.urgent) q.push_back(r);
+    else q.insert(std::find_if(q.begin(), q.end(), [](const Request& x) { return !x.urgent; }), r);
   }
   cv.notify_all();
 }

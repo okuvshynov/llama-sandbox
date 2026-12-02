@@ -1896,7 +1896,7 @@ bool Runtime::load_begin() {
       for (auto& p : per)
         if (k < p.size()) ll.slots.push_back(p[k]), n--;
     for (size_t i = 0; i < ll.slots.size(); i++) ll.index[ll.slots[i].die << 16 | ll.slots[i].slot] = (int)i;
-    if (!ll.slots.empty() && !ll.loader) {
+    if (!ll.slots.empty() && !ll.loader && !cache) {  // (with a cache: its loader, step 231)
       std::vector<ExpertPool*> pools;
       for (Die& d : dies) pools.push_back(&d.pool);
       ll.loader.reset(new ExpertLoader(m, pools, false));
@@ -1937,14 +1937,15 @@ void Runtime::load_submit(int L) {
     ll.tag[i] = L;
     ll.waiting[L]++;
     ll.held[L].push_back({L * X + e, i, was});
-    ll.loader->submit({ll.slots[i].die, ll.slots[i].slot, L, e});
+    if (cache) cache->lent_load(ll.slots[i].die, ll.slots[i].slot, L, e);
+    else ll.loader->submit({ll.slots[i].die, ll.slots[i].slot, L, e});
     ll.loads++;
   }
 }
 
 void Runtime::load_wait(int tag) {
   for (;;) {
-    for (const ExpertLoader::Request& r : ll.loader->take_done()) {
+    for (const ExpertLoader::Request& r : cache ? cache->lent_done() : ll.loader->take_done()) {
       const int i = ll.index.at(r.die << 16 | r.slot);
       ll.waiting[ll.tag[i]]--;
       ll.tag[i] = -1;
@@ -1988,13 +1989,15 @@ void Runtime::load_end(int L_on, bool adapt) {
     const LayerLoad::Slot& sl = ll.slots[i];
     ll.tag[i] = hp.n_layer;
     ll.waiting[hp.n_layer]++;
-    ll.loader->submit({sl.die, sl.slot, sl.key / X, sl.key % X});
+    if (cache) cache->lent_load(sl.die, sl.slot, sl.key / X, sl.key % X);
+    else ll.loader->submit({sl.die, sl.slot, sl.key / X, sl.key % X});
   }
   load_wait(hp.n_layer);
   for (const LayerLoad::Slot& sl : ll.slots) {
     h_table[sl.key] = sl.die << 16 | sl.slot;
     if (cache) cache->lent_holds(sl.die, sl.slot, sl.key);
   }
+  if (cache) cache->lent_end();
   CHECK(hipMemcpy(d_table, h_table.data(), h_table.size() * sizeof(int), hipMemcpyHostToDevice));
   ll.back_ms = ms_since(t0);
 }
@@ -2074,10 +2077,12 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   // step 216: a layer's missing experts are on the dies before it runs; the next layer's are
   // loaded while it runs
   const bool load = opt.prefill_load && load_begin();
+  const bool cache_layers = !getenv("DS_CACHE_LAYERS") || atoi(getenv("DS_CACHE_LAYERS"));  // 0: no swaps during the prompt, as in step 230
   if (load) load_submit(0);
   for (int L = 0; L < n_run; L++) {
     if (load) {  // between two layers: nothing is in flight on any die
       load_table(L - 1, false);
+      if (cache && L > 0 && cache_layers) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
       const auto tw = Clock::now();
       load_wait(L);
       ll.wait_ms += ms_since(tw);
@@ -2235,6 +2240,10 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   }
   chunked = false;
   if (load) {
+    if (cache && cache_layers) {
+      load_table(n_run - 1, false);
+      cache->step_layer(n_run - 1);
+    }
     if (cache) cache->tokens_in(std::min(T, opt.cache_window));
     load_end(n_run - 1, true);
   }
@@ -2244,6 +2253,11 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     const Unit& ul = units[U - 1];
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(base(ul) + ul.n - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
     CHECK(hipStreamSynchronize(s));
+  }
+  if (load && cache) {
+    const ExpertCache::Stats cs = cache->stats();
+    fprintf(stderr, "# expert cache, in prompts so far: %ld swaps started between layers (%ld wanted, summed over the layers), %ld loads published by now\n",
+            cs.layer_swaps, cs.layer_wanted, cs.loads_published);
   }
   if (cache) cache->step(load ? 0 : T);  // one boundary for the prompt: no forward is in flight only here (with loads: its tokens are in)
   n_past_ += T;

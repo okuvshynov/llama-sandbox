@@ -1,0 +1,18 @@
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# runtime: 6514 experts (42.4% of the loaded layers' pairs) on GPUs (0: 1219, 1: 1765, 2: 1765, 3: 1765), loaded in 5.0 s
+# expert loader: 288.8 GB of expert tensors registered in 35.2 s (direct loads from now)
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+# loaded in 44.9 s; prompt 6106 tokens; fake-quant on; 16 threads
+# expert cache in the prompt: 2746 swaps started between its layers so far (the policy wanted 2746, summed over the layers), 2677 loads published so far
+# prompt profile: layer by layer, 24 units of up to 256, 32972 ms (cpu experts 0, waiting for the GPU 27133; expert-tokens gpu 1465200 cpu 0); GPU timeline: attn.compressor 1811 attn.core 7456 attn.indexer 2645 attn.kv 353 attn.out 5178 attn.q 2560 engram 653 ffn.add 330 ffn.dispatch 429 ffn.router 1096 ffn.shared 2363 ffn.wait_for_gpu_experts 3703 hc 2271
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 485 ms for them; the borrowed pairs back in 930 ms (768 of the slots with other experts than before: the prompt's most used)
+
+# prompt: 6106 tokens in 33.01 s = 184.95 t/s; generation: 300 tokens in 12.27 s = 24.46 t/s
+# short forwards: 1403 of 36000 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 38 rebalances, 4266 swaps planned, 4266 loads started, 4266 published
+# expert loader: 4308 pieces unregistered in 0.0 s
+# CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+# prefetch prediction (generation): tokens in the forward: layers, with CPU experts; the guess among them: cache's top-1 non-resident, any of its top 3, previous forward's top CPU expert; guesses on layers without any

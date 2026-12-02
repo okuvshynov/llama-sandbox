@@ -61,6 +61,9 @@ class ExpertLoader {
   struct Request {
     int die;  // index into pools
     int slot, layer, expert;
+    // served before the requests that are not (README step 231: a prompt's loads before the
+    // cache's swaps, one queue and one stream per die)
+    bool urgent = false;
   };
   // direct: register the expert tensors on a background thread and use the direct path once
   // they are (pinned until then); false: always pinned
