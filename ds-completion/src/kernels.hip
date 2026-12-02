@@ -591,7 +591,7 @@ __global__ void __launch_bounds__(256) attn_partial_kernel(const float* q, int h
 // so a multiply-add costs 0.28 loads where attn_partial_kernel's cost 2 (both operands from
 // shared memory, the keys copied there first). Per (head, key) the same chain over the dims in
 // order; the 32 keys of a head group are an aligned 32-lane group, so the softmax's shuffles are
-// the same trees; P @ V as before, the head groups in turn.
+// the same trees; P @ V in the same order per (head, dim), see below.
 __global__ void __launch_bounds__(256) attn_partial64_kernel(const float* q, const float* ring, int window, int ring_n, int pos0,
                                                              const float* comp, AttnToks tk, float scale, float* part_o,
                                                              float* part_ml, int max_chunks) {
@@ -659,28 +659,38 @@ dot[i] = dot[i] + qv.x * kv.x;
     }
   }
   __syncthreads();
-  const int d2 = threadIdx.x;  // dims 2 d2, 2 d2 + 1 (256 threads x 2 = 512)
-  for (int g = 0; g < NH / HG; g++) {
-    float2 acc[HG];
+  // P @ V (README step 228): a thread owns PD = 4 dims (one float4 load per key) and takes PH = 16 heads per pass
+  // over the chunk's keys; the two halves of the block take the passes in turn. Per (head, dim) the keys in
+  // order, each step one fused multiply-add: what the compiler makes of attn_partial_kernel's loop, written
+  // out here so that the bits do not hang on its choice.
+  constexpr int PD = 4, PH = 16, NTD = D / PD, REP = 256 / NTD;
+  const int dd = threadIdx.x % NTD;
+  for (int g = threadIdx.x / NTD; g < NH / PH; g += REP) {
+    float acc[PH][PD];
 #pragma unroll
-    for (int h = 0; h < HG; h++) acc[h] = make_float2(0.0f, 0.0f);
+    for (int h = 0; h < PH; h++)
+#pragma unroll
+      for (int e = 0; e < PD; e++) acc[h][e] = 0.0f;
     for (int jb = 0; jb < n; jb += VB) {
-      float2 kv[VB];
+      float4 kv[VB];
 #pragma unroll
-      for (int u = 0; u < VB; u++) kv[u] = ((const float2*)kp[min(jb + u, n - 1)])[d2];
+      for (int u = 0; u < VB; u++) kv[u] = ((const float4*)kp[min(jb + u, n - 1)])[dd];
 #pragma unroll
       for (int u = 0; u < VB; u++) {
         if (jb + u >= n) break;
 #pragma unroll
-        for (int h = 0; h < HG; h++) {
-          const float p = sc[g * HG + h][jb + u];
-          acc[h].x += p * kv[u].x;
-          acc[h].y += p * kv[u].y;
+        for (int h = 0; h < PH; h++) {
+          const float p = sc[g * PH + h][jb + u];
+          acc[h][0] = fmaf(p, kv[u].x, acc[h][0]);
+          acc[h][1] = fmaf(p, kv[u].y, acc[h][1]);
+          acc[h][2] = fmaf(p, kv[u].z, acc[h][2]);
+          acc[h][3] = fmaf(p, kv[u].w, acc[h][3]);
         }
       }
     }
 #pragma unroll
-    for (int h = 0; h < HG; h++) ((float2*)(part_o + ((size_t)c * NH + g * HG + h) * D))[d2] = acc[h];
+    for (int h = 0; h < PH; h++)
+      ((float4*)(part_o + ((size_t)c * NH + g * PH + h) * D))[dd] = make_float4(acc[h][0], acc[h][1], acc[h][2], acc[h][3]);
   }
 }
 
@@ -720,9 +730,10 @@ void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const floa
   const int max_chunks = cdiv(window + max_k, ATT_CHUNK);
   float* part_o = scratch;                                                // [M][max_chunks][n_head][head_dim]
   float* part_ml = scratch + (size_t)M * max_chunks * n_head * head_dim;  // [M][max_chunks][n_head][2]
-  static const bool old = getenv("DS_ATTN_OLD") != nullptr;  // README step 227: attn_partial_kernel, as before
-  // from 32 tokens per launch it is the faster one; at 8 and below (generation) attn_partial_kernel is (bench-slices)
-  if (n_head == 64 && M > 16 && !old)
+  // README steps 227-228: attn_partial64_kernel from `from` tokens per launch (bench-slices: the faster one from 16;
+  // at 8 and below, generation, attn_partial_kernel is). DS_ATTN_NEW_FROM=N: another threshold; DS_ATTN_OLD: never
+  static const int from = getenv("DS_ATTN_OLD") ? 1 << 30 : getenv("DS_ATTN_NEW_FROM") ? atoi(getenv("DS_ATTN_NEW_FROM")) : 16;
+  if (n_head == 64 && M >= from)
     attn_partial64_kernel<<<dim3(max_chunks, M), 256, 0, s>>>(q, ring, window, ring_n, pos0, comp, tk, scale, part_o, part_ml, max_chunks);
   else
     attn_partial_kernel<<<dim3(n_head / ATT_HPB, max_chunks, M), 256, 0, s>>>(q, head_dim, ring, window, ring_n, pos0, comp,

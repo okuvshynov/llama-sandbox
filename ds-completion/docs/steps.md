@@ -9021,3 +9021,72 @@ The core is still at about 1 G multiply-adds per ms. What I would look at next i
 weighted sum (it re-reads a chunk's keys once per 8 heads), and one launch per unit instead
 of four. Beside it: the query's second matrix (8-lane rows, the largest fp8 call), the wait
 for the dies' experts, and at about 2,000 tokens the loads, which now take almost every gain.
+
+## Step 228: the attention core's weighted sum
+
+Step 227's second kernel made the scores cheaper and left the weighted sum of the values as
+it was: a thread owns 2 dims and, for 8 heads at a time, walks the chunk's 32 keys, so a
+chunk's keys are read once per 8 heads, eight times per block.
+
+**Swept** on builds with the split as constants (`results/prefill/1202-attn-pv/bench.txt`; us
+per 8 tokens at 64 per launch, the window and 512 keys; every variant the old kernel's bytes):
+
+| dims per thread | heads per pass | us |
+|---|---|---|
+| 2 | 8 (step 227) | 341 |
+| 2 | 16 | 291 |
+| 4 | 8 | 290 |
+| **4** | **16** | **264** |
+| 8 | 8 | 273 |
+| 8 | 16 | 338 |
+| 4 | 32 | 316 |
+
+Fewer and larger loads help until the accumulators no longer fit: 64 per thread at 4 x 16,
+128 at 8 x 16 and 4 x 32. How many keys are loaded ahead (2 to 16) changes nothing.
+
+**Now**: 4 dims per thread, one `float4` load per key, 16 heads per pass; the two halves of
+a block take the four passes in turn. Per (head, dim) the keys in the same order.
+- **The form of a step is written out.** In the first kernel `acc += p * kv` is compiled to
+  one fused multiply-add: with contraction off the results differ, with `fmaf` they are the
+  same bytes. The new code calls `fmaf`. So the first kernel's two loops differ: the scores
+  multiply and then add (step 227), the weighted sum is fused. Neither was a decision; both
+  are now explicit in the second kernel.
+- **The threshold**: the second kernel is the faster one from 16 tokens per launch (321
+  against 415 us; 17 in step 227). At 8 per launch it wins with compressed keys (443 against
+  465) and loses with the window only (196 against 133), so generation keeps the first.
+  `DS_ATTN_NEW_FROM=N` sets the threshold, `DS_ATTN_OLD=1` is "never".
+
+**Checked.** The benchmark's result files against the first kernel's at 1, 3, 5, 8, 16, 48
+and 64 tokens per launch: the same bytes. `DS_ATTN_CHECK=1` in nine runs, 0 tokens differ
+from one-token launches: 1,220,440 at 30,504 tokens; the chunk path and fast numerics at
+6,106; the draft; chunks of 100, 40, 14 and 6; `--no-overlap` (`run.txt`). The `--canon`
+outputs are the reference bytes, fast outputs with the first and the second kernel are equal.
+`scripts/check.py default`: all checks passed, with and without `DS_PREFILL_LOAD=1`.
+
+**Speed** (`--prefill-load`; t/s; step 227's column is that step's runs, its kernel is not in
+this build; the first kernel at 64 per launch is 186.2, 186.3 on both builds):
+
+| | step 227 | now | |
+|---|---|---|---|
+| 1,989 tokens, `--canon` | 132.4, 132.7 | 134.5, 133.8 | +1% |
+| 6,106 tokens, `--canon` | 194.8, 194.7 | 202.7, 202.7 | +4% |
+| 6,106 tokens, fast | 198.1, 198.8 | 207.6, 207.7 | +5% |
+| 30,504 tokens, `--canon` (one run each) | 168.0 | 176.1 | +5% |
+
+`--profile` at 6,106 tokens: the attention core 9,103 -> 7,442 ms of the prompt (12,988
+before step 227). At 1,989 tokens the host waits 3.6 s of 14.8 for the loads.
+
+**A prompt token at 6,106 tokens** (4.93 ms):
+
+| | ms |
+|---|---|
+| the fp8 matrix products | 1.7 |
+| the attention core | 1.2 |
+| the other kernels | 0.9 |
+| waiting for the other dies' experts | 0.6 |
+| the stream's copies | 0.1 |
+| between layers and the rest | 0.4 |
+
+The core in the benchmark is 264 us per 8 tokens, of which the scores are still the larger
+part. Next: the fp8 products again (the query's second matrix, 8-lane rows, is the largest
+call), the scores, the wait for the dies' experts; at about 2,000 tokens the loads.

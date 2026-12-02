@@ -1,0 +1,40 @@
+# bin-hip/bench-slices 30 with DS_ATTN_NEW_FROM=1 (attn_partial64_kernel at every size), DS_ATTN_OLD=1 (attn_partial_kernel) and by default
+# (README step 228); commit 24a0a82 + step 228's change (the commit that adds this file); sclk 6,6,6,6 (manual); 2026-12-02, booted 2026-12-01 09:48.
+# The attention core's lines of the second round; us per 8 tokens.
+#
+# DS_ATTN_NEW_FROM=1
+attention core: window 128 + 512 compressed keys, 8 per launch      443.6 us per slice of 8
+attention core: window only, 8 per launch                           195.3 us per slice of 8
+attention core: window 128 + 512 compressed keys, 16 per launch     321.4 us per slice of 8
+attention core: window only, 16 per launch                          119.6 us per slice of 8
+attention core: window 128 + 512 compressed keys, 32 per launch     279.0 us per slice of 8
+attention core: window only, 32 per launch                           71.3 us per slice of 8
+attention core: window 128 + 512 compressed keys, 64 per launch     264.5 us per slice of 8
+attention core: window only, 64 per launch                           59.4 us per slice of 8
+# DS_ATTN_OLD=1
+attention core: window 128 + 512 compressed keys, 8 per launch      464.9 us per slice of 8
+attention core: window only, 8 per launch                           132.8 us per slice of 8
+attention core: window 128 + 512 compressed keys, 16 per launch     414.8 us per slice of 8
+attention core: window only, 16 per launch                          109.7 us per slice of 8
+attention core: window 128 + 512 compressed keys, 32 per launch     401.9 us per slice of 8
+attention core: window only, 32 per launch                           91.8 us per slice of 8
+attention core: window 128 + 512 compressed keys, 64 per launch     391.0 us per slice of 8
+attention core: window only, 64 per launch                           78.2 us per slice of 8
+# X=default
+attention core: window 128 + 512 compressed keys, 8 per launch      465.4 us per slice of 8
+attention core: window only, 8 per launch                           132.8 us per slice of 8
+attention core: window 128 + 512 compressed keys, 16 per launch     322.0 us per slice of 8
+attention core: window only, 16 per launch                          119.7 us per slice of 8
+attention core: window 128 + 512 compressed keys, 32 per launch     279.2 us per slice of 8
+attention core: window only, 32 per launch                           71.7 us per slice of 8
+attention core: window 128 + 512 compressed keys, 64 per launch     264.6 us per slice of 8
+attention core: window only, 64 per launch                           59.5 us per slice of 8
+#
+# The sweep, on builds with the weighted sum's split as compile-time constants (not kept; us per 8 tokens at 64 per launch: window + 512 keys, window only).
+# dims per thread / heads per pass; all the old kernel's bytes:
+#   2/8 (step 227) 340.7, 70.9    2/16 291.1, 62.6    4/8 289.8, 61.8    4/16 264.1, 59.4    8/8 273.3, 61.1    8/16 337.5, 79.7    4/32 315.6, 81.1
+#   keys loaded ahead at 4/16: 2, 4, 8, 16 -> 265.1, 264.8, 264.2, 264.5; at 8/8: 4, 16 -> 273.2, 273.4
+# The form of a step, at 2/8: "acc += p * kv" as the compiler has it 340.7, the old kernel's bytes; with "#pragma clang fp contract(off)" 358.2,
+#   other bytes; fmaf(p, kv, acc) 340.7, the old kernel's bytes. So the old kernel's weighted sum is fused.
+# Bits: DS_ATTN_NEW_FROM=1 DS_ATTN_PER=<n> DS_ATTN_DUMP=FILE bin-hip/bench-slices 2 at n = 1, 3, 5, 8, 16, 48, 64 against
+#   DS_ATTN_OLD=1 at 8: cmp says the same bytes each time (three passes: 512 keys, window only, mixed key counts).

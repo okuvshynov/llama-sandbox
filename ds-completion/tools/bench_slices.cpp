@@ -7,6 +7,7 @@
 #include "kernels.h"
 
 #include <hip/hip_runtime.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -123,7 +124,7 @@ int main(int argc, char** argv) {
       for (int t = 0; t < M; t++) kk[t] = pass == 0 ? K : pass == 1 ? 0 : (t * 37) % (K + 1);
       const int per = getenv("DS_ATTN_PER") ? atoi(getenv("DS_ATTN_PER")) : 8;
       for (int t0 = 0; t0 < M; t0 += per)
-        k_attn_decode_m(q + (size_t)t0 * NH * HD, per, NH, HD, ring, WIN, (pass == 2 ? 40 : 6000) + t0, comp, kk.data() + t0, tks.data() + t0, sinks, 0.044f,
+        k_attn_decode_m(q + (size_t)t0 * NH * HD, std::min(per, M - t0), NH, HD, ring, WIN, (pass == 2 ? 40 : 6000) + t0, comp, kk.data() + t0, tks.data() + t0, sinks, 0.044f,
                         o + (size_t)t0 * NH * HD, scratch, s, WIN + 512);
       CHECK(hipStreamSynchronize(s));
       CHECK(hipMemcpy(out.data(), o, out.size() * 4, hipMemcpyDeviceToHost));

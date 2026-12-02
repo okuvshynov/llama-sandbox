@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 227)
+# How the prompt is processed (2026-12-02, step 228)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-227 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-228 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -20,7 +20,7 @@ on the CPU.
 |---|---|---|---|
 | chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
 | layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded | `--prefill-load` | 132 / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work |
+| layer by layer, experts loaded | `--prefill-load` | 134 / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work |
 
 With `--canon` the three give the same bytes. Plain generation is 22 t/s.
 
@@ -105,8 +105,8 @@ before step 226, 2.8 before step 227): a faster prompt of that length waits for 
 takes under 1 s. A short prompt waits for the bus: 364 tokens take 14.5 s against 4.8 chunk
 by chunk; the two cross near 1,000 tokens (not measured in between).
 
-By length, `--canon` (fast is 2% faster at 6,106): 132 t/s at 1,989 tokens, 195 at 6,106,
-168 at 30,504, against 70, 84 and 77 chunk by chunk.
+By length, `--canon` (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 at 6,106,
+176 at 30,504, against 70, 84 and 77 chunk by chunk.
 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
@@ -128,8 +128,8 @@ same within 0.1.
 Since steps 221-222 the indexer is 0.41 ms per token instead of 1.17 and the compressor 0.28
 instead of 0.41; the trace figures above are from before them.
 
-By kind at 6,106 tokens now (step 227; 5.13 ms per token): the batched fp8 matrix products
-1.7 ms (2.5 before step 226), the attention core 1.5 (2.1 before step 227), the other kernels
+By kind at 6,106 tokens now (step 228; 4.93 ms per token): the batched fp8 matrix products
+1.7 ms (2.5 before step 226), the attention core 1.2 (2.1 before step 227), the other kernels
 0.9, waiting for the dies' experts 0.6, what is left of the stream's copies 0.1 (they were 0.5 on the main stream,
 step 223), between layers and the rest 0.3. The size of a unit hardly matters: 32 tokens
 instead of 256 is 5% slower (step 220).
@@ -152,7 +152,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
 - The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The attention core's weighted sum, and one launch per unit. The query's second matrix (8-lane rows).
+- The query's second matrix (8-lane rows), the largest fp8 call. The attention core's scores.
 - The wait for the dies' experts (0.6 ms per token).
 - The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them.
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

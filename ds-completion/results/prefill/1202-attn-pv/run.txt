@@ -1,0 +1,39 @@
+# The attention core's weighted sum at 4 dims per thread and 16 heads per pass (README step 228); commit 24a0a82 + step 228's change (the commit that
+# adds this file); sclk 6,6,6,6 (manual); run 2026-12-02 about 12:20-13:00, booted 2026-12-01 09:48.
+# B = bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt; p6000 / p20000: results/prefill/1201/runs/<name>.txt (1,989 / 6,106 tokens), -n 128;
+# long: prompts/ds-completion-readme-ddf9b43.md (30,504 tokens), -n 64. runs/<name>.err: each run's stderr. C = DS_ATTN_CHECK=1 (not a timing).
+#   chk-long  C B --canon --prefill-load, long        chk-fast  C B --prefill-load, p20000        chk-chunk  C B --canon, p20000 (the chunk path)
+#   chk-spec  C B --canon --dspark $D --spec --prefill-load, p6000     chk-c<N>  C B --canon --prefill-load --prefill-chunk N, p6000
+#   chk-noov  C B --canon --no-overlap, p6000
+#   canon-<rep>-<prompt>  B --canon --prefill-load    canonoldk-: with DS_ATTN_OLD=1 (attn_partial_kernel at 64 per launch; step 227's run of it: 186.2, 186.0)
+#   fast-, fastoldk-<rep>-p20000: without --canon     long  B --canon --prefill-load     prof-p20000  B --canon --prefill-load --profile, -n 8
+# Step 227's kernel is not in this build: its numbers are results/prefill/1202-attn/run.txt's.
+# Columns: the run, its exit code, the speeds, the host's wait for the loads, DS_ATTN_CHECK's line, the output against the reference.
+#
+chk-long exit 0 prompt: 30504 tokens in 321.89 s = 94.77 t/s; generation: 7 tokens in 0.54 s = 12.99 t/s | the host waited 329 ms | attention check (README step 68): 19440 launches, 1220440 tokens, 0 differ from one-token launches | the reference bytes
+chk-fast exit 0 prompt: 6106 tokens in 58.89 s = 103.68 t/s; generation: 128 tokens in 7.53 s = 16.99 t/s | the host waited 336 ms | attention check (README step 68): 8960 launches, 249320 tokens, 0 differ from one-token launches | 
+chk-chunk exit 0 prompt: 6106 tokens in 118.43 s = 51.56 t/s; generation: 128 tokens in 7.49 s = 17.09 t/s |  | attention check (README step 68): 8960 launches, 249320 tokens, 0 differ from one-token launches | the reference bytes
+chk-spec exit 0 prompt: 1989 tokens in 20.34 s = 97.80 t/s; generation: 128 tokens in 6.41 s = 19.98 t/s | the host waited 323 ms | attention check (README step 68): 3640 launches, 85480 tokens, 0 differ from one-token launches | the reference bytes
+chk-c100 exit 0 prompt: 1989 tokens in 20.58 s = 96.63 t/s; generation: 128 tokens in 7.70 s = 16.63 t/s | the host waited 324 ms | attention check (README step 68): 6720 launches, 84640 tokens, 0 differ from one-token launches | the reference bytes
+chk-c40 exit 0 prompt: 1989 tokens in 22.54 s = 88.24 t/s; generation: 128 tokens in 7.66 s = 16.71 t/s | the host waited 323 ms | attention check (README step 68): 9120 launches, 84640 tokens, 0 differ from one-token launches | the reference bytes
+chk-c14 exit 0 prompt: 1989 tokens in 28.47 s = 69.87 t/s; generation: 128 tokens in 7.71 s = 16.60 t/s | the host waited 331 ms | attention check (README step 68): 16480 launches, 84640 tokens, 0 differ from one-token launches | the reference bytes
+chk-c6 exit 0 prompt: 1989 tokens in 39.55 s = 50.29 t/s; generation: 128 tokens in 7.69 s = 16.65 t/s | the host waited 332 ms | attention check (README step 68): 31680 launches, 84640 tokens, 0 differ from one-token launches | the reference bytes
+chk-noov exit 0 prompt: 1989 tokens in 45.33 s = 43.88 t/s; generation: 128 tokens in 7.70 s = 16.63 t/s |  | attention check (README step 68): 6400 launches, 84640 tokens, 0 differ from one-token launches | the reference bytes
+canon-1-p6000 exit 0 prompt: 1989 tokens in 14.79 s = 134.45 t/s; generation: 128 tokens in 5.79 s = 22.11 t/s | the host waited 3591 ms |  | the reference bytes
+canon-1-p20000 exit 0 prompt: 6106 tokens in 30.12 s = 202.70 t/s; generation: 128 tokens in 5.62 s = 22.77 t/s | the host waited 346 ms |  | the reference bytes
+canonoldk-1-p20000 exit 0 prompt: 6106 tokens in 32.80 s = 186.15 t/s; generation: 128 tokens in 5.65 s = 22.67 t/s | the host waited 323 ms |  | the reference bytes
+fast-1-p20000 exit 0 prompt: 6106 tokens in 29.42 s = 207.56 t/s; generation: 128 tokens in 5.60 s = 22.84 t/s | the host waited 330 ms |  | 
+fastoldk-1-p20000 exit 0 prompt: 6106 tokens in 32.43 s = 188.26 t/s; generation: 128 tokens in 5.59 s = 22.91 t/s | the host waited 324 ms |  | 
+  fast: outputs equal
+canon-2-p6000 exit 0 prompt: 1989 tokens in 14.87 s = 133.78 t/s; generation: 128 tokens in 5.79 s = 22.10 t/s | the host waited 3658 ms |  | the reference bytes
+canon-2-p20000 exit 0 prompt: 6106 tokens in 30.12 s = 202.74 t/s; generation: 128 tokens in 5.63 s = 22.74 t/s | the host waited 335 ms |  | the reference bytes
+canonoldk-2-p20000 exit 0 prompt: 6106 tokens in 32.78 s = 186.29 t/s; generation: 128 tokens in 5.62 s = 22.77 t/s | the host waited 328 ms |  | the reference bytes
+fast-2-p20000 exit 0 prompt: 6106 tokens in 29.40 s = 207.69 t/s; generation: 128 tokens in 5.60 s = 22.85 t/s | the host waited 337 ms |  | 
+fastoldk-2-p20000 exit 0 prompt: 6106 tokens in 32.40 s = 188.45 t/s; generation: 128 tokens in 5.64 s = 22.71 t/s | the host waited 316 ms |  | 
+  fast: outputs equal
+long exit 0 prompt: 30504 tokens in 173.22 s = 176.10 t/s; generation: 7 tokens in 0.42 s = 16.71 t/s | the host waited 325 ms |  | the reference bytes
+prof-p20000 exit 0 prompt: 6106 tokens in 32.71 s = 186.68 t/s; generation: 8 tokens in 0.38 s = 20.82 t/s | the host waited 323 ms |  | 
+#
+# --profile, p20000 (runs/prof-p20000.err), ms of the prompt, step 227 -> now: attn.core 9,103 -> 7,442; ffn.wait_for_gpu_experts 3,576 -> 3,761; the others within 1%.
+# scripts/check.py default: all checks passed (233 s); with DS_PREFILL_LOAD=1: all checks passed (275 s).
+# Before these (runs/first-*.err), --canon --prefill-load, p20000: 202.98, 202.74 t/s (the second stored); DS_ATTN_OLD=1 in between: 186.28. The reference bytes.
