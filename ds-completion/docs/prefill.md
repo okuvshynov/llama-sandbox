@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 228)
+# How the prompt is processed (2026-12-02, step 229)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-228 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-229 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -115,24 +115,23 @@ Not with the adaptive cache (`--cache-loads`): the prompt then runs as `--prefil
 
 ## Where the time goes now
 
-`--prefill-load`, 1,989 tokens, `--canon` (step 219's trace): 8.1 ms per token; fast is the
-same within 0.1.
-- Die 0's own work 7.1 ms: the attention's core 1.9, the attention's output 1.35, the indexer
-  0.93, the stream's mixing and copies 0.80, the shared expert 0.60, the compressor 0.48, the
-  queries 0.47, the rest 0.5.
-- Die 0 waiting for the other dies' experts 0.8 ms (0.6 fast).
-- Dies 1-3 are busy with experts 39-42% of the time, and with loads 65-82% of it.
-- The eight index-source layers take 0.53-0.71 s against 0.35 for the others: the indexer and
-  the compressor work token by token there.
+`--prefill-load`, `--canon`, per prompt token (step 229's traces, `results/trace/prefill-228/`):
 
-Since steps 221-222 the indexer is 0.41 ms per token instead of 1.17 and the compressor 0.28
-instead of 0.41; the trace figures above are from before them.
+| | 1,989 tokens | 6,106 tokens |
+|---|---|---|
+| wall (traced) | 5.66 ms | 5.16 ms |
+| die 0's own work | 4.43 | 4.43 |
+| die 0 waiting for the other dies' experts | 1.02 | 0.61 |
+| the host waiting for loads between layers | 1.33 | 0.05 |
+| dies 1-3 busy with experts | 57-61% of the time | 60-64% |
 
-By kind at 6,106 tokens now (step 228; 4.93 ms per token): the batched fp8 matrix products
-1.7 ms (2.5 before step 226), the attention core 1.2 (2.1 before step 227), the other kernels
-0.9, waiting for the dies' experts 0.6, what is left of the stream's copies 0.1 (they were 0.5 on the main stream,
-step 223), between layers and the rest 0.3. The size of a unit hardly matters: 32 tokens
-instead of 256 is 5% slower (step 220).
+- Die 0's work at 6,106 tokens: the attention core 1.22, the attention output 0.85, the
+  indexer 0.43, the query 0.42, the shared expert 0.39, the stream mixing 0.37, the
+  compressor 0.29, the rest 0.46. By kind (step 228): the fp8 matrix products 1.7, the
+  attention core 1.2, the other kernels 0.9.
+- At 1,989 tokens the loaders of dies 2 and 3 are in a load 92% and 97% of the prompt.
+- Before this round (step 219's trace, 1,989 tokens): 8.1 ms per token, die 0's own work 7.1.
+- The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
 
 On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
 
@@ -141,7 +140,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--profile`: one line per chunk, or one for the prompt layer by layer, with die 0's groups.
 - `--trace FILE` and `scripts/trace_prefill.py FILE`: per chunk or per layer, the host, die 0,
   the dies and the loads. Stored traces: `results/trace/prefill/` (chunk by chunk),
-  `results/trace/prefill-home/` (this state; step 217's: `results/trace/prefill-load/`).
+  `results/trace/prefill-228/` (this state; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
 - `DS_IDX_CHECK=1`, `DS_CMP_CHECK=1`: the unit's indexer and compressor against the per-token
   kernels ([testing.md](testing.md)).
 - `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any
@@ -151,8 +150,8 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 - `--prefill-load` with the adaptive cache, which is how the product usually runs.
 - A prompt length below which the chunk path runs.
-- The dense work off die 0: it is the limit now, 7.1 of the 8.1 ms per token.
-- The query's second matrix (8-lane rows), the largest fp8 call. The attention core's scores.
+- What an expert unit costs on dies 1-3: they are busy 60-64% of a long prompt, and die 0 waits 0.6 ms per token for them.
+- The attention core's scores. (The query's second matrix: measured in step 229, nothing to take.)
 - The wait for the dies' experts (0.6 ms per token).
 - The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them.
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

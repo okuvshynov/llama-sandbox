@@ -1,0 +1,125 @@
+diff --git a/ds-completion/src/fp8_gemv.hip b/ds-completion/src/fp8_gemv.hip
+index 3adc019..5f0176b 100644
+--- a/ds-completion/src/fp8_gemv.hip
++++ b/ds-completion/src/fp8_gemv.hip
+@@ -332,23 +332,33 @@ bool fp8_gemv_virt(const uint8_t* w, const uint8_t* w_scale, int N, int K, int r
+ // for the MT inputs. A lane takes the steps that are its own in the specification (k = 16 l mod
+ // 16 LPR), in increasing order, whatever the K tile.
+ // MINB: blocks per CU the compiler must allow (caps registers; 3: 2 rows x 16 inputs at 3 blocks)
++// README step 229. The grid of the many-input kernels: the input tiles along x and the row blocks along y, so
++// that the tiles of a row block are dispatched next to each other and read its weight rows together (3-11%
++// per call at 256 inputs), except for rows of 8 lanes (the query's second matrix: 5% slower that way).
++// DS_FP8_SWAP=0: the row blocks along x for every shape, as before; =1: the tiles along x for every shape.
++static int gemm_swap(int lpr) {
++  static const int mode = getenv("DS_FP8_SWAP") ? atoi(getenv("DS_FP8_SWAP")) : -1;
++  return mode >= 0 ? mode != 0 : lpr != 8;
++}
++
+ template <int LPR, int R, int MT, int MINB>
+ __global__ void __launch_bounds__(256, MINB) fp8_gemm_kernel(const uint8_t* __restrict__ w, const uint8_t* __restrict__ ws,
+                                                        int N, int K, int ST, int rpg, int M, const uint8_t* __restrict__ xq,
+-                                                       const float* __restrict__ xs, float* __restrict__ y) {
++                                                       const float* __restrict__ xs, float* __restrict__ y, int swap) {
+   // K tile: at least one lane stride, so every lane has a step in every tile
+   constexpr int S = LPR * 16, KT = S > 512 ? S : 512, ROWS = 4 * (64 / LPR) * R;
++  const int bx_ = swap ? blockIdx.y : blockIdx.x, by_ = swap ? blockIdx.x : blockIdx.y;  // the row block, the input tile (README step 229)
+   __shared__ uint4 xlo[MT][KT / 16], xhi[MT][KT / 16];
+   __shared__ float st[MT][KT / 32];
+   const int lane = threadIdx.x & 63;
+-  const int set = (blockIdx.x * (blockDim.x >> 6) + (threadIdx.x >> 6)) * (64 / LPR) + lane / LPR;
++  const int set = (bx_ * (blockDim.x >> 6) + (threadIdx.x >> 6)) * (64 / LPR) + lane / LPR;
+   const int row0 = set * R;
+   const int l = lane % LPR;
+   const bool live = row0 < N;
+   const int r0 = live ? row0 : N - R;
+-  const int g = (blockIdx.x * ROWS) / rpg;
++  const int g = (bx_ * ROWS) / rpg;
+   const int K_total = K * (N / rpg);
+-  const int m0 = blockIdx.y * MT, mc = min(MT, M - m0);
++  const int m0 = by_ * MT, mc = min(MT, M - m0);
+   const uint8_t* wr = w + (size_t)r0 * ST;
+   const uint8_t* sr = ws + (size_t)(r0 / 32) * (K / 32);
+   const uint8_t* xg = xq + (size_t)m0 * K_total + (size_t)g * K;
+@@ -408,25 +418,26 @@ __global__ void __launch_bounds__(256, MINB) fp8_gemm_kernel(const uint8_t* __re
+ 
+ // README step 226. Many inputs over 64-lane rows, the layout of fp8_gemv_virt_kernel: a row's 64
+ // specification lanes on P physical lanes (V = 64 / P accumulators each), so a block covers
+-// 4 * V * R rows and the decoded tile of MT inputs is shared by that many more rows. blockIdx.y
++// 4 * V * R rows and the decoded tile of MT inputs is shared by that many more rows. by_
+ // picks the input tile. Every result bit-identical to a one-input call: the same steps per
+ // specification lane in increasing order, the same tree. K a multiple of 1024.
+ template <int P, int R, int MT>
+ __global__ void __launch_bounds__(256) fp8_gemm_virt_kernel(const uint8_t* __restrict__ w, const uint8_t* __restrict__ ws,
+                                                             int N, int K, int ST, int rpg, int M, const uint8_t* __restrict__ xq,
+-                                                            const float* __restrict__ xs, float* __restrict__ y) {
++                                                            const float* __restrict__ xs, float* __restrict__ y, int swap) {
+   constexpr int KT = 1024, V = 64 / P, ROWS = 4 * (64 / P) * R;
++  const int bx_ = swap ? blockIdx.y : blockIdx.x, by_ = swap ? blockIdx.x : blockIdx.y;  // the row block, the input tile (README step 229)
+   __shared__ uint4 xlo[MT][KT / 16], xhi[MT][KT / 16];
+   __shared__ float st[MT][KT / 32];
+   const int lane = threadIdx.x & 63;
+-  const int set = (blockIdx.x * (blockDim.x >> 6) + (threadIdx.x >> 6)) * (64 / P) + lane / P;
++  const int set = (bx_ * (blockDim.x >> 6) + (threadIdx.x >> 6)) * (64 / P) + lane / P;
+   const int row0 = set * R;
+   const int l = lane % P;
+   const bool live = row0 < N;
+   const int r0 = live ? row0 : N - R;
+-  const int g = (blockIdx.x * ROWS) / rpg;
++  const int g = (bx_ * ROWS) / rpg;
+   const int K_total = K * (N / rpg);
+-  const int m0 = blockIdx.y * MT, mc = min(MT, M - m0);
++  const int m0 = by_ * MT, mc = min(MT, M - m0);
+   const uint8_t* wr = w + (size_t)r0 * ST;
+   const uint8_t* sr = ws + (size_t)(r0 / 32) * (K / 32);
+   const uint8_t* xg = xq + (size_t)m0 * K_total + (size_t)g * K;
+@@ -495,8 +506,10 @@ static bool launch_gemm_virt(const uint8_t* w, const uint8_t* ws, int N, int K,
+                              hipStream_t stream) {
+   const int rows_per_block = 4 * (64 / P) * R;
+   if (K % 1024 || rpg % rows_per_block) return false;
+-  const dim3 grid((N + rows_per_block - 1) / rows_per_block, (M + MT - 1) / MT), block(256);
+-  fp8_gemm_virt_kernel<P, R, MT><<<grid, block, 0, stream>>>(w, ws, N, K, ST, rpg, M, x.q, x.s, y);
++  const int gr = (N + rows_per_block - 1) / rows_per_block, gt = (M + MT - 1) / MT;
++  const int swap = gemm_swap(64);
++  const dim3 grid(swap ? gt : gr, swap ? gr : gt), block(256);
++  fp8_gemm_virt_kernel<P, R, MT><<<grid, block, 0, stream>>>(w, ws, N, K, ST, rpg, M, x.q, x.s, y, swap);
+   return true;
+ }
+ 
+@@ -567,8 +580,10 @@ static bool launch_gemm(const uint8_t* w, const uint8_t* ws, int N, int K, int S
+                         hipStream_t stream) {
+   const int rows_per_block = 4 * (64 / LPR) * R;
+   if (rpg % rows_per_block) return false;  // a block's rows must lie in one group
+-  const dim3 grid((N + rows_per_block - 1) / rows_per_block, (M + MT - 1) / MT), block(256);
+-  fp8_gemm_kernel<LPR, R, MT, MINB><<<grid, block, 0, stream>>>(w, ws, N, K, ST, rpg, M, x.q, x.s, y);
++  const int gr = (N + rows_per_block - 1) / rows_per_block, gt = (M + MT - 1) / MT;
++  const int swap = gemm_swap(LPR);
++  const dim3 grid(swap ? gt : gr, swap ? gr : gt), block(256);
++  fp8_gemm_kernel<LPR, R, MT, MINB><<<grid, block, 0, stream>>>(w, ws, N, K, ST, rpg, M, x.q, x.s, y, swap);
+   return true;
+ }
+ 
+@@ -577,6 +592,10 @@ static bool gemm_lpr(const uint8_t* w, const uint8_t* ws, int N, int K, int ST,
+                      hipStream_t stream, int r, int mt, int minb) {
+ #define G(R_, MT_, MINB_) if (r == R_ && mt == MT_ && minb == MINB_) return launch_gemm<LPR, R_, MT_, MINB_>(w, ws, N, K, ST, rpg, x, M, y, stream);
+   G(2, 8, 1) G(2, 8, 2) G(2, 16, 1) G(2, 16, 3) G(4, 8, 1) G(4, 8, 2) G(4, 16, 1) G(4, 16, 2)
++  if constexpr (LPR <= 16) {  // README step 229: more instances for the short rows (a 64-lane row's tile of 32 inputs does not fit shared memory)
++    G(1, 16, 3) G(1, 16, 4) G(1, 32, 1) G(1, 32, 2) G(1, 32, 3) G(2, 16, 2) G(2, 16, 4) G(2, 24, 2) G(2, 24, 3) G(2, 32, 1) G(2, 32, 2)
++    G(2, 12, 3) G(2, 12, 4) G(1, 24, 3) G(1, 24, 4)
++  }
+ #undef G
+   return false;
+ }
+diff --git a/ds-completion/tools/bench_fp8.cpp b/ds-completion/tools/bench_fp8.cpp
+index 8602362..23644a2 100644
+--- a/ds-completion/tools/bench_fp8.cpp
++++ b/ds-completion/tools/bench_fp8.cpp
+@@ -179,6 +179,9 @@ int main(int argc, char** argv) {
+         // (rows per lane group, inputs per tile, blocks per CU); 0s = the built-in choice
+         std::vector<std::array<int, 3>> cfgs = {{0, 0, 0}};
+         if (sweep) cfgs = {{2, 8, 1}, {2, 8, 2}, {2, 16, 1}, {2, 16, 3}, {4, 8, 1}, {4, 8, 2}, {4, 16, 1}, {4, 16, 2}};
++        if (sweep && getenv("DS_SWEEP2"))  // README step 229: more instances, for the rows of 8 and 16 lanes
++          cfgs = {{2, 16, 3}, {1, 16, 3}, {1, 16, 4}, {1, 32, 1}, {1, 32, 2}, {1, 32, 3}, {2, 16, 2}, {2, 16, 4}, {2, 24, 2}, {2, 24, 3}, {2, 32, 1}, {2, 32, 2},
++                  {2, 12, 3}, {2, 12, 4}, {1, 24, 3}, {1, 24, 4}};
+         for (const auto& cfg : cfgs) {
+           const int r = cfg[0], mt = cfg[1], mb = cfg[2];
+           const double us = timed([&]() { fp8_gemm_cfg(dw, ds, N, K, rpg, act, M, dy, st, r, mt, mb, WST); });

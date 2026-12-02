@@ -1,0 +1,122 @@
+# The query's second matrix (attn_q_b: 32,768 rows of 1,280, rows of 8 lanes) in the many-input fp8 kernel: three experiments, nothing kept (README step 229).
+# Commit c65cae5 + experiments.patch (git apply: the instances of 1 and the grid of 3; the engine's code is not changed by the step's commit); sclk 6,6,6,6 (manual); 2026-12-02, booted 2026-12-01 09:48.
+# bin-hip/bench-fp8 $F8 --gemm ... --ms 256: us per call, every result against one-input calls bit for bit ("same").
+#
+# 1. More instances: DS_SWEEP2=1 bin-hip/bench-fp8 $F8 --gemm --sweep --ms 256 (rows per lane group / inputs per tile / blocks per CU the registers must allow);
+#    the first eight are --sweep's own list, run before. The built-in choice is 2/16/3.
+attn_q_b             1280  32768  256 lpr  8  gemv x8:   2787.2 us
+   gemm 2/8/1:   3105.3 us (0.9x) same
+   gemm 2/8/2:   2905.2 us (1.0x) same
+   gemm 2/16/1:   2958.4 us (0.9x) same
+   gemm 2/16/3:   2154.0 us (1.3x) same
+   gemm 4/8/1:   4426.4 us (0.6x) same
+   gemm 4/8/2:   3583.5 us (0.8x) same
+   gemm 4/16/1:   3868.9 us (0.7x) same
+   gemm 4/16/2:   2460.5 us (1.1x) same
+indexer.attn_q_b     1280   4096  256 lpr 16  gemv x8:    627.5 us
+   gemm 2/8/1:    439.1 us (1.4x) same
+   gemm 2/8/2:    414.1 us (1.5x) same
+   gemm 2/16/1:    488.2 us (1.3x) same
+   gemm 2/16/3:    345.1 us (1.8x) same
+   gemm 4/8/1:    765.3 us (0.8x) same
+   gemm 4/8/2:    515.9 us (1.2x) same
+   gemm 4/16/1:    668.5 us (0.9x) same
+   gemm 4/16/2:    412.7 us (1.5x) same
+ffn_down_shexp       2304   5120  256 lpr 16  gemv x8:   1129.0 us
+   gemm 2/8/1:    891.4 us (1.3x) same
+   gemm 2/8/2:    842.7 us (1.3x) same
+   gemm 2/16/1:    988.8 us (1.1x) same
+   gemm 2/16/3:    684.3 us (1.6x) same
+   gemm 4/8/1:   1476.1 us (0.8x) same
+   gemm 4/8/2:   1041.4 us (1.1x) same
+   gemm 4/16/1:   1276.4 us (0.9x) same
+   gemm 4/16/2:    799.9 us (1.4x) same
+#    the new ones:
+attn_q_b             1280  32768  256 lpr  8  gemv x8:   2823.1 us
+   gemm 2/16/3:   2213.4 us (1.3x) same
+   gemm 1/16/3:   2886.7 us (1.0x) same
+   gemm 1/16/4:   3007.8 us (0.9x) same
+   gemm 1/32/1:   5610.8 us (0.5x) same
+   gemm 1/32/2:   5596.1 us (0.5x) same
+   gemm 1/32/3:   5706.4 us (0.5x) same
+   gemm 2/16/2:   2941.7 us (1.0x) same
+   gemm 2/16/4:   3683.3 us (0.8x) same
+   gemm 2/24/2:   2567.5 us (1.1x) same
+   gemm 2/24/3:   3032.2 us (0.9x) same
+   gemm 2/32/1:   3809.1 us (0.7x) same
+   gemm 2/32/2:   4065.7 us (0.7x) same
+   gemm 2/12/3:   2367.9 us (1.2x) same
+   gemm 2/12/4:   3634.7 us (0.8x) same
+   gemm 1/24/3:   3592.5 us (0.8x) same
+   gemm 1/24/4:   3700.9 us (0.8x) same
+indexer.attn_q_b     1280   4096  256 lpr 16  gemv x8:    628.8 us
+   gemm 2/16/3:    347.8 us (1.8x) same
+   gemm 1/16/3:    478.7 us (1.3x) same
+   gemm 1/16/4:    496.0 us (1.3x) same
+   gemm 1/32/1:    976.9 us (0.6x) same
+   gemm 1/32/2:    974.0 us (0.6x) same
+   gemm 1/32/3:    987.9 us (0.6x) same
+   gemm 2/16/2:    486.2 us (1.3x) same
+   gemm 2/16/4:    565.5 us (1.1x) same
+   gemm 2/24/2:    440.2 us (1.4x) same
+   gemm 2/24/3:    506.4 us (1.2x) same
+   gemm 2/32/1:    683.6 us (0.9x) same
+   gemm 2/32/2:    717.8 us (0.9x) same
+   gemm 2/12/3:    366.6 us (1.7x) same
+   gemm 2/12/4:    520.7 us (1.2x) same
+   gemm 1/24/3:    612.9 us (1.0x) same
+   gemm 1/24/4:    634.0 us (1.0x) same
+ffn_down_shexp       2304   5120  256 lpr 16  gemv x8:   1130.5 us
+   gemm 2/16/3:    687.3 us (1.6x) same
+   gemm 1/16/3:    959.5 us (1.2x) same
+   gemm 1/16/4:   1001.8 us (1.1x) same
+   gemm 1/32/1:   1983.0 us (0.6x) same
+   gemm 1/32/2:   1977.1 us (0.6x) same
+   gemm 1/32/3:   2022.9 us (0.6x) same
+   gemm 2/16/2:    984.4 us (1.1x) same
+   gemm 2/16/4:   1186.0 us (1.0x) same
+   gemm 2/24/2:    891.7 us (1.3x) same
+   gemm 2/24/3:   1009.3 us (1.1x) same
+   gemm 2/32/1:   1354.3 us (0.8x) same
+   gemm 2/32/2:   1428.5 us (0.8x) same
+   gemm 2/12/3:    741.9 us (1.5x) same
+   gemm 2/12/4:   1071.5 us (1.1x) same
+   gemm 1/24/3:   1256.6 us (0.9x) same
+   gemm 1/24/4:   1294.1 us (0.9x) same
+#
+# 2. One part of fp8_gemm_kernel switched off at a time (a build that is not kept and not in the patch: the weights or the inputs made from the loop
+#    counters, the dot products left out, the tile's decode skipped after the first K tile; the results are then not the product), us per call at 256 inputs:
+#                                                        attn_q_b   indexer.attn_q_b   ffn_down_shexp
+#   as it is                                               2207.7        345.1             683.1
+#   1: weights from constants, no weight loads             1575.4        285.4             549.6
+#   2: inputs from constants, no shared-memory reads       1939.4        300.9             598.6
+#   3: no dot products (loads and decodes stay)            1482.5        251.7             476.4
+#   4: the input tile decoded once, not per K tile         2074.3        307.8             573.5
+#
+# 3. The grid swapped: input tiles along x, row blocks along y (DS_FP8_SWAP in the patch's last form: 0 = as before, default = swapped except rows of 8 lanes).
+#    bin-hip/bench-fp8 $F8 --gemm --ms 17,64,100,256,512, all "same"; us per call:
+#                       inputs:     17       64      100      256      512
+#   attn_q_a           as before          56.9    125.2    197.4    458.7    911.1
+#   attn_q_b           as before         264.0    530.4    944.0   2210.1   4416.5
+#   attn_kv            as before          29.4     57.7     85.6    185.6    361.3
+#   attn_output_a      as before         232.9    621.8   1007.3   2620.5   5244.6
+#   attn_output_b      as before         265.8    710.2   1185.1   3033.3   6047.6
+#   indexer.attn_q_b   as before          54.9     95.9    156.1    344.4    673.8
+#   ffn_gate_shexp     as before          91.8    217.2    342.6    818.6   1720.4
+#   ffn_down_shexp     as before          96.2    185.5    311.9    683.6   1371.0
+#   engram_kv          as before         992.5   2910.4   4676.3  11566.5  23104.0
+#   attn_q_a           swapped*           54.4    119.7    185.7    437.0    880.0
+#   attn_q_b           swapped*          263.9    531.2    928.9   2213.8   4417.6
+#   attn_kv            swapped*           31.4     56.9     84.3    181.7    357.4
+#   attn_output_a      swapped*          219.3    601.1    941.0   2542.6   5062.3
+#   attn_output_b      swapped*          253.1    678.3   1063.8   2752.5   5716.2
+#   indexer.attn_q_b   swapped*           53.6     92.5    149.4    335.0    702.0
+#   ffn_gate_shexp     swapped*           83.7    204.3    318.6    778.1   1570.7
+#   ffn_down_shexp     swapped*           93.8    179.9    297.2    658.6   1359.8
+#   engram_kv          swapped*          935.6   2610.0   4135.1  10362.0  21536.5
+#    (* attn_q_b's "swapped" row is the default, which keeps rows of 8 lanes unswapped; swapped for every shape, at 256 inputs, as a compile-time
+#     constant before: attn_q_b 2317.9 against 2206.5.)
+#    In the engine, --canon --prefill-load, 6,106 tokens, DS_FP8_SWAP=0 and the default in turn (runs/swap0.err, swap.err: the second pair):
+#      202.88, 202.73 against 203.41, 203.10 t/s, the reference bytes.
+#    --profile (runs/*-prof.err), ms of the prompt, as before -> swapped: attn.out 5,172 -> 5,227; ffn.shared 2,358 -> 2,240; attn.q 2,570 -> 2,530;
+#      engram 653 -> 634; attn.kv 351 -> 348.

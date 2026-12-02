@@ -9090,3 +9090,65 @@ before step 227). At 1,989 tokens the host waits 3.6 s of 14.8 for the loads.
 The core in the benchmark is 264 us per 8 tokens, of which the scores are still the larger
 part. Next: the fp8 products again (the query's second matrix, 8-lane rows, is the largest
 call), the scores, the wait for the dies' experts; at about 2,000 tokens the loads.
+
+## Step 229: the query's second matrix measured, nothing kept; the traces again
+
+A measurement, no change to the engine. The query's second matrix (`attn_q_b`: 32,768 rows
+of 1,280, 42 MB) is the largest single fp8 call of a prompt unit, 2.2 ms per unit and layer,
+0.34 ms per token. Three experiments (`results/prefill/1202-qb/qb.txt`, the code as
+`experiments.patch`):
+
+**More instances.** The built-in choice (2 rows per lane group, tiles of 16 inputs, three
+blocks per CU allowed) against 22 others at today's clock, the lesson of step 226 applied
+first: it is still the fastest, 2,154-2,213 us at 256 inputs. The nearest are tiles of 12
+(+7%) and 4 rows (+11%). The same tile with another register bound is 33-66% slower: the
+optimum is one the compiler's register allocation makes, and it is sharp.
+
+**What bounds it**, one part switched off at a time (us per call; 2,208 as it is):
+
+| | us | |
+|---|---|---|
+| no weight loads (weights from constants) | 1,575 | -29% |
+| no dot products (the loads and decodes stay) | 1,483 | -33% |
+| no shared-memory reads of the inputs | 1,939 | -12% |
+| the input tile decoded once, not per K tile | 2,074 | -6% |
+
+No part dominates. At 4.9 G multiply-adds per ms it is the most efficient fp8 call already.
+
+**The grid swapped.** Every one of the 16 input tiles reads the whole matrix; with the tiles
+along x and the row blocks along y the tiles of a row block are dispatched together. In the
+benchmark, the same bits: this matrix 5% slower, every other one 3-11% faster (the attention
+output's second matrix 3,033 -> 2,753 us, the engram's 11,567 -> 10,362).
+
+In the engine it is 0.2%: 202.9, 202.7 -> 203.4, 203.1 t/s at 6,106 tokens. The profile says
+where the benchmark's gain went: the shared expert 2,358 -> 2,240 ms of the prompt, the
+attention output 5,172 -> 5,227, no gain at all on the largest matrices. The benchmark calls
+one matrix back to back, so a call starts with the matrix's last rows still in the cache
+and a different order changes how much of that it uses; in the engine every call starts
+cold. Not kept: a second launch form for 0.2%.
+
+That caveat reaches back: step 226's per-call table was measured the same way. Its gain did
+arrive in the engine (156.6 -> 177.0 t/s, and the profile's groups fell by about what the
+table said), because it was the kernel's own work that changed there, not the order of
+memory reads. A benchmark of one matrix back to back is good for the first and not for the
+second.
+
+**The traces again** (`results/trace/prefill-228/`: 1,989 tokens in both numerics, 6,106
+with `--canon`; step 219's stay in `prefill-home/`). Per prompt token at 6,106 tokens, traced
+(5.16 ms; 4.93 untraced):
+- die 0's own work 4.43 ms: the attention core 1.22, the attention output 0.85, the indexer
+  0.43, the query 0.42, the shared expert 0.39, the stream mixing 0.37, the compressor 0.29,
+  the rest 0.46;
+- die 0 waiting for the other dies 0.61 ms;
+- **dies 1-3 are busy with experts 60-64% of the time** (39-42% in step 219's trace): 3.1-3.3
+  ms per token against die 0's 4.43. Every gain on die 0 from here moves the limit towards
+  them.
+- At 1,989 tokens the host waits 2.65 s for loads (1.33 ms per token), die 0 waits 1.02 ms
+  per token for the other dies with `--canon` (0.68 fast), and the loaders of dies 2 and 3
+  are in a load 92% and 97% of the prompt: the bus is the limit there, as steps 224-228 found
+  one by one.
+
+Next: the wait for the other dies' experts, which is the dies' own time more than the copy
+back: what an expert unit costs there (0.53 ms per token of `canon_gate_up_kernel` alone on
+die 0's empty launches in step 224's trace says the kernel has a floor worth looking at);
+the attention core's scores; and the loads at short prompts.
