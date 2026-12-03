@@ -1,6 +1,7 @@
 #include "rt.h"
 
 #include "cpu_moe.h"
+#include "env.h"
 #include "fatal.h"
 #include "fakequant.h"
 #include "fp8_gemv.h"
@@ -322,11 +323,11 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   }
   for (int L : hp.index_source_layers)
     if (L < hp.n_layer && m.layers[L].loaded) topk_buf[L] = dalloc<int>((size_t)C * hp.idx_topk);
-  attn_check = getenv("DS_ATTN_CHECK") != nullptr;  // README step 68
-  idx_check = getenv("DS_IDX_CHECK") != nullptr;
-  cmp_check = getenv("DS_CMP_CHECK") != nullptr;
-  cmp_per_token = getenv("DS_CMP_PER_TOKEN") != nullptr;
-  idx_per_token = getenv("DS_IDX_PER_TOKEN") != nullptr;
+  attn_check = env_set("DS_ATTN_CHECK");  // README step 68
+  idx_check = env_set("DS_IDX_CHECK");
+  cmp_check = env_set("DS_CMP_CHECK");
+  cmp_per_token = env_set("DS_CMP_PER_TOKEN");
+  idx_per_token = env_set("DS_IDX_PER_TOKEN");
   mem_mark("activations and scratch (sized for 512-token chunks)");
   // the sequence state, zeroed (masked-out slots must hold finite values: 0 x NaN would leak)
   S.resize(hp.n_layer);
@@ -1103,7 +1104,7 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   mark("attn.core");
   const float scale = 1.0f / sqrtf((float)HD);
   // README steps 68, 227: up to kAttnMaxTok tokens per launch (DS_ATTN_TOK: fewer; 8 = as before step 227)
-  static const int att_per = getenv("DS_ATTN_TOK") ? std::max(1, std::min(kAttnMaxTok, atoi(getenv("DS_ATTN_TOK")))) : kAttnMaxTok;
+  static const int att_per = std::clamp(env_int("DS_ATTN_TOK", kAttnMaxTok), 1, kAttnMaxTok);
   for (int t0 = 0; t0 < M; t0 += att_per) {
     const int n = std::min(att_per, M - t0);
     k_attn_decode_m(q + (size_t)t0 * NH * HD, n, NH, HD, S[L].win, WIN, p0 + t0, comp, att_K.data() + t0,
@@ -2032,7 +2033,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   auto base = [&](const Unit& u) { return u.slot == 1 ? kChunk / 2 : 0; };
   carry_reserve(T);
   // README step 224: the stream's copies beside the compute (DS_CARRY_MAIN: on the main stream, as before)
-  static const bool carry_main = getenv("DS_CARRY_MAIN") != nullptr;
+  static const bool carry_main = env_set("DS_CARRY_MAIN");
   const bool aside = !carry_main;
   const int same_slot = halves ? 2 : 1;  // units[k + same_slot] is the next one in unit k's buffer slot
   auto slot = [&](const Unit& u) { return u.slot < 0 ? 0 : u.slot; };
@@ -2077,7 +2078,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   // step 216: a layer's missing experts are on the dies before it runs; the next layer's are
   // loaded while it runs
   const bool load = opt.prefill_load && load_begin();
-  const bool cache_layers = !getenv("DS_CACHE_LAYERS") || atoi(getenv("DS_CACHE_LAYERS"));  // 0: no swaps during the prompt, as in step 230
+  const bool cache_layers = env_int("DS_CACHE_LAYERS", 1);  // 0: no swaps during the prompt, as in step 230
   if (load) load_submit(0);
   for (int L = 0; L < n_run; L++) {
     if (load) {  // between two layers: nothing is in flight on any die

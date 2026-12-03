@@ -28,7 +28,7 @@ CXXFLAGS = -std=c++17 -O3 -g -march=native -fopenmp -Wall -Wextra -Wno-unused-pa
 LDLIBS   = $(GGML_LIBS) -fopenmp -lpthread -ldl
 
 CORE   = src/model.cpp src/engram.cpp src/fakequant.cpp src/cpu_moe.cpp src/canon_dot.cpp src/sampler.cpp
-CORE_H = src/model.h src/engram.h src/taps.h src/options.h src/fakequant.h src/cpu_moe.h src/canon_dot.h src/sampler.h
+CORE_H = src/env.h src/model.h src/engram.h src/taps.h src/options.h src/fakequant.h src/cpu_moe.h src/canon_dot.h src/sampler.h
 
 # HIP builds: ds-completion (built only here) and ds-test carry the own decode runtime (src/rt.cpp and what it uses), compiled by
 # hipcc into objects that the g++ link picks up
@@ -68,7 +68,7 @@ tools: $(TOOLS)
 HIPCC    = $(ROCM)/bin/hipcc
 HIPFLAGS = -std=c++17 -O3 -fPIC --offload-arch=gfx906 -Isrc -I$(LLAMA_CPP)/ggml/include
 
-$(BIN)/bench-fp8: tools/bench_fp8.cpp src/fp8_gemv.hip src/fp8_gemv.h src/fakequant.cpp
+$(BIN)/bench-fp8: tools/bench_fp8.cpp src/fp8_gemv.hip src/fp8_gemv.h src/env.h src/fakequant.cpp
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -fopenmp -o $@ tools/bench_fp8.cpp src/fp8_gemv.hip src/fakequant.cpp \
 	    -L$(LLAMA_CPP)/$(BUILD)/ggml/src -lggml -lggml-cpu -lggml-base -lpthread -ldl
@@ -90,10 +90,10 @@ endif
 	@mkdir -p $(BIN)
 	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -o $@ tests/ds_test.cpp $(CORE) $(RT_LIBS) $(LDLIBS)
 
-$(BIN)/bench-kernels: tools/bench_kernels.cpp src/kernels.hip src/fp8_gemv.hip src/kernels.h src/fp8_gemv.h
+$(BIN)/bench-kernels: tools/bench_kernels.cpp src/kernels.hip src/fp8_gemv.hip src/kernels.h src/fp8_gemv.h src/env.h
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_kernels.cpp src/kernels.hip src/fp8_gemv.hip
-$(BIN)/bench-slices: tools/bench_slices.cpp src/kernels.hip src/kernels.h
+$(BIN)/bench-slices: tools/bench_slices.cpp src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_slices.cpp src/kernels.hip
 
@@ -121,7 +121,7 @@ $(BIN)/reg-probe: tools/reg_probe.cpp src/model.cpp src/model.h
 	@mkdir -p $(BIN)
 	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -o $@ tools/reg_probe.cpp src/model.cpp -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64 $(LDLIBS)
 
-$(BIN)/test-topk: tests/test_topk.cpp src/kernels.hip src/kernels.h
+$(BIN)/test-topk: tests/test_topk.cpp src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tests/test_topk.cpp src/kernels.hip
 
@@ -140,7 +140,7 @@ $(BIN)/bench-expert-pool: tools/bench_expert_pool.cpp $(BIN)/obj/fp4_moe.o $(BIN
 	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -O3 -o $@ tools/bench_expert_pool.cpp src/model.cpp src/cpu_moe.cpp src/canon_dot.cpp src/fakequant.cpp \
 	    $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64 $(LDLIBS)
 
-$(BIN)/obj/%.o: src/%.hip src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h
+$(BIN)/obj/%.o: src/%.hip src/kernels.h src/fp8_gemv.h src/env.h src/fp4_moe.h src/expert_pool.h
 	@mkdir -p $(BIN)/obj
 	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
 

@@ -546,7 +546,7 @@ static void launch_lpr(const uint8_t* w, const uint8_t* ws, int N, int K, int ST
 }
 
 int fp8_row_stride(int K) {
-  static const int pad = getenv("DS_FP8_PAD") ? atoi(getenv("DS_FP8_PAD")) : 64;
+  static const int pad = env_int("DS_FP8_PAD", 64);
   return K % 4096 == 0 ? K + pad : K;
 }
 
@@ -588,7 +588,7 @@ void fp8_gemm_cfg(const uint8_t* w, const uint8_t* w_scale, int N, int K, int ro
   // 16-lane rows 2 x 16 at 3 blocks per CU
   if (r == 0 && mt == 0) {
     // 64-lane rows: on 32 physical lanes, 2 rows, tiles of 8 (README step 226; bench-fp8 --gemm-virt). The same bits.
-    static const bool virt = !getenv("DS_FP8_GEMM_VIRT") || atoi(getenv("DS_FP8_GEMM_VIRT"));
+    static const bool virt = env_int("DS_FP8_GEMM_VIRT", 1);
     if (virt && lpr == 64 && fp8_gemm_virt(w, w_scale, N, K, rows_per_group, x, M, y, stream, 32, 2, 8, w_stride)) return;
     r = 2;
     mt = lpr == 64 ? 8 : 16;
@@ -625,7 +625,7 @@ static bool virt_choice(int N, int K, int M, int& phys, int& r) {
   static const C many[6] = {{32, 2}, {32, 2}, {32, 2}, {16, 1}, {32, 2}, {32, 2}};   // engram: 25600 x 6144
   static const C mid[6] = {{32, 1}, {32, 1}, {32, 1}, {16, 1}, {32, 2}, {16, 1}};    // shared gate / up: 2304 x 5120
   static const C few[6] = {{32, 1}, {32, 1}, none, {32, 1}, {32, 1}, {32, 1}};       // query A: 1280 x 5120
-  static const bool on = !getenv("DS_FP8_VIRT") || atoi(getenv("DS_FP8_VIRT"));
+  static const bool on = env_int("DS_FP8_VIRT", 1);
   if (!on || M < 3 || M > 8 || N < 1024) return false;
   const C c = (N >= 4096 ? (K == 4096 ? out_a : K == 8192 ? out_b : many) : N >= 2048 ? mid : few)[M - 3];
   phys = c.phys;

@@ -185,7 +185,7 @@ static int gemv_split(int nx, int ny, int M) { return M <= 3 ? stall_split(nx, n
 
 // f32 rows a multiple of 4096 bytes apart read slowly, as the fp8 ones (README steps 101, 102)
 int f32_row_stride(int K) {
-  static const int pad = getenv("DS_F32_PAD") ? atoi(getenv("DS_F32_PAD")) : 16;
+  static const int pad = env_int("DS_F32_PAD", 16);
   return (K * 4) % 4096 == 0 ? K + pad : K;
 }
 
@@ -732,7 +732,7 @@ void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const floa
   float* part_ml = scratch + (size_t)M * max_chunks * n_head * head_dim;  // [M][max_chunks][n_head][2]
   // README steps 227-228: attn_partial64_kernel from `from` tokens per launch (bench-slices: the faster one from 16;
   // at 8 and below, generation, attn_partial_kernel is). DS_ATTN_NEW_FROM=N: another threshold; DS_ATTN_OLD: never
-  static const int from = getenv("DS_ATTN_OLD") ? 1 << 30 : getenv("DS_ATTN_NEW_FROM") ? atoi(getenv("DS_ATTN_NEW_FROM")) : 16;
+  static const int from = env_set("DS_ATTN_OLD") ? 1 << 30 : env_int("DS_ATTN_NEW_FROM", 16);
   if (n_head == 64 && M >= from)
     attn_partial64_kernel<<<dim3(max_chunks, M), 256, 0, s>>>(q, ring, window, ring_n, pos0, comp, tk, scale, part_o, part_ml, max_chunks);
   else

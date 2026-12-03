@@ -4,6 +4,7 @@
 // Per slice: the time on the stream (events around the run) against the kernels' own time under
 // rocprofv3 (docs/rocprof.md): the difference is the stream idle between launches.
 //   bin-hip/bench-slices [reps]
+#include "env.h"
 #include "kernels.h"
 
 #include <hip/hip_runtime.h>
@@ -122,7 +123,7 @@ int main(int argc, char** argv) {
     for (int pass = 0; pass < 3; pass++) {  // all keys; window only; mixed counts, one below a chunk's end
       std::vector<int> kk(M);
       for (int t = 0; t < M; t++) kk[t] = pass == 0 ? K : pass == 1 ? 0 : (t * 37) % (K + 1);
-      const int per = getenv("DS_ATTN_PER") ? atoi(getenv("DS_ATTN_PER")) : 8;
+      const int per = env_int("DS_ATTN_PER", 8);
       for (int t0 = 0; t0 < M; t0 += per)
         k_attn_decode_m(q + (size_t)t0 * NH * HD, std::min(per, M - t0), NH, HD, ring, WIN, (pass == 2 ? 40 : 6000) + t0, comp, kk.data() + t0, tks.data() + t0, sinks, 0.044f,
                         o + (size_t)t0 * NH * HD, scratch, s, WIN + 512);
