@@ -9601,3 +9601,27 @@ request is in review.
 
 `scripts/spec-measure.sh` and the checks keep their own settings: they measure named
 configurations, not "the fastest".
+
+## Step 245: the start of a prompt's load in one function
+
+The tenth small change of the round. No behaviour changes.
+
+The prompt's loads (`--prefill-load`) start in two places: `load_submit`, a layer's
+missing experts before the layer runs, and `load_end`, the borrowed slots' own experts
+back when the prompt ends. Both wrote the same four lines: the slot's tag, the count
+`load_wait` watches, and the request to the cache's loader or, without a cache, to the
+prompt's own (step 231).
+
+`Runtime::load_start(i, tag, layer, expert)` is those lines. The choice between the two
+loaders, which is the part of step 231 that is easy to get wrong, is made in one place.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`: all checks passed
+(235 s); with `DS_PREFILL_LOAD=1`: all checks passed (422 s).
+
+That second run does not reach both branches, as this entry first said: the cases of
+`default` run on one engine, which has the cache, so the prompt's own loader was not used.
+The same holds for the runs named in steps 239 and 240. For the branch without a cache,
+the speed check's two prompt runs (`--canon --prefill-load`, no cache, 128 tokens): both
+outputs the stored bytes (`results/prefill/1201/runs/plain-canon-1-*.out`), 10,833 loads
+each, 132.2 t/s at 1,989 tokens and 203.3 at 6,106. A case without a cache on the loads
+path in `default` would check this by itself: not added here.

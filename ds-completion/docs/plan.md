@@ -794,6 +794,7 @@ Step 241: the round's sixth change: `--prefill-chunk` held to the buffers' size 
 Step 242: the round's seventh change: `src/clock.h` (`Clock`, `ms_since`, `s_since`) for the runtime, the main file and the expert loader, which each timed in their own words.
 Step 243: the round's eighth change: `ExpertCache::begin_swap` and `start_loads` for what `step()` and `step_layer()` each did in the same words.
 Step 244: the round's ninth change: `scripts/fastest.sh` holds the model paths and the fastest settings for `chat.sh` and `serve.sh`, which each had them.
+Step 245: the round's tenth change: `Runtime::load_start` starts a prompt's load (the tag, the count, the cache's loader or the prompt's own) for `load_submit` and `load_end`.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front
