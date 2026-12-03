@@ -8,7 +8,8 @@ held-out prompts, the same bytes; README steps 110-112 and 178.)
   in exact fp8.
 - Routed experts: the most-used ones on the four GPUs, the rest on the CPU (our own exact
   AVX-512 kernel); with the adaptive cache the GPUs follow the experts in use.
-- The prompt goes through in chunks of up to 512 tokens; generation one token at a time, or a
+- The prompt goes through in chunks of up to 512 tokens, or layer by layer with each layer's
+  experts loaded onto the GPUs first (`--prefill-load`); generation one token at a time, or a
   few at once with speculative decoding. Greedy by default, sampled with `--temp`; one sequence,
   text only.
 - As a program for one prompt, as an interactive session (`-i`), or behind an HTTP server
@@ -109,13 +110,14 @@ cd ~/projects/llama-sandbox/ds-completion
 bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
     --placement placements/study30.txt \
     --dspark ~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
-    --canon --cache-loads 800 --cache-period 8 \
+    --canon --cache-loads 800 --cache-period 8 --prefill-load \
     -f prompt.txt --think --effort max -n 60000
 ```
 
 **Short runs and long prompts with short answers:** without the cache (it would not start
 loading before the run ends) and without `--canon` (the prompt runs ~48% faster: 93 t/s vs
-63 at sclk 6, README step 68). Speculative decoding
+63 at sclk 6, README step 68). A prompt of 700 tokens or more: with `--prefill-load`, and then
+`--canon` costs the prompt nothing (134 t/s at 2,000 tokens, 203 at 6,000). Speculative decoding
 gives the same bytes as plain decoding, +22% on generation on average (more on code and math,
 least on Chinese/Japanese):
 
@@ -179,9 +181,10 @@ Options:
   chunk; the same outputs, 1-3% slower with `--canon` and 4-10% without, and a stopped prompt keeps nothing (README
   step 215: the order a later layout of the prompt needs; not a gain by itself). `DS_PREFILL_LAYERS=1` in the
   environment does the same, for running the checks on this path.
-- `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs (with `--cache-loads` too, steps 230-231: the cache lends the slots and swaps between the layers; generation then starts 2-5% slower than after a prompt chunk by chunk)
+- `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
   (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
-  experts in the prompt. 134-203 t/s (step 228) with `--canon` against 70-84, and 208 at 6,000 tokens without it against 94-104, on prompts of
+  experts in the prompt. With `--cache-loads` too (steps 230-231): the cache lends the slots and swaps between the
+  layers; 162-202 t/s, and generation then starts 2-5% slower than after a prompt chunk by chunk. 134-203 t/s (step 228) with `--canon` against 70-84, and 208 at 6,000 tokens without it against 94-104, on prompts of
   2,000-6,000 tokens, the same `--canon` outputs. 218 GB cross the bus whatever the prompt's length (11 s), so a
   prompt of fewer than 700 tokens runs chunk by chunk (step 232; `--prefill-load-min N` for another length, 0: every
   prompt loads). A stopped prompt on this path keeps nothing. `DS_PREFILL_LOAD=1` in the environment does the same
@@ -316,7 +319,8 @@ Means over all 17 steps: 1.8e-2 to 2.5e-2 for every mode.
   fake-quant reference. It has no inexact op left, and repeated runs are bit-identical.
 - **Prompt processing** (chunks of 512, the CPU's experts overlapped with the GPU's
   work; README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens; 97 / 73 at 6,106; sclk 6; in step 211's runs 96-101 / 68-69 and 104 / 80),
-  output byte-identical to token-by-token processing; ~7.7 t/s on the CPU alone (`ds-ref`, removed). The
+  output byte-identical to token-by-token processing; ~7.7 t/s on the CPU alone (`ds-ref`, removed). With
+  `--prefill-load` (steps 215-233): 134 t/s at 1,989 tokens, 203 at 6,106, 176 at 30,504 with `--canon`, the same bytes. The
   runtime's mean KL varies run to run with fp8 rounding flips (README step 10); every exact mode
   scatters the same way.
 - **Where a step goes** (`--spec`, cache, sclk 6; the traces of README steps 105 and 155): a 6-token
@@ -333,7 +337,7 @@ Means over all 17 steps: 1.8e-2 to 2.5e-2 for every mode.
 - `-i` sessions: one line per turn, no system prompt, no tool calls.
 - Context: 65,536 tokens by default (prompt + generation), up to the model's
   1,048,576 with `--max-ctx N` (~6.4 KB of GPU 0 memory per position). A 30k-token prompt takes
-  ~5-8 min at 63-97 t/s (it took ~30 min token by token). 
+  ~5-8 min at 63-97 t/s, 2.9 min with `--prefill-load` (it took ~30 min token by token). 
 - The dense part uses one GPU; the others only hold experts with `--placement`.
 - At exit the process sometimes aborts (signal 6, exit code 134) inside the GPU runtime's
   shutdown, after `main` has returned: the output and the timing lines are complete by then

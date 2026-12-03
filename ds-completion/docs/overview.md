@@ -58,7 +58,7 @@ per token) crossed 10 GbE. Each machine then held ~88% of its half's experts on 
 went: the machines took turns (no parallelism), a long run whose cache had adapted gained
 nothing, and nothing built after it (sampling with `--spec`, the server, records) ran on it.
 
-Prompt processing (chunks of 512, README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens, sclk 6; 96-101 and 68-69 in step 211's runs),
+Prompt processing (chunks of 512, README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens, sclk 6; 96-101 and 68-69 in step 211's runs; with `--prefill-load` 134 `--canon`, 203 at 6,106 tokens: [prefill.md](prefill.md)),
 output byte-identical to token by token (which ran at ~17 t/s). Startup: ~15 s, plus 10-30 s to upload
 experts with a placement; with the cache, its loads start after the experts' memory is registered
 (~95-135 s in the background; README step 43). The fastest settings per job: QUICKSTART.md.
@@ -105,7 +105,9 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 - **Prompt:** chunks of up to 512 tokens through the same path (README steps 37-41): the dense
   projections as fp8 matrix multiplies, the CPU's experts batched per expert and computed for
   one half of the chunk while the GPU runs the other half's attention; attention still per
-  token inside the chunk. Every result bit-identical to token by token.
+  token inside the chunk. Every result bit-identical to token by token. With `--prefill-load`
+  (README steps 215-233): layer by layer, each layer's experts loaded onto dies 1-3 before it
+  runs, no expert on the CPU ([prefill.md](prefill.md)).
 - **Speculative decoding** (`src/dspark.cpp`, `Runtime::verify/commit`): the release's DSpark
   draft (3 small layers reading the main model's layers 37-39, 8.0 GB on GPU 0) guesses the
   next 5 tokens in ~8 ms. The main model then runs [last token, guesses] as one chunk:

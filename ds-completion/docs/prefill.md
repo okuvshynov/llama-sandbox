@@ -77,7 +77,8 @@ left on the main stream between a unit's kernels holds it about 3 ms, whatever i
 Differences from the chunk path:
 - the engram rows are fetched per unit at the two engram layers;
 - the draft's rings are seeded once, from the last chunk;
-- the cache takes one step for the whole prompt;
+- the cache takes one step for the whole prompt (with the loads it also swaps between the
+  layers: below);
 - a stop is looked at between two layers, and a stopped prompt returns to where it began
   (nothing of it is kept);
 - with `--log-routing`, or a chunk shorter than the draft's window, the chunk path runs.
@@ -85,7 +86,7 @@ Differences from the chunk path:
 By itself this is 1-3% slower with `--canon` and 4-10% fast (measured in step 215, with the
 copies on the main stream; step 224 changed nothing here with `--canon`, fast not rerun).
 
-## With the experts loaded (`--prefill-load`, steps 216 and 219)
+## With the experts loaded (`--prefill-load`, steps 216, 219, 230-232)
 
 The layer-by-layer path, and no expert runs on the CPU or on die 0: before a layer runs, its
 experts that no die holds, and those die 0 holds, are loaded onto dies 1-3 (`load_begin` ..
@@ -168,5 +169,5 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
 - What an expert unit costs on dies 1-3: they are busy 60-64% of a long prompt, and die 0 waits 0.6 ms per token for them.
 - The attention core's scores. (The query's second matrix: measured in step 229, nothing to take.)
-- The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them.
+- The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them (1.0 s with the cache's direct loads).
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

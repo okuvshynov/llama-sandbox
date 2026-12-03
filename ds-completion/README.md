@@ -11,7 +11,7 @@ many users at once.
 
 How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-12-01)
+## Status (2026-12-02)
 
 - **Speed:** 44.6 t/s mean (34-55) on the 8 held-out prompts with speculative decoding
   and the adaptive expert cache, every output byte-identical to plain greedy decoding
@@ -26,9 +26,13 @@ How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 - **Depends on** llama.cpp for the tokenizer, the GGUF reader and, in the reference path, ggml:
   upstream, at one commit of its main branch (steps 168, 175); ROCm 6.3.4; Python's standard
   library for the server.
-- **Prompt processing** in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69 with `--canon`; with `--prefill-load` (steps 216, 219, 221, 222, 224, 226-228; with the adaptive cache since step 230; not the default, but what `scripts/chat.sh` and `scripts/serve.sh` use since step 232, for prompts of 700 tokens or more) 134 with `--canon`, 203 at 6,106 tokens
-  (step 211's runs; steps 37-45, 68, 98). Per token that is 3-5 times plain generation, and the CPU's
-  experts set the pace in both numerics (step 211).
+- **Prompt processing** in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69 with
+  `--canon` (step 211's runs; steps 37-45, 68, 98); the CPU's experts set the pace. Layer by
+  layer with each layer's experts loaded onto the GPUs first (`--prefill-load`, steps
+  215-233): 134 t/s with `--canon` at 1,989 tokens, 203 at 6,106, 176 at 30,504, the same
+  bytes; with the adaptive cache 162 and 202. Not the engine's default; `scripts/chat.sh` and
+  `scripts/serve.sh` use it, and a prompt of fewer than 700 tokens still runs in chunks
+  (step 232). Plain generation is 22 t/s ([docs/prefill.md](docs/prefill.md)).
 - **Long context:** 65,536 tokens by default, up to 1M; gated against the reference at 20,000
   tokens (steps 34-35, again in 174-175).
 - **Sampling:** temperature and top-p with a seed; one seed gives one output with or without

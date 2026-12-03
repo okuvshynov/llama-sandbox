@@ -97,6 +97,10 @@ With `--temp` the host draws each token from the logits instead of taking the de
 
 ## Prompt (chunks of 512 tokens)
 
+(The chunk path, the engine's default. With `--prefill-load`, which the scripts use for prompts
+of 700 tokens or more, a prompt token is 4.9-7.4 ms and die 0's dense work is the limit:
+[prefill.md](prefill.md), "Where the time goes now".)
+
 The CPU and the GPU work on different halves of each chunk at the same time (README step 38),
 so a prompt token costs roughly the slower of the two, plus a little:
 
@@ -145,7 +149,7 @@ CPU sets the pace in both numerics; dies 1-3 run their experts 10-12% of the tim
 The host issues the fronts for 0.74 ms per token and never waits for a GPU. What an expert cache adapting between chunks would change: plan.md,
 "Prompt processing, again".
 
-**Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s (it took ~30 min token by token).
+**Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, 2.9 min at 176 with `--prefill-load` (it took ~30 min token by token).
 10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min
 at the 44.6 mean).
 

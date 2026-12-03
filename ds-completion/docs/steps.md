@@ -9369,3 +9369,32 @@ One run per cell at levels 2 and 8, and the sclk 6 column from other runs of the
 difference of a percent between 6 and 8 is not resolved. The clock is back at level 6.
 
 Next: as after step 231.
+
+## Step 234: the documents read again after the prompt round
+
+No code. The documents were checked against the code as it is after steps 211-233; what was
+out of date:
+
+- `README.md`, the status: the prompt's entry gave `--prefill-load`'s numbers with step
+  211's runs as their source and said the CPU sets the pace for both paths.
+- `QUICKSTART.md`: the prompt "in chunks" only; for a long prompt "without the cache and
+  without `--canon`" (93 t/s), where `--prefill-load` gives 134-203 with `--canon`; a
+  30,000-token prompt at 5-8 min (2.9 with the loads); the long-generation command without
+  the option.
+- `docs/plan.md`: item 37 "planned", and its "Today" paragraph step 211's state. Now "in
+  progress" with where it stands at step 233; the old paragraph is kept as the start.
+- `docs/timing.md`, `docs/overview.md`: the chunk path only; each names `--prefill-load`
+  and its numbers now.
+- `docs/prefill.md`: "the cache takes one step for the whole prompt" (with the loads it
+  swaps between the layers).
+- `tests/data/speed/prefill.tsv`, the prompt's baseline of `check.py speed`: still step
+  224's 156.7 and 130.1 t/s, so a prompt 24% slower than today's would have passed. Written
+  by hand from step 232's run (`results/speed/history.tsv`, commit eb8fd51): 202.88 and
+  134.32. Generation's baseline is as it was.
+
+Found in order: every `DS_*` variable of `src/` and `apps/` is in a document, every option
+in QUICKSTART, every results directory of the round in `docs/reproduce.md`; no debug
+switch of steps 230-231 is left in the code.
+
+Not touched: about 30 paths in `docs/reproduce.md`'s rows from before this round that do
+not exist as written (relative to `results/`, or moved since).
