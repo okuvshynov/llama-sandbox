@@ -9934,3 +9934,24 @@ the JSON a client gets is the same bytes.
 `tests/test_server.py` (it reads the whole reply and the stream's first event, and the
 counts with 300 tokens kept): all checks passed. `scripts/check.py default` runs while the
 pull request is in review.
+
+## Step 261: a request's first line, parsed in its own function
+
+The twenty-fifth small change of the round. No behaviour changes.
+
+`run()` in `apps/ds_completion.cpp` is 340 lines. In its loop, a request from `--requests`
+starts with a line `gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B`, and twenty
+lines in the middle of the loop took that line apart.
+
+`parse_request_head(head, rq)` is those lines: it fills a `RequestHead` and returns what
+is wrong with the line, or nothing. Its description says which errors are its own (an
+unknown first word, a field that is unknown or not a number, no `bytes=`): after those the
+input cannot be followed, which is why the loop ends on them. The ranges of the values
+stay in the loop, checked after the prompt's bytes are read, so that the next request
+can follow.
+
+`make HIP=1 product` and `make product`: built, no new warning. The cases of
+`scripts/check.py default` are requests, so they pass through the function, but with good
+lines only. The bad lines of each kind are in `tests/requests_test.py`, which is in
+`complete` and not in `default`: it is run by itself for this change (`--no-spec`, the
+plain loop), with `default`, while the pull request is in review.
