@@ -572,7 +572,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   }
   if (tracing) rt.trace_host("draft: issue", t_call0, t_issued, 3);
   if (tracing && ev_i > 1) {  // on the host clock from the end, which completed just before the sync returned
-    const double t_end = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - rt.trace_epoch).count();
+    const double t_end = rt.trace_us();
     std::vector<double> at(ev_i);
     for (size_t i = 0; i < ev_i; i++) {
       float a;

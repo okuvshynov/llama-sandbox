@@ -15,6 +15,7 @@
 
 #include "engram.h"  // engram_rows
 #include "taps.h"    // Taps: run_layer, for tests
+#include "clock.h"
 #include "dspark.h"
 #include "expert_cache.h"
 #include "expert_loader.h"
@@ -182,8 +183,7 @@ class Runtime {
   // "layer 5 A front" / "back", "experts L5 B", "CPU experts L5 A"), and the host's row has the
   // chunk and, per layer and half, the calls that issue its front and its back.
   void set_trace(const std::string& path);
-  void trace_host(const char* name, std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b,
-                  int tid, const std::string& args = "");
+  void trace_host(const char* name, Clock::time_point a, Clock::time_point b, int tid, const std::string& args = "");
   // routing log (scripts/route_stats.py reads it): opens `path` and appends one record per token
   // forwarded (prompt tokens and rejected drafts included): its position, id, whether it is a
   // prompt token, the forward it ran in, and per layer the router's expert ids and weights.
@@ -472,7 +472,9 @@ class Runtime {
   std::vector<hipEvent_t> ev_pool;
   // trace state
   std::string trace_path;
-  std::chrono::steady_clock::time_point trace_epoch;
+  Clock::time_point trace_epoch;
+  // a point in time on the trace's scale: microseconds since the trace began
+  double trace_us(Clock::time_point t = Clock::now()) const { return std::chrono::duration<double, std::micro>(t - trace_epoch).count(); }
   struct TraceEv { std::string name; int tid; double ts, dur; std::string args; };
   std::vector<TraceEv> trace_evs;
   // host time of the step's first mark on die 0: issued at step_t0_us, but it may run later. In

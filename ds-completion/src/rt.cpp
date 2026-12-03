@@ -1439,7 +1439,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   trace_host("wait for the staged block", t0, Clock::now(), 1);
   if (!trace_path.empty() && !marks.empty()) {  // die 0's clock vs the host's (above)
     CHECK(hipEventSynchronize(tr_stg()));
-    const double now = std::chrono::duration<double, std::micro>(Clock::now() - trace_epoch).count();
+    const double now = trace_us();
     float el;
     CHECK(hipEventElapsedTime(&el, marks[0].second, tr_stg()));
     step_anchor_us = std::min(step_anchor_us, now - el * 1000.0);
