@@ -149,7 +149,11 @@ struct MoeList {
   int ids[kMoeMaxK];    // slots on a die; expert ids for the CPU
   float w[kMoeMaxK];    // routing weights
 };
-// table: [n_expert] of this layer, die << 16 | slot, or -1 (CPU). For token t of M: ids/w at
+// An entry of the expert table: the die and the slot that hold an expert, or -1 (the CPU runs it).
+constexpr int table_entry(int die, int slot) { return die << 16 | slot; }
+constexpr int entry_die(int entry) { return entry >> 16; }
+constexpr int entry_slot(int entry) { return entry & 0xFFFF; }
+// table: [n_expert] of this layer, a table_entry each. For token t of M: ids/w at
 // + t * kMoeIdStride, lists at + t * kMoeListStride; lists[0..n_dies) are the dies, lists[n_dies]
 // the CPU.
 constexpr int kMoeIdStride = 8, kMoeListStride = kMoeMaxDies + 1;

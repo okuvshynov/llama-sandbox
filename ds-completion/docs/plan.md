@@ -788,6 +788,7 @@ Step 235: `docs/reproduce.md`: how to read the paths of rows older than the move
 Step 236: the first of a round of small readability changes by pull request: the `DS_*` switches are read through `env_has` / `env_int` (`src/env.h`), no behaviour changed.
 Step 237: the round's second change: `ExpertCache::rank` builds the policy's two lists for `rebalance()` and `step_layer()`, which each had the code.
 Step 238: the round's third change: `Runtime::prefill`'s choice of path as three named values (`needs_chunks`, `too_short_to_load`, `by_layer`).
+Step 239: the round's fourth change: the expert table's packed die and slot through `table_entry` / `entry_die` / `entry_slot` (`src/kernels.h`) at its 17 uses.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

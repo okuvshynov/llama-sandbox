@@ -255,7 +255,7 @@ class Runtime {
     bool tried = false;
     struct Slot { int die, slot, key; };  // key: the pair the slot holds between prompts
     std::vector<Slot> slots;
-    std::map<int, int> index;             // die << 16 | slot -> its index in slots
+    std::map<int, int> index;             // table_entry(die, slot) -> its index in slots
     std::deque<int> free;
     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
@@ -310,7 +310,7 @@ class Runtime {
   std::vector<int> h_table;              // host copy of d_table (the cache edits it)
   std::unique_ptr<ExpertCache> cache;
   Placement placement;
-  int* d_table = nullptr;       // [n_layer][n_expert]: die << 16 | slot, or -1 (the CPU)
+  int* d_table = nullptr;       // [n_layer][n_expert]: a table_entry (src/kernels.h), or -1 (the CPU)
   hipEvent_t ev_staged;         // the block (x, router outputs, lists) is in host memory
   hipStream_t s_local = nullptr;  // home die: its own expert list, next to the shared expert
   hipEvent_t ev_dispatched = nullptr, ev_local = nullptr;

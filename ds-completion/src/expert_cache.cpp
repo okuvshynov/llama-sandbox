@@ -19,7 +19,7 @@ ExpertCache::ExpertCache(const Model& m, std::vector<ExpertPool*> pools_, std::v
   slot_owner.resize(n_dies);
   for (int d = 0; d < n_dies; d++) slot_owner[d].assign(pools[d]->n_slots, -1);
   for (int k = 0; k < n_pairs; k++)
-    if (table[k] >= 0) slot_owner[table[k] >> 16][table[k] & 0xFFFF] = k;
+    if (table[k] >= 0) slot_owner[entry_die(table[k])][entry_slot(table[k])] = k;
   loading.assign(n_pairs, 0);
   count.assign(n_pairs, 0);
   last_use.assign(n_pairs, -1);
@@ -48,7 +48,7 @@ void ExpertCache::rank(int n, std::vector<int>& cand, std::vector<int>& res) con
   for (int k = 0; k < n; k++) {
     if (loading[k]) continue;
     if (table[k] >= 0) {
-      if ((table[k] >> 16) != opt.fixed_die) res.push_back(k);  // the fixed die's experts stay
+      if (entry_die(table[k]) != opt.fixed_die) res.push_back(k);  // the fixed die's experts stay
     }
     else if (count[k] >= opt.min_count) cand.push_back(k);
   }
@@ -71,7 +71,7 @@ void ExpertCache::rebalance() {
 std::vector<ExpertCache::Lent> ExpertCache::lend(size_t n) {
   std::vector<int> res;
   for (int k = 0; k < n_pairs; k++)
-    if (table[k] >= 0 && (table[k] >> 16) != opt.fixed_die && !loading[k]) res.push_back(k);
+    if (table[k] >= 0 && entry_die(table[k]) != opt.fixed_die && !loading[k]) res.push_back(k);
   // the victims' order: least used first (ties: least recent)
   std::sort(res.begin(), res.end(), [&](int a, int b) {
     return count[a] != count[b] ? count[a] < count[b] : last_use[a] != last_use[b] ? last_use[a] < last_use[b] : a < b;
@@ -81,7 +81,7 @@ std::vector<ExpertCache::Lent> ExpertCache::lend(size_t n) {
   is_lent.assign(n_dies, {});
   for (int d = 0; d < n_dies; d++) is_lent[d].assign(pools[d]->n_slots, 0);
   for (int k : res) {
-    const int die = table[k] >> 16, slot = table[k] & 0xFFFF;
+    const int die = entry_die(table[k]), slot = entry_slot(table[k]);
     out.push_back({die, slot, k});
     is_lent[die][slot] = 1;
     table[k] = -1;
@@ -110,7 +110,7 @@ void ExpertCache::step_layer(int L) {
     if (count[cand[i]] <= count[res[i]]) break;
     st.layer_wanted++;
     if (i >= allowed) continue;
-    const int die = table[res[i]] >> 16, slot = table[res[i]] & 0xFFFF;
+    const int die = entry_die(table[res[i]]), slot = entry_slot(table[res[i]]);
     table[res[i]] = -1;
     slot_owner[die][slot] = -1;
     loading[cand[i]] = 1;
@@ -145,7 +145,7 @@ void ExpertCache::publish() {
     const int key = r.layer * n_expert + r.expert;
     slot_owner[r.die][r.slot] = key;
     loading[key] = 0;
-    table[key] = r.die << 16 | r.slot;
+    table[key] = table_entry(r.die, r.slot);
     table_dirty = true;
     st.loads_published++;
   }
@@ -201,7 +201,7 @@ void ExpertCache::step(int M) {
     const Swap s = plan.front();
     plan.pop_front();
     if (table[s.victim] < 0 || table[s.pair] >= 0 || loading[s.pair]) continue;  // overtaken
-    const int die = table[s.victim] >> 16, slot = table[s.victim] & 0xFFFF;
+    const int die = entry_die(table[s.victim]), slot = entry_slot(table[s.victim]);
     table[s.victim] = -1;
     slot_owner[die][slot] = -1;
     loading[s.pair] = 1;
