@@ -668,12 +668,12 @@ static int run(int argc, char** argv) {
     ro.canon = args.canon;
     ro.prefill_chunk = args.prefill_chunk;
     ro.prefill_overlap = args.prefill_overlap;
-    ro.prefill_load = args.prefill_load || env_set("DS_PREFILL_LOAD");
+    ro.prefill_load = args.prefill_load || env_has("DS_PREFILL_LOAD");
     // (the variable is for running the checks on this path, whose prompts are short: no least length then)
     if (args.prefill_load_min >= 0) ro.prefill_load_min = args.prefill_load_min;
     else if (!args.prefill_load) ro.prefill_load_min = 0;
-    ro.prefill_load_home = !env_set("DS_PREFILL_HOME_EXPERTS");  // (the variable: the home die runs its own experts in the prompt, as in step 216)
-    ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || env_set("DS_PREFILL_LAYERS");  // (the variable: for running the checks on this path)
+    ro.prefill_load_home = !env_has("DS_PREFILL_HOME_EXPERTS");  // (the variable: the home die runs its own experts in the prompt, as in step 216)
+    ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || env_has("DS_PREFILL_LAYERS");  // (the variable: for running the checks on this path)
     ro.cache_loads = args.cache_loads;
     ro.cache_period = args.cache_period;
     ro.cache_window = args.cache_window;

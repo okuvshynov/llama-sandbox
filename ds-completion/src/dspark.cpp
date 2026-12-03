@@ -410,7 +410,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     rt.gemv8(Runtime::Fp8W{w.q, w.s, w.N, w.K, w.stride}, c, out, rpg, M);
   };
   // DS_DRAFT_PROFILE=1: GPU time per part of the draft, summed over the run, printed at exit
-  static const bool prof = env_set("DS_DRAFT_PROFILE");
+  static const bool prof = env_has("DS_DRAFT_PROFILE");
   const bool tracing = !rt.trace_path.empty();  // README step 86: the parts as spans in --trace
   static std::map<std::string, double> prof_ms;
   static int prof_n = 0;

@@ -323,11 +323,11 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   }
   for (int L : hp.index_source_layers)
     if (L < hp.n_layer && m.layers[L].loaded) topk_buf[L] = dalloc<int>((size_t)C * hp.idx_topk);
-  attn_check = env_set("DS_ATTN_CHECK");  // README step 68
-  idx_check = env_set("DS_IDX_CHECK");
-  cmp_check = env_set("DS_CMP_CHECK");
-  cmp_per_token = env_set("DS_CMP_PER_TOKEN");
-  idx_per_token = env_set("DS_IDX_PER_TOKEN");
+  attn_check = env_has("DS_ATTN_CHECK");  // README step 68
+  idx_check = env_has("DS_IDX_CHECK");
+  cmp_check = env_has("DS_CMP_CHECK");
+  cmp_per_token = env_has("DS_CMP_PER_TOKEN");
+  idx_per_token = env_has("DS_IDX_PER_TOKEN");
   mem_mark("activations and scratch (sized for 512-token chunks)");
   // the sequence state, zeroed (masked-out slots must hold finite values: 0 x NaN would leak)
   S.resize(hp.n_layer);
@@ -2033,7 +2033,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   auto base = [&](const Unit& u) { return u.slot == 1 ? kChunk / 2 : 0; };
   carry_reserve(T);
   // README step 224: the stream's copies beside the compute (DS_CARRY_MAIN: on the main stream, as before)
-  static const bool carry_main = env_set("DS_CARRY_MAIN");
+  static const bool carry_main = env_has("DS_CARRY_MAIN");
   const bool aside = !carry_main;
   const int same_slot = halves ? 2 : 1;  // units[k + same_slot] is the next one in unit k's buffer slot
   auto slot = [&](const Unit& u) { return u.slot < 0 ? 0 : u.slot; };
