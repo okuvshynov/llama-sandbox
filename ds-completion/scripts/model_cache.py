@@ -31,7 +31,8 @@ import time
 
 HOME = os.path.expanduser('~')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL = HOME + '/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf'
+sys.path.insert(0, os.path.join(ROOT, 'tests'))
+from engine import M as MODEL  # noqa: E402  (the model's first shard: tests/engine.py has the paths)
 PROBE = 'bin-hip/reg-probe'
 SLOW = 2.0      # GB/s (the probe's): below it a shard is read again. Page faults over hours gave 1.0 (step 199)
 AGAIN = 3.0     # GB/s: what a shard read again registers at, at least (3.1 to 4.2 measured, steps 199 and 204). A read

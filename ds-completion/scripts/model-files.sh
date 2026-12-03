@@ -1,0 +1,6 @@
+# The model's three files, for the shell scripts that start the engine (sourced; the Python
+# checks have the same paths in tests/engine.py). How each is made or fetched: docs/reproduce.md,
+# "Model files".
+M=~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf   # the model, 9 shards (-m)
+F8=~/llms/ds-1017-fp8/dense-fp8.gguf                                          # its dense weights in fp8 (--rt)
+D=~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf                     # the draft for speculation (--dspark)
