@@ -80,8 +80,7 @@ void Runtime::set_trace(const std::string& path) {
 
 void Runtime::trace_host(const char* name, Clock::time_point a, Clock::time_point b, int tid, const std::string& args) {
   if (trace_path.empty()) return;
-  const double ts = std::chrono::duration<double, std::micro>(a - trace_epoch).count();
-  trace_evs.push_back({name, tid, ts, std::chrono::duration<double, std::micro>(b - a).count(), args});
+  trace_evs.push_back({name, tid, trace_us(a), std::chrono::duration<double, std::micro>(b - a).count(), args});
 }
 
 hipEvent_t Runtime::trace_ev(int die) {
@@ -110,7 +109,7 @@ void Runtime::trace_step_begin() {
   for (size_t i = 0; i < die_trace.size(); i++) {
     if (!dies[i].st) continue;
     CHECK(hipEventSynchronize(die_trace[i].base));
-    die_trace[i].base_us = std::chrono::duration<double, std::micro>(Clock::now() - trace_epoch).count();
+    die_trace[i].base_us = trace_us();
   }
   CHECK(hipSetDevice(opt.gpu));
 }
@@ -225,7 +224,7 @@ void Runtime::mark(const char* group) {
     ev_pool.push_back(e);
   }
   hipEvent_t e = ev_pool[marks.size()];
-  if (marks.empty()) step_t0_us = std::chrono::duration<double, std::micro>(Clock::now() - trace_epoch).count();
+  if (marks.empty()) step_t0_us = trace_us();
   CHECK(hipEventRecord(e, s));
   marks.emplace_back(group, e);
   if (mark_layer.size() < marks.size()) mark_layer.resize(marks.size());
@@ -234,7 +233,7 @@ void Runtime::mark(const char* group) {
   mark_part[marks.size() - 1] = cur_half < 0 ? -1 : cur_half * 2 + cur_part;
   if (!trace_path.empty()) {
     if (mark_host.size() < marks.size()) mark_host.resize(marks.size());
-    mark_host[marks.size() - 1] = std::chrono::duration<double, std::micro>(Clock::now() - trace_epoch).count();
+    mark_host[marks.size() - 1] = trace_us();
   }
 }
 

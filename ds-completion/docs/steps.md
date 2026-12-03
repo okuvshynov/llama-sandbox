@@ -9643,3 +9643,23 @@ calls: there it is a device, not a question about a die.
 `DS_PREFILL_LOAD=1` (the cache's lending and the layers' loads), and the two prompt runs
 without a cache (the placement's lowest-ranked experts lend the slots: the third use), run
 while the pull request is in review.
+
+## Step 247: a time on the trace's scale, in one function
+
+The twelfth small change of the round. No behaviour changes.
+
+A `--trace` file's times are microseconds since the trace began (`trace_epoch`). That
+conversion, `std::chrono::duration<double, std::micro>(t - trace_epoch).count()`, was
+written out at six places: four in `src/rt_trace.cpp`, one in `src/rt.cpp`, one in the
+draft (`src/dspark.cpp`, which reached into the runtime for `trace_epoch`).
+
+`Runtime::trace_us(t = now)` (`src/rt.h`, beside `trace_epoch`) is the one place. `rt.h`
+includes `src/clock.h` (step 242) and says `Clock::time_point` where it spelled the type
+out. A span's duration is computed as before, from its two time points, so a trace's
+numbers are formed by the same operations.
+
+`make HIP=1 all`: built, no new warning. A trace of a 60-token reply with the scripts'
+settings: 49,295 spans on 10 rows, no negative duration, and `scripts/trace_critpath.py`
+reads it (a 1-token verify step 38 ms: front 28.8, the wait for the CPU 6.3, the rest
+3.9; docs/timing.md has 38). `scripts/check.py default` runs while the pull request is in
+review.
