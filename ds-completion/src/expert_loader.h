@@ -18,6 +18,7 @@
 // (the per-layer staging) whatever the stream's priority.
 #pragma once
 
+#include "clock.h"
 #include "expert_pool.h"
 #include "model.h"
 
@@ -77,7 +78,7 @@ class ExpertLoader {
   bool direct_ready() const { return registered.load(); }
   // --trace (README step 86): each served load, its die and host times from taking it to its
   // copies and unpack completing (collected only once trace_on is set)
-  struct LoadSpan { int die, layer, expert; std::chrono::steady_clock::time_point a, b; };
+  struct LoadSpan { int die, layer, expert; Clock::time_point a, b; };
   std::atomic<bool> trace_on{false};
   std::vector<LoadSpan> take_trace();
 

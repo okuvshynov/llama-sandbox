@@ -398,7 +398,7 @@ void DSpark::mark_rings(bool restore, int slot) {
 // position, after every position's K/V is written. The Markov step runs on the GPU (row gather,
 // bias GEMV, argmax), left to right; one host sync at the end.
 DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
-  const auto t_call0 = std::chrono::steady_clock::now();
+  const auto t_call0 = Clock::now();
   const Hparams& hp = rt.hp;
   const int E = hp.n_embd, HC = hp.hc_mult, HD = hp.head_dim, NH = hp.n_head, RD = hp.rope_dim, F = hp.n_ff_exp;
   const int B = block_size, MIX = (2 + HC) * HC;
@@ -548,7 +548,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     k_argmax(lg, (int)V, d_ids + i + 1, s);
   }
   mark("copy");
-  const auto t_issued = std::chrono::steady_clock::now();  // every kernel issued (the copies below block)
+  const auto t_issued = Clock::now();  // every kernel issued (the copies below block)
   DraftResult r;
   r.ids.resize(B + 1);
   std::vector<float> xf((size_t)B * E), emb((size_t)B * rank);

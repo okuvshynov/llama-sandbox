@@ -18,6 +18,7 @@
 // when loads finish.
 #pragma once
 
+#include "clock.h"
 #include "expert_loader.h"
 #include "expert_pool.h"
 #include "kernels.h"  // MoeList
@@ -103,13 +104,13 @@ class ExpertCache {
   std::vector<std::vector<int8_t>> is_lent;  // [die][slot], empty outside a prompt with lent slots
   std::vector<ExpertLoader::Request> lent_fin; // finished loads into lent slots, not taken yet
   std::vector<int> counted;                  // step_layer: keys of the current forward that are in count already
-  std::chrono::steady_clock::time_point layer_tick;  // lend() or the last step_layer()
+  Clock::time_point layer_tick;  // lend() or the last step_layer()
   int hist_tokens = 0;
   int64_t tokens = 0, next_rebalance = 0;
   struct Swap { int pair, victim; };
   std::deque<Swap> plan;                     // planned by the last rebalance, not yet started
   double bucket = 0;
-  std::chrono::steady_clock::time_point last_tick;
+  Clock::time_point last_tick;
   bool table_dirty = false;
   std::unique_ptr<ExpertLoader> loader;
  public:

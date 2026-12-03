@@ -174,9 +174,8 @@ void CpuMoeKernel::forward_canon_rows(const CpuExperts& L, const float* x, const
   const size_t gu_row = L.gate->nb[1], d_row = L.down->nb[1];
   const int gu_tasks = k * 2 * (F / CH), d_tasks = k * (E / CH);
   const int a_per = F / QB / AB, a_tasks = k * a_per;  // F / 32 is a multiple of 8
-  using Clk = std::chrono::steady_clock;
   int nthr = 1;
-  last_call.t[0] = Clk::now();
+  last_call.t[0] = Clock::now();
 #pragma omp parallel num_threads(n_threads)
   {
     const int tid = omp_get_thread_num();
@@ -187,7 +186,7 @@ void CpuMoeKernel::forward_canon_rows(const CpuExperts& L, const float* x, const
 #pragma omp single
     canon_act_blocks(x, 0, E / QB, x_c);
 #pragma omp master
-    last_call.t[1] = Clk::now();
+    last_call.t[1] = Clock::now();
 #pragma omp for schedule(dynamic, kTaskPair) nowait  // README step 82: static waited for the core that idled longest
     for (int t = 0; t < gu_tasks; t++) {
       const int per = F / CH, j = t / (2 * per), m = (t / per) % 2, c = t % per;
@@ -195,10 +194,10 @@ void CpuMoeKernel::forward_canon_rows(const CpuExperts& L, const float* x, const
       float* out = (m ? up_out.data() : gate_out.data()) + (size_t)j * F;
       canon_dot_rows(expert_base(W, ids[j]), gu_row, x_c, c * CH, (c + 1) * CH, out);
     }
-    t_end_gu[tid] = Clk::now();  // this thread's last gate / up task (last_call's spread)
+    t_end_gu[tid] = Clock::now();  // this thread's last gate / up task (last_call's spread)
 #pragma omp barrier
 #pragma omp master
-    last_call.t[2] = Clk::now();
+    last_call.t[2] = Clock::now();
     // the activation and its digits, a few blocks of one expert per task
 #pragma omp for schedule(static)
     for (int t = 0; t < a_tasks; t++) {
@@ -214,21 +213,21 @@ void CpuMoeKernel::forward_canon_rows(const CpuExperts& L, const float* x, const
 #pragma omp for schedule(static)
     for (int j = 0; j < k; j++) canon_act_blocks(act_q.data() + (size_t)j * F, 0, F / QB, act_c[j]);
 #pragma omp master
-    last_call.t[3] = Clk::now();
+    last_call.t[3] = Clock::now();
 #pragma omp for schedule(dynamic, kTaskPair) nowait
     for (int t = 0; t < d_tasks; t++) {
       const int per = E / CH, j = t / per, c = t % per;
       canon_dot_rows(expert_base(L.down, ids[j]), d_row, act_c[j], c * CH, (c + 1) * CH, rows + (size_t)j * E);
     }
-    t_end_d[tid] = Clk::now();
+    t_end_d[tid] = Clock::now();
   }
-  last_call.t[4] = Clk::now();
+  last_call.t[4] = Clock::now();
   fill_spreads(nthr);
 }
 
 // last_call's per-phase spread: the last thread's end of its tasks minus the first's
 void CpuMoeKernel::fill_spreads(int nthr) {
-  auto spread = [&](const std::vector<std::chrono::steady_clock::time_point>& v) {
+  auto spread = [&](const std::vector<Clock::time_point>& v) {
     auto lo = v[0], hi = v[0];
     for (int i = 1; i < nthr; i++) lo = std::min(lo, v[i]), hi = std::max(hi, v[i]);
     return std::chrono::duration<double, std::micro>(hi - lo).count();
@@ -322,9 +321,8 @@ uint64_t CpuMoeKernel::touch(const CpuExperts& L, const int* ids, int k) {
 
 void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, const CpuRoute* routes, bool canon, float* out) {
   constexpr int CH = 32;  // rows per task
-  using Clk = std::chrono::steady_clock;
-  auto ms = [](Clk::time_point a, Clk::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
-  const auto t_start = Clk::now();
+  auto ms = [](Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+  const auto t_start = Clock::now();
   // (token, expert) pairs in token order, then list order; grouped by expert
   std::vector<int> pair_tok, pair_j, first(T + 1, 0);
   for (int t = 0; t < T; t++) {
@@ -387,9 +385,9 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
     for (int g = 0; g < G; g++)
       for (int p : groups[g].pairs) ga[g].push_back(b_act.data() + (size_t)p * 2 * F + F);
   }
-  Clk::time_point tp[6];
+  Clock::time_point tp[6];
   int nthr = 1;
-  tp[0] = Clk::now();
+  tp[0] = Clock::now();
   // the two weight phases (schedule(runtime)): dynamic in pairs of 32-row tasks (README step 82: a
   // thread streams 64 contiguous rows before it jumps; -12-13% per cold call with 2-6 experts
   // after the runtime's idle gap, against single tasks; larger chunks wait on the slowest core)
@@ -415,7 +413,7 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
       }
     }
 #pragma omp master
-    tp[1] = Clk::now();
+    tp[1] = Clock::now();
 #pragma omp master
     nthr = omp_get_num_threads();
     // gate and up rows: per expert, every row once for all its tokens
@@ -431,10 +429,10 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
       else if (canon) canon_dot_rows_multi(base, gu_row, gxc[g].data(), nx, c * CH, (c + 1) * CH, ys);
       else dot_range_multi(base, gu_row, nb_e, gx[g].data(), nx, ys, c * CH, (c + 1) * CH);
     }
-    t_end_gu[omp_get_thread_num()] = Clk::now();  // this thread's last gate / up task (last_call)
+    t_end_gu[omp_get_thread_num()] = Clock::now();  // this thread's last gate / up task (last_call)
 #pragma omp barrier
 #pragma omp master
-    tp[2] = Clk::now();
+    tp[2] = Clock::now();
     // the activation of every pair (forward()'s / forward_canon_rows' expressions), a few blocks
     // of one pair per task (every step is per element or per block of 32)
 #pragma omp for schedule(static)
@@ -467,7 +465,7 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
       for (int p = 0; p < P; p++) canon_act_blocks(b_gate.data() + (size_t)p * F, 0, F / QB, b_ac[p]);
     }
 #pragma omp master
-    tp[3] = Clk::now();
+    tp[3] = Clock::now();
     // down rows: per expert, every row once for all its tokens
 #pragma omp for schedule(runtime) nowait
     for (int task = 0; task < G * per_e; task++) {
@@ -478,10 +476,10 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
       else if (canon) canon_dot_rows_multi(base, d_row, gac[g].data(), nx, c * CH, (c + 1) * CH, gd[g].data());
       else dot_range_multi(base, d_row, nb_f, ga[g].data(), nx, gd[g].data(), c * CH, (c + 1) * CH);
     }
-    t_end_d[omp_get_thread_num()] = Clk::now();
+    t_end_d[omp_get_thread_num()] = Clock::now();
 #pragma omp barrier
 #pragma omp master
-    tp[4] = Clk::now();
+    tp[4] = Clock::now();
     // fast: each token's sum over its experts, in list order (forward()'s)
     if (!canon) {
 #pragma omp for schedule(static)
@@ -496,7 +494,7 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
       }
     }
   }
-  tp[5] = Clk::now();
+  tp[5] = Clock::now();
   for (int i = 0; i < 5; i++) last_call.t[i] = tp[i];
   fill_spreads(nthr);
   bstats.prep += ms(t_start, tp[0]);
