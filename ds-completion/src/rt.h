@@ -259,7 +259,7 @@ class Runtime {
     std::deque<int> free;
     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
-    struct Held { int key, slot, was; };  // was: the pair's table entry outside the prompt's layer (-1, or its slot on the home die)
+    struct Held { int key, slot, was; };  // was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot on the home die)
     std::vector<std::vector<Held>> held;  // [layer]: loaded or loading for it
     std::unique_ptr<ExpertLoader> loader;
     int refilled = 0;                     // with a cache: slots that got another expert than they lent
@@ -310,7 +310,7 @@ class Runtime {
   std::vector<int> h_table;              // host copy of d_table (the cache edits it)
   std::unique_ptr<ExpertCache> cache;
   Placement placement;
-  int* d_table = nullptr;       // [n_layer][n_expert]: a table_entry (src/kernels.h), or -1 (the CPU)
+  int* d_table = nullptr;       // [n_layer][n_expert]: a table_entry, or kOnCpu (src/kernels.h)
   hipEvent_t ev_staged;         // the block (x, router outputs, lists) is in host memory
   hipStream_t s_local = nullptr;  // home die: its own expert list, next to the shared expert
   hipEvent_t ev_dispatched = nullptr, ev_local = nullptr;
