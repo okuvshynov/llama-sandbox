@@ -36,7 +36,7 @@ void ExpertCache::observe(int L, const MoeList* lists, int M, int nd) {
     for (int p = 0; p <= nd; p++) {
       const MoeList& l = lists[(size_t)t * kMoeListStride + p];
       for (int j = 0; j < l.count; j++) {
-        const int key = p < nd ? slot_owner[p][l.ids[j]] : L * n_expert + l.ids[j];
+        const int key = p < nd ? slot_owner[p][l.ids[j]] : pair_key(L, l.ids[j]);
         if (key >= 0) cur.push_back(key);
       }
     }
@@ -61,7 +61,7 @@ ExpertLoader::Request ExpertCache::begin_swap(int pair, int victim) {
   table[victim] = kOnCpu;
   slot_owner[die][slot] = -1;
   loading[pair] = 1;
-  return {die, slot, pair / n_expert, pair % n_expert};
+  return {die, slot, pair_layer(pair), pair_expert(pair)};
 }
 
 void ExpertCache::start_loads(const std::vector<ExpertLoader::Request>& start) {
@@ -151,7 +151,7 @@ void ExpertCache::publish() {
       lent_fin.push_back(r);
       continue;
     }
-    const int key = r.layer * n_expert + r.expert;
+    const int key = pair_key(r.layer, r.expert);
     slot_owner[r.die][r.slot] = key;
     loading[key] = 0;
     table[key] = table_entry(r.die, r.slot);
@@ -219,12 +219,12 @@ void ExpertCache::step(int M) {
 std::vector<int> ExpertCache::top_nonresident(int L, int n) const {
   std::vector<int> e;
   for (int x = 0; x < n_expert; x++) {
-    const int k = L * n_expert + x;
+    const int k = pair_key(L, x);
     if (!on_die(table[k]) && count[k] > 0) e.push_back(x);
   }
   const int n_take = std::min(n, (int)e.size());
   std::partial_sort(e.begin(), e.begin() + n_take, e.end(), [&](int a, int b) {
-    const int ka = L * n_expert + a, kb = L * n_expert + b;
+    const int ka = pair_key(L, a), kb = pair_key(L, b);
     return count[ka] != count[kb] ? count[ka] > count[kb] : last_use[ka] > last_use[kb];
   });
   e.resize(n_take);

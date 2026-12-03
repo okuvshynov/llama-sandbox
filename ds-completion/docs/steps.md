@@ -9861,3 +9861,22 @@ ending), and the constructor's loop over device numbers before there are dies.
 
 `make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
 `DS_PREFILL_LOAD=1`, run while the pull request is in review.
+
+## Step 257: a pair's key by name
+
+The twenty-first small change of the round. No behaviour changes.
+
+A pair (a layer's expert) is one number in the runtime's table and in the cache's counts:
+`layer * n_expert + expert`. That was written out at nine places, as `L * X + e`,
+`r.layer * n_expert + r.expert`, `ranked[i].first * X + ranked[i].second`, and back again
+as `key / X, key % X` at two.
+
+`pair_key(layer, expert)`, `pair_layer(key)` and `pair_expert(key)` say it, as members of
+`Runtime` and of `ExpertCache` (each has its own `n_expert`; the cache does not know the
+runtime). Four places in `src/rt.cpp`, five in `src/expert_cache.cpp`.
+
+Left: `Placement::at(L, e)` in `src/expert_pool.h`, which is already a name for the same
+index, and one use of that index beside it in the runtime's setup.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
+`DS_PREFILL_LOAD=1`, run while the pull request is in review.

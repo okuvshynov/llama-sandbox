@@ -91,6 +91,10 @@ class ExpertCache {
 
  private:
   const int n_expert, n_pairs, n_dies;
+  // a pair (a layer's expert) as one number, the index of its entry in `table`, `count`, ...
+  int pair_key(int layer, int expert) const { return layer * n_expert + expert; }
+  int pair_layer(int key) const { return key / n_expert; }
+  int pair_expert(int key) const { return key % n_expert; }
   Options opt;
   std::vector<int>& table;
   int* d_table;

@@ -317,6 +317,10 @@ class Runtime {
   };
   std::vector<Die> dies;
   // the home die does the dense work (opt.gpu); the other dies only run experts
+  // a pair (a layer's expert) as one number: the index of its entry in h_table, and the cache's key
+  int pair_key(int layer, int expert) const { return layer * hp.n_expert + expert; }
+  int pair_layer(int key) const { return key / hp.n_expert; }
+  int pair_expert(int key) const { return key % hp.n_expert; }
   bool is_home(const Die& d) const { return d.dev == opt.gpu; }
   // The device that HIP calls on this thread go to. Work on another die is use(d) ... use_home():
   // the runtime's own streams, events and buffers are the home die's. (A die's index once stood
