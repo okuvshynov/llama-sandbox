@@ -602,22 +602,26 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-cache')
             self.end_headers()
         gone = False
+
+        def stop_for_gone_client():
+            """The client left before the reply's end: noted, and the engine told to stop generating."""
+            nonlocal gone
+            gone = rec['client_left'] = True
+            log(f'request {number}: the client left; cancelling')
+            s.engine.cancel(token)
+
         t_said = t_ping = time.time()
         while worker.is_alive():
             if stream and not gone:
                 n_sent = result['tokens']
                 if not send_live(min(1.0, s.ping)):
-                    gone = rec['client_left'] = True
-                    log(f'request {number}: the client left; cancelling')
-                    s.engine.cancel(token)
+                    stop_for_gone_client()
                 if result['tokens'] != n_sent:
                     t_ping = time.time()
             else:
                 worker.join(min(1.0, s.ping))
             if worker.is_alive() and not gone and self.client_left():
-                gone = rec['client_left'] = True
-                log(f'request {number}: the client left; cancelling')
-                s.engine.cancel(token)
+                stop_for_gone_client()
             if worker.is_alive() and time.time() - t_said >= s.progress:  # a long reply is otherwise silent until its end
                 t_said = time.time()
                 if 't_start' in result:
@@ -627,9 +631,7 @@ class Handler(BaseHTTPRequestHandler):
             if stream and worker.is_alive() and not gone and time.time() - t_ping >= s.ping:
                 t_ping = time.time()
                 if not self.try_sse('ping', {'type': 'ping'}):
-                    gone = rec['client_left'] = True
-                    log(f'request {number}: the client left; cancelling')
-                    s.engine.cancel(token)
+                    stop_for_gone_client()
         if 'failed' in result:
             done('engine_error', result['failed'])
             log(f'request {number}: {result["failed"]}')
