@@ -63,9 +63,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY_REF = HOME + '/venvs/ds-ref/bin/python'               # torch: the reference's own top-k (ref/check_topk.py)
 ENCODING = HOME + '/llms/ds-flash/encoding/encoding.py'  # the model's chat format, which the server test renders with
 
-MODEL = HOME + '/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf'
-F8 = HOME + '/llms/ds-1017-fp8/dense-fp8.gguf'
-DRAFT = HOME + '/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf'
+sys.path.insert(0, os.path.join(ROOT, 'tests'))
+from engine import D as DRAFT, F8, M as MODEL  # noqa: E402  (the model's files: tests/engine.py has their paths)
 EXPECTED = 'tests/data/e2e/expected.txt'  # lines: <key> <sha256>
 
 

@@ -11,6 +11,7 @@ results file); docs/reproduce.md names each by its path.
 | `run_matrix.py` | start prompts x configurations x repeats from a matrix file, one `--record` file per run (step 129); `--keep-out` also keeps each output (step 138); a prompt can be a file (`name|file|n|PATH`, step 225) |
 | `speed_page.py`, `speed_page.html` | the page of `results/speed/history.tsv`, the table `check.py speed` appends to: the prompt's and generation's speed by commit, written to `data/speed-page/index.html` and published from there as an artifact (step 225; docs/testing.md) |
 | `records.py` | read records: groups, the spread of repeats, a comparison, a condition (step 128) |
+| `model-files.sh` | the paths of the model's three files for the shell scripts (sourced by `fastest.sh` and `spec-measure.sh`; the Python checks take them from `tests/engine.py`; step 251) |
 | `fastest.sh` | the engine's command with the fastest single-machine settings, sourced by the two scripts below so that they cannot differ (step 244): the draft and speculation, `--canon`, the cache at 800 loads/s, `--prefill-load` (a prompt of 700 tokens or more at up to ~200 t/s, step 232) |
 | `chat.sh` | an interactive chat with those settings |
 | `serve.sh` | the HTTP server with the same settings, `--cache-wait` and a context of 262,144 tokens (`MAX_CTX`), and all its logs (the request log, dumps, `/metrics` every minute) in a new directory per start, for a client such as pi (step 167) |

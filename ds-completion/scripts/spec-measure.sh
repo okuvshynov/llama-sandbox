@@ -11,9 +11,7 @@
 # results/spec-measure[-sclkN]-<options without spaces>/
 set -u
 cd "$(dirname "$0")/.."
-M=~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
-F8=~/llms/ds-1017-fp8/dense-fp8.gguf
-D=~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf
+. scripts/model-files.sh
 LEVEL=$(grep '\*' /sys/class/drm/card0/device/pp_dpm_sclk | awk '{print $1}' | tr -d ':')
 CACHE=${CACHE:---cache-loads 200}
 OUT=results/spec-measure$([ "$LEVEL" = 2 ] || echo "-sclk$LEVEL")$([ "$CACHE" = "--cache-loads 200" ] || echo "-$(echo $CACHE | tr -d ' -')")

@@ -9735,3 +9735,26 @@ studies, `--no-overlap`, `--record-label`).
 
 `make HIP=1 product`: built; `bin-hip/ds-completion` alone prints the message and exits
 with 2, as before. `scripts/check.py default` runs while the pull request is in review.
+
+## Step 251: the model files' paths, one place per language
+
+The fifteenth small change of the round. No behaviour changes.
+
+The paths of the model's three files (the model, its dense weights in fp8, the draft) were
+written out in six files: three shell scripts and three Python files.
+
+- Shell: `scripts/model-files.sh` has them, with a word on what each file is.
+  `scripts/fastest.sh` (and through it `chat.sh` and `serve.sh`) and
+  `scripts/spec-measure.sh` source it.
+- Python: `tests/engine.py` had them already for the checks. `scripts/check.py` and
+  `scripts/model_cache.py` import them from there in place of their own copies.
+
+Two places are left, one per language, each naming the other. A matrix file
+(`tests/data/speed/prefill.matrix` and those under `results/`) keeps its own `set M ...`
+lines: a matrix is a record of what was run.
+
+Run: `scripts/chat.sh` with a one-line question ("Paris"); `scripts/model_cache.py
+--status` (473 of 473 GiB in the page cache); `bash -n` on the five shell scripts
+(`spec-measure.sh` itself is a 10-minute measurement and was not run). `scripts/check.py
+default`, which goes through `check.py` and `model_cache.py`, runs while the pull request
+is in review.
