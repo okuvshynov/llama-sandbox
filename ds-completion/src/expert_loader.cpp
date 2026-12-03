@@ -86,15 +86,21 @@ void load_expert(LoadStage& st, ExpertPool& p, int slot, const Layer& l, int e, 
   }
 }
 
+using Range = std::pair<uintptr_t, uintptr_t>;  // addresses [first, second)
+constexpr uintptr_t kPage = 4096;
+static uintptr_t page_floor(uintptr_t a) { return a & ~(kPage - 1); }
+static uintptr_t page_ceil(uintptr_t a) { return page_floor(a + kPage - 1); }
+
 size_t register_expert_tensors(const Model& m, const std::atomic<bool>* stop) {
-  std::vector<std::pair<uintptr_t, uintptr_t>> r;
+  // the expert tensors' pages, and those ranges merged where they touch or overlap
+  std::vector<Range> tensors;
   for (const Layer& l : m.layers)
     if (l.loaded && l.gate_exps)
       for (const ggml_tensor* t : {l.gate_exps, l.up_exps, l.down_exps})
-        r.push_back({(uintptr_t)t->data & ~(uintptr_t)4095, ((uintptr_t)t->data + ggml_nbytes(t) + 4095) & ~(uintptr_t)4095});
-  std::sort(r.begin(), r.end());
-  std::vector<std::pair<uintptr_t, uintptr_t>> merged;
-  for (auto& x : r)
+        tensors.push_back({page_floor((uintptr_t)t->data), page_ceil((uintptr_t)t->data + ggml_nbytes(t))});
+  std::sort(tensors.begin(), tensors.end());
+  std::vector<Range> merged;
+  for (const Range& x : tensors)
     if (!merged.empty() && x.first <= merged.back().second) merged.back().second = std::max(merged.back().second, x.second);
     else merged.push_back(x);
   // in pieces (README step 43): one hipHostRegister call holds the process's memory-map lock for
@@ -103,23 +109,27 @@ size_t register_expert_tensors(const Model& m, const std::atomic<bool>* stop) {
   // stalled the runtime's host thread for many seconds at a time. 64 MB pieces hold it ~25 ms,
   // and a short pause lets a waiting writer in.
   constexpr size_t kPiece = 64ull << 20;
-  std::vector<std::pair<uintptr_t, uintptr_t>> done;
+  constexpr auto kPause = std::chrono::microseconds(500);  // after each piece: see at the sleep below
+  std::vector<Range> done;
   size_t n = 0;
+  auto give_up = [&]() -> size_t {  // nothing stays registered
+    for (const Range& piece : done) (void)hipHostUnregister((void*)piece.first);
+    return 0;
+  };
   for (auto& [a, b] : merged)
     for (uintptr_t p = a; p < b; p += kPiece) {
       const uintptr_t e = std::min(b, p + kPiece);
-      if (stop && stop->load()) {  // the process is ending: not another ~100 s for memory nobody will read
-        for (auto& [p2, e2] : done) (void)hipHostUnregister((void*)p2);
-        return 0;
-      }
+      if (stop && stop->load()) return give_up();  // the process is ending: not another ~100 s for memory nobody will read
       if (hipHostRegister((void*)p, e - p, hipHostRegisterReadOnly | hipHostRegisterPortable) != hipSuccess) {
         (void)hipGetLastError();
-        for (auto& [p2, e2] : done) (void)hipHostUnregister((void*)p2);  // undo the ones that worked
-        return 0;
+        return give_up();
       }
       done.push_back({p, e});
       n += e - p;
-      std::this_thread::sleep_for(std::chrono::microseconds(500));
+      // The memory-map lock is free between two pieces: without a pause this thread would take
+      // it again at once, and a thread waiting to mmap, munmap or fault a page in (the runtime's
+      // host thread, in the middle of a token) could wait through piece after piece.
+      std::this_thread::sleep_for(kPause);
     }
   std::vector<uintptr_t> ends;
   for (auto& [p, e] : done) ends.push_back(e), g_piece_starts.push_back(p);
