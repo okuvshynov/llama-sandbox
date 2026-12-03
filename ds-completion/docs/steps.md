@@ -9841,3 +9841,23 @@ have a name, `SlotsByDie`.
 `make HIP=1 all`: built, no new warning. `scripts/check.py default` (step 249's case runs
 the moved lines: no cache, and the engine must say it loaded 10,833 experts), and the same
 with `DS_PREFILL_LOAD=1` (the cache's side), run while the pull request is in review.
+
+## Step 256: the current device by name
+
+The twentieth small change of the round. No behaviour changes.
+
+HIP sends a thread's calls to its current device. The runtime works on the home die and,
+around the experts, on the others, and it said so with `CHECK(hipSetDevice(...))` at 17
+places: 9 with `opt.gpu`, 2 with a local `home` that copied it, 6 with `d.dev`. One of
+them carried a note of a bug: a local `home` that was a die's index had once stood where
+the device belongs, which is right only with `--gpu 0`.
+
+`Runtime::use_home()` and `Runtime::use(d)` are the two. Work on another die reads
+`use(d); ... use_home();`, and there is no device number to get wrong at the call. The
+local `home` is gone; the note is at the declaration.
+
+Left as they were: the destructor's calls, which do not check the result (the process is
+ending), and the constructor's loop over device numbers before there are dies.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
+`DS_PREFILL_LOAD=1`, run while the pull request is in review.
