@@ -9523,3 +9523,18 @@ change of the type and of those five lines, for a later step.
 
 `make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
 `DS_PREFILL_LOAD=1`, run while the pull request is in review.
+
+## Step 241: the prompt's chunk size in one place
+
+The sixth small change of the round. No behaviour changes.
+
+`--prefill-chunk` is held to 1 .. 512 (`kChunk`, what the per-token buffers take). That
+clamp, `std::clamp(opt.prefill_chunk, 1, kChunk)`, stood at each of its four uses in
+`src/rt.cpp`: the layer path's units, the choice of path, the chunk loop and the profile's
+line. `Runtime::chunk_tokens()` (`src/rt.h`) is the one place now.
+
+The entry of two 16-bit fields (steps 239-240) is not taken up: the person's decision after
+step 240, the names are enough.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the pull
+request is in review.

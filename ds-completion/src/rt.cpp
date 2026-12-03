@@ -2011,7 +2011,7 @@ void Runtime::load_end(int L_on, bool adapt) {
 // compressed caches) sees the tokens in position order, as before. What a token carries across
 // layers is loaded before its front and stored after its back (LayerCarry).
 bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
-  const int T = (int)toks.size(), E = hp.n_embd, HC = hp.hc_mult, C = std::clamp(opt.prefill_chunk, 1, kChunk);
+  const int T = (int)toks.size(), E = hp.n_embd, HC = hp.hc_mult, C = chunk_tokens();
   const size_t hb = (size_t)E * HC, nh = dspark ? dspark->target_layers.size() * (size_t)E : 0;
   const size_t cand_nb = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
   if (n_past_ + T > opt.max_ctx) throw std::runtime_error("runtime: prompt past --max-ctx");
@@ -2292,7 +2292,7 @@ std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
   //   window is longer than a chunk (its rings are seeded from the last chunk's hiddens);
   // - the prompt is too short for its loads to pay (step 232).
   const int n_before_last = (int)tokens.size() - 1;  // the tokens of this part; the last one is decode()'s
-  const bool needs_chunks = route_log || (dspark && std::clamp(opt.prefill_chunk, 1, kChunk) < hp.window);
+  const bool needs_chunks = route_log || (dspark && chunk_tokens() < hp.window);
   const bool too_short_to_load = opt.prefill_load && n_before_last < opt.prefill_load_min;
   const bool by_layer = opt.prefill_by_layer && n_before_last > 0 && !needs_chunks && !too_short_to_load;
   if (by_layer && !prefill_layers(std::vector<int32_t>(tokens.begin(), tokens.end() - 1))) {
@@ -2304,7 +2304,7 @@ std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
       in_prefill = false;
       return {};
     }
-    const size_t n = std::min<size_t>(std::clamp(opt.prefill_chunk, 1, kChunk), tokens.size() - 1 - i);
+    const size_t n = std::min<size_t>(chunk_tokens(), tokens.size() - 1 - i);
     prefill_chunk(std::vector<int32_t>(tokens.begin() + i, tokens.begin() + i + n));
     i += n;
     if (profile) {  // the prompt's chunks summed: where prompt processing goes
@@ -2316,7 +2316,7 @@ std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
   }
   if (profile && chunks) {
     fprintf(stderr, "# prompt profile: %d chunks of up to %d, %.0f ms (cpu experts %.0f, waiting for the GPU %.0f; expert-tokens gpu %d cpu %d); GPU timeline:",
-            chunks, std::clamp(opt.prefill_chunk, 1, kChunk), sum.total_ms, sum.cpu_moe_ms, sum.wait_ms, sum.gpu_experts, sum.cpu_experts);
+            chunks, chunk_tokens(), sum.total_ms, sum.cpu_moe_ms, sum.wait_ms, sum.gpu_experts, sum.cpu_experts);
     for (auto& [g, ms] : groups) fprintf(stderr, " %s %.0f", g.c_str(), ms);
     fprintf(stderr, "\n");
   }

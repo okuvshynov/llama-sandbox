@@ -222,6 +222,8 @@ class Runtime {
   int n_past_ = 0;
   int n_run = 0;  // the loaded layers: 0 .. n_run - 1
   void prefill_chunk(const std::vector<int32_t>& chunk);  // prompt tokens, no head
+  // the prompt's tokens per chunk: --prefill-chunk, held to what the buffers take
+  int chunk_tokens() const { return std::clamp(opt.prefill_chunk, 1, kChunk); }
   // RtOptions::prefill_by_layer: prompt tokens (all but the prompt's last), no head; false: stopped
   // by prefill_stop between two layers, and the sequence is where it was before the call
   bool prefill_layers(const std::vector<int32_t>& toks);
