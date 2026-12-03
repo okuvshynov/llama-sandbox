@@ -1,0 +1,33 @@
+# The prompt's speed against the GPU clock level: sclk 2, 6 and 8 (README step 233).
+# Commit eb8fd51; sclk 2,2,2,2 then 8,8,8,8 (manual, set by the person; back at 6,6,6,6 after); 2026-12-02, booted 2026-12-01 09:48.
+# bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --canon --prefill-load
+#   [--dspark $D --spec --cache-loads 800 --cache-period 8 --cache-wait] -f results/prefill/1201/runs/<p20000|p6000>.txt -n 32
+#   plain = without the bracket; full = with it (the scripts' settings). Each run a fresh process, one run each.
+# runs/s<level>-<plain|full>-<prompt>.err: stderr. The outputs: the same bytes at both levels and in both setups, per prompt.
+#
+# Prompt t/s (the host's wait for the prompt's loads):
+#                          sclk 2 (1204 MHz)   sclk 6 (1608 MHz)      sclk 8 (1730 MHz)
+#   6,106 tokens  plain    170.12 (0.34 s)     202.88                 205.16 (0.32 s)
+#                 full     169.64 (0.39 s)     201.83, 201.45         204.31 (0.39 s)
+#   1,989 tokens  plain    130.22 (2.25 s)     134.32                 132.91 (3.90 s)
+#                 full     144.75 (0.63 s)     161.87, 161.92         163.10 (1.06 s)
+# The sclk 6 column is not of these runs: plain = scripts/check.py speed at this commit (results/speed/history.tsv, -n 128),
+# full = step 231's runs (results/prefill/1202-cache-layers/run.txt, "one", -n 300, commit 8c5d16e: the same prompt path).
+#
+# The runs' lines:
+sclk 2 p20000 plain: prompt: 6106 tokens in 35.89 s = 170.12 t/s; generation: 32 tokens in 1.66 s = 19.28 t/s | the host waited 342 ms d43e48
+sclk 2 p20000 full: prompt: 6106 tokens in 35.99 s = 169.64 t/s; generation: 32 tokens in 0.91 s = 35.11 t/s | the host waited 387 ms d43e48
+sclk 2 p6000 plain: prompt: 1989 tokens in 15.27 s = 130.22 t/s; generation: 32 tokens in 1.63 s = 19.62 t/s | the host waited 2251 ms fc1d95
+sclk 2 p6000 full: prompt: 1989 tokens in 13.74 s = 144.75 t/s; generation: 32 tokens in 0.97 s = 33.09 t/s | the host waited 626 ms fc1d95
+2: 1204Mhz *
+2: 1204Mhz *
+2: 1204Mhz *
+2: 1204Mhz *
+sclk 8 p20000 plain: prompt: 6106 tokens in 29.76 s = 205.16 t/s; generation: 32 tokens in 1.52 s = 21.04 t/s | the host waited 323 ms d43e48
+sclk 8 p20000 full: prompt: 6106 tokens in 29.89 s = 204.31 t/s; generation: 32 tokens in 0.72 s = 44.57 t/s | the host waited 393 ms d43e48
+sclk 8 p6000 plain: prompt: 1989 tokens in 14.97 s = 132.91 t/s; generation: 32 tokens in 1.49 s = 21.41 t/s | the host waited 3899 ms fc1d95
+sclk 8 p6000 full: prompt: 1989 tokens in 12.19 s = 163.10 t/s; generation: 32 tokens in 0.98 s = 32.50 t/s | the host waited 1055 ms fc1d95
+8: 1730Mhz *
+8: 1730Mhz *
+8: 1730Mhz *
+8: 1730Mhz *

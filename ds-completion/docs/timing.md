@@ -5,6 +5,7 @@ faster or slower. Details and measurements: [docs/steps.md](steps.md) (steps cit
 [docs/plan.md](plan.md). Generation and prompt numbers are at sclk 6 (the GPU clock level). The clock:
 held-out 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8 when swept (sclk 6 is 44.6 since); at sclk 6 ~35% of a token's time scales with
 it (README step 90); the rest is the CPU side and HBM-bound GPU work (step 94).
+The prompt with `--prefill-load` (step 233): 170 / 203 / 205 t/s at sclk 2 / 6 / 8 at 6,106 tokens; at 1,989 tokens 145 / 162 / 163 with the cache and 130-134 at any level without it (it waits for its loads).
 Greedy unless a section says sampled. Last brought up to date at step 156 (2026-11-18); read through again at step 182 (2026-11-23).
 
 ## Generation (one sequence, speculative decoding with the adaptive cache)

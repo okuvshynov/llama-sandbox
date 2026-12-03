@@ -9332,3 +9332,40 @@ have no `--prefill-load`, the prompt's are long) and the speed page.
 
 Next: as after step 231 (the direct loads for the plain loop's prompt, generation's gap,
 the speed check's prompt runs with the cache).
+
+## Step 233: the prompt's speed against the GPU clock
+
+`scripts/check.py speed` at step 232's commit, sclk 6: generation 44.71 t/s (the baseline
+44.88, -0.4%), the prompts 202.9 and 134.3 t/s; all checks passed, the lines are in
+`results/speed/history.tsv` and the page is republished. The prompt's stored baseline is
+older (156.7 and 130.1) and was left as it is.
+
+Then the person set the clock to level 2 and to level 8, and the two long prompts ran with
+`--prefill-load` at each: plain (`--canon`, as the speed check runs them) and with the
+scripts' settings (the draft, speculation, the cache at 800 loads/s). One run each, fresh
+processes, the same output bytes everywhere (`results/prefill/1202-sclk/run.txt`). The
+sclk 6 column is from the speed check above and from step 231's runs.
+
+| prompt t/s | | sclk 2 (1204 MHz) | sclk 6 (1608 MHz) | sclk 8 (1730 MHz) |
+|---|---|---|---|---|
+| 6,106 tokens | plain | 170.1 | 202.9 | 205.2 |
+| | the scripts' settings | 169.6 | 201.6 | 204.3 |
+| 1,989 tokens | plain | 130.2 | 134.3 | 132.9 |
+| | the scripts' settings | 144.8 | 161.9 | 163.1 |
+
+- **The long prompt, 2 -> 6:** +19% for a clock 34% higher: 5.8 s of 35.9 go. If the time is
+  a fixed part plus a part in proportion to 1/clock, 57% of the prompt at sclk 6 is the
+  second.
+- **6 -> 8:** +1% for a clock 7.6% higher, 0.3 s where that split predicts 1.2. Above level
+  6 something else bounds the prompt. Generation flattened the same way (docs/timing.md:
+  36.8 / 41.1 / 42.1 t/s at 2 / 6 / 8), and there the rest was the CPU side and
+  memory-bound GPU work (step 94); which it is for the prompt is not measured.
+- **The 1,989-token prompt, plain:** 130-134 t/s at every level. It waits for its loads
+  (2.3 s of 15.3 at sclk 2, 3.9 of 15.0 at sclk 8: what the dies gain, the bus takes).
+- **With the cache** (the direct loads, step 231) it waits 0.6-1.1 s and follows the clock
+  from 2 to 6 (+12%), then not (+1%).
+
+One run per cell at levels 2 and 8, and the sclk 6 column from other runs of the day: a
+difference of a percent between 6 and 8 is not resolved. The clock is back at level 6.
+
+Next: as after step 231.

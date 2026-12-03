@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 232)
+# How the prompt is processed (2026-12-02, step 233)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-232 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -111,6 +111,10 @@ the server, the new ones after what the context keeps.
 
 By length, `--canon` (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 at 6,106,
 176 at 30,504, against 70, 84 and 77 chunk by chunk.
+
+By the GPU clock (step 233; everything else here is at sclk 6): 170 / 203 / 205 t/s at sclk
+2 / 6 / 8 at 6,106 tokens; 1,989 tokens with the cache 145 / 162 / 163, without it 130-134
+at any level.
 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
