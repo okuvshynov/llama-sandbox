@@ -325,6 +325,22 @@ def build_prompt(enc, req):
         raise BadRequest(f'the request could not be rendered: {e}')
 
 
+def generation_settings(req, temp, top_p, seed):
+    """(max_tokens, temperature, top_p, seed) of a request: its own where it gives them, else the
+    server's (the arguments). Greedy (temperature 0) has top_p 1."""
+    n = req.get('max_tokens')
+    if type(n) is not int or n < 1:
+        raise BadRequest('max_tokens: a positive integer is required')
+    temp = req.get('temperature', temp)
+    top_p = req.get('top_p', top_p)
+    seed = req.get('seed', seed)  # (not in the Messages API: a client can send it as an extra field)
+    if not isinstance(temp, (int, float)) or not isinstance(top_p, (int, float)) or type(seed) is not int or seed < 0:
+        raise BadRequest('temperature, top_p: numbers; seed: a non-negative integer')
+    if temp == 0:
+        top_p = 1.0
+    return n, temp, top_p, seed
+
+
 def parse_reply(enc, text, mode, ended, new_id):
     """The engine's text -> (content blocks, stop_reason, a note for the log or '').
     ended: the model ended the reply itself (else it ran into max_tokens)."""
@@ -510,16 +526,7 @@ class Handler(BaseHTTPRequestHandler):
                    tools=len(req['tools']) if isinstance(req.get('tools'), list) else 0)
         try:
             prompt, mode = build_prompt(s.enc, req)
-            n = req.get('max_tokens')
-            if type(n) is not int or n < 1:
-                raise BadRequest('max_tokens: a positive integer is required')
-            temp = req.get('temperature', s.temp)
-            top_p = req.get('top_p', s.top_p)
-            seed = req.get('seed', s.seed)  # (not in the Messages API: a client can send it as an extra field)
-            if not isinstance(temp, (int, float)) or not isinstance(top_p, (int, float)) or type(seed) is not int or seed < 0:
-                raise BadRequest('temperature, top_p: numbers; seed: a non-negative integer')
-            if temp == 0:
-                top_p = 1.0
+            n, temp, top_p, seed = generation_settings(req, s.temp, s.top_p, s.seed)
         except BadRequest as e:
             done('bad_request', str(e))
             return self.send_error_json(400, 'invalid_request_error', str(e))

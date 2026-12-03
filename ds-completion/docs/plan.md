@@ -807,6 +807,7 @@ Step 254: the round's eighteenth change: `register_expert_tensors` with named ra
 Step 255: the round's nineteenth change: `Runtime::placement_last_slots` out of `load_begin`.
 Step 256: the round's twentieth change: `Runtime::use_home()` and `use(d)` for the 17 switches of the current device.
 Step 257: the round's twenty-first change: `pair_key(layer, expert)`, `pair_layer`, `pair_expert` in the runtime and the cache.
+Step 258: the round's twenty-second change, the first in the server: `generation_settings` out of `do_POST`.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front
