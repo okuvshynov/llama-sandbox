@@ -9601,3 +9601,20 @@ request is in review.
 
 `scripts/spec-measure.sh` and the checks keep their own settings: they measure named
 configurations, not "the fastest".
+
+## Step 245: the start of a prompt's load in one function
+
+The tenth small change of the round. No behaviour changes.
+
+The prompt's loads (`--prefill-load`) start in two places: `load_submit`, a layer's
+missing experts before the layer runs, and `load_end`, the borrowed slots' own experts
+back when the prompt ends. Both wrote the same four lines: the slot's tag, the count
+`load_wait` watches, and the request to the cache's loader or, without a cache, to the
+prompt's own (step 231).
+
+`Runtime::load_start(i, tag, layer, expert)` is those lines. The choice between the two
+loaders, which is the part of step 231 that is easy to get wrong, is made in one place.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
+`DS_PREFILL_LOAD=1` (the loads with a cache and, in the runs without one, the prompt's own
+loader), run while the pull request is in review.

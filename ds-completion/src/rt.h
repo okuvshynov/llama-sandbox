@@ -269,6 +269,9 @@ class Runtime {
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
   } ll;
   bool load_begin();            // false: not possible here (no placement, no slots)
+  // start the load of (layer, expert) into borrowed slot i, through the cache's loader when
+  // there is a cache; load_wait(tag) returns when every load started under that tag is done
+  void load_start(int i, int tag, int layer, int expert);
   void load_submit(int L);      // start the loads of layer L's missing experts
   void load_wait(int tag);
   void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots

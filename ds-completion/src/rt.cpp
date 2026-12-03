@@ -1920,6 +1920,14 @@ bool Runtime::load_begin() {
   return true;
 }
 
+void Runtime::load_start(int i, int tag, int layer, int expert) {
+  ll.tag[i] = tag;
+  ll.waiting[tag]++;
+  const LayerLoad::Slot& sl = ll.slots[i];
+  if (cache) cache->lent_load(sl.die, sl.slot, layer, expert);  // one loader for both (step 231)
+  else ll.loader->submit({sl.die, sl.slot, layer, expert});
+}
+
 void Runtime::load_submit(int L) {
   if (L >= n_run || !m.layers[L].gate_exps) return;
   const int X = hp.n_expert;
@@ -1935,11 +1943,8 @@ void Runtime::load_submit(int L) {
     }
     const int i = ll.free.front();
     ll.free.pop_front();
-    ll.tag[i] = L;
-    ll.waiting[L]++;
     ll.held[L].push_back({L * X + e, i, was});
-    if (cache) cache->lent_load(ll.slots[i].die, ll.slots[i].slot, L, e);
-    else ll.loader->submit({ll.slots[i].die, ll.slots[i].slot, L, e});
+    load_start(i, L, L, e);
     ll.loads++;
   }
 }
@@ -1986,13 +1991,7 @@ void Runtime::load_end(int L_on, bool adapt) {
       ll.slots[i].key = keys[i];
     }
   }
-  for (size_t i = 0; i < ll.slots.size(); i++) {
-    const LayerLoad::Slot& sl = ll.slots[i];
-    ll.tag[i] = hp.n_layer;
-    ll.waiting[hp.n_layer]++;
-    if (cache) cache->lent_load(sl.die, sl.slot, sl.key / X, sl.key % X);
-    else ll.loader->submit({sl.die, sl.slot, sl.key / X, sl.key % X});
-  }
+  for (size_t i = 0; i < ll.slots.size(); i++) load_start((int)i, hp.n_layer, ll.slots[i].key / X, ll.slots[i].key % X);
   load_wait(hp.n_layer);
   for (const LayerLoad::Slot& sl : ll.slots) {
     h_table[sl.key] = table_entry(sl.die, sl.slot);
