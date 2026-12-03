@@ -42,19 +42,24 @@ void ExpertCache::observe(int L, const MoeList* lists, int M, int nd) {
     }
 }
 
-void ExpertCache::rebalance() {
-  st.rebalances++;
-  std::vector<int> cand, res;
-  for (int k = 0; k < n_pairs; k++) {
+void ExpertCache::rank(int n, std::vector<int>& cand, std::vector<int>& res) const {
+  cand.clear();
+  res.clear();
+  for (int k = 0; k < n; k++) {
     if (loading[k]) continue;
     if (table[k] >= 0) {
       if ((table[k] >> 16) != opt.fixed_die) res.push_back(k);  // the fixed die's experts stay
     }
     else if (count[k] >= opt.min_count) cand.push_back(k);
   }
-  // newcomers: most used first (ties: most recent); victims: least used first (ties: least recent)
   std::sort(cand.begin(), cand.end(), [&](int a, int b) { return count[a] != count[b] ? count[a] > count[b] : last_use[a] > last_use[b]; });
   std::sort(res.begin(), res.end(), [&](int a, int b) { return count[a] != count[b] ? count[a] < count[b] : last_use[a] < last_use[b]; });
+}
+
+void ExpertCache::rebalance() {
+  st.rebalances++;
+  std::vector<int> cand, res;
+  rank(n_pairs, cand, res);
   plan.clear();
   for (size_t i = 0; i < cand.size() && i < res.size(); i++) {
     if (count[cand[i]] <= count[res[i]]) break;
@@ -96,15 +101,7 @@ void ExpertCache::step_layer(int L) {
   publish();
   // the policy of rebalance() among the layers up to L
   std::vector<int> cand, res;
-  for (int k = 0; k < (L + 1) * n_expert && k < n_pairs; k++) {
-    if (loading[k]) continue;
-    if (table[k] >= 0) {
-      if ((table[k] >> 16) != opt.fixed_die) res.push_back(k);
-    }
-    else if (count[k] >= opt.min_count) cand.push_back(k);
-  }
-  std::sort(cand.begin(), cand.end(), [&](int a, int b) { return count[a] != count[b] ? count[a] > count[b] : last_use[a] > last_use[b]; });
-  std::sort(res.begin(), res.end(), [&](int a, int b) { return count[a] != count[b] ? count[a] < count[b] : last_use[a] < last_use[b]; });
+  rank(std::min((L + 1) * n_expert, n_pairs), cand, res);
   const auto now = std::chrono::steady_clock::now();
   const size_t allowed = loader->direct_ready() ? (size_t)(opt.rate * std::chrono::duration<double>(now - layer_tick).count()) : 0;
   layer_tick = now;

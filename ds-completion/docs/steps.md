@@ -9449,3 +9449,21 @@ change to this commit before it is merged.
 
 In review: the first name, `env_set`, read as a setter (as `setenv` does); it is `env_has`.
 `scripts/check.py default` on the first commit: all checks passed (234 s).
+
+## Step 237: the cache's ranking in one function
+
+The second small change of the round. No behaviour changes.
+
+`ExpertCache::rebalance()` and `step_layer()` (step 231) each built the policy's two lists
+with the same twelve lines: the newcomers (pairs not on a die, used `min_count` times or
+more), most used first, and the victims (pairs on a die other than the fixed one), least
+used first; `step_layer` among the layers done, `rebalance` among all. The two sort
+comparators were written out twice.
+
+`ExpertCache::rank(n, cand, res)` does it for the pairs [0, n), and its declaration says
+what the lists are and how a swap is read from them. `rebalance()` calls it with every
+pair, `step_layer(L)` with those of the layers up to L. `lend()` keeps its own order: it
+breaks ties by the pair's index as well, so its result is not this one.
+
+`make HIP=1`: built. `scripts/check.py default`, and the same with `DS_PREFILL_LOAD=1` (the
+runs with the cache then go through `step_layer`), run while the pull request is in review.

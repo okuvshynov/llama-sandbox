@@ -116,6 +116,11 @@ class ExpertCache {
   ExpertLoader* loader_ptr() { return loader.get(); }  // --trace (README step 86)
  private:
   Stats st;
+  // The policy's two lists among the pairs [0, n), without those a load is in flight for.
+  // cand, the newcomers: not on a die and used min_count times or more in the window, most
+  // used first (ties: most recent). res, the victims: on a die other than the fixed one, least
+  // used first (ties: least recent). Swap i is (cand[i], res[i]) while cand[i] is the more used.
+  void rank(int n, std::vector<int>& cand, std::vector<int>& res) const;
   void rebalance();
   void publish();
 };
