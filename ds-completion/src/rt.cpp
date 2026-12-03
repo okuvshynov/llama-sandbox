@@ -683,7 +683,7 @@ void Runtime::setup_experts() {
     CHECK(hipMalloc(&d.scratch, opt.canon ? fp4_moe_canon_rows_scratch_bytes(E, F, kMoeMaxK, kChunk)
                                           : fp4_moe_scratch_bytes(E, F, kMoeMaxK, kChunk)));
     const size_t y_rows = (size_t)kChunk * (opt.canon ? kMoeMaxK : 1);  // canon: one row per expert
-    if (d.dev != home) {
+    if (!is_home(d)) {
       CHECK(hipStreamCreateWithFlags(&d.st, hipStreamNonBlocking));
       CHECK(hipEventCreateWithFlags(&d.done, hipEventDisableTiming));
       CHECK(hipEventCreateWithFlags(&d.done_more, hipEventDisableTiming));
@@ -705,7 +705,7 @@ void Runtime::setup_experts() {
   // the home die's pool also holds the draft's experts, after the main model's slots
   const int n_draft = dspark ? dspark->pool_slots() : 0;
   for (const Die& d : dies)
-    cap.push_back(std::max(0, pool_slots_that_fit(d.dev, E, F, (size_t)(opt.reserve_gb * 1e9)) - (d.dev == home ? n_draft : 0)));
+    cap.push_back(std::max(0, pool_slots_that_fit(d.dev, E, F, (size_t)(opt.reserve_gb * 1e9)) - (is_home(d) ? n_draft : 0)));
   std::vector<bool> loaded(hp.n_layer);
   for (int L = 0; L < hp.n_layer; L++) loaded[L] = m.layers[L].loaded;
   placement = place_experts(read_placement(opt.placement), hp.n_layer, X, cap, loaded);
@@ -716,7 +716,7 @@ void Runtime::setup_experts() {
     th.emplace_back([&, i] {
       try {
         Die& d = dies[i];
-        d.pool = pool_create(d.dev, placement.used[i] + (d.dev == home ? n_draft : 0), E, F);
+        d.pool = pool_create(d.dev, placement.used[i] + (is_home(d) ? n_draft : 0), E, F);
         CHECK(hipSetDevice(d.dev));
         hipStream_t ls;
         CHECK(hipStreamCreate(&ls));
@@ -738,7 +738,7 @@ void Runtime::setup_experts() {
   CHECK(hipSetDevice(home));
   if (n_draft > 0)
     for (size_t i = 0; i < dies.size(); i++)
-      if (dies[i].dev == home) dspark->load_experts(dies[i].pool, placement.used[i]);
+      if (is_home(dies[i])) dspark->load_experts(dies[i].pool, placement.used[i]);
   mem_mark("expert slots");
   std::vector<int>& table = h_table;
   table.assign((size_t)hp.n_layer * X, kOnCpu);
@@ -758,7 +758,7 @@ void Runtime::setup_experts() {
     for (Die& d : dies) pools.push_back(&d.pool);
     int home_die = -1;  // the home die (its index in dies) keeps its startup experts (README step 86)
     for (size_t i = 0; i < dies.size(); i++)
-      if (dies[i].dev == opt.gpu) home_die = (int)i;
+      if (is_home(dies[i])) home_die = (int)i;
     cache.reset(new ExpertCache(m, pools, h_table, d_table, X,
                                 {opt.cache_loads, opt.cache_period, opt.cache_window, opt.cache_wait, opt.cache_min, home_die}));
     fprintf(stderr, "# expert cache: up to %.0f loads/s, rebalance every %d tokens over the last %d%s\n", opt.cache_loads,
@@ -1878,13 +1878,12 @@ bool Runtime::load_begin() {
     if (!opt.placement.empty() && !dies.empty()) {
       picked = true;
       const std::vector<std::pair<int, int>> ranked = read_placement(opt.placement);
-      bool others = false;
-      for (const Die& d : dies) others |= d.dev != opt.gpu;
+      const bool others = has_other_dies();
       for (size_t i = ranked.size(); i-- > 0 && n < want;) {
         const int key = ranked[i].first * X + ranked[i].second;
         if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || !on_die(h_table[key])) continue;
         const int die = entry_die(h_table[key]);
-        if (others && dies[die].dev == opt.gpu) continue;
+        if (others && is_home(dies[die])) continue;
         per[die].push_back({die, entry_slot(h_table[key]), key});
         n++;
       }
@@ -1931,12 +1930,11 @@ void Runtime::load_start(int i, int tag, int layer, int expert) {
 void Runtime::load_submit(int L) {
   if (L >= n_run || !m.layers[L].gate_exps) return;
   const int X = hp.n_expert;
-  bool others = false;
-  for (const Die& d : dies) others |= d.dev != opt.gpu;
+  const bool others = has_other_dies();
   for (int e = 0; e < X; e++) {
     const int was = h_table[(size_t)L * X + e];
     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
-    if (on_die(was) && !(opt.prefill_load_home && others && dies[entry_die(was)].dev == opt.gpu)) continue;
+    if (on_die(was) && !(opt.prefill_load_home && others && is_home(dies[entry_die(was)]))) continue;
     if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
       ll.short_of++;
       continue;

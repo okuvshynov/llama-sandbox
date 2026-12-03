@@ -312,6 +312,13 @@ class Runtime {
     std::function<void()> pending;   // the launch held back
   };
   std::vector<Die> dies;
+  // the home die does the dense work (opt.gpu); the other dies only run experts
+  bool is_home(const Die& d) const { return d.dev == opt.gpu; }
+  bool has_other_dies() const {
+    for (const Die& d : dies)
+      if (!is_home(d)) return true;
+    return false;
+  }
   std::vector<int> h_table;              // host copy of d_table (the cache edits it)
   std::unique_ptr<ExpertCache> cache;
   Placement placement;
