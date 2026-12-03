@@ -9625,3 +9625,21 @@ the speed check's two prompt runs (`--canon --prefill-load`, no cache, 128 token
 outputs the stored bytes (`results/prefill/1201/runs/plain-canon-1-*.out`), 10,833 loads
 each, 132.2 t/s at 1,989 tokens and 203.3 at 6,106. A case without a cache on the loads
 path in `default` would check this by itself: not added here.
+
+## Step 246: the home die by name
+
+The eleventh small change of the round. No behaviour changes.
+
+The home die is the one that does the dense work (`--gpu`); the others only run experts.
+The runtime asked "is this the home die?" as `d.dev == opt.gpu`, or `d.dev == home` with a
+local copy of the device, at seven places, and twice worked out with a loop whether any
+other die exists (the prompt's loads keep the home die's experts only when there is none).
+
+`Runtime::is_home(die)` and `Runtime::has_other_dies()` (`src/rt.h`, beside `dies`) are
+used at all nine. The local `home` in `setup_experts` stays for the two `hipSetDevice`
+calls: there it is a device, not a question about a die.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, the same with
+`DS_PREFILL_LOAD=1` (the cache's lending and the layers' loads), and the two prompt runs
+without a cache (the placement's lowest-ranked experts lend the slots: the third use), run
+while the pull request is in review.
