@@ -801,6 +801,7 @@ Step 248: the round's thirteenth change: `Clock` (`src/clock.h`) in the seven en
 Step 249: a check that was missing: `default` runs a long prompt with `--prefill-load` and no cache (the prompt's own loader) on a second engine, its reply a single run's bytes, and the engine must say that it loaded (`says`, a condition on its own lines); +35 s.
 Step 250: the round's fourteenth change: `ds-completion`'s usage message as nine grouped lines, with the prompt's path and the draft in it.
 Step 251: the round's fifteenth change: the model's three file paths in `scripts/model-files.sh` (shell) and `tests/engine.py` (Python), where six files each had them.
+Step 252: the round's sixteenth change: `Args` holds an `RtOptions`, so twelve options are no longer declared, defaulted and copied a second time in the main file.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

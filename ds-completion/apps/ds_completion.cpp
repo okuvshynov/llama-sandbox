@@ -144,23 +144,17 @@ struct Args {
   SamplerOptions sampler;  // --temp, --top-p, --seed (sampler.h); the default is greedy
   ThinkView::Mode think_show = ThinkView::All;  // --think-show: where the reasoning is printed (think_view.h)
   Options opt;
-  int gpu = 0;
+  // The runtime's options that an argument sets as it stands (--gpu, --placement, --moe-dies,
+  // --canon, --prefill-chunk, --no-overlap, --cache-*, --dspark); their defaults are RtOptions'.
+  // The threads and the context come from `opt`, the prompt's path from the three below (run()).
+  RtOptions rt;
   bool profile = false;
   std::string trace_path;
   std::string route_log;
-  std::string placement;
-  std::vector<int> moe_dies = {0, 1, 2, 3};
-  bool canon = false;
   bool max_ctx_set = false;
-  int prefill_chunk = 512;
-  bool prefill_overlap = true;
   bool prefill_by_layer = false;
   bool prefill_load = false;
   int prefill_load_min = -1;  // -1: the default
-  double cache_loads = 0;
-  int cache_period = 16, cache_window = 256, cache_min = 2;
-  bool cache_wait = false;
-  std::string dspark_path;
   bool spec = false;
   bool interactive = false;
   bool requests = false;  // --requests: prompts from stdin (docs/requests.md; README steps 152, 158, 160)
@@ -200,32 +194,32 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "-i" || a == "--interactive") args.interactive = true;  // runtime, --chat or --think: a session of turns on one context
     else if (a == "-n") args.n_predict = atoi(next());
     else if (a == "-t") args.opt.n_threads = atoi(next());
-    else if (a == "--gpu") args.gpu = atoi(next());
-    else if (a == "--dspark") args.dspark_path = next();  // the DSpark draft GGUF (alone: shadow mode, drafts measured, not used)
+    else if (a == "--gpu") args.rt.gpu = atoi(next());
+    else if (a == "--dspark") args.rt.dspark = next();  // the DSpark draft GGUF (alone: shadow mode, drafts measured, not used)
     else if (a == "--spec") args.spec = true;  // with --dspark: speculative decoding (the same output)
     else if (a == "--temp") args.sampler.temp = atof(next());    // 0 (default): greedy
     else if (a == "--top-p") args.sampler.top_p = atof(next());  // with --temp: the most probable tokens up to this probability
     else if (a == "--seed") args.sampler.seed = strtoull(next(), nullptr, 10);
     else if (a == "--spec-log") args.spec_log_path = next();  // per verify step: n k verify_ms draft_ms conf[0..]
     else if (a == "--spec-n") args.spec_n = atoi(next());  // fixed drafts verified per step (default: chosen per step)
-    else if (a == "--placement") args.placement = next();  // runtime: routed experts on GPUs (expert_pool.h)
-    else if (a == "--canon") args.canon = true;  // runtime: placement-invariant expert numerics (rt.h)
-    else if (a == "--cache-loads") args.cache_loads = atof(next());  // runtime: adaptive expert cache (expert_cache.h)
-    else if (a == "--cache-period") args.cache_period = atoi(next());
-    else if (a == "--cache-window") args.cache_window = atoi(next());
-    else if (a == "--cache-min") args.cache_min = atoi(next());  // runtime: a newcomer's least uses in the window
-    else if (a == "--cache-wait") args.cache_wait = true;
+    else if (a == "--placement") args.rt.placement = next();  // runtime: routed experts on GPUs (expert_pool.h)
+    else if (a == "--canon") args.rt.canon = true;  // runtime: placement-invariant expert numerics (rt.h)
+    else if (a == "--cache-loads") args.rt.cache_loads = atof(next());  // runtime: adaptive expert cache (expert_cache.h)
+    else if (a == "--cache-period") args.rt.cache_period = atoi(next());
+    else if (a == "--cache-window") args.rt.cache_window = atoi(next());
+    else if (a == "--cache-min") args.rt.cache_min = atoi(next());  // runtime: a newcomer's least uses in the window
+    else if (a == "--cache-wait") args.rt.cache_wait = true;
     else if (a == "--moe-dies") {
-      args.moe_dies.clear();
-      for (char* q = (char*)next(); *q;) { args.moe_dies.push_back((int)strtol(q, &q, 10)); if (*q == ',') q++; }
+      args.rt.moe_dies.clear();
+      for (char* q = (char*)next(); *q;) { args.rt.moe_dies.push_back((int)strtol(q, &q, 10)); if (*q == ',') q++; }
     }
     else if (a == "--profile") args.profile = true;
     else if (a == "--trace") args.trace_path = next();  // runtime: a Chrome trace of every step (ui.perfetto.dev)
     else if (a == "--rt") args.rt_path = next();
     else if (a == "--log-routing") args.route_log = next();  // runtime: every token's experts per layer
     else if (a == "--max-ctx") args.max_ctx_set = true, args.opt.max_ctx = atoi(next());
-    else if (a == "--prefill-chunk") args.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
-    else if (a == "--no-overlap") args.prefill_overlap = false;  // runtime: prompt chunks without the CPU/GPU overlap
+    else if (a == "--prefill-chunk") args.rt.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
+    else if (a == "--no-overlap") args.rt.prefill_overlap = false;  // runtime: prompt chunks without the CPU/GPU overlap
     else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README steps 216, 230)
     else if (a == "--prefill-load-min") args.prefill_load_min = atoi(next());  // runtime: with --prefill-load, shorter prompts run chunk by chunk (README step 232; default 700)
     else if (a == "--prefill-layers") args.prefill_by_layer = true;  // runtime: the prompt layer by layer (README step 215)
@@ -291,9 +285,9 @@ static bool write_record(FILE* record, const Args& args, const RecordRun& r, con
                   "           \"placement\": %s, \"cache_loads\": %g, \"cache_period\": %d, \"cache_window\": %d, \"cache_min\": %d,\n"
                   "           \"cache_wait\": %s, \"spec_n\": %d, \"temp\": %g, \"top_p\": %g, \"seed\": %llu,\n"
                   "           \"profile\": %s, \"trace\": %s, \"spec_log\": %s, \"log_routing\": %s},\n",
-          json_string(args.mode).c_str(), args.effort, args.n_predict, args.opt.n_threads, args.rt_path.empty() ? "false" : "true", args.canon ? "true" : "false",
-          args.spec ? "true" : "false", json_string(args.placement).c_str(), args.cache_loads, args.cache_period, args.cache_window, args.cache_min,
-          args.cache_wait ? "true" : "false", args.spec_n, args.sampler.temp, args.sampler.top_p, (unsigned long long)args.sampler.seed,  // as they took effect: an option not given has its default
+          json_string(args.mode).c_str(), args.effort, args.n_predict, args.opt.n_threads, args.rt_path.empty() ? "false" : "true", args.rt.canon ? "true" : "false",
+          args.spec ? "true" : "false", json_string(args.rt.placement).c_str(), args.rt.cache_loads, args.rt.cache_period, args.rt.cache_window, args.rt.cache_min,
+          args.rt.cache_wait ? "true" : "false", args.spec_n, args.sampler.temp, args.sampler.top_p, (unsigned long long)args.sampler.seed,  // as they took effect: an option not given has its default
           // the options that add work to a run (a record with one of them on is not a clean timing): on or off
           args.profile ? "true" : "false", args.trace_path.empty() ? "false" : "true", args.spec_log_path.empty() ? "false" : "true",
           args.route_log.empty() ? "false" : "true");
@@ -665,28 +659,16 @@ static int run(int argc, char** argv) {
   }
   std::unique_ptr<Runtime> rt;
   if (!args.rt_path.empty()) {  // (always: parse_args requires it)
-    RtOptions ro;
-    ro.gpu = args.gpu;
+    RtOptions ro = args.rt;
     ro.n_threads = args.opt.n_threads;
     ro.max_ctx = args.opt.max_ctx;
-    ro.placement = args.placement;
-    ro.moe_dies = args.moe_dies;
-    ro.canon = args.canon;
-    ro.prefill_chunk = args.prefill_chunk;
-    ro.prefill_overlap = args.prefill_overlap;
     ro.prefill_load = args.prefill_load || env_has("DS_PREFILL_LOAD");
     // (the variable is for running the checks on this path, whose prompts are short: no least length then)
     if (args.prefill_load_min >= 0) ro.prefill_load_min = args.prefill_load_min;
     else if (!args.prefill_load) ro.prefill_load_min = 0;
     ro.prefill_load_home = !env_has("DS_PREFILL_HOME_EXPERTS");  // (the variable: the home die runs its own experts in the prompt, as in step 216)
     ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || env_has("DS_PREFILL_LAYERS");  // (the variable: for running the checks on this path)
-    ro.cache_loads = args.cache_loads;
-    ro.cache_period = args.cache_period;
-    ro.cache_window = args.cache_window;
-    ro.cache_min = args.cache_min;
-    ro.cache_wait = args.cache_wait;
-    ro.dspark = args.dspark_path;
-    if (args.spec && args.dspark_path.empty()) { fprintf(stderr, "--spec needs --dspark\n"); return 2; }
+    if (args.spec && args.rt.dspark.empty()) { fprintf(stderr, "--spec needs --dspark\n"); return 2; }
     rt.reset(new Runtime(m, ro, args.rt_path));
     rt->profile = args.profile;
     if (!args.trace_path.empty()) rt->set_trace(args.trace_path);
