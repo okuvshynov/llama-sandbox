@@ -370,6 +370,17 @@ def parse_reply(enc, text, mode, ended, new_id):
     return blocks, ('max_tokens' if not ended else 'tool_use' if calls else 'end_turn'), note
 
 
+def message_of(mid, model, content, stop_reason, prompt_tokens, kept, generated):
+    """The Messages API's message object: the reply itself, and (its content empty, no stop
+    reason, nothing generated) what a stream starts with.
+    kept: the prompt's first tokens that the engine's context already held (step 158). As the
+    API counts, they are the cache's, and input_tokens are the others."""
+    return {'id': mid, 'type': 'message', 'role': 'assistant', 'model': model, 'content': content,
+            'stop_reason': stop_reason, 'stop_sequence': None,
+            'usage': {'input_tokens': prompt_tokens - kept, 'output_tokens': generated,
+                      'cache_creation_input_tokens': 0, 'cache_read_input_tokens': kept}}
+
+
 class Live:
     """A reply as the Messages API's stream of events while it is generated (step 161).
 
@@ -581,9 +592,7 @@ class Handler(BaseHTTPRequestHandler):
                 return True
             while True:
                 if item[0] == 'start':  # the engine took the request: the message starts, its content empty
-                    out = [('message_start', {'type': 'message_start', 'message': {
-                        'id': mid, 'type': 'message', 'role': 'assistant', 'model': s.model_name, 'content': [], 'stop_reason': None, 'stop_sequence': None,
-                        'usage': {'input_tokens': item[1] - item[2], 'output_tokens': 0, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': item[2]}}})]
+                    out = [('message_start', {'type': 'message_start', 'message': message_of(mid, s.model_name, [], None, item[1], item[2], 0)})]
                 elif item[0] == 'tok':
                     out = live.feed(item[1])
                 else:
@@ -659,12 +668,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         blocks, stop_reason, note = parse_reply(s.enc, text, mode, end['stop'] == 'eos', lambda p: f'{p}_{s.started:x}{number:06d}{next(ids):02d}')
         kept = int(end.get('kept', 0))
-        message = {'id': mid, 'type': 'message', 'role': 'assistant', 'model': s.model_name, 'content': blocks,
-                   'stop_reason': stop_reason, 'stop_sequence': None,
-                   # kept: the prompt's first tokens that the engine's context already held (step 158);
-                   # as the API counts, input_tokens are the others
-                   'usage': {'input_tokens': int(end['prompt_tokens']) - kept, 'output_tokens': int(end['gen_tokens']),
-                             'cache_creation_input_tokens': 0, 'cache_read_input_tokens': kept}}
+        message = message_of(mid, s.model_name, blocks, stop_reason, int(end['prompt_tokens']), kept, int(end['gen_tokens']))
         gen_s = float(end['gen_s'])
         t_done = time.time()
         for name, by, label in [('ds_stop_reason_total', 1, stop_reason),
