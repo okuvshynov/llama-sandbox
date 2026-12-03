@@ -9880,3 +9880,22 @@ index, and one use of that index beside it in the runtime's setup.
 
 `make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
 `DS_PREFILL_LOAD=1`, run while the pull request is in review.
+
+## Step 258: the server's generation settings in a function
+
+The twenty-second small change of the round, the first in the server. No behaviour
+changes.
+
+`do_POST` in `server/ds_server.py` is 214 lines: it reads the request, builds the prompt,
+checks the settings, runs the engine on another thread, and sends the reply whole or as a
+stream. Eleven of its lines read `max_tokens`, `temperature`, `top_p` and `seed`, with the
+server's values where the request has none, and refused the wrong ones.
+
+`generation_settings(req, temp, top_p, seed)` is those lines, beside `build_prompt`, with
+the rule they held in one sentence: the request's own where it gives them, else the
+server's, and greedy has `top_p` 1. It is the answer to "which sampling does a client get"
+(asked in this round about pi, which sends none: the server's 1.0 / 0.95 / seed 0).
+
+`tests/test_server.py` (the server against a fake engine: the defaults, temperature 0, a
+request without `max_tokens`): all checks passed. `scripts/check.py default` runs while
+the pull request is in review.
