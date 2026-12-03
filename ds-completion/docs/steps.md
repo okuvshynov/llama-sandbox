@@ -9579,3 +9579,25 @@ uploaded if it changed, then the loads submitted and counted).
 `make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
 `DS_PREFILL_LOAD=1` (the path through `step_layer`), run while the pull request is in
 review.
+
+## Step 244: the scripts' settings in one file
+
+The ninth small change of the round. No behaviour changes.
+
+`scripts/chat.sh` and `scripts/serve.sh` each had the three model paths and the engine's
+command with "the fastest single-machine settings", written out twice. They had to be
+changed together (step 232 added `--prefill-load` to both), and nothing said so.
+
+`scripts/fastest.sh` has the paths and the command as an array (`FASTEST`); both scripts
+source it and add their own: `--chat -i -n 30000 --think-show line` for the chat,
+`--cache-wait --max-ctx N --requests` for the server. The commands are the ones before,
+but for the order of two flags in the server's (`--prefill-load` now stands before
+`--cache-wait`).
+
+Run: `scripts/chat.sh` with a one-line question (16 prompt tokens in 0.49 s, "Paris");
+`scripts/serve.sh` on another port with one request (14 prompt tokens, "Paris"), its
+`info.txt` with the command as expected. `scripts/check.py default` runs while the pull
+request is in review.
+
+`scripts/spec-measure.sh` and the checks keep their own settings: they measure named
+configurations, not "the fastest".

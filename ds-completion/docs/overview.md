@@ -346,7 +346,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `docs/server.md`, `server/` | the HTTP front: `ds_server.py` (Anthropic Messages over `--requests`; its test without a model is `tests/test_server.py` with `tests/fake_engine.py`, README steps 153-154), `pi-models.json` for the pi harness (docs/pi.md) |
 | `placements/` | ranked expert placements (`study30.txt` is the default) |
 
-Also the product's: `scripts/serve.sh` and `scripts/chat.sh` (the two ways to start it),
+Also the product's: `scripts/serve.sh` and `scripts/chat.sh` (the two ways to start it; their settings in `scripts/fastest.sh`),
 `server/ds_server.py`, and DeepSeek's `encoding.py` from the model's directory.
 
 ### What checks it: the tests
