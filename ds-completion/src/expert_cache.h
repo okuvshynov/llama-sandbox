@@ -44,7 +44,7 @@ class ExpertCache {
     // doubled the draft's time (README step 86); -1 = every die adapts
     int fixed_die = -1;
   };
-  // table: the host copy of the runtime's [n_layer][n_expert] table (die << 16 | slot, or -1),
+  // table: the host copy of the runtime's [n_layer][n_expert] table (a table_entry, or -1),
   // filled by the static placement; d_table its device copy (uploaded by step())
   ExpertCache(const Model& m, std::vector<ExpertPool*> pools, std::vector<int>& table, int* d_table, int n_expert, Options o);
   ~ExpertCache();

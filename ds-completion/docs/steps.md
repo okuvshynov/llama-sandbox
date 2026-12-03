@@ -9485,3 +9485,22 @@ same order:
 `make HIP=1`: built. `scripts/check.py default`, and the same with `DS_PREFILL_LOAD=1` and
 with `DS_PREFILL_LAYERS=1` (the three values of the choice), run while the pull request is
 in review. From this step on the pull request is opened from the session (`gh`).
+
+## Step 239: the expert table's entry by name
+
+The fourth small change of the round. No behaviour changes.
+
+The table that says where an expert runs holds one number per expert: the die and the slot
+packed as `die << 16 | slot`, or -1 for the CPU. The packing was written out where it was
+used: 17 places in the cache, the prompt's loads, the placement and the dispatch kernel,
+as `table[k] >> 16`, `table[k] & 0xFFFF` and `die << 16 | slot`.
+
+`src/kernels.h`, beside the description of the table, has three `constexpr` functions:
+`table_entry(die, slot)`, `entry_die(entry)`, `entry_slot(entry)`. Every place uses them,
+the kernel included (a `constexpr` function is host and device code). The prompt's map from
+a borrowed slot to its index (`LayerLoad::index`) had the same packing as its key and uses
+`table_entry` too.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
+`DS_PREFILL_LOAD=1` (the prompt's loads read and write the table), run while the pull
+request is in review.

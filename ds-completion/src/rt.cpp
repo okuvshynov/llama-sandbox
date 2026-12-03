@@ -744,7 +744,7 @@ void Runtime::setup_experts() {
   table.assign((size_t)hp.n_layer * X, -1);
   size_t n_gpu = 0;
   for (size_t k = 0; k < table.size(); k++) {
-    table[k] = placement.die[k] < 0 ? -1 : (placement.die[k] << 16 | placement.slot[k]);
+    table[k] = placement.die[k] < 0 ? -1 : table_entry(placement.die[k], placement.slot[k]);
     n_gpu += placement.die[k] >= 0;
   }
   d_table = dalloc<int>(table.size());
@@ -1883,9 +1883,9 @@ bool Runtime::load_begin() {
       for (size_t i = ranked.size(); i-- > 0 && n < want;) {
         const int key = ranked[i].first * X + ranked[i].second;
         if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || h_table[key] < 0) continue;
-        const int die = h_table[key] >> 16;
+        const int die = entry_die(h_table[key]);
         if (others && dies[die].dev == opt.gpu) continue;
-        per[die].push_back({die, h_table[key] & 0xFFFF, key});
+        per[die].push_back({die, entry_slot(h_table[key]), key});
         n++;
       }
     }
@@ -1896,7 +1896,7 @@ bool Runtime::load_begin() {
     for (size_t k = 0; n > 0; k++)  // the dies in turn: a layer's loads and its pairs spread over them
       for (auto& p : per)
         if (k < p.size()) ll.slots.push_back(p[k]), n--;
-    for (size_t i = 0; i < ll.slots.size(); i++) ll.index[ll.slots[i].die << 16 | ll.slots[i].slot] = (int)i;
+    for (size_t i = 0; i < ll.slots.size(); i++) ll.index[table_entry(ll.slots[i].die, ll.slots[i].slot)] = (int)i;
     if (!ll.slots.empty() && !ll.loader && !cache) {  // (with a cache: its loader, step 231)
       std::vector<ExpertPool*> pools;
       for (Die& d : dies) pools.push_back(&d.pool);
@@ -1928,7 +1928,7 @@ void Runtime::load_submit(int L) {
   for (int e = 0; e < X; e++) {
     const int was = h_table[(size_t)L * X + e];
     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
-    if (was >= 0 && !(opt.prefill_load_home && others && dies[was >> 16].dev == opt.gpu)) continue;
+    if (was >= 0 && !(opt.prefill_load_home && others && dies[entry_die(was)].dev == opt.gpu)) continue;
     if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
       ll.short_of++;
       continue;
@@ -1947,7 +1947,7 @@ void Runtime::load_submit(int L) {
 void Runtime::load_wait(int tag) {
   for (;;) {
     for (const ExpertLoader::Request& r : cache ? cache->lent_done() : ll.loader->take_done()) {
-      const int i = ll.index.at(r.die << 16 | r.slot);
+      const int i = ll.index.at(table_entry(r.die, r.slot));
       ll.waiting[ll.tag[i]]--;
       ll.tag[i] = -1;
     }
@@ -1959,7 +1959,7 @@ void Runtime::load_wait(int tag) {
 void Runtime::load_table(int L, bool on) {
   if (L < 0 || L >= n_run || ll.held[L].empty()) return;
   for (const LayerLoad::Held& hd : ll.held[L]) {
-    h_table[hd.key] = on ? ll.slots[hd.slot].die << 16 | ll.slots[hd.slot].slot : hd.was;
+    h_table[hd.key] = on ? table_entry(ll.slots[hd.slot].die, ll.slots[hd.slot].slot) : hd.was;
     if (cache) cache->lent_holds(ll.slots[hd.slot].die, ll.slots[hd.slot].slot, on ? hd.key : -1);  // its uses are counted
     if (!on) ll.free.push_back(hd.slot);
   }
@@ -1995,7 +1995,7 @@ void Runtime::load_end(int L_on, bool adapt) {
   }
   load_wait(hp.n_layer);
   for (const LayerLoad::Slot& sl : ll.slots) {
-    h_table[sl.key] = sl.die << 16 | sl.slot;
+    h_table[sl.key] = table_entry(sl.die, sl.slot);
     if (cache) cache->lent_holds(sl.die, sl.slot, sl.key);
   }
   if (cache) cache->lent_end();
