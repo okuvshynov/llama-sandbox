@@ -9899,3 +9899,20 @@ server's, and greedy has `top_p` 1. It is the answer to "which sampling does a c
 `tests/test_server.py` (the server against a fake engine: the defaults, temperature 0, a
 request without `max_tokens`): all checks passed. `scripts/check.py default` runs while
 the pull request is in review.
+
+## Step 259: the server, a client that left
+
+The twenty-third small change of the round. No behaviour changes.
+
+While the engine works on a request, `do_POST` notices in three ways that the client is
+gone: a part of the stream cannot be sent, the socket is closed, a ping cannot be sent.
+Each was followed by the same three lines: the flag and the record, a line in the log, and
+the engine told to stop.
+
+`stop_for_gone_client()`, a function inside `do_POST` (it sets the request's own `gone`),
+is those lines once.
+
+`tests/test_server.py`: all checks passed. It has two clients that leave, one waiting for
+a whole reply and one in a stream, so two of the three ways at least; which of the two
+stream ones it took was not looked at. `scripts/check.py default` runs while the pull
+request is in review.
