@@ -12,7 +12,8 @@ default has two halves after unit. The arithmetic (README step 187): the runtime
 golden token sequences (12, 202 and 1,102 tokens; tests/data/e2e/), each file's sha256 against tests/data/e2e/expected.txt. And what stands around the arithmetic in the
 product (steps 188, 205-206; tests/cases_check.py default): one engine with the fastest settings
 takes the held-out prompts, sampled ones and a second turn, every reply's token ids against
-tests/data/cases/expected.json; then one interactive session in a fresh process (tests/outputs_check.py).
+tests/data/cases/expected.json, and a second engine a long prompt with its experts loaded
+(--prefill-load without a cache, step 249); then one interactive session in a fresh process (tests/outputs_check.py).
 speed (step 190; tests/speed_check.py) is the measurement the documents quote: each held-out
 prompt in a fresh process, twice, the second repeat's mean against tests/data/speed/baseline.tsv.
 Since step 225 also the prompt's speed: two long prompts with --prefill-load, twice, each against
