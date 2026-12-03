@@ -561,6 +561,37 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
 }
 
 // Shadow mode's result: how many of each draft's tokens the main model then generated.
+// --requests: a request's first line, "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B"
+// (docs/requests.md). The values are as written: their ranges are the caller's to check, after
+// it has read the prompt's bytes.
+struct RequestHead {
+  long n = -1, bytes = -1, keep = 1;
+  SamplerOptions sampler;
+};
+
+// -> empty, or what is wrong with the line: an unknown first word, a field that is unknown or not
+// a number, no bytes=. After such a line the input cannot be followed (run()).
+static std::string parse_request_head(const std::string& head, RequestHead& rq) {
+  std::istringstream in(head);
+  std::string w;
+  in >> w;
+  if (w != "gen") return "unknown request (expected: gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B)";
+  while (in >> w) {
+    const size_t eq = w.find('=');
+    const std::string k = w.substr(0, eq), v = eq == std::string::npos ? "" : w.substr(eq + 1);
+    char* end = nullptr;
+    if (k == "n") rq.n = strtol(v.c_str(), &end, 10);
+    else if (k == "bytes") rq.bytes = strtol(v.c_str(), &end, 10);
+    else if (k == "keep") rq.keep = strtol(v.c_str(), &end, 10);
+    else if (k == "temp") rq.sampler.temp = strtof(v.c_str(), &end);
+    else if (k == "top_p") rq.sampler.top_p = strtof(v.c_str(), &end);
+    else if (k == "seed") rq.sampler.seed = strtoull(v.c_str(), &end, 10);
+    if (!end || end == v.c_str() || *end) return "bad field " + w;
+  }
+  if (rq.bytes < 0) return "no bytes= in the request";
+  return "";
+}
+
 static void report_shadow(const Turn& turn) {
   if (turn.drafts.empty()) return;
   // draft g (anchor = gen[g]) guesses gen[g + 1 ..]; its accepted length = the matching prefix
@@ -724,27 +755,10 @@ static int run(int argc, char** argv) {
         head += (char)c;
       }
       if (head.empty()) break;
-      long n = -1, bytes = -1, keep = 1;
-      SamplerOptions so;
-      {
-        std::istringstream in(head);
-        std::string w;
-        in >> w;
-        if (w != "gen") err = "unknown request (expected: gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B)";
-        while (err.empty() && in >> w) {
-          const size_t eq = w.find('=');
-          const std::string k = w.substr(0, eq), v = eq == std::string::npos ? "" : w.substr(eq + 1);
-          char* end = nullptr;
-          if (k == "n") n = strtol(v.c_str(), &end, 10);
-          else if (k == "bytes") bytes = strtol(v.c_str(), &end, 10);
-          else if (k == "keep") keep = strtol(v.c_str(), &end, 10);
-          else if (k == "temp") so.temp = strtof(v.c_str(), &end);
-          else if (k == "top_p") so.top_p = strtof(v.c_str(), &end);
-          else if (k == "seed") so.seed = strtoull(v.c_str(), &end, 10);
-          if (!end || end == v.c_str() || *end) err = "bad field " + w;
-        }
-      }
-      if (err.empty() && bytes < 0) err = "no bytes= in the request";
+      RequestHead rq;
+      err = parse_request_head(head, rq);
+      const long n = rq.n, bytes = rq.bytes, keep = rq.keep;
+      const SamplerOptions& so = rq.sampler;
       if (!err.empty()) {
         // A header that was not understood (an unknown first word, a field that is unknown or not a
         // number, no length): where its prompt ends is not known, or not to be trusted, so the input
