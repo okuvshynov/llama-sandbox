@@ -56,6 +56,27 @@ void ExpertCache::rank(int n, std::vector<int>& cand, std::vector<int>& res) con
   std::sort(res.begin(), res.end(), [&](int a, int b) { return count[a] != count[b] ? count[a] < count[b] : last_use[a] < last_use[b]; });
 }
 
+ExpertLoader::Request ExpertCache::begin_swap(int pair, int victim) {
+  const int die = entry_die(table[victim]), slot = entry_slot(table[victim]);
+  table[victim] = kOnCpu;
+  slot_owner[die][slot] = -1;
+  loading[pair] = 1;
+  return {die, slot, pair / n_expert, pair % n_expert};
+}
+
+void ExpertCache::start_loads(const std::vector<ExpertLoader::Request>& start) {
+  if (table_dirty || !start.empty()) {
+    CHECK(hipMemcpy(d_table, table.data(), table.size() * sizeof(int), hipMemcpyHostToDevice));
+    table_dirty = false;
+  }
+  // only now may the victims' slots be overwritten
+  for (const ExpertLoader::Request& r : start) {
+    loader->submit(r);
+    st.started_by_die[r.die]++;
+  }
+  st.loads_started += (long)start.size();
+}
+
 void ExpertCache::rebalance() {
   st.rebalances++;
   std::vector<int> cand, res;
@@ -110,23 +131,11 @@ void ExpertCache::step_layer(int L) {
     if (count[cand[i]] <= count[res[i]]) break;
     st.layer_wanted++;
     if (i >= allowed) continue;
-    const int die = entry_die(table[res[i]]), slot = entry_slot(table[res[i]]);
-    table[res[i]] = kOnCpu;
-    slot_owner[die][slot] = -1;
-    loading[cand[i]] = 1;
-    start.push_back({die, slot, cand[i] / n_expert, cand[i] % n_expert});
+    start.push_back(begin_swap(cand[i], res[i]));
   }
   st.swaps_planned += (long)start.size();
   st.layer_swaps += (long)start.size();
-  if (table_dirty || !start.empty()) {
-    CHECK(hipMemcpy(d_table, table.data(), table.size() * sizeof(int), hipMemcpyHostToDevice));
-    table_dirty = false;
-  }
-  for (const ExpertLoader::Request& r : start) {
-    loader->submit(r);
-    st.started_by_die[r.die]++;
-  }
-  st.loads_started += (long)start.size();
+  start_loads(start);
 }
 
 std::vector<ExpertLoader::Request> ExpertCache::lent_done() {
@@ -201,23 +210,10 @@ void ExpertCache::step(int M) {
     const Swap s = plan.front();
     plan.pop_front();
     if (!on_die(table[s.victim]) || on_die(table[s.pair]) || loading[s.pair]) continue;  // overtaken
-    const int die = entry_die(table[s.victim]), slot = entry_slot(table[s.victim]);
-    table[s.victim] = kOnCpu;
-    slot_owner[die][slot] = -1;
-    loading[s.pair] = 1;
-    start.push_back({die, slot, s.pair / n_expert, s.pair % n_expert});
+    start.push_back(begin_swap(s.pair, s.victim));
     bucket -= 1.0;
   }
-  if (table_dirty || !start.empty()) {
-    CHECK(hipMemcpy(d_table, table.data(), table.size() * sizeof(int), hipMemcpyHostToDevice));
-    table_dirty = false;
-  }
-  // 4. only now may the victims' slots be overwritten
-  for (const ExpertLoader::Request& r : start) {
-    loader->submit(r);
-    st.started_by_die[r.die]++;
-  }
-  st.loads_started += (long)start.size();
+  start_loads(start);
 }
 
 std::vector<int> ExpertCache::top_nonresident(int L, int n) const {

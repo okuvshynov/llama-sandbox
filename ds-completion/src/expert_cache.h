@@ -121,6 +121,13 @@ class ExpertCache {
   // used first (ties: most recent). res, the victims: on a die other than the fixed one, least
   // used first (ties: least recent). Swap i is (cand[i], res[i]) while cand[i] is the more used.
   void rank(int n, std::vector<int>& cand, std::vector<int>& res) const;
+  // A swap begins: the victim leaves the table (the CPU runs it from the next forward) and its
+  // slot has no owner; the pair is loading. Returns the load of the pair into that slot, for
+  // start_loads.
+  ExpertLoader::Request begin_swap(int pair, int victim);
+  // The table is uploaded if it changed, and then the loads start (rule 2 at the top: a
+  // victim's slot is overwritten only after the table without it is on the device).
+  void start_loads(const std::vector<ExpertLoader::Request>& start);
   void rebalance();
   void publish();
 };
