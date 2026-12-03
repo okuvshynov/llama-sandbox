@@ -9778,3 +9778,24 @@ variables of the environment. One file, 22 lines for 40; the defaults are writte
 `make HIP=1 product`: built, no new warning. `scripts/check.py default` (its cases, the
 sampled run from the command line with its record, the session) runs while the pull
 request is in review.
+
+## Step 253: the table's upload in one function
+
+The seventeenth small change of the round. No behaviour changes.
+
+The runtime copies its expert table to the device at four places: once at startup, and
+three times around a prompt's loads (the borrowed experts leave the table, a layer's loaded
+experts enter or leave it, everything is put back). Each was a `hipMemcpy` with the
+pointers and the size worked out in place, the size once as `* 4` and three times as
+`* sizeof(int)`, one of them for a single layer's row.
+
+`Runtime::upload_table(L = -1)` copies one layer's entries or all of them. Its declaration
+carries the rule the four calls share: only between forwards, because a kernel reads the
+device copy.
+
+(The cache uploads the same table through its own pointer, in `start_loads`, step 243: it
+does not know the runtime.)
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default` (the loads without a
+cache are in it since step 249), and the same with `DS_PREFILL_LOAD=1` (the loads with the
+cache), run while the pull request is in review.

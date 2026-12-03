@@ -748,7 +748,7 @@ void Runtime::setup_experts() {
     n_gpu += placement.die[k] >= 0;
   }
   d_table = dalloc<int>(table.size());
-  CHECK(hipMemcpy(d_table, table.data(), table.size() * 4, hipMemcpyHostToDevice));
+  upload_table();
   fprintf(stderr, "# runtime: %zu experts (%.1f%% of the loaded layers' pairs) on GPUs", n_gpu,
           100.0 * n_gpu / (std::count(loaded.begin(), loaded.end(), true) * X));
   for (size_t i = 0; i < dies.size(); i++) fprintf(stderr, "%s%d: %d", i ? ", " : " (", dies[i].dev, placement.used[i]);
@@ -1915,8 +1915,13 @@ bool Runtime::load_begin() {
     h_table[ll.slots[i].key] = kOnCpu;
     ll.free.push_back((int)i);
   }
-  CHECK(hipMemcpy(d_table, h_table.data(), h_table.size() * sizeof(int), hipMemcpyHostToDevice));
+  upload_table();
   return true;
+}
+
+void Runtime::upload_table(int L) {
+  const size_t first = L < 0 ? 0 : (size_t)L * hp.n_expert, n = L < 0 ? h_table.size() : (size_t)hp.n_expert;
+  CHECK(hipMemcpy(d_table + first, h_table.data() + first, n * sizeof(int), hipMemcpyHostToDevice));
 }
 
 void Runtime::load_start(int i, int tag, int layer, int expert) {
@@ -1967,8 +1972,7 @@ void Runtime::load_table(int L, bool on) {
     if (!on) ll.free.push_back(hd.slot);
   }
   if (!on) ll.held[L].clear();
-  const size_t row = (size_t)L * hp.n_expert;
-  CHECK(hipMemcpy(d_table + row, h_table.data() + row, hp.n_expert * sizeof(int), hipMemcpyHostToDevice));
+  upload_table(L);
 }
 
 void Runtime::load_end(int L_on, bool adapt) {
@@ -1996,7 +2000,7 @@ void Runtime::load_end(int L_on, bool adapt) {
     if (cache) cache->lent_holds(sl.die, sl.slot, sl.key);
   }
   if (cache) cache->lent_end();
-  CHECK(hipMemcpy(d_table, h_table.data(), h_table.size() * sizeof(int), hipMemcpyHostToDevice));
+  upload_table();
   ll.back_ms = ms_since(t0);
 }
 
