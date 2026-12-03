@@ -2287,12 +2287,14 @@ std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
   Times sum;
   std::map<std::string, double> groups;
   int chunks = 0;
-  // layer by layer (README step 215), unless something needs a chunk's layers together: the
-  // routing log's records, or a draft whose window is longer than a chunk (its rings are seeded
-  // from the last chunk's hiddens)
-  const bool by_layer = opt.prefill_by_layer && tokens.size() > 1 && !route_log &&
-                        !(opt.prefill_load && (int)tokens.size() - 1 < opt.prefill_load_min) &&  // step 232: a short prompt
-                        (!dspark || std::clamp(opt.prefill_chunk, 1, kChunk) >= hp.window);
+  // Which path (docs/prefill.md). Layer by layer (README step 215) when it is asked for, unless:
+  // - something needs a chunk's layers together: the routing log's records, or a draft whose
+  //   window is longer than a chunk (its rings are seeded from the last chunk's hiddens);
+  // - the prompt is too short for its loads to pay (step 232).
+  const int n_before_last = (int)tokens.size() - 1;  // the tokens of this part; the last one is decode()'s
+  const bool needs_chunks = route_log || (dspark && std::clamp(opt.prefill_chunk, 1, kChunk) < hp.window);
+  const bool too_short_to_load = opt.prefill_load && n_before_last < opt.prefill_load_min;
+  const bool by_layer = opt.prefill_by_layer && n_before_last > 0 && !needs_chunks && !too_short_to_load;
   if (by_layer && !prefill_layers(std::vector<int32_t>(tokens.begin(), tokens.end() - 1))) {
     in_prefill = false;
     return {};
