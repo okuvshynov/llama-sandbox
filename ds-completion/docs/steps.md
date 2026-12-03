@@ -9717,3 +9717,21 @@ request is in review.
 Still not in `default` without the variable: the loads through the cache's loader (a long
 prompt on the `full` engine). The variable's run has them; a case would cost that engine a
 30 s prompt.
+
+## Step 250: the usage message in lines
+
+The fourteenth small change of the round. The program's replies and speeds do not change;
+the text it prints for a wrong command line does.
+
+`ds-completion` without the arguments it needs printed its usage as one line of 480
+characters, and that line had fallen behind: no `--prefill-load` (steps 216, 232), and the
+draft, the trace and the record only in a "more: ..." after it.
+
+It is nine lines now, the options in groups under the names the documents use: the
+prompt's format, generation, GPUs and experts, the expert cache, speculative decoding, the
+prompt's path, looking at a run. The last line still sends the reader to QUICKSTART's
+"Options" for what each one does and for the few that are left out (the logs for the
+studies, `--no-overlap`, `--record-label`).
+
+`make HIP=1 product`: built; `bin-hip/ds-completion` alone prints the message and exits
+with 2, as before. `scripts/check.py default` runs while the pull request is in review.

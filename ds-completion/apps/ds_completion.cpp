@@ -254,8 +254,16 @@ static int parse_args(int argc, char** argv, Args& args) {
     return 2;
   }
   if (args.model_path.empty() || (args.prompt.empty() && !args.interactive && !args.requests)) {
-    fprintf(stderr, "usage: ds-completion -m <model.gguf> --rt <dense-fp8.gguf> (-p \"prompt\" | -f prompt.txt | -i | --requests) [--chat|--think [--effort 1-100|low|high|max] [--think-show all|line|none]] [-n N] [--temp T [--top-p P] [--seed S]] [-t N] [--max-ctx N] [--gpu D] [--placement file [--moe-dies 0,1,2,3] [--cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]]] [--canon] [--profile]\n"
-                    "more (--dspark/--spec, --trace, --record, ...): QUICKSTART.md, Options\n");
+    fprintf(stderr,
+            "usage: ds-completion -m <model.gguf> --rt <dense-fp8.gguf> (-p \"prompt\" | -f prompt.txt | -i | --requests) [options]\n"
+            "  the prompt's format:   --chat | --think [--effort 1-100|low|high|max] [--think-show all|line|none]\n"
+            "  generation:            -n N   --temp T [--top-p P] [--seed S]   --max-ctx N   -t N\n"
+            "  GPUs and experts:      --gpu D   --placement FILE [--moe-dies 0,1,2,3]   --canon\n"
+            "  the expert cache:      --cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]\n"
+            "  speculative decoding:  --dspark <draft.gguf> --spec [--spec-n N]\n"
+            "  the prompt's path:     --prefill-load [--prefill-load-min N] | --prefill-layers   --prefill-chunk N\n"
+            "  looking at a run:      --profile   --trace FILE   --record FILE\n"
+            "what each one does, and the rest: QUICKSTART.md, \"Options\"\n");
     return 2;
   }
   return -1;
