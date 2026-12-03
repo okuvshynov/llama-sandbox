@@ -9679,3 +9679,41 @@ engine's headers.
 
 `make`, `make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the
 pull request is in review.
+
+## Step 249: a check of the prompt's loads without a cache
+
+Not a readability change: a check that was missing (step 245 found it).
+
+`--prefill-load` has two ways to load. With the adaptive cache the prompt's loads go through
+the cache's loader (step 231); without one, through the prompt's own (step 216). The checks
+reached the first only when `DS_PREFILL_LOAD=1` was set, and the second never: the cases of
+`default` run on one engine, which has the cache. The second is what `check.py speed`'s
+prompt runs use, so it was looked at only when a speed was measured.
+
+In `default` now, with or without the variable:
+
+- a configuration `plain-load` in `tests/engine.py`: the plain loop on the fixed placement
+  with `--prefill-load`. No cache, so no registration: it is ready in 10 s.
+- a case `plain-load/prompt/p6000` in `tests/cases_check.py`: step 211's 1,989-token prompt
+  (over the least length of 700, so it loads), 128 tokens. Its reply must be the bytes of
+  step 211's single run chunk by chunk (`results/prefill/1201/runs/plain-canon-1-p6000.out`)
+  and its ids the stored ones.
+- a new kind of condition, `says`: a text the engine's own lines must have for that
+  request, here `# prompt loads: 10833 experts`. Every path gives the same ids, so the
+  reply cannot show which path ran; without this the case would pass with the loads off.
+
+Two controls, each expected to fail and failing:
+
+| the change | the case |
+|---|---|
+| the configuration without `--prefill-load` | FAIL: the engine did not say "# prompt loads: 10833 experts" (the same ids, as expected) |
+| the bytes of the other prompt's run as the reference | FAIL: its bytes are not the single run's |
+
+The case alone: 35 s with the engine's start (`default` 235 s before). `--store --only
+plain-load` wrote its ids into `tests/data/cases/expected.json` (58 replies, 1 new).
+`scripts/check.py default`, and the same with `DS_PREFILL_LOAD=1`, run while the pull
+request is in review.
+
+Still not in `default` without the variable: the loads through the cache's loader (a long
+prompt on the `full` engine). The variable's run has them; a case would cost that engine a
+30 s prompt.

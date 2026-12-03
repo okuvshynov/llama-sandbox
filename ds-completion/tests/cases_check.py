@@ -21,7 +21,9 @@ are stored, not a hash: a case that fails says which token differs first. A case
     stored record of a single run of the same prompt and settings in a fresh process, or
     another case's reply in this run. This is what ties the replies of one long engine to the
     single runs, and --store refuses a reply that is not its reference's;
-  - conditions on the reply's "prompt" and "end" lines (stop=length, how=continue, kept>0).
+  - conditions on the reply's "prompt" and "end" lines (stop=length, how=continue, kept>0);
+  - a text that the engine's own lines for this request must have: that a path was taken at
+    all (the prompt's loads), which the reply cannot show, since every path gives the same ids.
 An engine that dies takes its case with it, not the rest: it is started again for the next case.
 An engine must also exit with code 0 when its input ends.
 
@@ -47,10 +49,10 @@ EXPECTED = 'tests/data/cases/expected.json'
 S1 = 'temp=1 top_p=0.95 seed=1'
 GREEDY_TSV = 'results/record/reference/heldout-output.tsv'  # the project's reference: plain greedy decoding on a fixed placement
 
-Case = collections.namedtuple('Case', 'run config key prompt fields ref expect text')
+Case = collections.namedtuple('Case', 'run config key prompt fields ref expect text says')
 
 
-def case(run, config, key, prompt, fields='', ref=None, expect=(), text=None):
+def case(run, config, key, prompt, fields='', ref=None, expect=(), text=None, says=None):
     """prompt: ('heldout', name[, n]): that held-out prompt, rendered, with its own n or the one given;
                ('chat', user text, n): one user turn, rendered as --chat does;
                ('after', key, user text, n): the prompt of the case `key`, its reply in this run, and a next user turn;
@@ -58,8 +60,9 @@ def case(run, config, key, prompt, fields='', ref=None, expect=(), text=None):
     fields: the request's fields after n= ("temp=1 seed=1", "keep=0").
     ref: a reference, a function (want, got) -> (the hash the reply's ids must have, whose it is); see below.
     expect: conditions on the fields of the reply's "prompt" and "end" lines: 'stop=length', 'kept>0', 'how=continue'.
-    text: a check of the reply's bytes, a function (bytes) -> (bool, what they must be); see session_reply."""
-    return Case(run, config, key, prompt, fields, ref, tuple(expect), text)
+    text: a check of the reply's bytes, a function (bytes) -> (bool, what they must be); see session_reply.
+    says: a text the engine's own lines must have for this request ("# prompt loads:")."""
+    return Case(run, config, key, prompt, fields, ref, tuple(expect), text, says)
 
 
 # References: what ties a reply of the long engine to something outside this check's own stored ids.
@@ -83,6 +86,11 @@ def same_as(key, first=None):
     """the reply of another case in this run (its first `first` ids)"""
     return lambda want, got: (engine.fnv1a64_ids(got[key][:first]) if key in got else None,
                               (f'the first {first} ids of ' if first else '') + f'the reply of "{key}" in this run')
+
+
+def stored_bytes(path):
+    """the reply's bytes are a stored output of a single run (what `-f` printed: the reply and a line end)"""
+    return lambda new: (new + b'\n' == open(path, 'rb').read(), f'the single run\'s ({path})')
 
 
 def session_reply(stored, k):
@@ -132,6 +140,12 @@ for _tag, _file, _n, _stored, _k in (
         [('chat200', 'results/chat/whole.txt', 200, 'results/chat/session.out', 3), ('chat12', 'results/chat/whole-n12.txt', 12, 'results/chat/session-n12.out', 3)]
         + [(t, f'{_T}/{t}-ref{k}.txt', n, f'{_T}/{t}.out', k) for k in (2, 3) for t, n in (('th', 600), ('th20', 20), ('th45', 45), ('long', 2500))]):
     CASES.append(case('complete', 'full', f'full/single/{_tag}-{_k}', ('file', _file, _n), text=session_reply(_stored, _k)))
+# default: a long prompt with its experts loaded, without a cache (step 249). The fastest settings' engine
+# above loads through the cache's loader, and only when DS_PREFILL_LOAD is set (its prompts are short);
+# the prompt's own loader, which the plain loop uses, was in no check. The reply: the bytes of step 211's
+# single run chunk by chunk; the engine must say that it loaded.
+CASES.append(case('default', 'plain-load', 'plain-load/prompt/p6000', ('file', 'results/prefill/1201/runs/p6000.txt', 128),
+                  text=stored_bytes('results/prefill/1201/runs/plain-canon-1-p6000.out'), says='# prompt loads: 10833 experts'))
 assert len({c.key for c in CASES}) == len(CASES), 'two cases with one key'
 assert all(c.config in engine.CONFIGS for c in CASES)
 
@@ -198,6 +212,7 @@ def main():
                 if not eng.ready:
                     check(False, f'{key}: the engine "{config}" did not start')
                     continue
+            own_from = eng.own_lines_end()
             r = eng.request(f'gen n={n} {c.fields}'.rstrip(), text)
             if r is None:
                 check(False, f'{key}: no reply: the engine said "{eng.said}"' + ('' if eng.alive() else f' and is gone (exit code {eng.p.wait()})'))
@@ -221,9 +236,14 @@ def main():
                     open(f'{out}/{key.replace("/", "-")}.out', 'wb').write(r.text)
                     check(False, f'{what}: its bytes are not {whose_text}; what it gave: {out}/{key.replace("/", "-")}.out')
                     continue
+            if c.says is not None and c.says not in eng.own_lines(own_from):
+                check(False, f'{what}: the engine did not say "{c.says}" for this request (its own lines: {eng.err_path})')
+                continue
             got[key] = r.ids
             if c.text is not None:
                 what += f'; the bytes of {whose_text}'
+            if c.says is not None:
+                what += f'; the engine said "{c.says}"'
             conds = [holds(e, dict(r.prompt, **r.end)) for e in c.expect]
             if not all(ok for ok, _ in conds):
                 check(False, f'{what}: expected {", ".join(c.expect)}; the reply has {", ".join(h for _, h in conds)}')

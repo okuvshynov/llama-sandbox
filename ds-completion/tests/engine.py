@@ -30,6 +30,9 @@ CONFIGS = {
     'spec-n5': BASE + ['--placement', 'placements/study30.txt'] + CACHE + ['--dspark', D, '--spec', '--spec-n', '5'],
     # the plain loop, one token per step, on a fixed placement (no registration: it starts in ~13 s)
     'plain': BASE + ['--placement', 'placements/study30.txt'],
+    # the plain loop, a prompt of 700 tokens or more layer by layer with its experts loaded (step 232):
+    # without a cache the loads go through the prompt's own loader (with one, through the cache's: step 231)
+    'plain-load': BASE + ['--placement', 'placements/study30.txt', '--prefill-load'],
     # the plain loop on another fixed placement, and with the cache, which moves experts during a reply
     'plain-oracle': BASE + ['--placement', 'placements/oracle-concurrency.txt'],
     'plain-cache': BASE + ['--placement', 'placements/study30.txt'] + CACHE,
@@ -70,6 +73,7 @@ class Engine:
     def __init__(self, config, err=None):
         self.cmd = CONFIGS[config] + ['--requests']
         self.err = open(err, 'wb') if err else subprocess.DEVNULL  # the engine's own lines ("# ...")
+        self.err_path = err
         t0 = time.time()
         self.p = subprocess.Popen(self.cmd, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err)
         self.ready = self.p.stdout.readline().decode().strip() == 'ready'
@@ -101,6 +105,17 @@ class Engine:
                 out += bytes.fromhex(w[2]) if len(w) > 2 else b''
             elif w[0] == 'end':
                 return Reply(ids, out, pr, dict(f.split('=') for f in w[1:]))
+
+    def own_lines(self, start=0):
+        """the engine's own lines from byte `start` of its file on ('' without a file); own_lines_end() before a request gives the start"""
+        if not self.err_path:
+            return ''
+        with open(self.err_path, 'rb') as f:
+            f.seek(start)
+            return f.read().decode('utf-8', errors='replace')
+
+    def own_lines_end(self):
+        return os.path.getsize(self.err_path) if self.err_path else 0
 
     def alive(self):
         return self.p.poll() is None
