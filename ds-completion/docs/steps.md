@@ -9398,3 +9398,21 @@ switch of steps 230-231 is left in the code.
 
 Not touched: about 30 paths in `docs/reproduce.md`'s rows from before this round that do
 not exist as written (relative to `results/`, or moved since).
+
+## Step 235: the paths of `docs/reproduce.md`
+
+Step 234 left about 30 paths in `docs/reproduce.md` that do not exist as written. Read row
+by row, most are not mistakes: a row has the commands of its commit, and steps 195-197
+moved files after them (`hip/` to `src/`, `bench/` to `tools/`, the tests' data to
+`tests/data/`, two test programs to `tests/`). The rows that say so stood below the rows
+they are about.
+
+- Wrong as a statement about today: the data table's `tests/fq/` (`tests/data/fq/`), and
+  the paragraph of diagnostic switches, which named `hip/rt.cpp`, `hip/dspark.cpp`,
+  `hip/fp8_gemv.*` and `hip/kernels.hip` (each variable looked up in `src/`).
+- New at the head of the results table, "Paths in the table": the results column is
+  relative to `results/`, a row's paths are its commit's, and how to read the old ones.
+- Six rows whose results column names a file that moved (steps 152, 187, 188, 190, 191,
+  192) give its place now, or that it was removed (step 188's expected file, step 206).
+
+The commands inside the old rows are as they were run.
