@@ -2,6 +2,7 @@
 
 #include "fp8_gemv.h"
 
+#include "env.h"
 #include "fakequant.h"
 #include "kernels.h"
 #include "rt.h"
@@ -140,7 +141,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
       if (n < n_used) throw std::runtime_error("DS_DRAFT_KEEP: a layer keeps fewer experts than the router chooses");
       fprintf(stderr, " %d", n);
     }
-    const bool resident = !in_pool || (getenv("DS_DRAFT_KEEP_RESIDENT") && atoi(getenv("DS_DRAFT_KEEP_RESIDENT")));
+    const bool resident = !in_pool || env_int("DS_DRAFT_KEEP_RESIDENT", 0);
     fprintf(stderr, " of %d experts per layer; the others %s\n", n_expert, resident ? "stay loaded" : "are left out");
     if (!resident) {
       kept.resize(n_layer);
@@ -409,7 +410,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     rt.gemv8(Runtime::Fp8W{w.q, w.s, w.N, w.K, w.stride}, c, out, rpg, M);
   };
   // DS_DRAFT_PROFILE=1: GPU time per part of the draft, summed over the run, printed at exit
-  static const bool prof = getenv("DS_DRAFT_PROFILE") != nullptr;
+  static const bool prof = env_has("DS_DRAFT_PROFILE");
   const bool tracing = !rt.trace_path.empty();  // README step 86: the parts as spans in --trace
   static std::map<std::string, double> prof_ms;
   static int prof_n = 0;

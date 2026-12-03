@@ -330,6 +330,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/canon_dot.{h,cpp}`, `src/canon_math.h` | `--canon`: one specification of an expert's arithmetic that the CPU and the GPU kernels both reproduce bit for bit, so an expert gives the same bits wherever it runs |
 | `src/sampler.{h,cpp}` | the next token from the logits: greedy, or temperature and top-p with a random number per (seed, position) (README steps 148-151); `tests/test_sampler.cpp` checks it |
 | `src/fakequant.{h,cpp}` | the reference's fp8/fp4 rounding without ggml: the scalar rules, the host functions the runtime calls, the fp8 repack of `fp8pack` |
+| `src/env.h` | `env_has`, `env_int`: how the diagnostic switches of the environment (`DS_*`) are read |
 | `src/fatal.h` | where the process is, for the handler that reports a fatal signal |
 | `src/rt.{h,cpp}` | the GPU runtime: state, layer order, the expert split |
 | `src/rt_trace.cpp` | the runtime's observability: the startup memory ledger, `--profile`'s groups, `--trace` (`src/rt_internal.h`: the helpers the runtime's files share) |

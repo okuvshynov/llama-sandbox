@@ -19,7 +19,8 @@
 // activation slice g (x + g * K). rows_per_group = N for a plain GEMV.
 #pragma once
 
-#include <cstdlib>
+#include "env.h"
+
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include <cstdint>
@@ -36,7 +37,7 @@ int fp8_row_stride(int K);
 // kernel with such a grid goes out as two launches instead: blocks [0, b1) and [b1, nx) of its x.
 // Returns b1 (nx: one launch). waves_per_block = threads / 64; DS_STALL_SPLIT=0 turns it off.
 inline int stall_split(int nx, int ny, int waves_per_block) {
-  static const bool on = !getenv("DS_STALL_SPLIT") || atoi(getenv("DS_STALL_SPLIT"));
+  static const bool on = env_int("DS_STALL_SPLIT", 1);
   const int waves = nx * ny * waves_per_block;
   return on && waves > 2016 && waves <= 2048 && nx >= 2 ? nx * 3 / 8 : nx;
 }

@@ -9416,3 +9416,36 @@ they are about.
   192) give its place now, or that it was removed (step 188's expected file, step 206).
 
 The commands inside the old rows are as they were run.
+
+## Step 236: the environment's switches read in one way
+
+The first of a series of small changes for readability, one per pull request; none changes
+what the program does.
+
+The diagnostic switches (`DS_*`) were read with `getenv` in four spellings, each naming the
+variable twice or comparing with `nullptr`:
+
+    !getenv("DS_FP8_VIRT") || atoi(getenv("DS_FP8_VIRT"))        on unless 0
+    getenv("DS_FP8_PAD") ? atoi(getenv("DS_FP8_PAD")) : 64       a number with a default
+    getenv("DS_DRAFT_KEEP_RESIDENT") && atoi(getenv(...))        off unless not 0
+    getenv("DS_IDX_CHECK") != nullptr                            set or not
+
+`src/env.h` has two functions for them: `env_has(name)` and `env_int(name, unset)`. 21
+reads in `src/`, `apps/ds_completion.cpp` and `tools/bench_slices.cpp` use them
+(`env_int("DS_FP8_VIRT", 1)`, `env_int("DS_FP8_PAD", 64)`, `env_has("DS_IDX_CHECK")`).
+`DS_ATTN_TOK`'s `max(1, min(...))` is a `std::clamp` now. Left as they are: the reads that
+take the variable's text (a file's path, a list) and `DS_EARLY_ROWS`, which already reads it
+once.
+
+The Makefile lists headers by hand: `src/env.h` is in `CORE_H` and in the rules of the
+`.hip` objects and the four programs that compile `src/fp8_gemv.h`. Two of those rules
+(`bench-slices`, `test-topk`) did not name `src/fp8_gemv.h`, which their `kernels.hip`
+includes: added.
+
+`make`, `make HIP=1`, `make HIP=1 tests tools`: no new warning (the two of `fp8_gemm_kernel`'s
+occupancy target are as before). `scripts/check.py default`
+runs while the pull request is in review, as agreed for this round; a failure would be a
+change to this commit before it is merged.
+
+In review: the first name, `env_set`, read as a setter (as `setenv` does); it is `env_has`.
+`scripts/check.py default` on the first commit: all checks passed (234 s).
