@@ -9557,3 +9557,25 @@ program of its own.
 
 `make`, `make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the
 pull request is in review.
+
+## Step 243: a swap's two halves, each in one function
+
+The eighth small change of the round. No behaviour changes.
+
+The cache starts a swap in two places: `step()`, between forwards, from the plan of the
+last rebalance, and `step_layer()`, between a prompt's layers (step 231). Both had the same
+five lines for the swap itself (the victim leaves the table and its slot, the pair is
+marked as loading, the load request is made) and the same nine for what follows (the table
+uploaded if it changed, then the loads submitted and counted).
+
+- `ExpertCache::begin_swap(pair, victim)` returns the load request.
+- `ExpertCache::start_loads(requests)` uploads the table and submits them. Its comment
+  carries the order that matters (rule 2 of the header: a victim's slot is overwritten only
+  after the table without it is on the device), which was a comment in one of the two
+  copies only.
+
+`lend()` keeps its own lines: its slots get no load, and it marks them as lent.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
+`DS_PREFILL_LOAD=1` (the path through `step_layer`), run while the pull request is in
+review.
