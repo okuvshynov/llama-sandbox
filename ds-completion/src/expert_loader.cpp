@@ -1,5 +1,6 @@
 #include "expert_loader.h"
 
+#include "clock.h"
 #include "fatal.h"
 
 #include <pthread.h>
@@ -144,9 +145,9 @@ ExpertLoader::ExpertLoader(const Model& m_, std::vector<ExpertPool*> pools_, boo
   if (direct)
     reg_thread = std::thread([this] {
       pthread_setname_np(pthread_self(), "load-register");
-      const auto t0 = std::chrono::steady_clock::now();
+      const auto t0 = Clock::now();
       const size_t n = register_expert_tensors(m, &stop);
-      const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      const double s = s_since(t0);
       if (n) {
         fprintf(stderr, "# expert loader: %.1f GB of expert tensors registered in %.1f s (direct loads from now)\n", n / 1e9, s);
         registered = true;
@@ -207,7 +208,7 @@ void ExpertLoader::work_loop(int d) {
       r = queues[d].front();
       queues[d].pop_front();
     }
-    const auto ta = std::chrono::steady_clock::now();
+    const auto ta = Clock::now();
     if (d < kFatalDies) g_fatal_loads_started[d]++;
     load_expert(st, p, r.slot, m.layers[r.layer], r.expert, registered);
     CHECK(hipEventRecord(fin, st.s));
@@ -215,7 +216,7 @@ void ExpertLoader::work_loop(int d) {
     if (d < kFatalDies) g_fatal_loads_done[d]++;
     std::lock_guard<std::mutex> lk(mu);
     done.push_back(r);
-    if (trace_on) spans.push_back({d, r.layer, r.expert, ta, std::chrono::steady_clock::now()});
+    if (trace_on) spans.push_back({d, r.layer, r.expert, ta, Clock::now()});
   }
   // one thread at a time (README step 96): on stop every die's thread gets here at once
   std::lock_guard<std::mutex> lk(free_mu);
@@ -250,10 +251,9 @@ ExpertLoader::~ExpertLoader() {
   if (registered) {
     // before the model's mapping goes (README step 96): it stayed registered through the exit
     fatal_phase("loader: unregistering the expert tensors");
-    const auto t0 = std::chrono::steady_clock::now();
+    const auto t0 = Clock::now();
     const size_t n = unregister_expert_tensors();
-    fprintf(stderr, "# expert loader: %zu pieces unregistered in %.1f s\n", n,
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    fprintf(stderr, "# expert loader: %zu pieces unregistered in %.1f s\n", n, s_since(t0));
     registered = false;
   }
   fatal_phase("loader: stopped");

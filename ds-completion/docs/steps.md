@@ -9538,3 +9538,22 @@ step 240, the names are enough.
 
 `make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the pull
 request is in review.
+
+## Step 242: the time since a point, in one header
+
+The seventh small change of the round. No behaviour changes.
+
+The runtime had `Clock` and `ms_since(t)` in `src/rt_internal.h`; the program's main file
+had its own `Clock` and wrote each elapsed time out
+(`std::chrono::duration<double>(Clock::now() - t0).count()`, six times, in seconds and in
+milliseconds), and the expert loader did the same with `std::chrono::steady_clock` spelled
+in full.
+
+`src/clock.h` has the three: `Clock`, `ms_since(t)`, `s_since(t)`. `src/rt_internal.h`
+includes it in place of its own two lines; `apps/ds_completion.cpp` (six times) and
+`src/expert_loader.cpp` (two, and its three `steady_clock::now()`) use it. The header is in
+the Makefile's `CORE_H`. The tools under `tools/` keep their own timing lines: each is a
+program of its own.
+
+`make`, `make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the
+pull request is in review.

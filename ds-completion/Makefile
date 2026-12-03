@@ -28,7 +28,7 @@ CXXFLAGS = -std=c++17 -O3 -g -march=native -fopenmp -Wall -Wextra -Wno-unused-pa
 LDLIBS   = $(GGML_LIBS) -fopenmp -lpthread -ldl
 
 CORE   = src/model.cpp src/engram.cpp src/fakequant.cpp src/cpu_moe.cpp src/canon_dot.cpp src/sampler.cpp
-CORE_H = src/env.h src/model.h src/engram.h src/taps.h src/options.h src/fakequant.h src/cpu_moe.h src/canon_dot.h src/sampler.h
+CORE_H = src/clock.h src/env.h src/model.h src/engram.h src/taps.h src/options.h src/fakequant.h src/cpu_moe.h src/canon_dot.h src/sampler.h
 
 # HIP builds: ds-completion (built only here) and ds-test carry the own decode runtime (src/rt.cpp and what it uses), compiled by
 # hipcc into objects that the g++ link picks up

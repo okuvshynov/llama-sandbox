@@ -791,6 +791,7 @@ Step 238: the round's third change: `Runtime::prefill`'s choice of path as three
 Step 239: the round's fourth change: the expert table's packed die and slot through `table_entry` / `entry_die` / `entry_slot` (`src/kernels.h`) at its 17 uses.
 Step 240: the round's fifth change: an entry's "no die holds it" as `kOnCpu` and `on_die(entry)` at its 17 uses; how an entry is stored is now five lines of `src/kernels.h` (two 16-bit fields in place of the packed number: a later step).
 Step 241: the round's sixth change: `--prefill-chunk` held to the buffers' size in one place, `Runtime::chunk_tokens()` (four uses). The table entry stays a packed number (decided after step 240).
+Step 242: the round's seventh change: `src/clock.h` (`Clock`, `ms_since`, `s_since`) for the runtime, the main file and the expert loader, which each timed in their own words.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front
