@@ -1863,33 +1863,41 @@ void Runtime::carry_stages(int n) {
 // README step 216. The slots a prompt borrows: 2 x n_expert of them (a layer misses at most
 // n_expert, and the next layer's loads run while a layer computes), the placement's last pairs
 // on the dies other than the home die (its experts slow its dense work, step 213).
-bool Runtime::load_begin() {
+Runtime::SlotsByDie Runtime::placement_last_slots(size_t want) {
   const int X = hp.n_expert;
-  const size_t want = 2 * (size_t)X;
-  std::vector<std::vector<LayerLoad::Slot>> per(dies.size());
+  SlotsByDie per(dies.size());
+  const std::vector<std::pair<int, int>> ranked = read_placement(opt.placement);
+  const bool others = has_other_dies();
   size_t n = 0;
+  for (size_t i = ranked.size(); i-- > 0 && n < want;) {
+    const int key = ranked[i].first * X + ranked[i].second;
+    if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || !on_die(h_table[key])) continue;
+    const int die = entry_die(h_table[key]);
+    if (others && is_home(dies[die])) continue;
+    per[die].push_back({die, entry_slot(h_table[key]), key});
+    n++;
+  }
+  return per;
+}
+
+bool Runtime::load_begin() {
+  const size_t want = 2 * (size_t)hp.n_expert;
+  SlotsByDie per(dies.size());
   bool picked = false;
   if (cache) {  // step 230: the cache's least used experts lend their slots, chosen anew for every prompt
     picked = true;
-    for (const ExpertCache::Lent& l : cache->lend(want)) per[l.die].push_back({l.die, l.slot, l.key}), n++;
+    for (const ExpertCache::Lent& l : cache->lend(want)) per[l.die].push_back({l.die, l.slot, l.key});
   }
-  else if (!ll.tried) {
+  else if (!ll.tried) {  // step 216: the placement's last pairs, chosen once
     ll.tried = true;
     if (!opt.placement.empty() && !dies.empty()) {
       picked = true;
-      const std::vector<std::pair<int, int>> ranked = read_placement(opt.placement);
-      const bool others = has_other_dies();
-      for (size_t i = ranked.size(); i-- > 0 && n < want;) {
-        const int key = ranked[i].first * X + ranked[i].second;
-        if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || !on_die(h_table[key])) continue;
-        const int die = entry_die(h_table[key]);
-        if (others && is_home(dies[die])) continue;
-        per[die].push_back({die, entry_slot(h_table[key]), key});
-        n++;
-      }
+      per = placement_last_slots(want);
     }
   }
   if (picked) {
+    size_t n = 0;
+    for (const auto& p : per) n += p.size();
     ll.slots.clear();
     ll.index.clear();
     for (size_t k = 0; n > 0; k++)  // the dies in turn: a layer's loads and its pairs spread over them
