@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The HTTP server (server/ds_server.py) with the fastest single-machine settings (since step 232
-# with --prefill-load: a long prompt at ~200 t/s instead of ~110) and everything
+# The HTTP server (server/ds_server.py) with the fastest single-machine settings
+# (scripts/fastest.sh; a long prompt at ~200 t/s since step 232) and everything
 # it can log, for a client on this machine such as the pi harness (docs/pi.md; README step 167).
 # Ctrl-C stops the server and the engine.
 #
@@ -22,9 +22,7 @@
 # compact a conversation before the engine refuses its prompt: the script warns if it is.
 set -u
 cd "$(dirname "$0")/.."
-M=~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
-F8=~/llms/ds-1017-fp8/dense-fp8.gguf
-D=~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf
+. scripts/fastest.sh
 PORT=${PORT:-8080}
 PI_MODELS=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/models.json
 MAX_CTX=${MAX_CTX:-262144}
@@ -35,8 +33,8 @@ print(max(m["contextWindow"] for p in json.load(open(sys.argv[1]))["providers"].
 
 DIR=${DS_LOGS:-$HOME/ds-serve-logs}/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$DIR/dump" || exit 1
-ENGINE=(bin-hip/ds-completion -m "$M" --rt "$F8" --placement placements/study30.txt --dspark "$D" --spec --canon
-        --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --max-ctx "$MAX_CTX" --requests)
+# --cache-wait: the first request finds the cache ready (the server says it listens only then)
+ENGINE=("${FASTEST[@]}" --cache-wait --max-ctx "$MAX_CTX" --requests)
 SERVER=(python3 server/ds_server.py --port "$PORT" --log "$DIR/requests.jsonl" --dump "$DIR/dump" "$@" -- "${ENGINE[@]}")
 cached_gb=$(awk '/^Cached:/ {printf "%d", $2 / 1048576}' /proc/meminfo)
 {
