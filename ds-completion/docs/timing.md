@@ -164,7 +164,8 @@ the engine's (README steps 152-154):
 - **Requests wait in line:** one at a time, so a second client's 19-minute request starts
   when the first one ends.
 - **A cancel** (the client left): seen within 1 s; a reply stops within one step (~0.1 s), a
-  prompt at its next chunk of 512 tokens (up to ~10 s).
+  prompt at its next chunk of 512 tokens (up to ~10 s; with `--prefill-load`, which `scripts/serve.sh`
+  has since step 232, a prompt of 700 tokens or more stops at its next layer and keeps nothing).
 - **A request that goes on from the last one runs only its new tokens** (step 158): in pi's
   tool loops a follow-on prompt of 1,661-2,312 tokens took 1.1-1.3 s, not 15-25 s, and two
   small tasks 63 s, not 118. **A new conversation returns to a point saved at the end of what

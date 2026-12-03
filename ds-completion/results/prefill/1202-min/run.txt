@@ -1,0 +1,54 @@
+# --prefill-load: the prompt length below which the chunk path runs (README step 232).
+# Commit 8c5d16e (the first block) and 8c5d16e + the step's change (the rest); sclk 6,6,6,6 (manual); 2026-12-02, booted 2026-12-01 09:48.
+# for c in 300 750 1500 2000 2500 3000 4500; do head -c $c results/prefill/1201/runs/p6000.txt > c$c.txt; done
+# bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --dspark $D --spec --canon --cache-loads 800 --cache-period 8 --cache-wait
+#   [--prefill-load [--prefill-load-min 0]] -f c<chars>.txt -n 100            (each run a fresh process; one run each)
+# Every output of a prompt: the same bytes on both paths. runs/<name>.err: stderr.
+#
+# The prompt in seconds, by path (runs/chunk-*, load-*: commit 8c5d16e, --prefill-load without a least length;
+# runs/t-chunk-*, t-forced-*: the step's build, "loads" = --prefill-load --prefill-load-min 0):
+#   chars  tokens   chunk by chunk    loads     the host waited for loads
+#     300      87        1.52         11.23      9.70 s
+#     750     237        3.55         11.26      8.80
+#    1500     442        6.35         11.36      7.55
+#    2000     575        8.69         11.42      6.85
+#    2500     810       12.91         11.49      5.89
+#    3000     976       16.25         11.54      5.06
+#    4500   1,478       23.05         11.71      2.90
+# Chunk by chunk ~1.5-1.6 s per 100 tokens; the loads 11.2 s + 0.03 s per 100 tokens (10,833 experts, 218.1 GB, whatever the length).
+# The two cross between 575 and 810 tokens, at ~720 by the two lines: the least length is 700.
+#
+# The step's build, plain --prefill-load (runs/t-default-*): the path taken and the prompt's seconds
+#     442 tokens   chunk by chunk    6.40
+#     575          chunk by chunk    8.60
+#     810          loads            11.53
+#     976          loads            11.55
+#
+# The scripts with --prefill-load (the step's build):
+#   printf 'What is the capital of France? Answer in one word.\n\n' | scripts/chat.sh -n 40       (runs/chat.err)
+#     prompt: 16 tokens in 0.50 s; the answer "Paris"
+#   DS_LOGS=data/thr/serve PORT=8097 scripts/serve.sh, two requests to /v1/messages, max_tokens 30                 (runs/serve.err)
+#     results/prefill/1201/runs/p20000.txt as one user message: prompt: 6109 tokens in 30.39 s = 201.05 t/s (the host waited 396 ms for the loads)
+#     "What is the capital of France? One word.":               prompt: 14 tokens in 0.43 s
+#
+# DS_PREFILL_LOAD=1 scripts/check.py default (the variable: no least length): all checks passed (420 s); with the variable an 87-token prompt loads (10,833 experts, no cache, 14.5 s)
+#
+# The runs' lines:
+300 chars chunk: prompt: 87 tokens in 1.52 s = 57.23 t/s; generation: 100 tokens in 3.43 s = 29.14 t/s |  6a85a4
+300 chars load: prompt: 87 tokens in 11.23 s = 7.75 t/s; generation: 100 tokens in 3.18 s = 31.43 t/s | the host waited 9702 ms 6a85a4
+750 chars chunk: prompt: 237 tokens in 3.55 s = 66.75 t/s; generation: 100 tokens in 3.42 s = 29.24 t/s |  8e5265
+750 chars load: prompt: 237 tokens in 11.26 s = 21.05 t/s; generation: 100 tokens in 3.56 s = 28.08 t/s | the host waited 8800 ms 8e5265
+1500 chars chunk: prompt: 442 tokens in 6.35 s = 69.57 t/s; generation: 100 tokens in 3.20 s = 31.26 t/s |  b5867a
+1500 chars load: prompt: 442 tokens in 11.36 s = 38.93 t/s; generation: 100 tokens in 3.36 s = 29.76 t/s | the host waited 7549 ms b5867a
+3000 chars chunk: prompt: 976 tokens in 16.25 s = 60.04 t/s; generation: 100 tokens in 2.84 s = 35.23 t/s |  4ba661
+3000 chars load: prompt: 976 tokens in 11.54 s = 84.55 t/s; generation: 100 tokens in 3.00 s = 33.30 t/s | the host waited 5062 ms 4ba661
+4500 chars chunk: prompt: 1478 tokens in 23.05 s = 64.12 t/s; generation: 100 tokens in 3.52 s = 28.42 t/s |  5cce0a
+4500 chars load: prompt: 1478 tokens in 11.71 s = 126.24 t/s; generation: 100 tokens in 3.61 s = 27.70 t/s | the host waited 2903 ms 5cce0a
+2000 chars chunk: prompt: 575 tokens in 8.69 s = 66.15 t/s; generation: 100 tokens in 2.94 s = 34.03 t/s |  441020
+2000 chars forced: prompt: 575 tokens in 11.42 s = 50.36 t/s; generation: 100 tokens in 3.26 s = 30.63 t/s | the host waited 6854 ms 441020
+2500 chars chunk: prompt: 810 tokens in 12.91 s = 62.74 t/s; generation: 100 tokens in 2.47 s = 40.49 t/s |  0b6063
+2500 chars forced: prompt: 810 tokens in 11.49 s = 70.50 t/s; generation: 100 tokens in 2.79 s = 35.89 t/s | the host waited 5885 ms 0b6063
+1500 chars default: prompt: 442 tokens in 6.40 s = 69.07 t/s; generation: 100 tokens in 3.26 s = 30.65 t/s |  b5867a
+3000 chars default: prompt: 976 tokens in 11.55 s = 84.48 t/s; generation: 100 tokens in 3.05 s = 32.83 t/s | the host waited 5086 ms 4ba661
+2000 chars default: prompt: 575 tokens in 8.60 s = 66.85 t/s; generation: 100 tokens in 2.94 s = 34.00 t/s |  441020
+2500 chars default: prompt: 810 tokens in 11.53 s = 70.23 t/s; generation: 100 tokens in 2.80 s = 35.71 t/s | the host waited 5897 ms 0b6063

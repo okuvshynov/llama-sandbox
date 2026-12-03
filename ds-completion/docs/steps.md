@@ -9278,3 +9278,57 @@ In a trace with a cache the prompt's loads are in the rows "GPU n cache loads (h
 Next: the direct loads for the plain loop's prompt (the registration at startup is the
 cost); what is left of generation's gap (2.5% with the draft, 1.3% without); the speed
 check's prompt runs with the cache, so that one set of runs gives both columns.
+
+## Step 232: a least prompt length for `--prefill-load`, and the scripts use it
+
+`scripts/chat.sh` and `scripts/serve.sh` ran the prompt chunk by chunk: 111 t/s on a
+6,106-token prompt where `--prefill-load` gives 201 with the same settings since step 231.
+They could not simply take the option: its loads are 10,833 experts and 218 GB per prompt
+whatever the length, and most prompts of a chat are short.
+
+**What a short prompt costs** (`results/prefill/1202-min/run.txt`; the scripts' settings:
+the draft, speculation, `--canon`, the cache at 800 loads/s; the prompts are the first
+characters of step 211's 1,989-token prompt; one run each, the same output bytes on both
+paths):
+
+| prompt tokens | chunk by chunk | the loads | of it the host waits for loads |
+|---|---|---|---|
+| 87 | 1.5 s | 11.2 s | 9.7 s |
+| 237 | 3.6 | 11.3 | 8.8 |
+| 442 | 6.4 | 11.4 | 7.5 |
+| 575 | 8.7 | 11.4 | 6.9 |
+| 810 | 12.9 | 11.5 | 5.9 |
+| 976 | 16.3 | 11.5 | 5.1 |
+| 1,478 | 23.1 | 11.7 | 2.9 |
+
+The loads make a floor of 11.2 s and the tokens add 0.03 s per 100; chunk by chunk is
+1.5-1.6 s per 100 tokens. The two cross at about 720 tokens. (Steps 216 and 219 had the
+crossing "near 1,000", from one prompt of 364 tokens.)
+
+**The least length.** `RtOptions::prefill_load_min` = 700: with `--prefill-load` a prompt
+of fewer tokens runs chunk by chunk. `--prefill-load-min N` sets it (0: every prompt
+loads). The count is of the tokens the prompt runs, so in a session or on the server it
+is the new tokens after what the context keeps. `DS_PREFILL_LOAD=1` in the environment
+has no least length: it is for running the checks on the path, and their prompts are
+short. With plain `--prefill-load` the engine took the chunk path at 442 and 575 tokens
+(6.4 and 8.6 s) and the loads at 810 and 976 (11.5 s each).
+
+**The scripts.** Both have `--prefill-load` now.
+- `scripts/chat.sh`, a one-line question: 16 prompt tokens in 0.50 s.
+- `scripts/serve.sh`, a request of 6,109 prompt tokens: 30.4 s = 201 t/s; a 14-token
+  request after it: 0.43 s.
+
+One thing changes for the server: a prompt of 700 tokens or more that is cancelled keeps
+nothing (step 215), where the chunk path keeps its finished chunks. The cancel takes effect
+between two layers (0.8 s apart at 6,000 tokens, ~4 s at 30,000) instead of between two
+chunks.
+
+`DS_PREFILL_LOAD=1 scripts/check.py default`: all checks passed (420 s). The variable
+still loads for a short prompt: an 87-token prompt with it, no cache, 10,833 loads.
+
+The commands in QUICKSTART, docs/server.md and docs/pi.md that the scripts stand for name
+the option too. Not done: `check.py speed` (its runs do not take this path: generation's
+have no `--prefill-load`, the prompt's are long) and the speed page.
+
+Next: as after step 231 (the direct loads for the plain loop's prompt, generation's gap,
+the speed check's prompt runs with the cache).

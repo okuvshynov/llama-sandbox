@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The HTTP server (server/ds_server.py) with the fastest single-machine settings and everything
+# The HTTP server (server/ds_server.py) with the fastest single-machine settings (since step 232
+# with --prefill-load: a long prompt at ~200 t/s instead of ~110) and everything
 # it can log, for a client on this machine such as the pi harness (docs/pi.md; README step 167).
 # Ctrl-C stops the server and the engine.
 #
@@ -35,7 +36,7 @@ print(max(m["contextWindow"] for p in json.load(open(sys.argv[1]))["providers"].
 DIR=${DS_LOGS:-$HOME/ds-serve-logs}/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$DIR/dump" || exit 1
 ENGINE=(bin-hip/ds-completion -m "$M" --rt "$F8" --placement placements/study30.txt --dspark "$D" --spec --canon
-        --cache-loads 800 --cache-period 8 --cache-wait --max-ctx "$MAX_CTX" --requests)
+        --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --max-ctx "$MAX_CTX" --requests)
 SERVER=(python3 server/ds_server.py --port "$PORT" --log "$DIR/requests.jsonl" --dump "$DIR/dump" "$@" -- "${ENGINE[@]}")
 cached_gb=$(awk '/^Cached:/ {printf "%d", $2 / 1048576}' /proc/meminfo)
 {

@@ -49,6 +49,9 @@ struct RtOptions {
   // loaded back when the prompt ends. With the adaptive cache (step 230): its least used experts
   // lend the slots, and the prompt's most used experts fill them at the end
   bool prefill_load = false;
+  // with prefill_load: a prompt of fewer tokens runs chunk by chunk (README step 232: the loads
+  // of a prompt take ~10 s whatever its length, so below ~700 tokens the chunk path is faster)
+  int prefill_load_min = 700;
   // with prefill_load (README step 219): the home die's experts of a layer are loaded onto the
   // other dies too, so the home die runs no routed expert in the prompt (false: it runs its own)
   bool prefill_load_home = true;

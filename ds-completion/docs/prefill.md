@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 231)
+# How the prompt is processed (2026-12-02, step 232)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-231 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-232 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -20,7 +20,7 @@ on the CPU.
 |---|---|---|---|
 | chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
 | layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded | `--prefill-load` | 134 / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work |
+| layer by layer, experts loaded (a prompt of 700 tokens or more) | `--prefill-load` | 134 / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work |
 
 With `--canon` the three give the same bytes. Plain generation is 22 t/s.
 
@@ -102,8 +102,12 @@ own experts, as in step 216.)
 Per prompt 10,833 loads, 218 GB over the bus, whatever the length. At 6,000 tokens and more
 the host waits 0.3 s for them in all; at 2,000 tokens 3.5 s of 15 (1.0 before step 224, 1.7
 before step 226, 2.8 before step 227): a faster prompt of that length waits for the bus. The way back
-takes under 1 s. A short prompt waits for the bus: 364 tokens take 14.5 s against 4.8 chunk
-by chunk; the two cross near 1,000 tokens (not measured in between).
+takes under 1 s. A short prompt waits for the bus: with the cache, the draft and speculation
+(step 232) the loads are a floor of 11.2 s (87 tokens: 11.2 s against 1.5 chunk by chunk),
+and the two paths cross at about 720 tokens. So with `--prefill-load` a prompt of fewer than
+700 tokens runs chunk by chunk (`--prefill-load-min N`; 0: every prompt loads;
+`DS_PREFILL_LOAD=1` has no least length). The count is of the tokens the prompt runs: on
+the server, the new ones after what the context keeps.
 
 By length, `--canon` (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 at 6,106,
 176 at 30,504, against 70, 84 and 77 chunk by chunk.
@@ -158,7 +162,6 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 ## Open
 
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
-- A prompt length below which the chunk path runs.
 - What an expert unit costs on dies 1-3: they are busy 60-64% of a long prompt, and die 0 waits 0.6 ms per token for them.
 - The attention core's scores. (The query's second matrix: measured in step 229, nothing to take.)
 - The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them.

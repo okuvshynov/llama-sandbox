@@ -156,6 +156,7 @@ struct Args {
   bool prefill_overlap = true;
   bool prefill_by_layer = false;
   bool prefill_load = false;
+  int prefill_load_min = -1;  // -1: the default
   double cache_loads = 0;
   int cache_period = 16, cache_window = 256, cache_min = 2;
   bool cache_wait = false;
@@ -226,6 +227,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--prefill-chunk") args.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
     else if (a == "--no-overlap") args.prefill_overlap = false;  // runtime: prompt chunks without the CPU/GPU overlap
     else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README steps 216, 230)
+    else if (a == "--prefill-load-min") args.prefill_load_min = atoi(next());  // runtime: with --prefill-load, shorter prompts run chunk by chunk (README step 232; default 700)
     else if (a == "--prefill-layers") args.prefill_by_layer = true;  // runtime: the prompt layer by layer (README step 215)
     else if (a == "--record") args.record_path = next();  // the run as one JSON object (docs/record.md)
     else if (a == "--record-label") {  // key=value[,key=value...]: the caller's names for the run, written back
@@ -666,6 +668,9 @@ static int run(int argc, char** argv) {
     ro.prefill_chunk = args.prefill_chunk;
     ro.prefill_overlap = args.prefill_overlap;
     ro.prefill_load = args.prefill_load || getenv("DS_PREFILL_LOAD") != nullptr;
+    // (the variable is for running the checks on this path, whose prompts are short: no least length then)
+    if (args.prefill_load_min >= 0) ro.prefill_load_min = args.prefill_load_min;
+    else if (!args.prefill_load) ro.prefill_load_min = 0;
     ro.prefill_load_home = getenv("DS_PREFILL_HOME_EXPERTS") == nullptr;  // (the variable: the home die runs its own experts in the prompt, as in step 216)
     ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || getenv("DS_PREFILL_LAYERS") != nullptr;  // (the variable: for running the checks on this path)
     ro.cache_loads = args.cache_loads;

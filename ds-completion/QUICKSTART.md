@@ -182,9 +182,10 @@ Options:
 - `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs (with `--cache-loads` too, steps 230-231: the cache lends the slots and swaps between the layers; generation then starts 2-5% slower than after a prompt chunk by chunk)
   (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
   experts in the prompt. 134-203 t/s (step 228) with `--canon` against 70-84, and 208 at 6,000 tokens without it against 94-104, on prompts of
-  2,000-6,000 tokens, the same `--canon` outputs; slower below roughly 1,000 tokens (218 GB cross the bus whatever
-  the prompt's length: 14.5 s for 364 tokens against 4.8). Not with `--cache-loads` (the prompt then runs as with
-  `--prefill-layers`). `DS_PREFILL_LOAD=1` in the environment does the same; `DS_PREFILL_HOME_EXPERTS=1` leaves
+  2,000-6,000 tokens, the same `--canon` outputs. 218 GB cross the bus whatever the prompt's length (11 s), so a
+  prompt of fewer than 700 tokens runs chunk by chunk (step 232; `--prefill-load-min N` for another length, 0: every
+  prompt loads). A stopped prompt on this path keeps nothing. `DS_PREFILL_LOAD=1` in the environment does the same
+  without the least length, for running the checks on this path; `DS_PREFILL_HOME_EXPERTS=1` leaves
   GPU 0's experts on it (as in step 216).
 - `-t`: CPU threads; the default 16 (one per physical core) is best. 32 leaves no
   CPU for the host thread and the HIP runtime and is much slower (README step 18).
@@ -247,7 +248,7 @@ python3 server/ds_server.py --port 8080 -- \
     bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
     --placement placements/study30.txt \
     --dspark ~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
-    --canon --cache-loads 800 --cache-period 8 --cache-wait --requests
+    --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 ```
 
 `scripts/serve.sh` is this command with every log kept (the request log, dumps, `/metrics`

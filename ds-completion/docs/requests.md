@@ -58,7 +58,9 @@ The signal `SIGUSR1` to the engine stops the request it is generating: the loop 
 its next step, and the reply ends with `end stop=cancel` after the tokens made so far. The
 context keeps what was run, as after any request.
 
-- During the prompt it takes effect before the next chunk of 512 tokens (up to ~10 s).
+- During the prompt it takes effect before the next chunk of 512 tokens (up to ~10 s). With
+  `--prefill-load` and a prompt of 700 tokens or more: before the next layer, and the
+  context is put back to where the prompt began (README steps 215, 232).
 - A signal with no request running does nothing: it is forgotten when the next request is
   read. So send it only while waiting for a reply's `end`, and read up to that `end` before
   sending the next request.

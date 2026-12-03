@@ -8,7 +8,7 @@ rest.
 
     python3 server/ds_server.py [--port 8080] [--host 127.0.0.1] [--temp 1 --top-p 0.95 --seed 0] \\
         [--dump DIR] -- bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt \\
-        --dspark $D --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --requests
+        --dspark $D --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 
 Everything after `--` is the engine's command; it must have `--requests`. The server prints
 `listening <port>` on stdout when the engine is loaded (about two minutes); its log and the
@@ -85,7 +85,7 @@ Requests that arrive while the engine is busy wait for it (a stream gets pings m
 
 If a client closes its connection before its reply (a timeout, Ctrl-C), the request is
 cancelled: the server checks every waiting connection once a second and sends the engine its
-cancel signal (`docs/requests.md`); the engine stops within a step, or within a prompt chunk.
+cancel signal (`docs/requests.md`); the engine stops within a step, or within a prompt chunk (with `--prefill-load` and a prompt of 700 tokens or more: between two layers, and nothing of that prompt is kept).
 A request that was still waiting for the engine is dropped when its turn comes. The log has a
 line for both. Stopping the server cancels a running request the same way.
 

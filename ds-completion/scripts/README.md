@@ -11,8 +11,8 @@ results file); docs/reproduce.md names each by its path.
 | `run_matrix.py` | start prompts x configurations x repeats from a matrix file, one `--record` file per run (step 129); `--keep-out` also keeps each output (step 138); a prompt can be a file (`name|file|n|PATH`, step 225) |
 | `speed_page.py`, `speed_page.html` | the page of `results/speed/history.tsv`, the table `check.py speed` appends to: the prompt's and generation's speed by commit, written to `data/speed-page/index.html` and published from there as an artifact (step 225; docs/testing.md) |
 | `records.py` | read records: groups, the spread of repeats, a comparison, a condition (step 128) |
-| `chat.sh` | an interactive chat with the fastest single-machine settings |
-| `serve.sh` | the HTTP server with the same settings, `--cache-wait` and a context of 262,144 tokens (`MAX_CTX`), and all its logs (the request log, dumps, `/metrics` every minute) in a new directory per start, for a client such as pi (step 167) |
+| `chat.sh` | an interactive chat with the fastest single-machine settings (with `--prefill-load` since step 232: a prompt of 700 tokens or more at up to ~200 t/s) |
+| `serve.sh` | the HTTP server with the same settings (`--prefill-load` too), `--cache-wait` and a context of 262,144 tokens (`MAX_CTX`), and all its logs (the request log, dumps, `/metrics` every minute) in a new directory per start, for a client such as pi (step 167) |
 | `spec-measure.sh`, `spec_analysis.py` | the held-out prompts with speculation and the cache, logged per step, and its analysis; the measurement most steps before 129 used |
 | `trace_compare.py`, `trace_critpath.py` | read `--trace` files: two traces side by side, a verify step's critical path |
 | `trace_prefill.py` (also the layer-by-layer form, steps 215-217) | reads a `--trace` file's prompt chunks: per chunk the host's, die 0's and the other dies' time, the CPU's pairs; `--layers`: by layer and half (step 212) |

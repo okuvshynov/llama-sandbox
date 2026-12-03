@@ -1,0 +1,48 @@
+# logs: /home/oleksandr/projects/llama-sandbox/ds-completion/data/thr/serve/20261202-165943
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: 6021 experts (39.2% of the loaded layers' pairs) on GPUs (0: 726, 1: 1765, 2: 1765, 3: 1765), loaded in 6.2 s
+# expert loader: 288.8 GB of expert tensors registered in 35.5 s (direct loads from now)
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             1.92   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             1.01   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   1.76   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.79   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.13   0.32   0.32   0.32
+#   expert slots                                                    20.88  33.20  33.20  33.20
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.75   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+# loaded in 48.3 s; prompt 0 tokens; fake-quant on; 16 threads
+# ready for requests on stdin (docs/requests.md)
+# server 2026-12-02 17:00:32: the engine is ready after 48 s
+# server 2026-12-02 17:00:32: listening on http://127.0.0.1:8097 (POST /v1/messages); defaults: temperature 1.0, top-p 0.95, seed 0
+# context: empty; the prompt has 6109 tokens: it starts on the empty context
+# server 2026-12-02 17:01:04: request 1: 6109 prompt tokens, 0 tokens so far, 30 s since it started
+# expert cache, in prompts so far: 2726 swaps started between layers (2726 wanted, summed over the layers), 2690 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 396 ms for them; the borrowed pairs back in 713 ms (768 of the slots with other experts than before: the prompt's most used)
+
+# drafts verified per step: 0: 2 1: 5 2: 3 3: 2 4: 1 5: 0 (of the 0s, 1 plain steps without a draft); verify cost fit 40.0 + 22.9 n ms
+# speculative: 13 verify steps, 1.23 drafts accepted per step, 2.31 tokens per step; draft 7.3 ms per step
+# routed experts: 99.9% on GPUs (1472224 of 1474320)
+# prompt: 6109 tokens in 30.39 s = 201.05 t/s; generation: 30 tokens in 1.03 s = 29.10 t/s
+# server 2026-12-02 17:01:05: request 1: chat, 6109 prompt tokens (0 kept) in 30.4 s, 30 tokens in 1.0 s (29.1 t/s), waited 0.0 s, max_tokens: text
+# context: held 6138 tokens, the prompt (14 tokens) starts with 2 of them: it starts on the empty context
+# context: they part at token 2: the context has 5 "#", the prompt 3085 "What"; before it "<｜begin▁of▁sentence｜><｜User｜>", then the context "# ds-completion — DeepSeek", the prompt "What is the capital of France? One"
+
+# drafts verified per step: 0: 0 1: 0 2: 1 3: 0 4: 0 5: 0 (of the 0s, 0 plain steps without a draft); verify cost fit 58.1 + 27.3 n ms
+# speculative: 1 verify steps, 1.00 drafts accepted per step, 1.00 tokens per step; draft 8.6 ms per step
+# routed experts: 99.7% on GPUs (1474124 of 1478400)
+# prompt: 14 tokens in 0.43 s = 32.89 t/s; generation: 1 tokens in 0.14 s = 7.40 t/s
+# server 2026-12-02 17:01:06: request 2: chat, 14 prompt tokens (0 kept) in 0.4 s, 1 tokens in 0.1 s (7.4 t/s), waited 0.0 s, end_turn: text
+Terminated
+# logs: /home/oleksandr/projects/llama-sandbox/ds-completion/data/thr/serve/20261202-165943
+# short forwards: 18 of 1920 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 5 rebalances, 3353 swaps planned, 3353 loads started, 3246 published
+# expert loader: 4308 pieces unregistered in 0.0 s
