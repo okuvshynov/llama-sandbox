@@ -9467,3 +9467,21 @@ breaks ties by the pair's index as well, so its result is not this one.
 
 `make HIP=1`: built. `scripts/check.py default`, and the same with `DS_PREFILL_LOAD=1` (the
 runs with the cache then go through `step_layer`), run while the pull request is in review.
+
+## Step 238: the prompt's choice of path, in named parts
+
+The third small change of the round. No behaviour changes.
+
+`Runtime::prefill` chose between the chunk path and the layer path in one expression of
+five conditions, two of them negated and one a negation of a conjunction (step 232 had
+added it). It is three named values now, and the comment above lists the reasons in the
+same order:
+
+    n_before_last       the tokens of this part of the prompt (the last one is decode()'s)
+    needs_chunks        the routing log, or a draft whose window is longer than a chunk
+    too_short_to_load   --prefill-load and fewer tokens than its least length
+    by_layer            asked for, at least one token, neither of the two above
+
+`make HIP=1`: built. `scripts/check.py default`, and the same with `DS_PREFILL_LOAD=1` and
+with `DS_PREFILL_LAYERS=1` (the three values of the choice), run while the pull request is
+in review. From this step on the pull request is opened from the session (`gh`).
