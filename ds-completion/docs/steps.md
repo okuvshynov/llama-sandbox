@@ -9823,3 +9823,21 @@ its reason. The reason stands at the sleep now: between two pieces the memory-ma
 free, and without the pause this thread would take it again before a waiting thread (the
 runtime's host thread, in a token) got in. `scripts/check.py default` on the first commit:
 all checks passed (269 s), 288.8 GB registered and 4,308 pieces unregistered, as before.
+
+## Step 255: the placement's slots for a prompt, in their own function
+
+The nineteenth small change of the round. No behaviour changes.
+
+`Runtime::load_begin` prepares a prompt's loads: it picks the slots to borrow, orders
+them over the dies, starts a loader when there is no cache, and takes the borrowed pairs
+out of the table. The picking had two sources in one `if`: one line for the cache
+(`cache->lend`), and fourteen for the placement's last pairs, with the counter they shared.
+
+`Runtime::placement_last_slots(want)` is the second source: the slots of the placement's
+last pairs by die, not the home die's when there are other dies. `load_begin` now reads as
+its four parts, and the two sources stand side by side as one line each. The per-die lists
+have a name, `SlotsByDie`.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default` (step 249's case runs
+the moved lines: no cache, and the engine must say it loaded 10,833 experts), and the same
+with `DS_PREFILL_LOAD=1` (the cache's side), run while the pull request is in review.

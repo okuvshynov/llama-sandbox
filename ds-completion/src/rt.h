@@ -269,6 +269,10 @@ class Runtime {
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
   } ll;
   bool load_begin();            // false: not possible here (no placement, no slots)
+  using SlotsByDie = std::vector<std::vector<LayerLoad::Slot>>;  // [index in dies]
+  // without a cache: the slots of the placement's last pairs (its least used), `want` at most,
+  // not the home die's when there are other dies
+  SlotsByDie placement_last_slots(size_t want);
   // start the load of (layer, expert) into borrowed slot i, through the cache's loader when
   // there is a cache; load_wait(tag) returns when every load started under that tag is done
   void load_start(int i, int tag, int layer, int expert);
