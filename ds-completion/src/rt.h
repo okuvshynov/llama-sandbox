@@ -322,6 +322,9 @@ class Runtime {
   std::vector<int> h_table;              // host copy of d_table (the cache edits it)
   std::unique_ptr<ExpertCache> cache;
   Placement placement;
+  // h_table to the device: one layer's entries, or all of them (-1). Only between forwards:
+  // a kernel reads d_table
+  void upload_table(int L = -1);
   int* d_table = nullptr;       // [n_layer][n_expert]: a table_entry, or kOnCpu (src/kernels.h)
   hipEvent_t ev_staged;         // the block (x, router outputs, lists) is in host memory
   hipStream_t s_local = nullptr;  // home die: its own expert list, next to the shared expert
