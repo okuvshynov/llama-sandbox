@@ -9504,3 +9504,22 @@ a borrowed slot to its index (`LayerLoad::index`) had the same packing as its ke
 `make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
 `DS_PREFILL_LOAD=1` (the prompt's loads read and write the table), run while the pull
 request is in review.
+
+## Step 240: the table's "on the CPU" by name
+
+The fifth small change of the round. No behaviour changes.
+
+Step 239 named the two halves of a table entry. The third case stayed a bare number: an
+expert that no die holds has the entry -1, tested as `table[k] >= 0` or `< 0` and written
+as `= -1`, at 17 places. `src/kernels.h` has `kOnCpu` and `on_die(entry)` for it, and the
+cache, the prompt's loads, the placement and the dispatch kernel use them
+(`if (!on_die(table[k]) && ...)`, `table[k] = kOnCpu`). In the kernel the two ternaries
+now ask the positive question (`on_die(code) ? entry_die(code) : n_dies`).
+
+With this, nothing outside those five lines of `src/kernels.h` knows how an entry is
+stored. The person's question in review of step 239, whether the entry should be two 16-bit
+fields: yes for reading (named fields, no shifts), nothing in speed or memory; it is now a
+change of the type and of those five lines, for a later step.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
+`DS_PREFILL_LOAD=1`, run while the pull request is in review.

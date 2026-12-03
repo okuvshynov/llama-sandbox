@@ -1166,10 +1166,10 @@ __global__ void moe_dispatch_kernel(const int* ids, const float* w, int k, const
   lists += t * kMoeListStride;
   for (int d = 0; d <= n_dies; d++) lists[d].count = 0;
   for (int j = 0; j < k; j++) {
-    const int code = table ? table[ids[j]] : -1;
-    const int p = code < 0 ? n_dies : entry_die(code);
+    const int code = table ? table[ids[j]] : kOnCpu;
+    const int p = on_die(code) ? entry_die(code) : n_dies;
     MoeList& l = lists[p];
-    l.ids[l.count] = code < 0 ? ids[j] : entry_slot(code);
+    l.ids[l.count] = on_die(code) ? entry_slot(code) : ids[j];
     l.w[l.count] = w[j];
     if (where) where[t * kMoeIdStride + j] = p << 8 | l.count;
     l.count++;

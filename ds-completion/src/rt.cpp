@@ -741,10 +741,10 @@ void Runtime::setup_experts() {
       if (dies[i].dev == home) dspark->load_experts(dies[i].pool, placement.used[i]);
   mem_mark("expert slots");
   std::vector<int>& table = h_table;
-  table.assign((size_t)hp.n_layer * X, -1);
+  table.assign((size_t)hp.n_layer * X, kOnCpu);
   size_t n_gpu = 0;
   for (size_t k = 0; k < table.size(); k++) {
-    table[k] = placement.die[k] < 0 ? -1 : table_entry(placement.die[k], placement.slot[k]);
+    table[k] = placement.die[k] < 0 ? kOnCpu : table_entry(placement.die[k], placement.slot[k]);
     n_gpu += placement.die[k] >= 0;
   }
   d_table = dalloc<int>(table.size());
@@ -1882,7 +1882,7 @@ bool Runtime::load_begin() {
       for (const Die& d : dies) others |= d.dev != opt.gpu;
       for (size_t i = ranked.size(); i-- > 0 && n < want;) {
         const int key = ranked[i].first * X + ranked[i].second;
-        if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || h_table[key] < 0) continue;
+        if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || !on_die(h_table[key])) continue;
         const int die = entry_die(h_table[key]);
         if (others && dies[die].dev == opt.gpu) continue;
         per[die].push_back({die, entry_slot(h_table[key]), key});
@@ -1913,7 +1913,7 @@ bool Runtime::load_begin() {
   ll.loads = ll.short_of = 0;
   ll.wait_ms = ll.back_ms = 0;
   for (size_t i = 0; i < ll.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
-    h_table[ll.slots[i].key] = -1;
+    h_table[ll.slots[i].key] = kOnCpu;
     ll.free.push_back((int)i);
   }
   CHECK(hipMemcpy(d_table, h_table.data(), h_table.size() * sizeof(int), hipMemcpyHostToDevice));
@@ -1928,7 +1928,7 @@ void Runtime::load_submit(int L) {
   for (int e = 0; e < X; e++) {
     const int was = h_table[(size_t)L * X + e];
     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
-    if (was >= 0 && !(opt.prefill_load_home && others && dies[entry_die(was)].dev == opt.gpu)) continue;
+    if (on_die(was) && !(opt.prefill_load_home && others && dies[entry_die(was)].dev == opt.gpu)) continue;
     if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
       ll.short_of++;
       continue;

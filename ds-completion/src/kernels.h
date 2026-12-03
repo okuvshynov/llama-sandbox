@@ -149,7 +149,10 @@ struct MoeList {
   int ids[kMoeMaxK];    // slots on a die; expert ids for the CPU
   float w[kMoeMaxK];    // routing weights
 };
-// An entry of the expert table: the die and the slot that hold an expert, or -1 (the CPU runs it).
+// An entry of the expert table: the die and the slot that hold an expert, or kOnCpu (no die
+// holds it: the CPU runs it).
+constexpr int kOnCpu = -1;
+constexpr bool on_die(int entry) { return entry >= 0; }
 constexpr int table_entry(int die, int slot) { return die << 16 | slot; }
 constexpr int entry_die(int entry) { return entry >> 16; }
 constexpr int entry_slot(int entry) { return entry & 0xFFFF; }
