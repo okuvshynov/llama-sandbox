@@ -9758,3 +9758,23 @@ Run: `scripts/chat.sh` with a one-line question ("Paris"); `scripts/model_cache.
 (`spec-measure.sh` itself is a 10-minute measurement and was not run). `scripts/check.py
 default`, which goes through `check.py` and `model_cache.py`, runs while the pull request
 is in review.
+
+## Step 252: the command line fills the runtime's options directly
+
+The sixteenth small change of the round. No behaviour changes.
+
+Twelve of the runtime's options (`--gpu`, `--placement`, `--moe-dies`, `--canon`,
+`--prefill-chunk`, `--no-overlap`, the five `--cache-*`, `--dspark`) passed through the
+program's main file twice: a field in `Args` with its own default (512, 16, 256, 2,
+`{0, 1, 2, 3}` again, as in `RtOptions`), and a line that copied it into `RtOptions`
+before the runtime started.
+
+`Args` holds an `RtOptions rt` now, and the arguments set its fields (`args.rt.canon =
+true`). What is left where the runtime starts is what is not a plain copy: the threads and
+the context (shared with `Options`), and the prompt's path, which also reads three
+variables of the environment. One file, 22 lines for 40; the defaults are written once, in
+`src/rt.h`.
+
+`make HIP=1 product`: built, no new warning. `scripts/check.py default` (its cases, the
+sampled run from the command line with its record, the session) runs while the pull
+request is in review.
