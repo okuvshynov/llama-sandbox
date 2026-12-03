@@ -23,6 +23,7 @@
 // --placement, partly on GPUs). (Until README step 193 this file also built ds-ref, the model on
 // the CPU alone as ggml graphs: the first implementation, removed in steps 192-194.)
 
+#include "clock.h"
 #include "env.h"
 #include "fatal.h"
 #include "llama.h"
@@ -49,8 +50,6 @@
 #include <set>
 #include <memory>
 #include <string>
-
-using Clock = std::chrono::steady_clock;
 
 static std::vector<int32_t> tokenize(const llama_vocab* v, const std::string& text) {
   std::vector<llama_token> t(text.size() + 16);
@@ -445,7 +444,7 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
       } else {
         auto td = Clock::now();
         d = rt->draft(anchor);
-        dms = std::chrono::duration<double, std::milli>(Clock::now() - td).count();
+        dms = ms_since(td);
         turn.draft_ms += dms;
         draft_cost += 0.1 * (dms - draft_cost);
         n_verify = args.spec_n > 0 ? args.spec_n : choose_n(d.conf);
@@ -546,7 +545,7 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
     if (rt->has_draft()) {
       auto td = Clock::now();
       DraftResult d = rt->draft(next);
-      turn.draft_ms += std::chrono::duration<double, std::milli>(Clock::now() - td).count();
+      turn.draft_ms += ms_since(td);
       turn.drafts.emplace_back(d.ids.begin() + 1, d.ids.end());
       turn.confs.push_back(d.conf);
     }
@@ -654,8 +653,7 @@ static int run(int argc, char** argv) {
   {  // the experts that may run on the CPU: page tables now, not inside decode steps
     auto tm = Clock::now();
     const size_t n = m.map_experts(args.opt.n_threads);
-    fprintf(stderr, "# mapped %.0f GB of CPU experts in %.1f s\n", n / 1e9,
-            std::chrono::duration<double>(Clock::now() - tm).count());
+    fprintf(stderr, "# mapped %.0f GB of CPU experts in %.1f s\n", n / 1e9, s_since(tm));
   }
   std::unique_ptr<Runtime> rt;
   if (!args.rt_path.empty()) {  // (always: parse_args requires it)
@@ -686,7 +684,7 @@ static int run(int argc, char** argv) {
     if (!args.trace_path.empty()) rt->set_trace(args.trace_path);
     if (!args.route_log.empty()) rt->log_routing(args.route_log);
   }
-  const double t_load = std::chrono::duration<double>(Clock::now() - t0).count();
+  const double t_load = s_since(t0);
   if (record) rd[1] = io_read_bytes();
   fprintf(stderr, "# loaded in %.1f s; prompt %zu tokens; fake-quant on; %d threads\n", t_load, toks.size(), args.opt.n_threads);
 
@@ -888,7 +886,7 @@ static int run(int argc, char** argv) {
         logits = rt->prefill(kept ? std::vector<int32_t>(toks.begin() + kept, toks.end()) : toks);
       }
     }
-    const double t_pp = std::chrono::duration<double>(Clock::now() - t1).count();
+    const double t_pp = s_since(t1);
     if (record) rd[2] = io_read_bytes();
     auto t2 = Clock::now();
     Turn turn;
@@ -897,7 +895,7 @@ static int run(int argc, char** argv) {
     if (logits.empty()) turn.cancelled = true;  // --requests: the prompt was stopped between its chunks
     else if (args.spec) generate_spec(rt.get(), args, vocab, eos, logits, first, pending, turn);
     else generate_plain(rt.get(), args, vocab, eos, logits, rt->n_past(), pending, turn);
-    const double t_tg = std::chrono::duration<double>(Clock::now() - t2).count();
+    const double t_tg = s_since(t2);
     if (record) rd[3] = io_read_bytes();
     if (turn.spec_steps)
       fprintf(stderr, "\n# speculative: %ld verify steps, %.2f drafts accepted per step, %.2f tokens per step; draft %.1f ms per step\n",
