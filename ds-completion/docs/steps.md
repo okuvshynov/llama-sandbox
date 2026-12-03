@@ -9817,3 +9817,9 @@ could not finish with the same loop at two places.
 `make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the pull
 request is in review; its engine with the cache registers the tensors, and the amount it
 reports is compared with the run before (288.8 GB, 4,308 pieces unregistered at the end).
+
+In review: the pause had a name and, five lines above it, a clause of a longer comment as
+its reason. The reason stands at the sleep now: between two pieces the memory-map lock is
+free, and without the pause this thread would take it again before a waiting thread (the
+runtime's host thread, in a token) got in. `scripts/check.py default` on the first commit:
+all checks passed (269 s), 288.8 GB registered and 4,308 pieces unregistered, as before.

@@ -109,7 +109,7 @@ size_t register_expert_tensors(const Model& m, const std::atomic<bool>* stop) {
   // stalled the runtime's host thread for many seconds at a time. 64 MB pieces hold it ~25 ms,
   // and a short pause lets a waiting writer in.
   constexpr size_t kPiece = 64ull << 20;
-  constexpr auto kPause = std::chrono::microseconds(500);
+  constexpr auto kPause = std::chrono::microseconds(500);  // after each piece: see at the sleep below
   std::vector<Range> done;
   size_t n = 0;
   auto give_up = [&]() -> size_t {  // nothing stays registered
@@ -126,6 +126,9 @@ size_t register_expert_tensors(const Model& m, const std::atomic<bool>* stop) {
       }
       done.push_back({p, e});
       n += e - p;
+      // The memory-map lock is free between two pieces: without a pause this thread would take
+      // it again at once, and a thread waiting to mmap, munmap or fault a page in (the runtime's
+      // host thread, in the middle of a token) could wait through piece after piece.
       std::this_thread::sleep_for(kPause);
     }
   std::vector<uintptr_t> ends;
