@@ -9916,3 +9916,21 @@ is those lines once.
 a whole reply and one in a stream, so two of the three ways at least; which of the two
 stream ones it took was not looked at. `scripts/check.py default` runs while the pull
 request is in review.
+
+## Step 260: the server's message object in one function
+
+The twenty-fourth small change of the round. No behaviour changes.
+
+The server builds the Messages API's message object twice: the reply itself, and, with
+its content empty, what a stream starts with (`message_start`). Both were written out in
+`do_POST`, 170 characters wide in one place, and each had its own copy of the rule for the
+token counts: the prompt's tokens that the engine's context already held are
+`cache_read_input_tokens`, and `input_tokens` are the others.
+
+`message_of(mid, model, content, stop_reason, prompt_tokens, kept, generated)` builds
+both, and has that rule once, in its description. The keys are in the order they were, so
+the JSON a client gets is the same bytes.
+
+`tests/test_server.py` (it reads the whole reply and the stream's first event, and the
+counts with 300 tokens kept): all checks passed. `scripts/check.py default` runs while the
+pull request is in review.
