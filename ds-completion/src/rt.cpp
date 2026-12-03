@@ -1870,7 +1870,7 @@ Runtime::SlotsByDie Runtime::placement_last_slots(size_t want) {
   const bool others = has_other_dies();
   size_t n = 0;
   for (size_t i = ranked.size(); i-- > 0 && n < want;) {
-    const int key = ranked[i].first * X + ranked[i].second;
+    const int key = pair_key(ranked[i].first, ranked[i].second);
     if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || !on_die(h_table[key])) continue;
     const int die = entry_die(h_table[key]);
     if (others && is_home(dies[die])) continue;
@@ -1948,7 +1948,7 @@ void Runtime::load_submit(int L) {
   const int X = hp.n_expert;
   const bool others = has_other_dies();
   for (int e = 0; e < X; e++) {
-    const int was = h_table[(size_t)L * X + e];
+    const int was = h_table[pair_key(L, e)];
     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
     if (on_die(was) && !(opt.prefill_load_home && others && is_home(dies[entry_die(was)]))) continue;
     if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
@@ -1957,7 +1957,7 @@ void Runtime::load_submit(int L) {
     }
     const int i = ll.free.front();
     ll.free.pop_front();
-    ll.held[L].push_back({L * X + e, i, was});
+    ll.held[L].push_back({pair_key(L, e), i, was});
     load_start(i, L, L, e);
     ll.loads++;
   }
@@ -1988,7 +1988,6 @@ void Runtime::load_table(int L, bool on) {
 
 void Runtime::load_end(int L_on, bool adapt) {
   const auto t0 = Clock::now();
-  const int X = hp.n_expert;
   load_table(L_on, false);
   for (int L = 0; L < n_run; L++) {  // loads still in flight (the next layer's): their slots are written in order, the pair after them
     if (ll.waiting[L] > 0) load_wait(L);
@@ -2004,7 +2003,7 @@ void Runtime::load_end(int L_on, bool adapt) {
       ll.slots[i].key = keys[i];
     }
   }
-  for (size_t i = 0; i < ll.slots.size(); i++) load_start((int)i, hp.n_layer, ll.slots[i].key / X, ll.slots[i].key % X);
+  for (size_t i = 0; i < ll.slots.size(); i++) load_start((int)i, hp.n_layer, pair_layer(ll.slots[i].key), pair_expert(ll.slots[i].key));
   load_wait(hp.n_layer);
   for (const LayerLoad::Slot& sl : ll.slots) {
     h_table[sl.key] = table_entry(sl.die, sl.slot);
