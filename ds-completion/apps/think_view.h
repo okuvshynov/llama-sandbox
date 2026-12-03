@@ -9,10 +9,11 @@
 // The tokens, the context and the record do not depend on it.
 #pragma once
 
+#include "clock.h"
+
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -24,7 +25,7 @@ struct ThinkView {
   long n = 0;              // its tokens so far
   std::string tail;        // its last characters, line breaks as spaces
   bool drawn = false;
-  std::chrono::steady_clock::time_point t0;
+  Clock::time_point t0;
 
   static bool parse(const std::string& s, Mode& m) {
     if (s == "all") m = All;
@@ -41,7 +42,7 @@ struct ThinkView {
     n = 0;
     tail.clear();
     drawn = false;
-    t0 = std::chrono::steady_clock::now();
+    t0 = Clock::now();
   }
 
   // a generated token and its text
@@ -107,7 +108,7 @@ struct ThinkView {
 
   void finish(const char* how) {
     erase();
-    const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    const double s = s_since(t0);
     fprintf(stderr, "# reasoning: %ld tokens in %.1f s%s\n", n, s, how);
     fflush(stderr);
     thinking = false;

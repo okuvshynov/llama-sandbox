@@ -9663,3 +9663,19 @@ settings: 49,295 spans on 10 rows, no negative duration, and `scripts/trace_crit
 reads it (a 1-token verify step 38 ms: front 28.8, the wait for the CPU 6.3, the rest
 3.9; docs/timing.md has 38). `scripts/check.py default` runs while the pull request is in
 review.
+
+## Step 248: the clock by its one name
+
+The thirteenth small change of the round. No behaviour changes.
+
+Step 242 gave the program's clock a header (`src/clock.h`: `Clock`, `ms_since`,
+`s_since`). The rest of the engine still spelled it three ways: `std::chrono::steady_clock`
+in full (the cache, the loader's header, the draft, the CPU kernel's header, the reasoning's
+view), and a local alias `Clk` in the CPU kernel's two functions. All of them say `Clock`
+now, and the view's elapsed time is `s_since(t0)`: 7 files, 29 lines.
+
+`apps/fp8pack.cpp` keeps its two lines: it is a program of its own with none of the
+engine's headers.
+
+`make`, `make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the
+pull request is in review.

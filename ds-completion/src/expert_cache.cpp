@@ -23,7 +23,7 @@ ExpertCache::ExpertCache(const Model& m, std::vector<ExpertPool*> pools_, std::v
   loading.assign(n_pairs, 0);
   count.assign(n_pairs, 0);
   last_use.assign(n_pairs, -1);
-  last_tick = std::chrono::steady_clock::now();
+  last_tick = Clock::now();
   st.started_by_die.assign(n_dies, 0);
   loader.reset(new ExpertLoader(m, pools, true));  // direct loads once the tensors are registered
   if (o.wait && !loader->wait_direct()) throw std::runtime_error("expert cache: registering the expert tensors failed");
@@ -108,7 +108,7 @@ std::vector<ExpertCache::Lent> ExpertCache::lend(size_t n) {
     table[k] = kOnCpu;
     slot_owner[die][slot] = -1;
   }
-  layer_tick = std::chrono::steady_clock::now();
+  layer_tick = Clock::now();
   return out;
 }
 
@@ -123,7 +123,7 @@ void ExpertCache::step_layer(int L) {
   // the policy of rebalance() among the layers up to L
   std::vector<int> cand, res;
   rank(std::min((L + 1) * n_expert, n_pairs), cand, res);
-  const auto now = std::chrono::steady_clock::now();
+  const auto now = Clock::now();
   const size_t allowed = loader->direct_ready() ? (size_t)(opt.rate * std::chrono::duration<double>(now - layer_tick).count()) : 0;
   layer_tick = now;
   std::vector<ExpertLoader::Request> start;
@@ -202,7 +202,7 @@ void ExpertCache::step(int M) {
     next_rebalance = tokens + opt.period;
   }
   // 3. start swaps within the rate: victims leave the table first
-  const auto now = std::chrono::steady_clock::now();
+  const auto now = Clock::now();
   bucket = std::min(bucket + opt.rate * std::chrono::duration<double>(now - last_tick).count(), std::max(1.0, opt.rate * 0.2));
   last_tick = now;
   std::vector<ExpertLoader::Request> start;

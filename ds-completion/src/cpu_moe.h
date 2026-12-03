@@ -9,6 +9,7 @@
 #pragma once
 
 #include "canon_dot.h"
+#include "clock.h"
 #include "ggml.h"
 
 #include <cstdint>
@@ -56,7 +57,7 @@ class CpuMoeKernel {
   // start and the ends of its input digits, gate + up, activation and down phases; per weight
   // phase the spread between the first and the last thread to finish its tasks, in us
   struct CallTimes {
-    std::chrono::steady_clock::time_point t[5];
+    Clock::time_point t[5];
     double gu_spread_us = 0, d_spread_us = 0;
   } last_call;
   // control for the benchmark: the same tasks and rows, only reading the bytes
@@ -64,7 +65,7 @@ class CpuMoeKernel {
 
  private:
   int E, F, n_threads;
-  std::vector<std::chrono::steady_clock::time_point> t_end_gu, t_end_d;  // per thread (last_call)
+  std::vector<Clock::time_point> t_end_gu, t_end_d;  // per thread (last_call)
   void fill_spreads(int nthr);
   std::vector<float> xq, gate_out, up_out, act_q, act_l, down_out;  // scratch (act_l: lane order)
   CanonAct x_c;

@@ -797,6 +797,7 @@ Step 244: the round's ninth change: `scripts/fastest.sh` holds the model paths a
 Step 245: the round's tenth change: `Runtime::load_start` starts a prompt's load (the tag, the count, the cache's loader or the prompt's own) for `load_submit` and `load_end`.
 Step 246: the round's eleventh change: `Runtime::is_home(die)` and `has_other_dies()` for the nine places that compared a die's device with `--gpu`.
 Step 247: the round's twelfth change: `Runtime::trace_us` for the six places that converted a time point to the trace's microseconds.
+Step 248: the round's thirteenth change: `Clock` (`src/clock.h`) in the seven engine files that still wrote `std::chrono::steady_clock` or a local alias.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front
