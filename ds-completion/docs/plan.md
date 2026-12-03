@@ -803,6 +803,7 @@ Step 250: the round's fourteenth change: `ds-completion`'s usage message as nine
 Step 251: the round's fifteenth change: the model's three file paths in `scripts/model-files.sh` (shell) and `tests/engine.py` (Python), where six files each had them.
 Step 252: the round's sixteenth change: `Args` holds an `RtOptions`, so twelve options are no longer declared, defaulted and copied a second time in the main file.
 Step 253: the round's seventeenth change: `Runtime::upload_table` for the four copies of the expert table to the device.
+Step 254: the round's eighteenth change: `register_expert_tensors` with named ranges, page rounding and one way to give up.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

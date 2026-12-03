@@ -9799,3 +9799,21 @@ does not know the runtime.)
 `make HIP=1 all`: built, no new warning. `scripts/check.py default` (the loads without a
 cache are in it since step 249), and the same with `DS_PREFILL_LOAD=1` (the loads with the
 cache), run while the pull request is in review.
+
+## Step 254: the registration's ranges by name
+
+The eighteenth small change of the round. No behaviour changes.
+
+`register_expert_tensors` (`src/expert_loader.cpp`) registers the expert tensors' memory
+with the GPUs in 64 MB pieces. Its first lines rounded each tensor to whole pages with
+`& ~(uintptr_t)4095` written twice in one expression, kept the ranges in vectors of
+`std::pair<uintptr_t, uintptr_t>` named `r` and `merged`, and undid a registration that
+could not finish with the same loop at two places.
+
+- `Range`, `page_floor`, `page_ceil` say what the first lines do; `r` is `tensors`.
+- `give_up()` unregisters what was done and returns 0, for a stop and for a failed piece.
+- The pause after a piece is `kPause`, beside `kPiece` and the comment that explains both.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default` runs while the pull
+request is in review; its engine with the cache registers the tensors, and the amount it
+reports is compared with the run before (288.8 GB, 4,308 pieces unregistered at the end).
