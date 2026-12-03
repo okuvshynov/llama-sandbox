@@ -318,6 +318,11 @@ class Runtime {
   std::vector<Die> dies;
   // the home die does the dense work (opt.gpu); the other dies only run experts
   bool is_home(const Die& d) const { return d.dev == opt.gpu; }
+  // The device that HIP calls on this thread go to. Work on another die is use(d) ... use_home():
+  // the runtime's own streams, events and buffers are the home die's. (A die's index once stood
+  // for its device in such a call: wrong unless --gpu 0.)
+  void use_home() const;
+  void use(const Die& d) const;
   bool has_other_dies() const {
     for (const Die& d : dies)
       if (!is_home(d)) return true;

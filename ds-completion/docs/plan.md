@@ -805,6 +805,7 @@ Step 252: the round's sixteenth change: `Args` holds an `RtOptions`, so twelve o
 Step 253: the round's seventeenth change: `Runtime::upload_table` for the four copies of the expert table to the device.
 Step 254: the round's eighteenth change: `register_expert_tensors` with named ranges, page rounding and one way to give up.
 Step 255: the round's nineteenth change: `Runtime::placement_last_slots` out of `load_begin`.
+Step 256: the round's twentieth change: `Runtime::use_home()` and `use(d)` for the 17 switches of the current device.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

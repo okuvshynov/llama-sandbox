@@ -59,7 +59,7 @@ static std::vector<float> rope_freqs(int dim, int original_seq_len, float base, 
 
 Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_path)
     : m(model), hp(model.hp), opt(options) {
-  CHECK(hipSetDevice(opt.gpu));
+  use_home();
   CHECK(hipStreamCreateWithFlags(&s, hipStreamNonBlocking));
   CHECK(hipStreamCreateWithFlags(&s_engram, hipStreamNonBlocking));
   CHECK(hipEventCreateWithFlags(&ev_engram, hipEventDisableTiming));
@@ -71,7 +71,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     CHECK(hipSetDevice(d));
     CHECK(hipFree(nullptr));
   }
-  CHECK(hipSetDevice(opt.gpu));
+  use_home();
   mem_mark("context, other processes");
   // the loaded layers: all of them, or layers 0 .. k (ds-test --layers)
   while (n_run < hp.n_layer && m.layers[n_run].loaded) n_run++;
@@ -407,11 +407,11 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     if (ev_dispatched) half_ev[1].dispatched = ev();
     if (ev_local) half_ev[1].local = ev();
     for (Die& d : dies) {
-      CHECK(hipSetDevice(d.dev));
+      use(d);
       half_ev[0].done.push_back(d.done);
       half_ev[1].done.push_back(d.done ? ev() : nullptr);
     }
-    CHECK(hipSetDevice(opt.gpu));
+    use_home();
   }
   mem_mark("cache and loader staging, the rest");
   mem_report();
@@ -673,13 +673,13 @@ DraftResult Runtime::draft(int32_t anchor, bool keep_logits) {
 // one loader thread per die, and the [layer][expert] table the dispatch kernel reads.
 void Runtime::setup_experts() {
   if (opt.placement.empty()) return;
-  const int E = hp.n_embd, F = hp.n_ff_exp, X = hp.n_expert, home = opt.gpu;
+  const int E = hp.n_embd, F = hp.n_ff_exp, X = hp.n_expert;
   if ((int)opt.moe_dies.size() > kMoeMaxDies) throw std::runtime_error("at most 4 dies for experts");
   dies.resize(opt.moe_dies.size());
   for (size_t i = 0; i < dies.size(); i++) {  // per-die buffers first, then measure what is left
     Die& d = dies[i];
     d.dev = opt.moe_dies[i];
-    CHECK(hipSetDevice(d.dev));
+    use(d);
     CHECK(hipMalloc(&d.scratch, opt.canon ? fp4_moe_canon_rows_scratch_bytes(E, F, kMoeMaxK, kChunk)
                                           : fp4_moe_scratch_bytes(E, F, kMoeMaxK, kChunk)));
     const size_t y_rows = (size_t)kChunk * (opt.canon ? kMoeMaxK : 1);  // canon: one row per expert
@@ -691,7 +691,7 @@ void Runtime::setup_experts() {
       CHECK(hipMalloc(&d.d_y, y_rows * E * 4));
       CHECK(hipHostMalloc(&d.h_y, y_rows * E * 4, 0));
     }
-    CHECK(hipSetDevice(home));
+    use_home();
     d.y_home = dalloc<float>((size_t)kChunk * E);
   }
   CHECK(hipStreamCreateWithFlags(&s_local, hipStreamNonBlocking));
@@ -717,7 +717,7 @@ void Runtime::setup_experts() {
       try {
         Die& d = dies[i];
         d.pool = pool_create(d.dev, placement.used[i] + (is_home(d) ? n_draft : 0), E, F);
-        CHECK(hipSetDevice(d.dev));
+        use(d);
         hipStream_t ls;
         CHECK(hipStreamCreate(&ls));
         for (int L = 0; L < hp.n_layer; L++)
@@ -735,7 +735,7 @@ void Runtime::setup_experts() {
     });
   for (auto& t : th) t.join();
   for (auto& e : errors) if (!e.empty()) throw std::runtime_error("expert upload: " + e);
-  CHECK(hipSetDevice(home));
+  use_home();
   if (n_draft > 0)
     for (size_t i = 0; i < dies.size(); i++)
       if (is_home(dies[i])) dspark->load_experts(dies[i].pool, placement.used[i]);
@@ -763,7 +763,7 @@ void Runtime::setup_experts() {
                                 {opt.cache_loads, opt.cache_period, opt.cache_window, opt.cache_wait, opt.cache_min, home_die}));
     fprintf(stderr, "# expert cache: up to %.0f loads/s, rebalance every %d tokens over the last %d%s\n", opt.cache_loads,
             opt.cache_period, opt.cache_window, opt.canon ? "" : " (without --canon the output depends on load timing)");
-    CHECK(hipSetDevice(opt.gpu));  // (a local `home`, the die's index, once shadowed the device here: wrong unless --gpu 0)
+    use_home();
   }
 }
 
@@ -1372,7 +1372,7 @@ void Runtime::moe_launch(int L, int M) {
     auto issue = [this, i, L, M, KE, E, sel, dl, dx, early_rows, lists_bytes, short_bytes, d_in = d.d_in, d_y = d.d_y, h_y = d.h_y,
                   h_lists = h_moe.lists, h_x = h_moe.x, staged = ev_staged, early = early_gather, half = cur_half] {
       Die& d = dies[i];
-      CHECK(hipSetDevice(d.dev));
+      use(d);
       CHECK(hipStreamWaitEvent(d.st, staged, 0));
       hipEvent_t tr_a = nullptr;
       if (!trace_path.empty()) CHECK(hipEventRecord(tr_a = trace_ev(i), d.st));
@@ -1398,7 +1398,7 @@ void Runtime::moe_launch(int L, int M) {
         CHECK(hipEventRecord(tr_b, d.st));
         die_trace[i].spans.push_back({L, tr_a, tr_b, "", half});
       }
-      CHECK(hipSetDevice(opt.gpu));
+      use_home();
     };
     // canon, a chunk's halves (README step 219): the unit before this one still owes its copy back,
     // which moe_finish issues once the counts are known. Issued now, this unit's experts would
@@ -1409,7 +1409,7 @@ void Runtime::moe_launch(int L, int M) {
       issue();
     }
     if (opt.canon && !early_gather) d.owed++;
-    CHECK(hipSetDevice(opt.gpu));
+    use_home();
     if (early_gather) {
       CHECK(hipStreamWaitEvent(s_gather, d.done, 0));
       // on the copy engine: these run during the CPU's experts (README step 84 tried kernels here)
@@ -1485,11 +1485,11 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
       if (!d.st || n_rows[i] <= early_rows) continue;
       more[i] = 1;
       n_gather_more++;
-      CHECK(hipSetDevice(d.dev));
+      use(d);
       CHECK(hipMemcpyAsync(d.h_y + (size_t)early_rows * E, d.d_y + (size_t)early_rows * E, (size_t)(n_rows[i] - early_rows) * E * 4,
                            hipMemcpyDeviceToHost, d.st));
       CHECK(hipEventRecord(d.done_more, d.st));
-      CHECK(hipSetDevice(opt.gpu));
+      use_home();
     }
   if (early_gather)
     for (const Die& d : dies) n_gather_dies += d.st != nullptr;
@@ -1497,10 +1497,10 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     for (int i = 0; i < n_dies; i++) {
       Die& d = dies[i];
       if (!d.st) continue;
-      CHECK(hipSetDevice(d.dev));
+      use(d);
       if (n_rows[i]) CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)n_rows[i] * E * 4, hipMemcpyDeviceToHost, d.st));
       CHECK(hipEventRecord(d.done, d.st));
-      CHECK(hipSetDevice(opt.gpu));
+      use_home();
       d.owed--;
       if (d.pending) {  // the next unit's experts, held back by moe_launch
         d.pending();
@@ -1909,7 +1909,7 @@ bool Runtime::load_begin() {
       for (Die& d : dies) pools.push_back(&d.pool);
       ll.loader.reset(new ExpertLoader(m, pools, false));
       if (!trace_path.empty()) ll.loader->trace_on = true;
-      CHECK(hipSetDevice(opt.gpu));
+      use_home();
     }
   }
   if (ll.slots.empty()) return false;
@@ -1926,6 +1926,9 @@ bool Runtime::load_begin() {
   upload_table();
   return true;
 }
+
+void Runtime::use_home() const { CHECK(hipSetDevice(opt.gpu)); }
+void Runtime::use(const Die& d) const { CHECK(hipSetDevice(d.dev)); }
 
 void Runtime::upload_table(int L) {
   const size_t first = L < 0 ? 0 : (size_t)L * hp.n_expert, n = L < 0 ? h_table.size() : (size_t)hp.n_expert;
