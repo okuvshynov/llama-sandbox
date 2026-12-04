@@ -10106,3 +10106,28 @@ layer's or the table's size as an operand is a real overflow here (the model's f
 `src/rt.cpp`, which has the other 31. `make HIP=1 all`, `make all`: built, no new warning.
 `scripts/check.py default` runs while the pull request is in review (the changed lines are
 in the expert arithmetic of every reply, on the CPU and in the canonical order).
+
+## Step 267: the widened products of the runtime
+
+Static analysis, third step: the other 31 findings of
+`bugprone-implicit-widening-of-multiplication-result`, all in `src/rt.cpp`. No behaviour
+changes, and again no bug: the largest of these products is a chunk's 512 tokens times a
+few thousand.
+
+Two kinds, and the larger one had a better fix than a cast:
+
+| kind | places | before | after |
+|---|---|---|---|
+| a copy's length in bytes | 19 | `HD * 4`, `KE * 4`, `E * 4` | `HD * sizeof(float)`, `KE * sizeof(int)`: the product is a `size_t`, and the 4 says what it is |
+| an allocation's length | 10 | `dalloc<float>(C * HC)` | `dalloc<float>((size_t)C * HC)`, as the lines around them already had |
+| a row's offset | 2 | `rids + t * kMoeIdStride` | `rids + (size_t)t * kMoeIdStride` |
+
+For each `* 4` the element's type was read where the buffer is declared: the router's ids
+and the index's top-k are `int`, the rest `float`.
+
+`scripts/tidy.sh`: 18 findings (`results/tidy/267.txt`; 49 before, 77 at the start), none
+of this kind. What is left: 8 `push_back` without `reserve`, 4 parameters by value, 4 dead
+stores, the padding of `class Runtime`, one read of a possibly unset value.
+
+`make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
+`DS_PREFILL_LOAD=1`, run while the pull request is in review.
