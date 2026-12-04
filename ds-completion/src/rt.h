@@ -442,6 +442,10 @@ class Runtime {
   // the routed + shared experts of the chunk's M tokens (x [M][E] staged in d_moe.x)
   void moe_launch(int L, int M);                           // GPU: router .. the dies' experts, shared expert
   void moe_finish(int L, float* out, int M, Taps* taps);  // host: the CPU's experts, then the sum
+  // what moe_finish reports with --trace and --profile (rt_moe.cpp); neither changes the computation
+  void trace_dies_experts(int L, int M);
+  void report_cpu_experts(int L, int M, bool any_cpu, size_t mk0, Clock::time_point t_cpu0, Clock::time_point t_cpu1,
+                          Clock::time_point t_copied);
   void block(int L, Taps* taps, int M = 1);
   void block_pre(int L, Taps* taps, int M);   // up to the routed experts started
   void block_post(int L, Taps* taps, int M);  // the CPU's experts onwards
