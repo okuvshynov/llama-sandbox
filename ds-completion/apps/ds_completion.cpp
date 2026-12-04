@@ -561,6 +561,31 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
 }
 
 // Shadow mode's result: how many of each draft's tokens the main model then generated.
+// -i: the next line of stdin without its line end; empty for an empty line and at the end of input
+[[maybe_unused]] static std::string read_user_line() {
+  char* line = nullptr;
+  size_t cap = 0;
+  ssize_t len = getline(&line, &cap, stdin);
+  while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) len--;
+  const std::string user(line ? line : "", len > 0 ? len : 0);
+  free(line);
+  return user;
+}
+
+// --requests: the next line of stdin that is not empty (empty lines may stand between requests),
+// without its line end; empty at the end of input
+[[maybe_unused]] static std::string read_request_line() {
+  std::string head;
+  for (int c; (c = getchar()) != EOF;) {
+    if (c == '\n') {
+      if (head.empty()) continue;
+      break;
+    }
+    head += (char)c;
+  }
+  return head;
+}
+
 // how many of their first tokens two sequences share
 [[maybe_unused]] static size_t common_prefix(const std::vector<int32_t>& a, const std::vector<int32_t>& b) {
   size_t i = 0;
@@ -768,17 +793,10 @@ static int run(int argc, char** argv) {
     if (args.requests) {
       // "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B" and then B bytes: the whole prompt as text,
       // special tokens written out, the first one included. The end of input ends the run.
-      std::string head, err;
-      for (int c; (c = getchar()) != EOF;) {
-        if (c == '\n') {
-          if (head.empty()) continue;  // empty lines between requests
-          break;
-        }
-        head += (char)c;
-      }
+      const std::string head = read_request_line();
       if (head.empty()) break;
       RequestHead rq;
-      err = parse_request_head(head, rq);
+      std::string err = parse_request_head(head, rq);
       const long n = rq.n, bytes = rq.bytes, keep = rq.keep;
       const SamplerOptions& so = rq.sampler;
       if (!err.empty()) {
@@ -862,12 +880,7 @@ static int run(int argc, char** argv) {
     }
     if (args.interactive && (!first || toks.empty())) {
       fprintf(stderr, "\n> ");
-      char* line = nullptr;
-      size_t cap = 0;
-      ssize_t len = getline(&line, &cap, stdin);
-      while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) len--;
-      const std::string user(line ? line : "", len > 0 ? len : 0);
-      free(line);
+      const std::string user = read_user_line();
       if (user.empty()) break;  // an empty line or the end of input ends the session
       if (args.mode == "think" && !first) {
         rt->rewind();
