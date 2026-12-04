@@ -10567,3 +10567,9 @@ header: this step's commit (`33ec72d` + changes) and time. A wait on a file need
 removed first; a wait on the process does not.
 
 Next: the experts (`rt_moe.cpp`).
+
+**After the merge: a swap file removed.** Step 278's commit carried
+`src/.canon_dot.cpp.swp`, the swap file of an editor that had `src/canon_dot.cpp` open while
+I committed with `git add ds-completion`, which takes every untracked file under the
+directory. The person saw it. It is removed, `.gitignore` has `.*.sw?`, and a commit here
+adds its files by name, after a look at `git status`.
