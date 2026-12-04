@@ -10085,10 +10085,14 @@ kinds:
 
 | kind | places | example | the largest value |
 |---|---|---|---|
-| a block's offset in a vector | 9 | `x + b * QB` | the vector's length, 4096 |
+| a block's offset in a vector | 9 | `x + b * QB` | the vector's length: 5,120 (the hidden size) |
 | an index of two | 4 | `T[2 * k]` | 7 |
-| a count of bytes or elements | 8 | `upload(v.data(), B * 4)`, `AB * QB` | thousands |
-| a tensor's shape from the model's parameters | 7 | `{h.o_groups * h.o_lora, E}` | 16,384 |
+| a count of bytes or elements | 8 | `upload(v.data(), B * 4)`, `AB * QB` | 10,240 (`2 * E`) |
+| a tensor's shape from the model's parameters | 7 | `{h.o_groups * h.o_lora, E}` | 32,768 (`n_head * head_dim`, 64 x 512) |
+
+(The sizes are the model's own, read from its first file: hidden 5,120, 64 heads of 512,
+8 output groups of rank 1,024, 32 index heads of 128, 4 streams. This table first had 4,096
+and 16,384, written from memory; the commit's message still has them.)
 
 So this step fixes no bug. Each place now does the product in the type it is used as:
 one operand is cast (`x + (size_t)b * QB`; `(int64_t)` where the callee or the shape takes
