@@ -819,6 +819,7 @@ Step 266: the first 28 widening findings (four files) fixed by a cast; none was 
 Step 267: the other 31 widening findings (`src/rt.cpp`): `n * sizeof(float)` for a copy's bytes, a cast elsewhere. 18 findings left; the plan is looked at again here.
 Step 268: four dead stores removed, four parameters no longer copied. 10 findings left (8 `push_back` without `reserve`, a padding note, one false positive): to be decided.
 Step 269: the last ten: eight `reserve`s, the padding check off, and a bound on the Engram's n-gram size that was missing (found beside a finding). `scripts/tidy.sh`: 0 findings. Next: the same run in GitHub's CI.
+Step 270: llama.cpp from `e626db7ca` to upstream's `59b716523` (390 commits): builds, the same bytes, the same speed within 2%. The pin moved.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

@@ -10218,3 +10218,43 @@ depends on when the cache's loads land. `scripts/tidy.sh`: 0 findings.
 On the first commit: `scripts/check.py default` all checks passed (269 s), with
 `DS_PREFILL_LOAD=1` all checks passed (458 s). Neither writes a record, which is why the
 comparison above was made by hand.
+
+## Step 270: llama.cpp moves to upstream's current commit
+
+The checks had run against llama.cpp at `e626db7ca` (2026-11-20) since step 175. Upstream's
+main branch is 390 commits further, 14 of them in the headers this project compiles
+against. Question: does everything still build and give the same bytes at the same speed?
+If so the pin moves.
+
+`~/projects/llama.cpp` at `59b716523` (2026-12-03), built with QUICKSTART's two `cmake`
+lines; then `make clean && make all && make HIP=1 all` here.
+
+| check | result |
+|---|---|
+| llama.cpp builds | yes |
+| ds-completion builds, CPU and HIP | yes, no new warning |
+| `bin/fp8pack` writes `dense-fp8.gguf` again, to another file | byte-identical to the one in use (6.8 GB, 19.1 s) |
+| `scripts/check.py default` | all checks passed (273 s) |
+| `scripts/check.py speed` | all checks passed (1195 s) |
+
+The speed check's numbers (`results/dist/trunk-59b7165.txt`): the 16 held-out outputs and
+the 4 long-prompt outputs are the stored bytes; generation is 44.66 t/s on average against
+the baseline's 44.88 (-0.5%); the two long prompts run at 202.69 and 132.48 t/s against
+202.88 and 134.32 (-0.1%, -1.4%). Each is inside the check's 2%, so no difference is
+claimed either way. Single prompts are between -2.1% and +3.4%.
+
+That was the expected result: the engine takes little from llama.cpp (ggml's tensors and
+CPU kernels for the experts on the CPU, the GGUF reader, the tokenizer), and the GPU
+runtime's kernels are its own.
+
+**Decision.** The pin is `59b716523`: QUICKSTART, `docs/reproduce.md`,
+`docs/llama-cpp-upstream.md`. The results of steps 175 to 269 were made with `e626db7ca`,
+and the documents say so; it is the way back.
+
+Limits: `check.py complete` (the longer golden sets, the request and session tests in
+full) was not run on the new commit; `default` and `speed` were. Upstream's own programs
+still misread these files' Engram table (type 43 is unchanged in its `ggml.h`).
+
+The speed check added its 10 lines to `results/speed/history.tsv` under this repository's
+commit `d5ae5ab`, the code they were measured with; the llama.cpp under them is the new
+one, which that file has no column for.
