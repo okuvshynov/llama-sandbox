@@ -10621,10 +10621,11 @@ medium size, so it is two: the constructor here, `setup_experts` and the destruc
 
 **What moves.** `Runtime::Runtime`, about 360 lines, and the one function only it calls,
 `rope_freqs` (the reference's `precompute_freqs_cis`, 16 lines, `static`). What the
-constructor does, in its order: the dies' contexts; which layers are loaded and whether the
-kernels fit the model's shapes; the rotary frequencies; the fp8 file mapped and its matrices
-uploaded with their row strides; the small weights from the model; the sequence state; the
-per-token buffers; the streams and events; then `setup_experts()` and the draft.
+constructor does, in its order (its comments and its `mem_mark` lines): the streams and the
+dies' contexts; which layers are loaded and whether the kernels fit the model's shapes; the
+rotary frequencies; the fp8 file mapped and its matrices uploaded with their row strides; the
+small weights from the model; the per-token buffers; the sequence state; the draft; then
+`setup_experts()`; last the list of per-token buffers that `set_half` shifts.
 
 They are `src/rt_setup.cpp`: 381 lines with their comments, none changed, under a header of
 26 lines (most of it the includes the constructor needs: `gguf.h` and the calls that map a

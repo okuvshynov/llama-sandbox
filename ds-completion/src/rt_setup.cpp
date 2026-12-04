@@ -1,7 +1,7 @@
 // The runtime's construction (README steps 6, 10, 11 and every buffer added since): the fp8
 // file mapped and its matrices uploaded, the small weights uploaded from the model, the rotary
-// frequencies, the sequence state and the per-token buffers allocated on the home die, then the
-// experts (setup_experts, rt.cpp) and the draft. What is allocated here is what rt.h declares.
+// frequencies, the per-token buffers and the sequence state allocated on the home die, then the
+// draft and the experts (setup_experts, rt.cpp). What is allocated here is what rt.h declares.
 #include "rt.h"
 
 #include "cpu_moe.h"
