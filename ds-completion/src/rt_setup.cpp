@@ -1,11 +1,14 @@
 // The runtime's construction (README steps 6, 10, 11 and every buffer added since): the fp8
 // file mapped and its matrices uploaded, the small weights uploaded from the model, the rotary
 // frequencies, the per-token buffers and the sequence state allocated on the home die, then the
-// draft and the experts (setup_experts, rt.cpp). What is allocated here is what rt.h declares.
+// draft and the experts (setup_experts: the placement loaded onto the dies). And the destructor:
+// the last synchronize, the reports of the run, then everything freed. What is allocated here
+// is what rt.h declares.
 #include "rt.h"
 
 #include "cpu_moe.h"
 #include "env.h"
+#include "fatal.h"
 #include "fp8_gemv.h"
 #include "kernels.h"
 
@@ -404,4 +407,240 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   }
   mem_mark("cache and loader staging, the rest");
   mem_report();
+}
+
+// The placement's top pairs into the dies' free memory (after everything else is allocated),
+// one loader thread per die, and the [layer][expert] table the dispatch kernel reads.
+void Runtime::setup_experts() {
+  if (opt.placement.empty()) return;
+  const int E = hp.n_embd, F = hp.n_ff_exp, X = hp.n_expert;
+  if ((int)opt.moe_dies.size() > kMoeMaxDies) throw std::runtime_error("at most 4 dies for experts");
+  dies.resize(opt.moe_dies.size());
+  for (size_t i = 0; i < dies.size(); i++) {  // per-die buffers first, then measure what is left
+    Die& d = dies[i];
+    d.dev = opt.moe_dies[i];
+    use(d);
+    CHECK(hipMalloc(&d.scratch, opt.canon ? fp4_moe_canon_rows_scratch_bytes(E, F, kMoeMaxK, kChunk)
+                                          : fp4_moe_scratch_bytes(E, F, kMoeMaxK, kChunk)));
+    const size_t y_rows = (size_t)kChunk * (opt.canon ? kMoeMaxK : 1);  // canon: one row per expert
+    if (!is_home(d)) {
+      CHECK(hipStreamCreateWithFlags(&d.st, hipStreamNonBlocking));
+      CHECK(hipEventCreateWithFlags(&d.done, hipEventDisableTiming));
+      CHECK(hipEventCreateWithFlags(&d.done_more, hipEventDisableTiming));
+      CHECK(hipMalloc(&d.d_in, moe_block_bytes(kChunk)));
+      CHECK(hipMalloc(&d.d_y, y_rows * E * 4));
+      CHECK(hipHostMalloc(&d.h_y, y_rows * E * 4, 0));
+    }
+    use_home();
+    d.y_home = dalloc<float>((size_t)kChunk * E);
+  }
+  CHECK(hipStreamCreateWithFlags(&s_local, hipStreamNonBlocking));
+  CHECK(hipEventCreateWithFlags(&ev_dispatched, hipEventDisableTiming));
+  CHECK(hipEventCreateWithFlags(&ev_local, hipEventDisableTiming));
+  if (const char* e = getenv("DS_EARLY_ROWS")) early_rows_per_tok = std::max(1, atoi(e));  // tests: 1 forces second copies
+  CHECK(hipStreamCreateWithFlags(&s_gather, hipStreamNonBlocking));
+  CHECK(hipEventCreateWithFlags(&ev_gathered, hipEventDisableTiming));
+  mem_mark("expert path buffers (per die: scratch, staging)");
+  std::vector<int> cap;
+  cap.reserve(dies.size());
+  // the home die's pool also holds the draft's experts, after the main model's slots
+  const int n_draft = dspark ? dspark->pool_slots() : 0;
+  for (const Die& d : dies)
+    cap.push_back(std::max(0, pool_slots_that_fit(d.dev, E, F, (size_t)(opt.reserve_gb * 1e9)) - (is_home(d) ? n_draft : 0)));
+  std::vector<bool> loaded(hp.n_layer);
+  for (int L = 0; L < hp.n_layer; L++) loaded[L] = m.layers[L].loaded;
+  placement = place_experts(read_placement(opt.placement), hp.n_layer, X, cap, loaded);
+  auto t0 = Clock::now();
+  std::vector<std::thread> th;
+  std::vector<std::string> errors(dies.size());
+  for (size_t i = 0; i < dies.size(); i++)
+    th.emplace_back([&, i] {
+      try {
+        Die& d = dies[i];
+        d.pool = pool_create(d.dev, placement.used[i] + (is_home(d) ? n_draft : 0), E, F);
+        use(d);
+        hipStream_t ls;
+        CHECK(hipStreamCreate(&ls));
+        for (int L = 0; L < hp.n_layer; L++)
+          for (int e = 0; e < X; e++) {
+            if (placement.at(L, e) != (int)i) continue;
+            const Layer& l = m.layers[L];
+            auto ex = [&](const ggml_tensor* t) { return (const char*)t->data + (size_t)e * t->nb[2]; };
+            pool_load(d.pool, placement.slot[(size_t)L * X + e], ex(l.gate_exps), ex(l.up_exps), ex(l.down_exps), ls);
+          }
+        CHECK(hipStreamSynchronize(ls));
+        CHECK(hipStreamDestroy(ls));
+      } catch (const std::exception& ex) {
+        errors[i] = ex.what();
+      }
+    });
+  for (auto& t : th) t.join();
+  for (auto& e : errors) if (!e.empty()) throw std::runtime_error("expert upload: " + e);
+  use_home();
+  if (n_draft > 0)
+    for (size_t i = 0; i < dies.size(); i++)
+      if (is_home(dies[i])) dspark->load_experts(dies[i].pool, placement.used[i]);
+  mem_mark("expert slots");
+  std::vector<int>& table = h_table;
+  table.assign((size_t)hp.n_layer * X, kOnCpu);
+  size_t n_gpu = 0;
+  for (size_t k = 0; k < table.size(); k++) {
+    table[k] = placement.die[k] < 0 ? kOnCpu : table_entry(placement.die[k], placement.slot[k]);
+    n_gpu += placement.die[k] >= 0;
+  }
+  d_table = dalloc<int>(table.size());
+  upload_table();
+  fprintf(stderr, "# runtime: %zu experts (%.1f%% of the loaded layers' pairs) on GPUs", n_gpu,
+          100.0 * n_gpu / (std::count(loaded.begin(), loaded.end(), true) * X));
+  for (size_t i = 0; i < dies.size(); i++) fprintf(stderr, "%s%d: %d", i ? ", " : " (", dies[i].dev, placement.used[i]);
+  fprintf(stderr, "), loaded in %.1f s\n", ms_since(t0) / 1000);
+  if (opt.cache_loads > 0) {
+    std::vector<ExpertPool*> pools;
+    pools.reserve(dies.size());
+    for (Die& d : dies) pools.push_back(&d.pool);
+    int home_die = -1;  // the home die (its index in dies) keeps its startup experts (README step 86)
+    for (size_t i = 0; i < dies.size(); i++)
+      if (is_home(dies[i])) home_die = (int)i;
+    cache.reset(new ExpertCache(m, pools, h_table, d_table, X,
+                                {opt.cache_loads, opt.cache_period, opt.cache_window, opt.cache_wait, opt.cache_min, home_die}));
+    fprintf(stderr, "# expert cache: up to %.0f loads/s, rebalance every %d tokens over the last %d%s\n", opt.cache_loads,
+            opt.cache_period, opt.cache_window, opt.canon ? "" : " (without --canon the output depends on load timing)");
+    use_home();
+  }
+}
+
+Runtime::~Runtime() {
+  fatal_phase("runtime: the last synchronize, trace and reports");
+  (void)hipStreamSynchronize(s);
+  trace_write();
+  ll.loader.reset();  // its threads, before the pools they load into
+  if (attn_check)
+    fprintf(stderr, "# attention check (README step 68): %ld launches, %ld tokens, %ld differ from one-token launches\n",
+            attn_check_calls, attn_check_tokens, attn_check_bad);
+  if (cmp_check)
+    fprintf(stderr, "# DS_CMP_CHECK: %ld units (%ld groups) of the compressor against the tokens one by one, %ld units differ\n", cmp_check_units, cmp_check_groups, cmp_check_bad);
+  if (idx_check)
+    fprintf(stderr, "# DS_IDX_CHECK: %ld queries of prompt units against one-query launches, %ld selections differ\n", idx_check_tokens, idx_check_bad);
+  if (n_gather_dies)
+    fprintf(stderr, "# short forwards: %ld of %ld (die, layer) results needed a second copy (%d rows per token in the first)\n",
+            n_gather_more, n_gather_dies, early_rows_per_tok);
+  if (cache) {
+    const ExpertCache::Stats cs = cache->stats();
+    fprintf(stderr, "# expert cache: %ld rebalances, %ld swaps planned, %ld loads started, %ld published\n", cs.rebalances,
+            cs.swaps_planned, cs.loads_started, cs.loads_published);
+    fatal_phase("runtime: the expert cache and its loader");
+    cache.reset();
+  }
+  if (profile) {
+    long tot = 0;
+    for (auto& row : miss_hist) for (auto& c : row) tot += c.n;
+    if (tot) {
+      static const char* mn[4] = {"1", "2-3", "4-6", "7+"};
+      static const char* dn[7] = {"0", "1", "2", "3", "4", "5-7", "8+"};
+      fprintf(stderr, "# CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, "
+              "CPU ms, the GPU's wait ms (mean per layer)\n");
+      for (int a = 0; a < 4; a++)
+        for (int b = 0; b < 7; b++) {
+          const MissCell& c = miss_hist[a][b];
+          if (!c.n) continue;
+          fprintf(stderr, "#   %3s tokens, %3s experts: %6ld layers (%4.1f%%), %5.2f pairs, CPU %6.3f ms, GPU waits %6.3f ms\n", mn[a], dn[b],
+                  c.n, 100.0 * c.n / tot, (double)c.pairs / c.n, c.cpu_ms / c.n, c.wait_ms / c.n);
+        }
+    }
+  }
+  if (profile) {
+    long tot = 0;
+    for (auto& p : pred_hist) tot += p.layers;
+    if (tot) {
+      static const char* mn[4] = {"1", "2-3", "4-6", "7+"};
+      fprintf(stderr, "# prefetch prediction (generation): tokens in the forward: layers, with CPU experts; the guess among them: "
+              "cache's top-1 non-resident, any of its top 3, previous forward's top CPU expert; guesses on layers without any\n");
+      for (int a = 0; a < 4; a++) {
+        const PredCell& p = pred_hist[a];
+        if (!p.layers) continue;
+        const double w = std::max(1L, p.with_cpu);
+        fprintf(stderr, "#   %3s tokens: %6ld layers, %6ld with CPU experts (%4.1f%%); top-1 %4.1f%%, top-3 %4.1f%%, previous %4.1f%%; "
+                "wasted on %4.1f%% of layers\n", mn[a], p.layers, p.with_cpu, 100.0 * p.with_cpu / p.layers, 100.0 * p.freq1 / w,
+                100.0 * p.freq3 / w, 100.0 * p.prev1 / w, 100.0 * p.wasted / p.layers);
+      }
+    }
+  }
+  if (profile && cpu_moe && cpu_moe->bstats.calls) {
+    const auto& b = cpu_moe->bstats;
+    fprintf(stderr, "# CPU experts, batched: %ld calls, %ld pairs over %ld experts (by tokens: 1 %ld, 2-3 %ld, 4-7 %ld, 8-15 %ld, 16+ %ld); "
+            "ms: prep %.0f inputs %.0f gate_up %.0f act %.0f down %.0f sum %.0f (%.3f ms per pair)\n",
+            b.calls, b.pairs, b.experts, b.by_tokens[0], b.by_tokens[1], b.by_tokens[2], b.by_tokens[3], b.by_tokens[4], b.prep,
+            b.inputs, b.gate_up, b.act, b.down, b.sum, (b.prep + b.inputs + b.gate_up + b.act + b.down + b.sum) / b.pairs);
+  }
+  fatal_phase("runtime: the draft");
+  dspark.reset();
+  fatal_phase("runtime: the CPU expert kernel");
+  cpu_moe.reset();
+  fatal_phase("runtime: the dies' pools, buffers and streams");
+  for (Die& d : dies) {
+    (void)hipSetDevice(d.dev);
+    if (d.st) (void)hipStreamSynchronize(d.st);
+    pool_free(d.pool);
+    (void)hipSetDevice(d.dev);
+    (void)hipFree(d.scratch);
+    if (d.st) {
+      (void)hipEventDestroy(d.done_more);
+      (void)hipFree(d.d_in);
+      (void)hipFree(d.d_y);
+      (void)hipHostFree(d.h_y);
+      (void)hipEventDestroy(d.done);
+      (void)hipStreamDestroy(d.st);
+    }
+    (void)hipSetDevice(opt.gpu);
+    (void)hipFree(d.y_home);
+  }
+  fatal_phase("runtime: the home die's streams, events and buffers");
+  (void)hipSetDevice(opt.gpu);
+  if (d_table) (void)hipFree(d_table);
+  if (s_local) {
+    (void)hipStreamSynchronize(s_local);
+    (void)hipStreamDestroy(s_local);
+    (void)hipEventDestroy(ev_dispatched);
+    (void)hipEventDestroy(ev_local);
+  }
+  if (s_gather) {
+    (void)hipStreamSynchronize(s_gather);
+    (void)hipStreamDestroy(s_gather);
+    (void)hipEventDestroy(ev_gathered);
+  }
+  (void)hipEventDestroy(ev_staged);
+  for (auto& [L, p] : cmp_rows) (void)hipFree(p);
+  for (auto& [L, p] : cmp_backup) (void)hipFree(p);
+  if (route_log) fclose(route_log);
+  if (d_route) (void)hipFree(d_route);
+  for (void* p : owned) (void)hipFree(p);
+  for (const LayerState& st : S)
+    for (float* p : {st.win, st.cmp_kv, st.cmp_score, st.comp, st.idx_k}) if (p) (void)hipFree(p);
+  for (void* p : {(void*)h, (void*)h2, (void*)pre, (void*)a_pre, (void*)a_post, (void*)a_comb, (void*)f_pre, (void*)f_post,
+                  (void*)f_comb, (void*)mixes, (void*)x, (void*)t1, (void*)qr, (void*)q, (void*)kvv, (void*)o, (void*)oa,
+                  (void*)y, (void*)ysh, (void*)yr, (void*)canon_rows, (void*)canon_where, (void*)logits_d, (void*)next_d, (void*)partial, (void*)A.q, (void*)A.s, (void*)B.q, (void*)B.s, (void*)cmp_kvn,
+                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)lat_m, (void*)ik_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)gate, (void*)up,
+                  (void*)act, (void*)router_logits, (void*)d_moe.lists, (void*)rw, (void*)rids, (void*)att_scratch, (void*)erows, (void*)ekv, (void*)iota,
+                  fp8_buf, (void*)freqs_buf})
+    (void)hipFree(p);
+  for (auto& [L, p] : topk_buf) (void)hipFree(p);
+  for (void* p : {(void*)h_moe.lists, (void*)h_yr, (void*)h_erows}) (void)hipHostFree(p);
+  for (void* p : {(void*)carry.h, (void*)carry.pre, (void*)carry.cand})
+    if (p) (void)hipHostFree(p);
+  for (auto& [L, p] : carry.topk) (void)hipHostFree(p);
+  if (carry.st) {
+    (void)hipStreamSynchronize(carry.st);
+    for (void* p : {(void*)carry.in[0], (void*)carry.in[1], (void*)carry.out[0], (void*)carry.out[1], (void*)carry.pre_in[0], (void*)carry.pre_in[1],
+                    (void*)carry.pre_out[0], (void*)carry.pre_out[1], (void*)carry.topk_in[0], (void*)carry.topk_in[1]})
+      if (p) (void)hipFree(p);
+    for (hipEvent_t* evs : {carry.ev_in, carry.ev_taken, carry.ev_out, carry.ev_left})
+      for (int i = 0; i < 2; i++) (void)hipEventDestroy(evs[i]);
+    (void)hipStreamDestroy(carry.st);
+  }
+  for (hipEvent_t e : ev_pool) (void)hipEventDestroy(e);
+  (void)hipStreamDestroy(s);
+  (void)hipStreamSynchronize(s_engram);
+  (void)hipStreamDestroy(s_engram);
+  (void)hipEventDestroy(ev_engram);
+  fatal_phase("runtime: destroyed its GPU objects (members left)");
 }

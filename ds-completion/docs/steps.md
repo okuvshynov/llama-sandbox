@@ -10645,3 +10645,52 @@ measured.
 
 Next: `setup_experts` and the destructor into `src/rt_setup.cpp`; then the includes of
 `src/rt.cpp`, which five moves have left longer than it needs.
+
+## Step 281: the placement's load and the destructor beside the constructor
+
+The sixth move out of `src/rt.cpp`, and the second half of the setup (step 280).
+
+**What moves.** `Runtime::setup_experts` (97 lines and its comment) and `Runtime::~Runtime`
+(135 lines): 235 lines with the blank between them, none changed, to the end of
+`src/rt_setup.cpp`. `setup_experts` is the constructor's last part, called from it: per die
+the scratch and staging buffers, how many slots fit in the memory that is left, the placement
+read and loaded with one thread per die, the draft's experts into the home die's pool, the
+[layer][expert] table, and the expert cache when `--cache-loads` asks for it. The destructor
+is the other end of the same list: the last synchronize, the counts of the checks and the
+profile's reports, then the draft, the CPU kernel, the dies' pools and streams and the home
+die's buffers freed. A buffer added to the constructor and its `hipFree` are now in one file.
+
+`src/rt_setup.cpp` is 646 lines (407), `src/rt.cpp` 567 (803). The removed lines of
+`src/rt.cpp` against the new file's tail: no difference; `src/rt.cpp` has no added line. The
+new file needed `fatal.h` (the destructor's `fatal_phase`), which is also in its rule in the
+`Makefile` now. Its header's last sentence, which named `setup_experts` as being in
+`src/rt.cpp`, says what the file holds. `src/rt.h` is untouched.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (283 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (456 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; each verdict read with its header (commit `c576e4b` + changes). No speed was
+measured.
+
+**A column that the moves left stale.** `docs/switches.md` (step 275) names for each `DS_*`
+variable the file that reads it, and for nine of them it said `src/rt.cpp`. Steps 277 to 280
+moved every one of those lines and I did not look at that column: after step 280 none of the
+nine was read in `src/rt.cpp`. Found here because `setup_experts` reads `DS_EARLY_ROWS`.
+The column now says `src/rt_setup.cpp` for the five flags the constructor reads (they are
+used in `src/rt_attn.cpp`) and for `DS_EARLY_ROWS`, `src/rt_attn.cpp` for `DS_ATTN_TOK`, and
+`src/rt_prefill.cpp` for `DS_CARRY_MAIN` and `DS_CACHE_LAYERS`. The same grep through the
+other documents and the comments found four more: `docs/prefill.md` and the header of
+`src/rt_prefill_load.cpp` named `src/rt.cpp` for `prefill` and `prefill_layers`
+(`src/rt_prefill.cpp` since step 277), and `docs/overview.md` and `docs/testing.md` named
+`src/rt.cpp` alone for the runtime (now with `src/rt_*.cpp`). For a move, a grep for the
+old file's name through the documents and the comments belongs to the checks. The one
+comment was changed after the checks ran; the product was built again.
+
+What `src/rt.cpp` holds now: a chunk's and a token's path (`verify`, `forward_chunk`,
+`decode`, `block_pre`, `block_post`), the marks and `commit`, the Engram rows, and small
+pieces. Next: its includes, which six moves have left longer than it needs; after that the
+long functions from the inside (`moe_finish` first).

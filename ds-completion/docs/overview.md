@@ -87,7 +87,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
                                                                         sum in a fixed order on GPU 0
 ```
 
-- **Dense part on GPU 0** (`src/rt.cpp`, `src/kernels.hip`, `src/fp8_gemv.hip`): our own HIP
+- **Dense part on GPU 0** (`src/rt.cpp`, `src/rt_*.cpp`, `src/kernels.hip`, `src/fp8_gemv.hip`): our own HIP
   kernels, one token per step, ~1,500 kernel launches per token. The dense linears come from a
   lossless fp8 repack (`fp8pack`, 6.4 GB instead of 14 GB bf16); the GEMV multiplies fp8 x fp8
   exactly with fp16 dot products and fp32 accumulation.
@@ -334,7 +334,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/clock.h` | `Clock`, `ms_since`, `s_since`: the clock the program times itself with |
 | `src/fatal.h` | where the process is, for the handler that reports a fatal signal |
 | `src/rt.{h,cpp}` | the GPU runtime: state, layer order, the expert split |
-| `src/rt_setup.cpp` | the runtime's constructor: the fp8 file mapped and uploaded, the small weights, the rotary frequencies, the state and the per-token buffers on the home die (step 280) |
+| `src/rt_setup.cpp` | the runtime's constructor: the fp8 file mapped and uploaded, the small weights, the rotary frequencies, the state and the per-token buffers on the home die; `setup_experts` (the placement loaded onto the dies) and the destructor (steps 280, 281) |
 | `src/rt_trace.cpp` | the runtime's observability: the startup memory ledger, `--profile`'s groups, `--trace` (`src/rt_internal.h`: the helpers the runtime's files share) |
 | `src/rt_attn.cpp` | a layer's attention for a chunk's tokens: the projections, the window ring, the compressor and the indexer (`attn_prep`, `compress_*`), the attention kernel's launches (step 278) |
 | `src/rt_moe.cpp` | a layer's experts: `moe_launch` (the router, the dispatch to the dies and the CPU, the dies' experts, the shared expert) and `moe_finish` (the CPU's experts, the copies back, the sum) (step 279) |
