@@ -321,8 +321,8 @@ void Model::load(const std::string& first, const std::vector<int>& want_layers) 
     l.q_b = req(n("attn_q_b.weight"), BF, {h.q_lora, h.n_head * HD});
     l.kv = req(n("attn_kv.weight"), BF, {E, HD});
     l.kv_norm = req(n("attn_kv_a_norm.weight"), F32, {HD});
-    l.out_a = req(n("attn_output_a.weight"), BF, {h.n_head * HD / h.o_groups, h.o_groups * h.o_lora});
-    l.out_b = req(n("attn_output_b.weight"), BF, {h.o_groups * h.o_lora, E});
+    l.out_a = req(n("attn_output_a.weight"), BF, {(int64_t)h.n_head * HD / h.o_groups, (int64_t)h.o_groups * h.o_lora});
+    l.out_b = req(n("attn_output_b.weight"), BF, {(int64_t)h.o_groups * h.o_lora, E});
     l.sinks = req(n("attn_sinks.weight"), F32, {h.n_head});
     if (l.kind.kv_source) {
       l.cmp_kv = req(n("attn_compressor_kv.weight"), BF, {E, HD});
@@ -332,7 +332,7 @@ void Model::load(const std::string& first, const std::vector<int>& want_layers) 
       l.idx_k_norm = req(n("indexer.k_norm.weight"), F32, {h.idx_dim});
     }
     if (l.kind.index_source) {
-      l.idx_q_b = req(n("indexer.attn_q_b.weight"), BF, {h.q_lora, h.idx_heads * h.idx_dim});
+      l.idx_q_b = req(n("indexer.attn_q_b.weight"), BF, {h.q_lora, (int64_t)h.idx_heads * h.idx_dim});
       l.idx_proj = req(n("indexer.proj.weight"), BF, {E, h.idx_heads});
     }
     l.ffn_norm = req(n("ffn_norm.weight"), F32, {E});
@@ -345,7 +345,7 @@ void Model::load(const std::string& first, const std::vector<int>& want_layers) 
     l.gate_sh = req(n("ffn_gate_shexp.weight"), BF, {E, F});
     l.up_sh = req(n("ffn_up_shexp.weight"), BF, {E, F});
     l.down_sh = req(n("ffn_down_shexp.weight"), BF, {F, E});
-    const int64_t mix = (2 + h.hc_mult) * h.hc_mult;
+    const int64_t mix = (int64_t)(2 + h.hc_mult) * h.hc_mult;
     l.hc_attn_fn = req(n("hc_attn_fn.weight"), F32, {h.hc_mult * E, mix});
     l.hc_attn_base = req(n("hc_attn_base.weight"), F32, {mix});
     l.hc_attn_scale = req(n("hc_attn_scale.weight"), F32, {3});
@@ -353,7 +353,7 @@ void Model::load(const std::string& first, const std::vector<int>& want_layers) 
     l.hc_ffn_base = req(n("hc_ffn_base.weight"), F32, {mix});
     l.hc_ffn_scale = req(n("hc_ffn_scale.weight"), F32, {3});
     if (l.kind.engram >= 0) {
-      l.engram_kv = req(n("engram_kv.weight"), BF, {h.engram_cols() * h.engram_dim, E * (h.hc_mult + 1)});
+      l.engram_kv = req(n("engram_kv.weight"), BF, {(int64_t)h.engram_cols() * h.engram_dim, E * (h.hc_mult + 1)});
       l.engram_gate = req(n("engram_gate.weight"), F32, {E, h.hc_mult});
     }
     l.loaded = true;

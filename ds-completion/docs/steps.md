@@ -10069,3 +10069,40 @@ findings were in the output and not in the count. The script's pattern has both,
 total is the number of lines, which does not depend on the pattern.
 
 No program changed in this step, so no check was run for it.
+
+## Step 266: the widened products of four files
+
+Static analysis, second step: the first 28 of the 59 findings of
+`bugprone-implicit-widening-of-multiplication-result`, in `src/canon_dot.cpp` (6),
+`src/model.cpp` (5), `src/dspark.cpp` (6) and `src/cpu_moe.cpp` (11). No behaviour changes.
+
+What the check finds: a product of two `int`s used where a wider type is wanted, a `size_t`,
+an `int64_t` or a pointer's offset. The multiplication is done in `int` and only its result
+is widened, so it would overflow at 2^31 although the place it goes to has room.
+
+Read one by one, none of the 28 can overflow at this model's sizes. They are of four
+kinds:
+
+| kind | places | example | the largest value |
+|---|---|---|---|
+| a block's offset in a vector | 9 | `x + b * QB` | the vector's length: 5,120 (the hidden size) |
+| an index of two | 4 | `T[2 * k]` | 7 |
+| a count of bytes or elements | 8 | `upload(v.data(), B * 4)`, `AB * QB` | 10,240 (`2 * E`) |
+| a tensor's shape from the model's parameters | 7 | `{h.o_groups * h.o_lora, E}` | 32,768 (`n_head * head_dim`, 64 x 512) |
+
+(The sizes are the model's own, read from its first file: hidden 5,120, 64 heads of 512,
+8 output groups of rank 1,024, 32 index heads of 128, 4 streams. This table first had 4,096
+and 16,384, written from memory; the commit's message still has them.)
+
+So this step fixes no bug. Each place now does the product in the type it is used as:
+one operand is cast (`x + (size_t)b * QB`; `(int64_t)` where the callee or the shape takes
+that), and the two loops over `2 * k` count in `size_t`. 24 lines in four files.
+
+Why change lines that are right: the check stays on, because the same pattern with a
+layer's or the table's size as an operand is a real overflow here (the model's files are
+473 GB), and a check that is on is only of use when its list is empty.
+
+`scripts/tidy.sh`: 49 findings (`results/tidy/266.txt`; 77 before), no widening one outside
+`src/rt.cpp`, which has the other 31. `make HIP=1 all`, `make all`: built, no new warning.
+`scripts/check.py default` runs while the pull request is in review (the changed lines are
+in the expert arithmetic of every reply, on the CPU and in the canonical order).

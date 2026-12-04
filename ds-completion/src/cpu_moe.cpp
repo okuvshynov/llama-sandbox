@@ -49,7 +49,7 @@ inline void dot_rows(const uint8_t* rows, size_t row_bytes, int nb, const float*
   __m512 acc[R];
   for (int i = 0; i < R; i++) acc[i] = _mm512_setzero_ps();
   for (int b = 0; b < nb; b++) {
-    const __m512 xl = _mm512_loadu_ps(x + b * QB), xh = _mm512_loadu_ps(x + b * QB + 16);
+    const __m512 xl = _mm512_loadu_ps(x + (size_t)b * QB), xh = _mm512_loadu_ps(x + (size_t)b * QB + 16);
     if ((b & 3) == 0)  // one prefetch per 64 bytes (~4 blocks) of every row
       for (int i = 0; i < R; i++) _mm_prefetch((const char*)(rows + i * row_bytes + (size_t)b * BLK + kPrefetch), _MM_HINT_T1);
 #pragma GCC unroll 8
@@ -107,8 +107,8 @@ inline void dot_tile(const uint8_t* rows, size_t row_bytes, int nb, const float*
   for (int b = 0; b < nb; b++) {
     __m512 xl[NX], xh[NX];
     for (int j = 0; j < NX; j++) {
-      xl[j] = _mm512_loadu_ps(x[j] + b * QB);
-      xh[j] = _mm512_loadu_ps(x[j] + b * QB + 16);
+      xl[j] = _mm512_loadu_ps(x[j] + (size_t)b * QB);
+      xh[j] = _mm512_loadu_ps(x[j] + (size_t)b * QB + 16);
     }
     for (int i = 0; i < R; i++) {
       const uint8_t* blk = rows + i * row_bytes + (size_t)b * BLK;
@@ -148,7 +148,7 @@ inline void dot_range_multi(const uint8_t* base, size_t row_bytes, int nb, const
 CpuMoeKernel::CpuMoeKernel(int n_embd, int n_ff, int k_max, int nt) : E(n_embd), F(n_ff), n_threads(nt) {
   t_end_gu.resize(nt);
   t_end_d.resize(nt);
-  xq.resize(2 * E);
+  xq.resize((size_t)2 * E);
   gate_out.resize((size_t)k_max * F);
   up_out.resize((size_t)k_max * F);
   act_q.resize((size_t)k_max * F);
@@ -251,7 +251,7 @@ void CpuMoeKernel::forward(const CpuExperts& L, const float* x, const int* ids, 
 #pragma omp for schedule(static)
     for (int t = 0; t < x_tasks; t++) {
       const int o = t * AB * QB;
-      fq_fp8_host(x + o, xq.data() + o, AB * QB);
+      fq_fp8_host(x + o, xq.data() + o, (int64_t)AB * QB);
       permute_blocks(xq.data() + o, xq.data() + E + o, AB * QB);
     }
     // phase 1: gate and up rows of every routed expert
@@ -273,7 +273,7 @@ void CpuMoeKernel::forward(const CpuExperts& L, const float* x, const int* ids, 
         const float u = std::clamp(up_out[(size_t)j * F + o + i], -L.limit, L.limit);
         a[i] = w[j] * (g / (1.0f + expf(-g)) * u);
       }
-      fq_fp8_host(a, a, AB * QB);
+      fq_fp8_host(a, a, (int64_t)AB * QB);
       permute_blocks(a, act_l.data() + (size_t)j * F + o, AB * QB);
     }
     // phase 2: down rows of every routed expert
@@ -407,8 +407,8 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
       for (int task = 0; task < T * x_per; task++) {
         const int t = task / x_per, b0 = (task % x_per) * AB;
         if (!routes[t].count) continue;
-        float* q = b_xl.data() + (size_t)t * 2 * E + b0 * QB;
-        fq_fp8_host(x + (size_t)t * E + b0 * QB, q, AB * QB);
+        float* q = b_xl.data() + (size_t)t * 2 * E + (size_t)b0 * QB;
+        fq_fp8_host(x + (size_t)t * E + (size_t)b0 * QB, q, (int64_t)AB * QB);
         permute_blocks(q, q + E, AB * QB);
       }
     }
@@ -455,7 +455,7 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
           const float u = std::clamp(ut[i], -L.limit, L.limit);
           a[i] = wj * (g / (1.0f + expf(-g)) * u);
         }
-        fq_fp8_host(a, a, AB * QB);
+        fq_fp8_host(a, a, (int64_t)AB * QB);
         permute_blocks(a, a + F, AB * QB);
       }
     }

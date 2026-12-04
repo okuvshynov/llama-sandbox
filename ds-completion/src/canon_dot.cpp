@@ -45,7 +45,7 @@ void canon_act_size(int n, CanonAct& a) {
 void canon_act_blocks_ref(const float* x, int b0, int b1, CanonAct& a) {
   for (int b = b0; b < b1; b++) {
     float q[QB];
-    const float s = fq_fp8_split(x + b * QB, q);
+    const float s = fq_fp8_split(x + (size_t)b * QB, q);
     a.c[b] = s * 0x1p-10f;
     int32_t sum = 0;
     for (int j = 0; j < QB; j++) {
@@ -103,7 +103,7 @@ void canon_act_blocks(const float* x, int b0, int b1, CanonAct& a) {
       auto sgn = [&](__m512i d) { return _mm512_mask_sub_epi32(d, neg, _mm512_setzero_si512(), d); };
       const __m512i e0 = sgn(_mm512_and_si512(m, m127)), e1 = sgn(_mm512_and_si512(_mm512_srli_epi32(m, 7), m127)),
                     e2 = sgn(_mm512_srli_epi32(m, 14));
-      const size_t i = (size_t)b * QB + 16 * h;
+      const size_t i = (size_t)b * QB + (size_t)16 * h;
       _mm512_storeu_si512(a.x9.data() + i, v);
       _mm_storeu_si128((__m128i*)(a.d0.data() + i), _mm512_cvtepi32_epi8(e0));
       _mm_storeu_si128((__m128i*)(a.d1.data() + i), _mm512_cvtepi32_epi8(e1));
@@ -163,9 +163,9 @@ struct Consts {
 
 inline __m512i reduce8(const __m512i* T) {
   __m512i U[4], V[2];
-  for (int k = 0; k < 4; k++)
+  for (size_t k = 0; k < 4; k++)
     U[k] = _mm512_add_epi32(_mm512_unpacklo_epi32(T[2 * k], T[2 * k + 1]), _mm512_unpackhi_epi32(T[2 * k], T[2 * k + 1]));
-  for (int k = 0; k < 2; k++)
+  for (size_t k = 0; k < 2; k++)
     V[k] = _mm512_add_epi32(_mm512_unpacklo_epi64(U[2 * k], U[2 * k + 1]), _mm512_unpackhi_epi64(U[2 * k], U[2 * k + 1]));
   return _mm512_add_epi32(_mm512_shuffle_i32x4(V[0], V[1], _MM_SHUFFLE(2, 0, 2, 0)),
                           _mm512_shuffle_i32x4(V[0], V[1], _MM_SHUFFLE(3, 1, 3, 1)));
