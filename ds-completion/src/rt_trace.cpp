@@ -209,6 +209,7 @@ void Runtime::trace_write() {
     fprintf(stderr, "# host-bound estimate: %.1f of %.1f ms on GPU 0's stream (%.1f%%) in groups whose next group started within 30 us of being issued; by that group:",
             hb_total_us / 1e3, gen_gpu_us / 1e3, 100 * hb_total_us / gen_gpu_us);
     std::vector<std::pair<double, std::string>> v;
+    v.reserve(hb_by_next.size());
     for (auto& [k, x] : hb_by_next) v.push_back({x, k});
     std::sort(v.rbegin(), v.rend());
     for (size_t i = 0; i < v.size() && i < 8; i++) fprintf(stderr, " %s %.1f", v[i].second.c_str(), v[i].first / 1e3);

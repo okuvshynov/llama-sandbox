@@ -336,6 +336,7 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
   for (int p = 0; p < P; p++) by_expert[routes[pair_tok[p]].ids[pair_j[p]]].push_back(p);
   struct Group { int e; std::vector<int> pairs; };
   std::vector<Group> groups;
+  groups.reserve(by_expert.size());
   for (auto& [e, ps] : by_expert) groups.push_back({e, ps});
   const int G = (int)groups.size();
   bstats.calls++;

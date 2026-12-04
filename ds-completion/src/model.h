@@ -18,6 +18,8 @@
 #include <unordered_map>
 #include <vector>
 
+constexpr int kEngramMaxNgram = 8;  // the longest n-gram engram_rows can hash (its tokens are on the stack)
+
 struct Hparams {
   int n_layer, n_embd, n_vocab;
   // attention
@@ -45,6 +47,7 @@ struct Hparams {
   std::vector<uint64_t> engram_primes;   // [engram layer][hash column] bucket count (prime)
   std::vector<int32_t> engram_token_map; // token id -> compressed id
 
+  // (engram_ngram is 1 .. kEngramMaxNgram: Model::load checks it)
   int engram_cols() const { return (engram_ngram - 1) * engram_heads; }  // rows fetched per token
 };
 
