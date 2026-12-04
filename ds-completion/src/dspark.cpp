@@ -184,10 +184,10 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
       w.gate_bias = (const float*)upload(masked.data(), (size_t)n_expert * 4);
     }
     const int mix = (2 + HC) * HC;
-    w.hc_attn_fn = f32(p + "hc_attn_fn.weight", {E * HC, mix});
+    w.hc_attn_fn = f32(p + "hc_attn_fn.weight", {(int64_t)E * HC, mix});
     w.hc_attn_base = f32(p + "hc_attn_base.weight", {mix});
     w.hc_attn_scale = f32(p + "hc_attn_scale.weight", {3});
-    w.hc_ffn_fn = f32(p + "hc_ffn_fn.weight", {E * HC, mix});
+    w.hc_ffn_fn = f32(p + "hc_ffn_fn.weight", {(int64_t)E * HC, mix});
     w.hc_ffn_base = f32(p + "hc_ffn_base.weight", {mix});
     w.hc_ffn_scale = f32(p + "hc_ffn_scale.weight", {3});
     const void* gate_t = T(p + "ffn_gate_exps.weight", GGML_TYPE_MXFP4, {E, F, n_expert});
@@ -235,7 +235,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   hid_chunk = dz((size_t)Runtime::kChunk * n_t * E);  // a verify chunk's or a prompt chunk's
   {
     std::vector<float> qv(HC, 1.0f / HC);
-    quarter = (const float*)upload(qv.data(), HC * 4);
+    quarter = (const float*)upload(qv.data(), (size_t)HC * 4);
   }
   main_x = dz(E);
   hblk = dz((size_t)B * HC * E);
@@ -280,7 +280,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   {
     std::vector<int> v(B);
     for (int i = 0; i < B; i++) v[i] = i;
-    iota5 = (int*)upload(v.data(), B * 4);
+    iota5 = (int*)upload(v.data(), (size_t)B * 4);
   }
   for (int i = 0; i < n_layer; i++) rings.push_back(dz((size_t)hp.window * HD));
   CHECK(hipMalloc(&moe_scratch, fp4_moe_scratch_bytes(E, F, n_used, B)));
@@ -552,7 +552,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   DraftResult r;
   r.ids.resize(B + 1);
   std::vector<float> xf((size_t)B * E), emb((size_t)B * rank);
-  CHECK(hipMemcpyAsync(r.ids.data(), d_ids, (B + 1) * 4, hipMemcpyDeviceToHost, s));
+  CHECK(hipMemcpyAsync(r.ids.data(), d_ids, (size_t)(B + 1) * 4, hipMemcpyDeviceToHost, s));
   CHECK(hipMemcpyAsync(xf.data(), xfin, xf.size() * 4, hipMemcpyDeviceToHost, s));
   CHECK(hipMemcpyAsync(emb.data(), memb, emb.size() * 4, hipMemcpyDeviceToHost, s));
   if (keep_logits) {
@@ -566,7 +566,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     for (size_t l = 0; l < L.size(); l++)
       for (int j = 0; j < B; j++) {
         fprintf(route_log, " |");
-        for (int k = 0; k < n_used; k++) fprintf(route_log, " %d", route_buf[l * B * 8 + j * 8 + k]);
+        for (int k = 0; k < n_used; k++) fprintf(route_log, " %d", route_buf[(size_t)l * B * 8 + (size_t)j * 8 + k]);
       }
     fprintf(route_log, "\n");
   }
