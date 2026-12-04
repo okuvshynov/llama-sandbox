@@ -821,6 +821,7 @@ Step 268: four dead stores removed, four parameters no longer copied. 10 finding
 Step 269: the last ten: eight `reserve`s, the padding check off, and a bound on the Engram's n-gram size that was missing (found beside a finding). `scripts/tidy.sh`: 0 findings. Next: the same run in GitHub's CI.
 Step 270: llama.cpp from `e626db7ca` to upstream's `59b716523` (390 commits): builds, the same bytes, the same speed within 2%. The pin moved.
 Step 271: upstream's new fp8 scales (a second tensor) are not our Engram table's layout (scales inside); a move would mean new files of about 651 GiB. Nothing changes.
+Step 272: `CLAUDE.md` in this directory: an agent's first page (build, checks, the code and the documents by question, the traps). The first of the readability items; no code.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front
