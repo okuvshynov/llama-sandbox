@@ -568,10 +568,10 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
   return i;
 }
 
-// --requests (README step 164): a prompt that shares only `at` of the context's tokens: the place
-// where they part, on stderr, with the tokens around it as text. Says nothing when the prompt has
-// all of the context's tokens (it goes on from it).
-[[maybe_unused]] static void report_parting(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::vector<int32_t>& toks, size_t at) {
+// --requests (README step 164): the prompt and the context have the same first `at` tokens and
+// differ after them. Prints that place on stderr, with the tokens around it as text. Prints
+// nothing when the context has no more than those `at` tokens: the prompt has it as a prefix.
+[[maybe_unused]] static void report_prefix_mismatch(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::vector<int32_t>& toks, size_t at) {
   const size_t kShow = 8;  // tokens of text on each side of the place
   if (at >= ctx.size()) return;
   if (at < toks.size())
@@ -850,7 +850,7 @@ static int run(int argc, char** argv) {
         else fprintf(stderr, "it starts on the empty context%s%s", !keep ? " (keep=0)" : !ctx.empty() && with_ctx == toks.size() ? " (it has no token after the context's)" : "",
                      save_at ? ("; a point is saved at " + std::to_string(save_at)).c_str() : "");
         fprintf(stderr, "%s\n", note.c_str());
-        report_parting(vocab, ctx, toks, with_ctx);
+        report_prefix_mismatch(vocab, ctx, toks, with_ctx);
         if (to_saved) rt->rewind(1);  // (after the lines above: ctx is the runtime's own)
         else if (!go_on) rt->rewind();
       }

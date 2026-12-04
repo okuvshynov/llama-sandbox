@@ -811,7 +811,7 @@ Step 258: the round's twenty-second change, the first in the server: `generation
 Step 259: the round's twenty-third change: `stop_for_gone_client()` for the three places `do_POST` notices that the client left.
 Step 260: the round's twenty-fourth change: `message_of` builds the reply's message and a stream's first one.
 Step 261: the round's twenty-fifth change: `parse_request_head` out of `run()`.
-Step 262: the round's twenty-sixth change: `report_parting` and `common_prefix` out of `run()`'s choice of a context.
+Step 262: the round's twenty-sixth change: `report_prefix_mismatch` and `common_prefix` out of `run()`'s choice of a context.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

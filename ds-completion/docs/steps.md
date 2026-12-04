@@ -9966,7 +9966,7 @@ with eight lines, some 190 characters wide, that print where the prompt stops ag
 with the context and the tokens around that place (step 164). They are a report of the
 choice and no part of it.
 
-- `report_parting(vocab, ctx, toks, at)` is those lines.
+- `report_prefix_mismatch(vocab, ctx, toks, at)` is those lines.
 - `common_prefix(a, b)`, how many first tokens two sequences share, was a lambda inside
   the block; it is a function beside it.
 
@@ -9976,3 +9976,10 @@ The block that is left is the choice and the one line that states it.
 before this step, so the model is read into the page cache first
 (`scripts/model_cache.py`). Then `scripts/check.py default`, and `tests/requests_test.py
 --no-spec`, which counts the "they part at token N" lines and checks each N.
+
+In review: `report_parting` was a confusing name; it is `report_prefix_mismatch`, and its
+description says what is compared (the same first `at` tokens, different after them). The
+text it prints is as it was. On the first commit, after the model was read into the page
+cache (473 GB at 3.2 GB/s): `scripts/check.py default` all checks passed (285 s),
+`tests/requests_test.py --no-spec` all checks passed (67 ok; 37 "they part at token N"
+lines, each N its request's). The second is run again on the renamed build.
