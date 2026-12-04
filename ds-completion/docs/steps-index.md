@@ -1,89 +1,88 @@
 # ds-completion: the steps, one row each
 
-Every step of [steps.md](steps.md) by number: its title there and, from step 53, what it
-found in a line or a few. To read a step: `grep -n '^## Step 123:' docs/steps.md`, then read
+Every step of [steps.md](steps.md) by number: its title there and what it found, in a line
+or a few. To read a step: `grep -n '^## Step 123:' docs/steps.md`, then read
 from that line. To find a step by a word: `grep -n -i 'word' docs/steps-index.md`.
 
 A new step adds a row at the end, in the same commit.
 
-- The third column of steps 53 to 272 is the line the step added to `docs/plan.md` when it was
+- Most rows from step 53 to 272 have the line the step added to `docs/plan.md` when it was
   made, moved here unchanged in step 273 (so a row may say "next:" about what was next then,
-  and "today" about its own day). It begins with the step's number as it did there.
-- An empty third column: the step had no such line. For steps 1 to 52 the short account is
-  the "Overview" tables of [plan.md](plan.md) and the decision log of
-  [process.md](process.md), section 3.
+  and "today" about its own day).
+- Steps 1 to 52 and 58, 61, 66, 67, 68, 155, 156 and 159 had no such line: theirs were written
+  in step 274 from the step's text in `docs/steps.md`, every number as it stands there.
 - "with step N": the two steps shared a line, at step N.
 
 | step | title in steps.md | in a line |
 |---|---|---|
-| 1 | loader + weight provenance |  |
-| 2 | the CPU reference and golden runs |  |
-| 3 | CPU v0 |  |
-| 4 | dense part on one GPU |  |
-| 5 | fp8 dense weights and an exact fp8 GEMV (PLAN.md B0 + B1) |  |
-| 6 | the own decode runtime on one die (PLAN.md section 3, option 2) |  |
-| 7 | an exact CPU kernel for the routed experts (PLAN.md A3) |  |
-| 8 | whole layers of experts in HBM - the ceiling without routing statistics (experiment) |  |
-| 9 | GPU core clock (sclk) levels (experiment) |  |
-| 10 | the prompt through the runtime; ggml's dense GPU copies dropped |  |
-| 11 | cleanup - ggml's GPU path removed |  |
-| 12 | engram rows per step, experts mapped at load, launch overhead measured |  |
-| 13 | routing statistics (30 prompts) - an adaptive expert cache is the way |  |
-| 14 | routed experts split per layer between GPUs and the CPU (placement steps 1-5) |  |
-| 15 | upper bound with perfect knowledge of the prompt (oracle placement) |  |
-| 16 | no die waits for the host (expert path fix 1) |  |
-| 17 | faster GPU expert kernel for few experts (fix 2) |  |
-| 18 | 16 CPU threads, not 32 (fix 3) |  |
-| 19 | DSpark draft head, shadow mode |  |
-| 20 | speculative decoding loop (batched verification phase 1) |  |
-| 21 | batched verification phase 2 - chunk forward, batched expert block |  |
-| 22 | faster draft (phase 3) |  |
-| 23 | batched hyper-connection kernels |  |
-| 24 | multi-token fp8 GEMV |  |
-| 25 | draft length from the confidence head (phase 4) |  |
-| 26 | measurement on held-out prompts (phase 5) |  |
-| 27 | speculation and the GPU clock (sclk levels 0, 2, 8) |  |
-| 28 | placement-invariant expert numerics (cache plan, phase 0): option A is feasible |  |
-| 29 | cache simulation with realistic constraints (cache plan, phase 1) |  |
-| 30 | the load path, measured (cache plan, phase 2) |  |
-| 31 | placement-invariant numerics in the runtime (cache plan, phase 3a) |  |
-| 32 | the adaptive expert cache (cache plan, phase 3b) |  |
-| 33 | where a verify step goes with the cache |  |
-| 34 | long context in the runtime (PLAN.md "Long context", items 1, 2, 4) |  |
-| 35 | the long-context gate against the reference (20,000 tokens) |  |
-| 36 | prompts from a file, and the reasoning effort |  |
-| 37 | the prompt in chunks (PLAN item 20, stage 1 and the first part of stage 2) |  |
-| 38 | CPU experts overlapped with the GPU's work on the prompt |  |
-| 39 | an fp8 matrix-multiply kernel for prompt chunks |  |
-| 40 | tuning the fp8 matrix-multiply kernel (PLAN P8) |  |
-| 41 | the canonical CPU kernel tiled for prompt chunks (PLAN P5) |  |
-| 42 | stream the CPU's experts to the GPUs for the prompt? Measured routing, modelled cost (PLAN P1) |  |
-| 43 | the registration stall, found and fixed (PLAN item 30, P3) |  |
-| 44 | streaming the CPU's experts during the prompt, tried and dropped (PLAN P2) |  |
-| 45 | the CPU expert kernel ran 1.6x slower in the runtime than in its benchmark: -O2 |  |
-| 46 | chunks of 1,024: slower, reverted (PLAN P4) |  |
-| 47 | no momentum needed in the draft-length rule; a one-page timing summary |  |
-| 48 | speculation with the cache, measured per step; a regression since step 37 fixed |  |
-| 49 | a decode profile with speculation and the cache, and what launches cost |  |
-| 50 | the CPU's misses: a cheaper kernel, a tuned cache, and how they cost per layer |  |
-| 51 | a trace to look at: `--trace FILE` |  |
-| 52 | prefetching the next layer's CPU expert? Not predictable enough |  |
+| 1 | loader + weight provenance | Step 1: the loader (`src/model.*`): the 9 shards memory-mapped, 1043 tensors all claimed against a strict schema, loaded in 0.07 s; every tensor of 9 sampled layers and the globals bit-exact against the 1017 release (256 comparisons, read by HTTP ranges). |
+| 2 | the CPU reference and golden runs | Step 2: the official `inference/model.py` unmodified on the CPU (`ref/ds_ref.py`: plain torch in place of its tilelang kernels, weights from the GGUF) and three golden runs (hello, readme200, readme1100); against the fork's llama.cpp on hello the argmax agrees on 16 of 17 steps. |
+| 3 | CPU v0 | Step 3: the forward as ggml graphs on the CPU, the fake quantization bit-exact against the reference's (45k values); compared with the matching variant of the reference: ~1e-7 at decode except the routed experts (~1e-2: ggml's int8 activations); 3.47 t/s at 32 threads, the fork's speed. |
+| 4 | dense part on one GPU | Step 4: the dense weights (14.45 GiB) on one die through ggml, the routed experts on the CPU: 5.9-6.0 t/s (CPU only: 3.47); GPU and CPU take turns, 86 graph splits per step; the mmap buffers must be flagged as weights. |
+| 5 | fp8 dense weights and an exact fp8 GEMV (PLAN.md B0 + B1) | Step 5: `fp8pack` writes the 330 dense linears back as fp8, lossless (12.73 -> 6.37 GiB); an exact fp8 x fp8 GEMV on a GPU without fp8: ~311 us per layer against ggml's ~832 (bf16); 2-8 inputs cost 1.4-4x one. |
+| 6 | the own decode runtime on one die (PLAN.md section 3, option 2) | Step 6: the own decode runtime on one die (every op of a token in our HIP kernels, the reference's numerics): 6.0 -> 9.4 t/s; attn_out median 7.5e-8 against the fp32 + fake-quant reference; rocBLAS atomics had made the ggml GPU path unrepeatable. The CPU's experts are 2/3 of a step (72 ms). |
+| 7 | an exact CPU kernel for the routed experts (PLAN.md A3) | Step 7: an exact AVX-512 kernel for the routed experts on the CPU (fp4 x fp8 in fp32, weights read in place): ffn_out median ~1e-2 -> 8.0e-8, the runtime has no inexact op left; ~66 ms per token against ggml's ~72-78; 9.4 -> 9.7-9.9 t/s. |
+| 8 | whole layers of experts in HBM - the ceiling without routing statistics (experiment) | Step 8: an experiment: all 384 experts of whole layers on the dies (`--gpu-moe`; an exact GPU expert kernel, 393 us per layer against ~1650 on the CPU): 13 layers fit, 9.5 -> 11.4 t/s; the ceiling with every layer on a GPU is ~20 t/s. |
+| 9 | GPU core clock (sclk) levels (experiment) | Step 9: an experiment: the GPU clock, levels 0 to 8: the fp8 GEMV barely moves above level 2 (311 -> 276 us), the small kernels follow the clock; GPU + copies per step 37.8 -> 28.9 ms; gains flatten above level 4-6 while the power keeps rising. |
+| 10 | the prompt through the runtime; ggml's dense GPU copies dropped | Step 10: the prompt through the runtime too, one token at a time; ggml's dense copies leave die 0 (14.45 -> 1.68 GiB), which then holds 3 expert layers instead of 1: prompt ~6 -> 9.9 t/s; with 15 expert layers on GPUs 12.0 t/s decode. |
+| 11 | cleanup - ggml's GPU path removed | Step 11: ggml's GPU path removed: the Engine is the CPU path only, the runtime self-contained (it uploads its small weights and keeps its state); per-layer errors and end-to-end logits identical to step 10; `--rt` selects the runtime. |
+| 12 | engram rows per step, experts mapped at load, launch overhead measured | Step 12: both engram layers' rows fetched at the start of a step (1.4 -> 1.2 ms); the experts mapped at load (180 GB in 1.2 s: no page faults inside a step); both within ~1% noise end to end. Launches: ~1,500 per step at ~2 us each; graph replay saves little, fusion an estimated ~2-3 ms. |
+| 13 | routing statistics (30 prompts) - an adaptive expert cache is the way | Step 13: the routing of 30 prompts (20,919 tokens): within a prompt ~86 of 384 experts per layer cover 90%, across prompts 212; a fixed set from the other prompts hits 71% at 128 GB, an adaptive LRU 95% with 11 loads per token. Also: positions past `--max-ctx` are refused. |
+| 14 | routed experts split per layer between GPUs and the CPU (placement steps 1-5) | Step 14: `--placement`: the most-used (layer, expert) pairs fill the dies' free memory (6,627 pairs, 43%) and each layer's experts run where they live, at the same time: 15.5-15.7 t/s with 80.7% of the experts on GPUs (15 whole layers: ~13.0). |
+| 15 | upper bound with perfect knowledge of the prompt (oracle placement) | Step 15: the bound: each prompt's own routing as its placement (97.3% on GPUs) gives only ~16 t/s (15.9, 16.0): above ~80% hits the GPU expert path's serialization is the limit, not the CPU. |
+| 16 | no die waits for the host (expert path fix 1) | Step 16: no die waits for the host: the home die's experts on a second stream beside the shared expert, the other dies start when the staged block is in host memory: oracle 15.9 -> 18.8 t/s (concurrency), study30 15.2 -> 16.0; logits bit-identical. |
+| 17 | faster GPU expert kernel for few experts (fix 2) | Step 17: the GPU expert kernel in 4 launches instead of 7, weights decoded 4 bytes at a time: 1/2/3/6 experts 129/173/228/397 -> 72/110/151/281 us; little end to end (most of it overlaps other work). |
+| 18 | 16 CPU threads, not 32 (fix 3) | Step 18: 16 CPU threads, not 32: 32 left no CPU for the host thread and the HIP runtime's threads. At 16: no placement 12.1-12.5 t/s, study30 17.7-21.7, oracle ~25 (at 32: 9.6-9.7, 13.6-16.3, 14.1-17.5). |
+| 19 | DSpark draft head, shadow mode | Step 19: the DSpark draft in the runtime (`--dspark`: 3 layers, 5 tokens per pass, exact fp8), agreeing with the official draft to ~8e-8 where no rounding flips; in shadow mode 2.95 tokens per main step if verified on chat, 5.10 on code; 26 ms per draft as written. |
+| 20 | speculative decoding loop (batched verification phase 1) | Step 20: `--spec`: draft 5, verify, keep the matching prefix, commit; output byte-identical to plain greedy on 4 prompts (2.17-4.92 tokens per verify step). The compressor's partial groups had to be rebuilt at commit (the first version diverged). No speedup yet: the chunk runs token by token. |
+| 21 | batched verification phase 2 - chunk forward, batched expert block | Step 21: the verify chunk in one forward (`forward_chunk`: batched projections, router, expert block and head; the attention core per token), each kernel tested bit-identical. Still not a win: a 6-token verify step 267 -> 207 ms; chat 19.9 t/s plain against 16.8 at best, code 17.7 against 18.0. |
+| 22 | faster draft (phase 3) | Step 22: the draft's 5 positions through each layer together, the Markov head on the GPU: 26 -> 13.1 ms, outputs byte-identical. Roughly break-even: code +6%, math +1%, chat -8%, zh -14%. |
+| 23 | batched hyper-connection kernels | Step 23: the hyper-connection kernels batched over tokens (the same bits): a 6-token verify step 207 -> 181 ms. First clear wins: code +17%, math +5%, chat even, zh -13%. |
+| 24 | multi-token fp8 GEMV | Step 24: the fp8 GEMV for several inputs decodes each input tile once per block (bit-identical, 63 of 63): per layer at 6 inputs 877 -> 623 us; verify step 181 -> 171 ms; code +21%, math +6%, chat +2%, zh -10%. |
+| 25 | draft length from the confidence head (phase 4) | Step 25: the draft length from the draft's confidence head (well calibrated as it is, AUC 0.875): verify the n with the most expected tokens per ms, with a backoff after n = 0: chat +9%, code +25%, math +14%, zh -4% against plain. |
+| 26 | measurement on held-out prompts (phase 5) | Step 26: the 8 held-out prompts: `--spec` +7% to +33% over plain (geometric mean +22%), outputs identical; the verify cost as a fitted line a + b n. With the oracle placement +19% and +71% (code-rust 40.8 t/s): speculation and the expert cache multiply. |
+| 27 | speculation and the GPU clock (sclk levels 0, 2, 8) | Step 27: speculation at sclk 0 / 2 / 8: `--spec` 19.1 / 20.3 / 22.3 t/s (plain 16.8 / 17.8 / 19.2), outputs identical; a verify step's GPU parts follow the clock, the CPU's misses (66-73 ms) do not; level 8 costs ~30% more power for ~8-9% more speed. |
+| 28 | placement-invariant expert numerics (cache plan, phase 0): option A is feasible | Step 28: can an expert give the same bits on the CPU and on a GPU? Yes: exact integer block sums, a fixed tree, a shared `expf`: 0 of 5,120 outputs differ, at +5% (CPU) and +13% (GPU) of kernel time. Decision: option A. |
+| 29 | cache simulation with realistic constraints (cache plan, phase 1) | Step 29: the cache simulated with limited loads: counting use over the last 256 tokens and rebalancing every 16 beats LRU at 50-100 loads/s (`--spec` estimated 26.7-28.9 t/s against the static 18.8); the load rate is the knob and returns diminish fast; rejected drafts do not pollute it. |
+| 30 | the load path, measured (cache plan, phase 2) | Step 30: the load path measured: 1,437 loads/s over the 4 dies; direct loads (the expert tensors registered with HIP) cost ~1-2% of speed at 100 loads/s, pinned ones ~9%; at most 2 matrices in flight per loader. |
+| 31 | placement-invariant numerics in the runtime (cache plan, phase 3a) | Step 31: `--canon` in the runtime: every expert writes its own row and one sum adds them in router-rank order: the same output bytes on 6 configurations x 3 prompts (no placement, study30, oracle, dies 1-3 only, with the draft and `--spec`). |
+| 32 | the adaptive expert cache (cache plan, phase 3b) | Step 32: the adaptive expert cache (`--canon --cache-loads R`): held-out `--spec` 19.97 -> 25.55 t/s at 200 loads/s, sclk 2 (+27.9%; 29.09 at sclk 8), every output byte-identical to the plain static run; the canonical numerics cost 1-2% after two fixes (9-11% at first). |
+| 33 | where a verify step goes with the cache | Step 33: a 6-token verify step with the cache (sclk 8): 172.4 -> 110.8 ms, the wait for the CPU's experts 77.6 -> 24.8; with its draft ~122 ms: the dense part ~64%, the CPU's experts ~20%, the draft ~10%. |
+| 34 | long context in the runtime (PLAN.md "Long context", items 1, 2, 4) | Step 34: long context: a radix-select top-k for any number of positions, candidate blocks past 16,384, `--max-ctx` (65,536 by default, up to 1,048,576), each exactly the reference's own function (46 of 46 cases); generation 17.2 t/s at ~29.6k tokens (the prompt, token by token, took 29 minutes). |
+| 35 | the long-context gate against the reference (20,000 tokens) | Step 35: the long-context gate: 20,000 tokens against the reference (42 minutes, ~500 GB): argmax 9 of 9, mean KL 2.2e-2; the indexer's picks that differ are near-ties just past the reference's cutoff (Jaccard 0.85-0.94). |
+| 36 | prompts from a file, and the reasoning effort | Step 36: `-f` reads the prompt from a file; `--effort` sets the reasoning effort (1-100, or `low` / `high` / `max`), the prompt string as the model's `encoding.py` builds it. |
+| 37 | the prompt in chunks (PLAN item 20, stage 1 and the first part of stage 2) | Step 37: the prompt in chunks of up to 512 through the batched forward, the CPU's experts batched per chunk, byte-identical to token by token: 1,989 tokens 16.8 -> 35.0 t/s fast, 17.4 -> 26.3 with `--canon` (sclk 2). Found on the way: with the cache a run's first ~90 s stall (the registration; step 43). |
+| 38 | CPU experts overlapped with the GPU's work on the prompt | Step 38: a prompt chunk in two halves, the CPU's experts of one overlapping the GPU's work on the other: 1,989 tokens 34.8 -> 51.6 t/s fast, 26.3 -> 40.0 with `--canon`; outputs identical. |
+| 39 | an fp8 matrix-multiply kernel for prompt chunks | Step 39: `fp8_gemm` for any number of inputs, bit-identical to one-input calls (1.3-2.8x over 8-input slices): prompt 51.6 -> 57.1 t/s fast, 40.0 -> 40.5 with `--canon`; the CPU's experts (30 s of 36) are now the limit. |
+| 40 | tuning the fp8 matrix-multiply kernel (PLAN P8) | Step 40: `fp8_gemm` tuned: a minimum of blocks per CU kept for the 8- and 16-lane shapes, three other knobs dropped; end to end nothing changes (the CPU's experts set the pace). |
+| 41 | the canonical CPU kernel tiled for prompt chunks (PLAN P5) | Step 41: the canonical CPU kernel takes 2 rows per pass for chunks (bit-identical): 0.173 -> 0.139 ms per expert-token at 8 tokens; the `--canon` prompt 40.4 -> 48.8 t/s at 1,989 tokens. |
+| 42 | stream the CPU's experts to the GPUs for the prompt? Measured routing, modelled cost (PLAN P1) | Step 42: streaming the CPU's experts to the GPUs during the prompt, modelled from routing logs: a hybrid would bring the expert side from ~15 to ~3 ms per token at chunks of 512 (~58 -> ~80 t/s fast). The runtime's CPU experts are 1.65x slower than their benchmark (step 45). |
+| 43 | the registration stall, found and fixed (PLAN item 30, P3) | Step 43: the stall at startup with the cache (92 s for a 13-token prompt): a registration holds the process's memory-map lock for its whole duration. In 64 MB pieces: 0.86 s; the registration (~95-135 s) runs in the background and the cache loads after it. |
+| 44 | streaming the CPU's experts during the prompt, tried and dropped (PLAN P2) | Step 44: step 42's streaming built: correct, 48.8 -> 65.3 t/s (`--canon`), but a load took 1.9-2.4 ms against the benchmark's 0.70 (contention inside the dies); dropped as too complicated for its gain, the code removed. |
+| 45 | the CPU expert kernel ran 1.6x slower in the runtime than in its benchmark: -O2 | Step 45: step 42's 1.65x was the build: `-O2` for the runtime, `-O3` for the benchmark. `-O3` everywhere: the 1,989-token prompt 55.5 -> 76.0 t/s fast, 48.7 -> 56.7 with `--canon`; no output changed. |
+| 46 | chunks of 1,024: slower, reverted (PLAN P4) | Step 46: chunks of 1,024: slower (fast 78.6 -> 73.8 t/s, `--canon` 62.8 -> 54.9 on 7,369 tokens); reverted, `kChunk` stays 512. |
+| 47 | no momentum needed in the draft-length rule; a one-page timing summary | Step 47: momentum in the draft-length rule adds nothing beyond the confidence head (log-loss on left-out prompts 0.3872 without, 0.3879-0.3896 with); not added. The timing page (`docs/timing.md`, then TIMING.md): where the time goes, on one page. |
+| 48 | speculation with the cache, measured per step; a regression since step 37 fixed | Step 48: `scripts/spec-measure.sh`: the 8 held-out prompts with `--spec` and the cache, logged per step: mean 28.0 t/s at sclk 6, outputs identical; the rule reaches 94% of a hindsight bound. A regression since step 37 found and fixed (512 engram rows copied per step for a step that needs 1-6). The long reasoning prompt's loop is the model's greedy behaviour. |
+| 49 | a decode profile with speculation and the cache, and what launches cost | Step 49: a decode profile with speculation and the cache: a verify step is 61.8 ms (chat, 2 tokens) to 133.6 (code, 6), the wait for the CPU's experts its largest item (15.7 and 50.2 ms); ~2,450-3,900 launches per step at ~2.2-2.5 us: at most ~7-12%. |
+| 50 | the CPU's misses: a cheaper kernel, a tuned cache, and how they cost per layer | Step 50: the CPU kernel's preparation in parallel (+2.6%), the cache at 800 loads/s and a period of 8 (+5.6%): held-out mean 27.96 -> 30.29 t/s. A layer's misses cost ~0.1 ms plus ~0.27 ms per distinct expert, linear: the hit rate is the target. |
+| 51 | a trace to look at: `--trace FILE` | Step 51: `--trace FILE`: a Chrome trace of every step (the host, die 0's two streams, dies 1-3) for ui.perfetto.dev, the GPU's events placed on the host clock; ~7% of speed, outputs identical. |
+| 52 | prefetching the next layer's CPU expert? Not predictable enough | Step 52: prefetching the next layer's likely CPU expert: a guess is right 17-28% of the time (any of the top 3: 29-42%) against a bar of ~60%; not built. |
 | 53 | the router's top-k in one launch | Step 53: the router's top-k in one launch for all tokens (+4.6%, held-out mean 31.7 t/s). |
 | 54 | experts chosen together: some affinity, nothing to place by | Step 54: co-selection is too weak to place by (at most 1-3% even with perfect balance). |
 | 55 | an fp4 expert kernel that reads each expert once: tried, reverted | Step 55: a die's expert time is ~30 us per (token, expert) pair, but reading each expert once for all its tokens (bit-identical) gained only with heavy sharing (-21%) and lost without (+23%): reverted, documented in `results/fp4-grouped/`. |
 | 56 | the CPU's verify-step experts: schedule, pages and CPU settings, measured and dropped | Step 56: the CPU's verify-step experts on a static schedule (15-22% faster in a benchmark), 2 MB pages (no change) and CPU settings (performance governor, C6 off: nothing end to end) all dropped. |
 | 57 | a verify step's one-token expert groups on the one-token routine | Step 57: that "fixed cost" was the multi-token dot routine on one-token groups; those now use the one-token routine (bit-identical): +1.1%, held-out mean 32.0 t/s. |
-| 58 | traces of today's build, and what tracing costs |  |
+| 58 | traces of today's build, and what tracing costs | Step 58: the traces regenerated on step 57's build, and what measuring costs: `--profile` -5.3% and -6.1%, `--trace` -7.2% and -6.6% (step 51 had said 1-3%); the timing page's numbers refreshed at sclk 6. |
 | 59 | the cache's counting: decay, hysteresis and the threshold, simulated and checked live | Step 59: decayed counts equal the window, hysteresis margins only cost, a lower candidate threshold (`--cache-min 1`) gains hits but loses ~0.7% live: the policy stays; more GPU slots are the cache's lever. |
 | 60 | where GPU memory goes | Step 60: the memory ledger. Experts are 84% of GPU memory; 64k context costs only 21 slots; the draft's 8 GB on GPU 0 is 7.2 GB of its own mxfp4 experts, its dense part already fp8 (step 61: nothing cheap to free). |
-| 61 | the draft's memory, corrected; nothing cheap to free |  |
+| 61 | the draft's memory, corrected; nothing cheap to free | Step 61: the draft's memory, corrected: its dense matrices are already fp8 at load; 7.2 of its 8.0 GB are its 384 experts, used every step. Left as is. |
 | 62 | the output head through LDS | Step 62: the output head's multi-input GEMV shares activations through LDS (bit-identical): head 3.3 -> 2.2 ms at 5 inputs, +1.4% held-out (32.5 t/s). |
 | 63 | the next layers' experts from this layer's router input | Steps 63-64: layer L's router input through the next layers' routers guesses their experts well (one layer ahead 72% of the chosen in the top 6; 71% of the CPU's experts in 3 guesses vs 20% by use counts), but loads must start 3-4 layers ahead, where the guesses are weaker: a GPU prefetch simulates to ~2.5% at best (bound 10%), likely 1-2% real. Not built. |
 | 64 | prefetching the CPU's experts to the GPUs from the lookahead, simulated | with step 63 |
 | 65 | two quick checks for decode: the fp8 projections and the host | Step 65: the multi-input fp8 GEMV re-decodes inputs per lane group for 64-lane rows (bit-identical fixes: ~1% at 3-4 inputs, none at 6); the GPU rarely waits for the host (<= 3-5%: engram rows, the sum's prelude). Next: the batched attention core for verify chunks (and prompt chunks), in stages, each bit-identical: (1) the window ring at window + chunk slots (done, step 66); (2) attn_core in phases with the small per-token kernels batched (done, step 67); (3) one attention launch per chunk (done, step 68: attn.core 17.7 -> 7.8 ms at 6 tokens, held-out 32.48 -> 34.33 t/s, the prompt +6-12%); (4) the indexer batched (past ~2k context; open). |
-| 66 | the batched attention core, stage 1: a ring of window + chunk |  |
-| 67 | stage 2, the attention in phases |  |
-| 68 | stage 3, one attention launch per chunk |  |
+| 66 | the batched attention core, stage 1: a ring of window + chunk | Step 66: the batched attention core, stage 1: the window ring at window + `kChunk` = 640 slots, so a chunk's later tokens do not overwrite what its earlier ones need; verify's ring backup is gone; held-out 32.48 -> 32.58 t/s, outputs identical. |
+| 67 | stage 2, the attention in phases | Step 67: stage 2: the attention in phases, the rope and the window KV in one launch per chunk; held-out 32.58 -> 33.25 t/s, outputs identical. |
+| 68 | stage 3, one attention launch per chunk | Step 68: stage 3: one attention launch for up to 8 tokens: a 6-token verify step's attention core 17.7 -> 7.8 ms, held-out 32.48 -> 34.33 t/s (+5.7%), the 1,989-token prompt ~83.5 -> 93.3 t/s fast and 59.5 -> 63.0 with `--canon`; `DS_ATTN_CHECK=1`: no token differs. |
 | 69 | traces of the batched attention | Step 69: traces regenerated. |
 | 70 | decode ideas revisited; verify steps in two halves (tried, slower) | Step 70: every decode idea re-scored (README step 70): next the handoffs around the CPU's experts (~9 ms per code step), then the cross-die latency on the XGMI pair (for attention over dies 0-1), then a CPU-cache prefetch from the lookahead guesses; verify steps in halves (the prompt's overlap) tried: exact, 10-13% slower. |
 | 71 | the handoffs around the CPU's experts | Step 71: the handoffs: a short forward's copies back from the dies issued before the host waits (the CPU's experts start ~5 us after staging instead of ~80-190): held-out 34.33 -> 34.98 t/s, generation after a long prompt +8-10%. |
@@ -170,11 +169,11 @@ A new step adds a row at the end, in the same commit.
 | 152 | a request mode: `--requests` | Step 152: `--requests`: one engine answers prompts from stdin, each on an empty context (`mark()` at 0, `rewind()`), tokens as lines on stdout (`docs/requests.md`); replies equal single runs', with both loops. Next: the HTTP front. |
 | 153 | an HTTP front: the Anthropic Messages API | Step 153: `server/ds_server.py`: the Anthropic Messages endpoint over `--requests`, the format by the model's `encoding.py` (`docs/server.md`). The benchmark's script runs unchanged: a parsed tool call after 43k tokens of reasoning, 19 min. Open: the OpenAI endpoint, tool results, a live stream, cancel, sampling on two machines. |
 | 154 | a request whose client left is cancelled | Step 154: a cancel: `SIGUSR1` stops the engine's request between steps or prompt chunks (`stop=cancel`); the server sends it when a client closes its connection. |
-| 155 | the traces taken again |  |
-| 156 | the documents reorganized |  |
+| 155 | the traces taken again | Step 155: the traces taken again on the current code: cpp-matrix 49.26 -> 49.28 t/s traced, tcp-udp 34.88 -> 35.05, outputs identical. The first attempt was 14% and 10% slow: three hours after a reboot the page cache held 288 of the model's 508 GB. |
+| 156 | the documents reorganized | Step 156: the documents reorganized: the README becomes a front page, the notebook becomes `docs/steps.md`, PLAN, OVERVIEW, TIMING, NUMERICS, REPRODUCE and PROCESS move to `docs/`; PLAN 1,221 -> 501 lines. |
 | 157 | tool results in a conversation (for the pi harness) | Step 157: tool results in a conversation (`tool_result`, `thinking`, `tool_use` blocks read; a signature that is not empty), for the pi harness; pi runs two small coding tasks (`results/server/pi.txt`): 101 of 118 s are prompts. A loop's next prompt = the last prompt + the reply + the new turn. Open: a kept prefix, a live stream. |
 | 158 | a context kept between requests | Step 158: the context kept between requests when a prompt goes on from it (by token ids; replies equal `keep=0`'s). pi's two tasks 118 -> 63 s. Open: what a new conversation shares with the last (system prompt, tools), a live stream. |
-| 159 | the pi setup as a document |  |
+| 159 | the pi setup as a document | Step 159: `docs/pi.md`: the pi setup step by step, to repeat by hand on the second machine; no code changed, nothing measured. |
 | 160 | a saved point for what conversations share | Step 160: a second saved point in the runtime, at the end of what two conversations share; from the third conversation on a new one starts in 0.1-0.3 s, not 14 s (pi's third task: 7.6 s). Open: a live stream; two machines not tested. |
 | 161 | a reply streamed as it is generated | Step 161: a stream carries reasoning and text as they are generated, tool calls whole at the end; its message is the plain request's. Open: the OpenAI endpoint, tool calls streamed in pieces, forced tool use, sampling on two machines. |
 | 162 | the server's observability, as a plan | Step 162: the server's observability reviewed and planned (item 33, "Observability of the server"); nothing built. |
@@ -289,3 +288,4 @@ A new step adds a row at the end, in the same commit.
 | 271 | upstream's fp8 with scales does not read our Engram table | Step 271: upstream's new fp8 scales (a second tensor) are not our Engram table's layout (scales inside); a move would mean new files of about 651 GiB. Nothing changes. |
 | 272 | a first page for an agent | Step 272: `CLAUDE.md` in this directory: an agent's first page (build, checks, the code and the documents by question, the traps). The first of the readability items; no code. |
 | 273 | the steps, one row each | Step 273: this file. The lines "Step N: ..." of `docs/plan.md` (steps 53 to 272, about 400 lines inside "Further optimization ideas") moved here unchanged, one row per step with its title from `docs/steps.md`; `docs/plan.md` is 571 lines. Steps 1 to 52 have a title and no line yet. |
+| 274 | a line for each of the sixty steps without one | Step 274: the 60 rows of this file that had a title only (steps 1 to 52, and 58, 61, 66, 67, 68, 155, 156, 159) have a line, written from each step's text; every row has one now. |
