@@ -10420,3 +10420,60 @@ replaced by a pointer, `docs/testing.md` keeps its paragraph (it says how the ch
 variables) and points to the file.
 
 Next on the list: `src/rt.cpp` split by concern, as moves only.
+
+## Step 276: the prompt's loads in a file of their own
+
+The fifth readability change and the first in the code. `src/rt.cpp` was 2,378 lines: every
+method of one class, `Runtime`, from the constructor to the prompt's layer path. A reader, or
+an agent, who wants one part has to hold the file. The plan: take it apart by concern, as
+`src/rt_trace.cpp` was in step 136, in moves small enough to read, each one a move and
+nothing else, with everything working after each.
+
+**This move.** The loads of a prompt (`--prefill-load`, steps 216, 219, 230, 231): seven
+functions that `prefill_layers` calls and nothing else does, with their state in one struct
+(`Runtime::ll`).
+
+| function | what |
+|---|---|
+| `placement_last_slots` | the slots a prompt borrows without a cache: the placement's last pairs |
+| `load_begin` | choose the slots (the cache lends them, or the above), take their pairs out of the table |
+| `load_start` | one load into a borrowed slot, by the cache's loader or the prompt's own |
+| `load_submit` | start the loads of a layer's experts that no die holds |
+| `load_wait` | until the loads started under a tag are done |
+| `load_table` | a layer's loaded experts into the table, or out of it |
+| `load_end` | everything back; with a cache, what the prompt used most |
+
+They are now `src/rt_prefill_load.cpp`: 148 lines taken out of `src/rt.cpp` in two pieces
+(`use_home`, `use` and `upload_table` stood between them and stay: the whole runtime calls
+them) and put into the new file in the same order, under a header of 11 lines that says what
+the file is and who calls it. No line of the 148 changed (the removed lines of the diff
+against the new file's body: no difference). `src/rt.cpp` is 2,230 lines. The class and
+`src/rt.h` are as they were: the functions were already declared together there.
+
+The Makefile has the object and its rule (a copy of `rt_trace.o`'s); `src/rt_internal.h`'s
+first line names the file.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (336 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (459 s) |
+| `scripts/tidy.sh` | 0 findings |
+
+The two runs between them go through both callers of this code: `default` has the case
+`plain-load/prompt/p6000`, a prompt with the prompt's own loader, and with the variable the
+other engine's prompts load through the cache's loader (step 249). sclk 6, the clock set
+since the boot of 2026-12-03. No speed was measured: nothing that runs changed.
+
+**The moves after this one**, in the order planned, each its own step:
+
+| file | what moves | lines, about |
+|---|---|---|
+| `rt_prefill.cpp` | the prompt's paths: `prefill`, `prefill_chunk`, `prefill_layers`, the carry buffers | 480 |
+| `rt_attn.cpp` | the attention, the compressor, the indexer's preparation, the engram's rows | 350 |
+| `rt_moe.cpp` | `moe_launch`, `moe_finish` | 370 |
+| `rt_setup.cpp` | the constructor, `setup_experts`, the destructor (`dalloc` then goes to `rt_internal.h`) | 600 |
+
+What stays in `src/rt.cpp` then: verify, commit and the saved points, the layer's block, the
+entry points; about 500 lines. Taking the long functions apart inside (the trace and the
+statistics out of `moe_finish` and `prefill_layers`) comes after the moves, not with them.
