@@ -10345,3 +10345,30 @@ end of `docs/steps-index.md`, not to `docs/plan.md`: this directory's `CLAUDE.md
 README's "Docs and commits" and the sandbox's `CLAUDE.md` say so.
 
 Next on the list: a line for each of the 60; the table of the `DS_*` switches.
+
+## Step 274: a line for each of the sixty steps without one
+
+The third readability change, and the second half of step 273. Documents only.
+
+Step 273 left 60 rows of `docs/steps-index.md` with a title and no line: steps 1 to 52, from
+before the habit of a line per step, and 58, 61, 66, 67, 68, 155, 156 and 159. Their short
+account was spread over `docs/plan.md`'s "Overview" tables and `docs/process.md`'s decision
+log, which go by item and by phase, not by step.
+
+Each of the 60 now has a line in the form of the others ("Step N: what was done: the main
+number; what was decided"), written from the step's section in this file (lines 142 to 2075
+for steps 1 to 52). The rule kept while writing: a line says what the step found with the
+step's own numbers, and names what was dropped or reverted as such (steps 40, 44, 46, 47, 52,
+61).
+
+A check after writing, by a script not kept: every number in each new line was looked up in
+its step's section. All were found but one, the "43" of step 37's line, which is a pointer
+to a later step ("the registration; step 43"); step 42's line has such a pointer too, to
+step 45. That check finds a number that is not in the step; it does not find a number put
+beside the wrong thing, which is what reading is for.
+
+The index's header says which rows were moved from `docs/plan.md` (their words are of their
+day) and which were written now. Every row has a line: 274 rows, 273 with a line of their
+own and step 64 "with step 63".
+
+Next on the list: the table of the `DS_*` switches.
