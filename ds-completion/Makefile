@@ -34,7 +34,7 @@ CORE_H = src/clock.h src/env.h src/model.h src/engram.h src/taps.h src/options.h
 # hipcc into objects that the g++ link picks up
 ROCM = /opt/rocm-6.3.4
 ifeq ($(HIP),1)
-RT_OBJ   = $(BIN)/obj/rt.o $(BIN)/obj/rt_trace.o $(BIN)/obj/rt_prefill.o $(BIN)/obj/rt_prefill_load.o $(BIN)/obj/kernels.o $(BIN)/obj/fp8_gemv.o $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o \
+RT_OBJ   = $(BIN)/obj/rt.o $(BIN)/obj/rt_trace.o $(BIN)/obj/rt_attn.o $(BIN)/obj/rt_prefill.o $(BIN)/obj/rt_prefill_load.o $(BIN)/obj/kernels.o $(BIN)/obj/fp8_gemv.o $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o \
            $(BIN)/obj/expert_loader.o $(BIN)/obj/expert_cache.o $(BIN)/obj/dspark.o
 RT_FLAGS = -D__HIP_PLATFORM_AMD__ -I$(ROCM)/include
 RT_LIBS  = $(RT_OBJ) -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64
@@ -165,6 +165,10 @@ $(BIN)/obj/rt_prefill_load.o: src/rt_prefill_load.cpp src/rt.h src/rt_internal.h
 	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
 
 $(BIN)/obj/rt_prefill.o: src/rt_prefill.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
+	@mkdir -p $(BIN)/obj
+	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
+
+$(BIN)/obj/rt_attn.o: src/rt_attn.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
 	@mkdir -p $(BIN)/obj
 	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
 
