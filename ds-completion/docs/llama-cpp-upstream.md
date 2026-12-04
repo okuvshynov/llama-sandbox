@@ -1,7 +1,8 @@
 # llama.cpp: upstream, the DSV4.1 PR commit, and the one tensor between them
 
-**Now (2026-11-22, step 175): ds-completion builds against upstream llama.cpp, pinned to one
-commit of its main branch (`e626db7ca`; QUICKSTART names it).** The one tensor upstream reads
+**Now: ds-completion builds against upstream llama.cpp, pinned to one commit of its main
+branch: `59b716523` (2026-12-03) since step 270, `e626db7ca` (2026-11-20) from step 175 until
+then. QUICKSTART names it.** The one tensor upstream reads
 wrong in our files (the Engram table) is decoded by our own code, on the GPU runtime and on the
 CPU path, and checked at load (step 168). The PR's commit also still works, with the same
 results, and only llama.cpp's *own* programs on these files (`llama-cli`, our
@@ -240,3 +241,20 @@ for the Engram table. It reads the table by its layout now, as `src/model.h` doe
   `F32`, `BF16` and `MXFP4`, all with the same meaning upstream.
 - Before step 168 our code did not build against upstream: `src/model.cpp` named
   `GGML_TYPE_MXFP8`, the only compile error.
+
+**Step 270 (2026-12-03): the pin moves to `59b716523`,** upstream's main branch 390 commits
+after `e626db7ca`, 14 of them in the headers we compile against (`ggml.h` and its
+neighbours, `llama.h`). What was run (`results/dist/trunk-59b7165.txt`):
+
+| check | result |
+|---|---|
+| llama.cpp, QUICKSTART's two `cmake` lines | builds |
+| `make clean && make all && make HIP=1 all` | builds, no new warning |
+| `bin/fp8pack` regenerates `dense-fp8.gguf` (to another file) | byte-identical |
+| `scripts/check.py default` | all checks passed |
+| `scripts/check.py speed` | all checks passed: 20 of 20 outputs the stored bytes; generation -0.5%, the prompts -0.1% and -1.4% against the baselines, each the same within 2% |
+
+This is less than the gate of step 168 above, which also had the longer golden sets:
+`check.py complete` was not run. Type 43 is still `F8_E4M3` in upstream's `ggml.h`, so its own
+programs still misread the Engram table, and what the top of this document says about them
+holds. `e626db7ca` is the way back.

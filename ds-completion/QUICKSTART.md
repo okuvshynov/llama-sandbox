@@ -49,8 +49,8 @@ the placement. `--canon` makes the output independent of where an expert runs.
   them: `cd ~/llms && grep -v '^#' ~/projects/llama-sandbox/checksums/DS-V4.1-Flash-1017.sha256 | sha256sum -c`
   (paths relative to the model directory; `dense-fp8.gguf` after making it). After a copy, check
   again after a reboot: a check right after it may only read the page cache.
-- **llama.cpp**, upstream (its `master` branch), pinned to one commit: `e626db7ca` (2026-11-20),
-  the one every check was last run with (step 175). Used for ggml, GGUF reading and the
+- **llama.cpp**, upstream (its `master` branch), pinned to one commit: `59b716523` (2026-12-03),
+  the one the checks were last run with (step 270; `e626db7ca` from step 175 until then). Used for ggml, GGUF reading and the
   tokenizer, as static libraries in `~/projects/llama.cpp/build/` (`make LLAMA_CPP=<dir>` for another
   place; the Python reference reads the same variable from the environment). No fork and no
   pull request is needed. Do not run upstream's *own* programs (`llama-cli`) on these GGUF files:
@@ -60,10 +60,10 @@ the placement. `--canon` makes the output independent of where an expert runs.
 ## Build and prepare (once)
 
 ```bash
-# llama.cpp: upstream master at the commit this was tested with (step 175)
+# llama.cpp: upstream master at the commit this was tested with (step 270)
 git clone https://github.com/ggml-org/llama.cpp ~/projects/llama.cpp
 cd ~/projects/llama.cpp
-git checkout e626db7ca
+git checkout 59b716523
 cmake -B build -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j 32
 
