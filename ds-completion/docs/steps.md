@@ -10795,3 +10795,58 @@ call.
 Next in `moe_finish`: the copies back from the dies are spread over three places (issued
 after the counts, waited for, copied in), each with its `canon` and `early_gather` cases;
 then `prefill_layers`.
+
+## Step 284: the dies' rows back to the home die, in one place
+
+The second change inside `Runtime::moe_finish` (`src/rt_moe.cpp`), and the first of this
+series on the default path. How an expert die's results reach the home die was spread over
+three places: `moe_launch` issues some copies, `moe_finish` issued others after the counts
+were known (31 lines before the CPU's experts) and waited for them and copied them in (17
+lines after). Which place does what depends on `--canon` and on the kind of forward, and no
+comment said it whole: a reader had to work the four cases out from the conditions.
+
+**What changed.** The two parts of `moe_finish` are functions, their lines unchanged:
+
+- `dies_copy_back(M, n_rows)`: the copies to the host that had to wait for the counts.
+  Returns which dies of a short forward had more rows than the early copy took.
+- `dies_gather(M, n_rows, more)`: on the main stream, the wait for each die's rows and the
+  copy into the home die of what is not there yet.
+
+Above them, one comment with the cases:
+
+| forward | copy to the host | copy into the home die |
+|---|---|---|
+| short (decode, verify), without `--canon` | `moe_launch` | `moe_launch`, on the gather stream |
+| short, with `--canon` | `moe_launch`, a bound of rows (step 97); the rest of a die with more: `dies_copy_back` | `moe_launch`; the rest: `dies_gather` |
+| a prompt chunk, without `--canon` | `moe_launch` | `dies_gather` |
+| a prompt chunk, with `--canon` | `dies_copy_back` (the number of rows is in the lists) | `dies_gather` |
+
+The home die's own experts write in place. `place_rows(p)`, where place p's rows lie
+(`--canon`), was a lambda written out in `moe_launch` and again in `moe_finish`; it is one
+inline member in `src/rt.h`. `moe_finish` is 113 lines (162; 237 before step 283) and reads
+as its steps: wait for the lists, count, `dies_copy_back`, the CPU's experts and their rows'
+copy, `dies_gather`, the sum.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (283 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (459 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+| plain decoding with `--canon`, 48 tokens (run d of step 283's `obs.sh`, without `--profile` and `--trace`) | the text of step 283's base; 29 of 5,760 results needed a second copy |
+| the same with `DS_EARLY_ROWS=1` | the same text; 1,338 of 5,760 needed a second copy |
+
+sclk 6; each verdict read with its header (commit `55866ea` + changes). The last two rows
+are for the second copy (a die with more rows than the early copy took): the checks run it,
+as a decode with `--canon` does 29 times in 5,760, but they do not print that they did, and
+`DS_EARLY_ROWS=1` makes it the common case. No speed was measured: the change is two calls
+per layer around the same HIP calls in the same order.
+
+One thing learned about this session's shell: `grep` here is a wrapper around a parallel
+search, and with several files it prints their matches in no fixed order. Twice a line was
+read as the first file's that was the second's (step 283's draft counts, this step's two
+counts); both were caught before being written down. One file per `grep` when the order
+says which run a line is from.
+
+Next: the CPU's experts in `moe_finish` (two forms, a chunk and a single token, about 40 lines);
+then `prefill_layers`.

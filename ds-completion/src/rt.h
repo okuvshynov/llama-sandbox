@@ -399,6 +399,7 @@ class Runtime {
   // canon: the expert output rows, compact per place ([place][kChunk * k][n_embd], place = die
   // index, n_dies = the CPU), and each token's rank -> (place, index) from the dispatch
   float* canon_rows = nullptr;
+  float* place_rows(int p) const { return canon_rows + (size_t)p * kChunk * hp.n_expert_used * hp.n_embd; }
   int* canon_where = nullptr;
 
   FILE* route_log = nullptr;
@@ -442,6 +443,9 @@ class Runtime {
   // the routed + shared experts of the chunk's M tokens (x [M][E] staged in d_moe.x)
   void moe_launch(int L, int M);                           // GPU: router .. the dies' experts, shared expert
   void moe_finish(int L, float* out, int M, Taps* taps);  // host: the CPU's experts, then the sum
+  // the dies' rows back to the home die, the two parts of it that moe_finish does (rt_moe.cpp)
+  std::vector<char> dies_copy_back(int M, const std::vector<int>& n_rows);
+  void dies_gather(int M, const std::vector<int>& n_rows, const std::vector<char>& more);
   // what moe_finish reports with --trace and --profile (rt_moe.cpp); neither changes the computation
   void trace_dies_experts(int L, int M);
   void report_cpu_experts(int L, int M, bool any_cpu, size_t mk0, Clock::time_point t_cpu0, Clock::time_point t_cpu1,
