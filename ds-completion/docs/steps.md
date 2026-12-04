@@ -9983,3 +9983,23 @@ text it prints is as it was. On the first commit, after the model was read into 
 cache (473 GB at 3.2 GB/s): `scripts/check.py default` all checks passed (285 s),
 `tests/requests_test.py --no-spec` all checks passed (67 ok; 37 "they part at token N"
 lines, each N its request's). The second is run again on the renamed build.
+
+## Step 263: the two readers of the input by name
+
+The twenty-seventh small change of the round. No behaviour changes.
+
+`run()`'s loop (`apps/ds_completion.cpp`) reads the standard input in two ways, each
+written out where it was needed: a session (`-i`) takes a line and strips its line end
+(seven lines around `getline`), and `--requests` takes the next line that is not empty
+(eight lines around `getchar`).
+
+`read_user_line()` and `read_request_line()` are the two, each with what an empty result
+means: for a session an empty line or the end of input, which ends it; for requests only
+the end of input, since empty lines may stand between requests.
+
+`make HIP=1 product`, `make product`: built, no new warning. `scripts/check.py default`
+has both readers: its cases are requests, and its last check is a session. No check sends
+empty lines between requests, so that was run by hand on the plain engine: two requests
+with empty lines before, between and after them got their two replies (the same three
+tokens each). `default` and `tests/requests_test.py --no-spec` run while the pull request
+is in review.
