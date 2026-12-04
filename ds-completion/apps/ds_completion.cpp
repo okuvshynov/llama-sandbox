@@ -353,6 +353,16 @@ struct Turn {
   std::vector<long> spec_hist;
   long spec_plain = 0;
   ThinkView* view = nullptr;  // prints the reply
+
+  // How the reply ended, in the words of --requests' "end" line: "cancel" (g_cancel), "eos" (the
+  // model ended it) or "length" (-n). The two loops note the model's end differently: the
+  // speculative one sets hit_eos, the plain one keeps the end-of-sequence id as gen's last,
+  // after the n_gen that were printed.
+  const char* stop(int eos) const {
+    if (cancelled) return "cancel";
+    const bool ended = hit_eos || (!gen.empty() && gen.back() == eos && (int)gen.size() > n_gen);
+    return ended ? "eos" : "length";
+  }
 };
 
 // --spec: generation by speculative decoding. logits: the prompt's last; first: a session's first turn
@@ -930,8 +940,7 @@ static int run(int argc, char** argv) {
               turn.spec_steps, (double)turn.spec_accepted / turn.spec_steps, (double)turn.n_gen / turn.spec_steps, turn.draft_ms / turn.spec_steps);
     view.end();  // (after the lines above: the loop's last stderr line is ended by them)
     if (args.requests) {
-      const bool ended = turn.hit_eos || (!turn.gen.empty() && turn.gen.back() == eos && (int)turn.gen.size() > turn.n_gen);
-      printf("end stop=%s prompt_tokens=%zu kept=%zu saved=%zu gen_tokens=%d prompt_s=%.4f gen_s=%.4f\n", turn.cancelled ? "cancel" : ended ? "eos" : "length",
+      printf("end stop=%s prompt_tokens=%zu kept=%zu saved=%zu gen_tokens=%d prompt_s=%.4f gen_s=%.4f\n", turn.stop(eos),
              toks.size(), kept, saved.size(), turn.n_gen, t_pp, t_tg);
     } else {
       printf("\n");
