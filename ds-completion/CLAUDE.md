@@ -66,15 +66,16 @@ not depend on the tests or the tools.
 |---|---|
 | how to build, every option, the current numbers, the limits | `QUICKSTART.md` |
 | how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
-| what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the lines "Step N: ..." |
+| what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the dated plans |
+| which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
 | why something was decided | `docs/process.md` (one row per step) |
 | which command made a results file | `docs/reproduce.md` |
 | what each check is | `docs/testing.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
 
-`docs/steps.md` is 640 KB: never read it whole. Find the step by its heading and read that
-section. In comments and older documents "README step N" means its "Step N", and "PLAN.md",
+`docs/steps.md` is 640 KB: never read it whole. Find the step in `docs/steps-index.md`, then
+its heading, and read that section. In comments and older documents "README step N" means its "Step N", and "PLAN.md",
 "PROCESS.md" and the like are `docs/plan.md`, `docs/process.md`.
 
 ## How a change is made
@@ -83,8 +84,8 @@ section. In comments and older documents "README step N" means its "Step N", and
 - A step: the question, what is expected, the run, the result, the decision. A result inside
   the noise (2% in `check.py speed`) is not claimed.
 - The documents move in the same commit: `docs/steps.md` (a new "Step N" at the end),
-  `docs/process.md` (a row), `docs/plan.md` (a line "Step N: ..." after the previous one),
-  `docs/reproduce.md` (a new script or results file), and `QUICKSTART.md`, `docs/overview.md`,
+  `docs/steps-index.md` (a row at the end), `docs/process.md` (a row), `docs/reproduce.md` (a
+  new script or results file), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md`,
   `docs/timing.md` and the status in `README.md` when what they say changed.
 - A new results file starts with a `#` header: the command, the commit, the sclk level, the date.
 - New entries go after the previous step's, in increasing order.
