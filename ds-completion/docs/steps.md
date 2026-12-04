@@ -10306,3 +10306,42 @@ session that starts from it is faster or makes fewer mistakes.
 The sandbox's `CLAUDE.md` is unchanged. The list this step starts, in the order proposed: an
 index of the steps outside `docs/plan.md`; a table of the `DS_*` switches; `src/rt.cpp` split
 by concern, as moves only.
+
+## Step 273: the steps, one row each
+
+The second readability change. Documents only.
+
+Since step 53 every step added a line "Step N: ..." to `docs/plan.md`: what it found, in a
+sentence or a few. Those lines are the short account of the work, and they stood where
+nobody would look for them: inside the section "Further optimization ideas (2026-10-29)",
+between its introduction and its triage, about 400 lines of that file's 970. A reader who wanted
+"which step padded the fp8 rows?" had `docs/steps.md` (640 KB) or a grep through a plan.
+
+`docs/steps-index.md` has one row per step, 1 to 273: the number, the title of its section in
+`docs/steps.md`, and that line. `docs/plan.md` keeps the items, the dated plans and the ideas
+(571 lines) and says where the lines went.
+
+How it was made: a script, run once and not kept, cut the block out of `docs/plan.md` at each
+"Step N:" (also in the middle of a paragraph, where the early ones stood), joined each
+piece's lines into one table cell, and took the titles from this file's headings. It then
+compared the cells, in the block's order and without white space, with the block: equal, so
+no character of the text was lost or changed. Two changes of form only: a `|` inside a cell
+is written `\|`, and the four ideas listed under step 86 are in its cell with a bullet sign
+between them.
+
+| | |
+|---|---|
+| rows | 273 |
+| with a line of their own | 212 (211 moved, and this step's) |
+| "with step 63" | 1 (step 64: the two shared a line) |
+| a title and no line | 60: steps 1 to 52, and 58, 61, 66, 67, 68, 155, 156, 159 |
+
+The 60 are not filled in here: a move and new text are two changes. For steps 1 to 52 the
+short account is `docs/plan.md`'s "Overview" tables and `docs/process.md`'s decision log;
+the file says so at its top.
+
+A row keeps its words: "next:" is what was next then. The line of a new step now goes to the
+end of `docs/steps-index.md`, not to `docs/plan.md`: this directory's `CLAUDE.md`, the
+README's "Docs and commits" and the sandbox's `CLAUDE.md` say so.
+
+Next on the list: a line for each of the 60; the table of the `DS_*` switches.

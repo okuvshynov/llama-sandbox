@@ -72,6 +72,7 @@ build, every option, the current results, the limits).
 | | |
 |---|---|
 | [docs/steps.md](docs/steps.md) | the lab notebook: every step in order, what was done, measured and decided. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
+| [docs/steps-index.md](docs/steps-index.md) | every step in one row: its number, its title and, from step 53, what it found |
 | [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, the code map |
 | [docs/timing.md](docs/timing.md) | where the time goes, on one page |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed today: chunk by chunk, layer by layer, with the experts loaded |
@@ -95,7 +96,7 @@ directory in capitals, and code comments and results files still name them so: "
 ## Docs and commits
 
 Every commit that changes code, scripts or results updates, in the same commit:
-`docs/steps.md` (a step: what was done and measured), `docs/process.md` (the question,
+`docs/steps.md` (a step: what was done and measured), `docs/steps-index.md` (its row), `docs/process.md` (the question,
 prediction, result and decision), `docs/reproduce.md` (new scripts and results and what
 produces them), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md`, `docs/timing.md` and
 this page's status when what they say changed. New results files start with a `#` header naming the command or script, the commit,
