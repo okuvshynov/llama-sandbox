@@ -10200,3 +10200,21 @@ loads, so its n-gram size is in range), and the same with `DS_PREFILL_LOAD=1`, r
 the pull request is in review.
 
 Next: the same run in GitHub's CI, so that the list stays empty.
+
+In review: two of the eight `reserve`s were in `write_record` (`apps/ds_completion.cpp`),
+on vectors of strings that existed only to be passed to `json_array`; the function had
+four such loops. The question was whether the standard library can now write that as a
+pipeline. It can from C++23 (`views::transform` and `ranges::to`), which this toolchain
+does not have: the Makefile says `-std=c++17`, and g++ 11's library has no `ranges::to`.
+What was done: `json_array` (`apps/record.h`) has a second form that takes numbers, and
+the four loops and their vectors are gone. So six `reserve`s were added by this step, not
+eight.
+
+A record written before and after (`--record`, the same prompt, 48 tokens): the same keys,
+the same arrays (`verified`, `dies`, `placed`, `loads_started_by_die`), the same reply;
+what differs is two times and the split of expert uses between GPUs and CPU, which
+depends on when the cache's loads land. `scripts/tidy.sh`: 0 findings.
+
+On the first commit: `scripts/check.py default` all checks passed (269 s), with
+`DS_PREFILL_LOAD=1` all checks passed (458 s). Neither writes a record, which is why the
+comparison above was made by hand.

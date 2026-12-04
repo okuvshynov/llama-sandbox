@@ -121,3 +121,11 @@ inline std::string json_array(const std::vector<std::string>& v) {
   for (size_t i = 0; i < v.size(); i++) o += (i ? ", " : "") + v[i];
   return o + "]";
 }
+
+// the same for numbers (std::to_string of each)
+template <class T>
+std::string json_array(const std::vector<T>& v) {
+  std::string o = "[";
+  for (size_t i = 0; i < v.size(); i++) o += (i ? ", " : "") + std::to_string(v[i]);
+  return o + "]";
+}
