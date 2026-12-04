@@ -3,5 +3,7 @@ bin-hip/
 __pycache__/
 /data/
 bin-asan/
+# an editor's swap files (one was committed with step 278)
+.*.sw?
 # the gate's cut golden sets (ref/trim_golden.py): a few MB each, and the point of them is to be in git
 !tests/data/e2e/*/data.bin
