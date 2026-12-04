@@ -1,26 +1,15 @@
 #include "rt.h"
 
-#include "cpu_moe.h"
-#include "env.h"
-#include "fatal.h"
-#include "fakequant.h"
 #include "fp8_gemv.h"
 #include "kernels.h"
 
-#include "gguf.h"
-
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
-#include <chrono>
-#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <stdexcept>
-#include <set>
-#include <thread>
+#include <string>
 #include <utility>
 
 #include "rt_internal.h"

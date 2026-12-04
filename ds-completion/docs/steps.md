@@ -10694,3 +10694,43 @@ What `src/rt.cpp` holds now: a chunk's and a token's path (`verify`, `forward_ch
 `decode`, `block_pre`, `block_post`), the marks and `commit`, the Engram rows, and small
 pieces. Next: its includes, which six moves have left longer than it needs; after that the
 long functions from the inside (`moe_finish` first).
+
+## Step 282: `src/rt.cpp` includes what it uses
+
+`src/rt.cpp` began this series with the includes of 2,378 lines and kept them through six
+moves (steps 276 to 281). A reader takes the list at the top of a file for what the file
+works with, and this one still named `gguf.h`, `sys/mman.h` and `<thread>` for code that is
+in `src/rt_setup.cpp` and `src/rt_prefill_load.cpp` now.
+
+**What changed.** For each include, a grep through the file for what the header declares.
+Twelve go, with nothing in the file that uses them: `cpu_moe.h`, `env.h`, `fatal.h`,
+`fakequant.h`, `gguf.h`, `<fcntl.h>`, `<sys/mman.h>`, `<sys/stat.h>`, `<chrono>`, `<cmath>`,
+`<set>`, `<thread>`. Two come, for what the file uses and had through other headers:
+`<cstdio>` (`fopen`, `fprintf`) and `<string>`. Left: `rt.h`, `fp8_gemv.h`, `kernels.h`,
+`<unistd.h>` (the Engram rows' `pread`), `<algorithm>`, `<cstdio>`, `<cstring>`,
+`<stdexcept>`, `<string>`, `<utility>`, `rt_internal.h`. The file is 556 lines (567).
+`src/rt_setup.cpp` gets `<thread>`, which `setup_experts` brought with it in step 281. The
+other `src/rt_*.cpp` were written with their own lists; the same grep found no unused
+include in them.
+
+**The check that fits this change.** Nothing but `#include` lines changed, so the compiled
+files should not: `bin-hip/obj/rt.o` and `bin-hip/obj/rt_setup.o`, built from `main`
+(`49128d4`) and from this tree with `make HIP=1 product`, compared with `cmp`: the same
+bytes, both. The program is the one step 281 checked.
+
+| check | result |
+|---|---|
+| `rt.o`, `rt_setup.o` against `main`'s (`cmp`) | identical |
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (283 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; the verdict read with its header (commit `49128d4` + changes). The run with
+`DS_PREFILL_LOAD=1` was left out: with the object files identical it would run the binary of
+step 281 again.
+
+This ends the split of `src/rt.cpp`: 2,378 lines in one file at step 275, now 556 lines there
+and six files beside it (`rt_setup` 647, `rt_prefill` 393, `rt_moe` 382, `rt_attn` 306,
+`rt_prefill_load` 159, and `rt_trace`, 254, from before). Next: the long functions from the
+inside, `moe_finish` (237 lines) first: its trace and statistics out of the path of the
+arithmetic.
