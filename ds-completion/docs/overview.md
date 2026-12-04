@@ -335,6 +335,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/fatal.h` | where the process is, for the handler that reports a fatal signal |
 | `src/rt.{h,cpp}` | the GPU runtime: state, layer order, the expert split |
 | `src/rt_trace.cpp` | the runtime's observability: the startup memory ledger, `--profile`'s groups, `--trace` (`src/rt_internal.h`: the helpers the runtime's files share) |
+| `src/rt_attn.cpp` | a layer's attention for a chunk's tokens: the projections, the window ring, the compressor and the indexer (`attn_prep`, `compress_*`), the attention kernel's launches (step 278) |
 | `src/rt_prefill.cpp` | the prompt: `prefill` chooses the path, chunk by chunk (`prefill_chunk`) or layer by layer (`prefill_layers`, with what a token carries between layers in host memory); docs/prefill.md (step 277) |
 | `src/rt_prefill_load.cpp` | the prompt's loads (`--prefill-load`): a layer's missing experts into borrowed slots before the layer runs, the slots given back at the prompt's end (`Runtime::load_*`; step 276) |
 | `src/kernels.{h,hip}` | the runtime's kernels (norms, attention, indexer, hyper-connections, router, dispatch) |

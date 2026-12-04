@@ -10520,3 +10520,50 @@ The three runs are the three ways through the moved code: chunk by chunk, layer 
 the loads, layer by layer without. sclk 6. No speed was measured: nothing that runs changed.
 
 Next: the attention (`rt_attn.cpp`).
+
+## Step 278: the attention in a file of its own
+
+The third move out of `src/rt.cpp` (step 276's plan).
+
+**What moves.** A layer's attention and what it prepares:
+
+| function | what | lines |
+|---|---|---|
+| `attention` | a chunk's tokens: the projections batched, per token the window K/V, the compressor, the indexer and the attention, the output projections batched | 124 |
+| `compress_token` | the compressor at decode: a token into its group, pooled when the group is complete | 39 |
+| `compress_unit` | the same for a unit of a prompt at once (step 222) | 26 |
+| `compress_unit_check` | `DS_CMP_CHECK`: the unit against the tokens one by one | 26 |
+| `attn_prep` | per token: the compressed keys it may see, the indexer's top-k | 58 |
+
+They are `src/rt_attn.cpp`: 292 lines with their comments (the table counts the bodies), none changed and in the order
+they had, under a header of 14 lines. The removed lines of `src/rt.cpp` against the new
+file's body: no difference. Nothing new had to be shared: the functions use the class's
+members, the kernels (`kernels.h`) and `env_int`. `src/rt.cpp` is 1,552 lines (1,844);
+`src/rt.h` is untouched.
+
+**What does not move, against step 276's table.** The engram's three functions
+(`fetch_engram_rows`, `fetch_engram_pending`, `engram`; 58 lines) were listed with the
+attention there. They are another module of the model with another caller (the step's
+start), so they stay in `src/rt.cpp` until its last pass.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (284 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (462 s) |
+| `scripts/tidy.sh` | 0 findings (16 files) |
+
+sclk 6. The two runs are generation with speculation (the batched attention of steps 66-68)
+and a prompt layer by layer (the unit paths of steps 221-222). `DS_PREFILL_LAYERS=1` alone
+was not run this time: the layer path's attention is the same code with or without the
+loads. No speed was measured.
+
+**A mistake in the waiting, caught before it was used.** The checks ran detached and a
+loop waited for their result files to hold an exit line. The files of step 277's run were
+still there under the same names, so the loop returned at once and I reported nothing from
+it, but only because a file's header showed the run before's commit when I looked. The
+second loop waited for the process to end, and every verdict above was read with its
+header: this step's commit (`33ec72d` + changes) and time. A wait on a file needs the file
+removed first; a wait on the process does not.
+
+Next: the experts (`rt_moe.cpp`).

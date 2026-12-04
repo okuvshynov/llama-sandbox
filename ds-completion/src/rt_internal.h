@@ -1,4 +1,4 @@
-// Shared by the runtime's source files (rt.cpp, rt_trace.cpp, rt_prefill.cpp, rt_prefill_load.cpp): not part of its interface.
+// Shared by the runtime's source files (rt.cpp, rt_trace.cpp, rt_attn.cpp, rt_prefill.cpp, rt_prefill_load.cpp): not part of its interface.
 #pragma once
 
 #include "clock.h"
