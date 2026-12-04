@@ -561,6 +561,28 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
 }
 
 // Shadow mode's result: how many of each draft's tokens the main model then generated.
+// how many of their first tokens two sequences share
+[[maybe_unused]] static size_t common_prefix(const std::vector<int32_t>& a, const std::vector<int32_t>& b) {
+  size_t i = 0;
+  while (i < a.size() && i < b.size() && a[i] == b[i]) i++;
+  return i;
+}
+
+// --requests (README step 164): the prompt and the context have the same first `at` tokens and
+// differ after them. Prints that place on stderr, with the tokens around it as text. Prints
+// nothing when the context has no more than those `at` tokens: the prompt has it as a prefix.
+[[maybe_unused]] static void report_prefix_mismatch(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::vector<int32_t>& toks, size_t at) {
+  const size_t kShow = 8;  // tokens of text on each side of the place
+  if (at >= ctx.size()) return;
+  if (at < toks.size())
+    fprintf(stderr, "# context: they part at token %zu: the context has %d %s, the prompt %d %s; before it %s, then the context %s, the prompt %s\n", at,
+            ctx[at], quoted(vocab, ctx, at, at + 1).c_str(), toks[at], quoted(vocab, toks, at, at + 1).c_str(),
+            quoted(vocab, toks, at - std::min(at, kShow), at).c_str(), quoted(vocab, ctx, at, at + kShow).c_str(),
+            quoted(vocab, toks, at, at + kShow).c_str());
+  else
+    fprintf(stderr, "# context: the prompt ends inside the context, at token %zu; the context goes on %s\n", at, quoted(vocab, ctx, at, at + kShow).c_str());
+}
+
 // --requests: a request's first line, "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B"
 // (docs/requests.md). The values are as written: their ranges are the caller's to check, after
 // it has read the prompt's bytes.
@@ -801,11 +823,7 @@ static int run(int argc, char** argv) {
       size_t n_ctx = 0, with_ctx = 0;
       {
         const std::vector<int32_t>& ctx = rt->tokens();
-        auto common = [&](const std::vector<int32_t>& a) {
-          size_t i = 0;
-          while (i < a.size() && i < toks.size() && a[i] == toks[i]) i++;
-          return i;
-        };
+        auto common = [&](const std::vector<int32_t>& a) { return common_prefix(a, toks); };
         n_ctx = ctx.size();
         with_ctx = common(ctx);
         std::string note;  // what becomes of the saved point
@@ -832,14 +850,7 @@ static int run(int argc, char** argv) {
         else fprintf(stderr, "it starts on the empty context%s%s", !keep ? " (keep=0)" : !ctx.empty() && with_ctx == toks.size() ? " (it has no token after the context's)" : "",
                      save_at ? ("; a point is saved at " + std::to_string(save_at)).c_str() : "");
         fprintf(stderr, "%s\n", note.c_str());
-        const size_t kShow = 8;  // tokens of text on each side of the place
-        if (with_ctx < n_ctx && with_ctx < toks.size())
-          fprintf(stderr, "# context: they part at token %zu: the context has %d %s, the prompt %d %s; before it %s, then the context %s, the prompt %s\n", with_ctx,
-                  ctx[with_ctx], quoted(vocab, ctx, with_ctx, with_ctx + 1).c_str(), toks[with_ctx], quoted(vocab, toks, with_ctx, with_ctx + 1).c_str(),
-                  quoted(vocab, toks, with_ctx - std::min(with_ctx, kShow), with_ctx).c_str(), quoted(vocab, ctx, with_ctx, with_ctx + kShow).c_str(),
-                  quoted(vocab, toks, with_ctx, with_ctx + kShow).c_str());
-        else if (with_ctx < n_ctx)
-          fprintf(stderr, "# context: the prompt ends inside the context, at token %zu; the context goes on %s\n", with_ctx, quoted(vocab, ctx, with_ctx, with_ctx + kShow).c_str());
+        report_prefix_mismatch(vocab, ctx, toks, with_ctx);
         if (to_saved) rt->rewind(1);  // (after the lines above: ctx is the runtime's own)
         else if (!go_on) rt->rewind();
       }
