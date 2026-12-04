@@ -160,25 +160,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     CHECK(hipEventElapsedTime(&el, marks[0].second, tr_stg()));
     step_anchor_us = std::min(step_anchor_us, now - el * 1000.0);
   }
-  // each die's experts this layer (slots: one per expert), for its span (a prompt chunk's two
-  // halves interleave: the latest span of this layer and half)
-  if (!trace_path.empty()) {
-    for (int i = 0; i < n_dies; i++) {
-      std::vector<DieTrace::Span>& sps = die_trace[i].spans;
-      size_t si = sps.size();
-      while (si > 0 && (sps[si - 1].L != L || sps[si - 1].half != cur_half)) si--;
-      if (si == 0) continue;
-      std::set<int> slots;
-      int pairs = 0;
-      for (int t = 0; t < M; t++) {
-        const MoeList& l = h_moe.lists[(size_t)t * kMoeListStride + i];
-        for (int j = 0; j < l.count; j++) slots.insert(l.ids[j]);
-        pairs += l.count;
-      }
-      sps[si - 1].args = "\"distinct experts\":" + std::to_string(slots.size()) + ",\"pairs\":" + std::to_string(pairs) +
-                         ",\"tokens\":" + std::to_string(M);
-    }
-  }
+  if (!trace_path.empty()) trace_dies_experts(L, M);  // a trace: what each die ran, on its span
   // the place's rows of this chunk (canon): the counts are known now
   std::vector<int> n_rows(n_dies + 1, 0);
   for (int t = 0; t < M; t++) {
@@ -279,64 +261,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   }
   const auto t_copied = Clock::now();
   // generation: the profile's histograms; a trace: the CPU's span, in a prompt chunk too (step 212)
-  if (profile && (!in_prefill || !trace_path.empty())) {
-    std::set<int> distinct;
-    int pairs = 0;
-    for (int t = 0; t < M; t++) {
-      const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
-      for (int j = 0; j < lc.count; j++) distinct.insert(lc.ids[j]);
-      pairs += lc.count;
-    }
-    if (!in_prefill) {
-      miss_recs.push_back({M, (int)distinct.size(), pairs, any_cpu ? std::chrono::duration<double, std::milli>(t_cpu1 - t_cpu0).count() : 0.0,
-                           any_cpu ? (int)mk0 : -1});
-      if (cache) {  // the prefetch prediction (README step 52)
-        if (prev_top.empty()) prev_top.assign(hp.n_layer, -1);
-        const std::vector<int> f3 = cache->top_nonresident(L, 3);
-        PredCell& pc = pred_hist[M == 1 ? 0 : M <= 3 ? 1 : M <= 6 ? 2 : 3];
-        pc.layers++;
-        if (distinct.empty()) {
-          pc.wasted++;
-        } else {
-          pc.with_cpu++;
-          pc.freq1 += !f3.empty() && distinct.count(f3[0]);
-          bool any3 = false;
-          for (int e : f3) any3 |= distinct.count(e) > 0;
-          pc.freq3 += any3;
-          pc.prev1 += prev_top[L] >= 0 && distinct.count(prev_top[L]);
-        }
-        std::map<int, int> uses;  // this forward's most used CPU expert of the layer, for the next
-        for (int t = 0; t < M; t++) {
-          const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
-          for (int j = 0; j < lc.count; j++) uses[lc.ids[j]]++;
-        }
-        int best = -1, bn = 0;
-        for (auto& [e, n] : uses)
-          if (n > bn) best = e, bn = n;
-        prev_top[L] = best;
-      }
-    }
-    if (any_cpu && !trace_path.empty()) {
-      trace_host(("CPU experts L" + std::to_string(L) + half_tag()).c_str(), t_cpu0, t_cpu1, 1,
-                 "\"distinct experts\":" + std::to_string(distinct.size()) + ",\"pairs\":" + std::to_string(pairs) +
-                 ",\"tokens\":" + std::to_string(M));
-      // its phases (README step 84; the last call of the layer: with M == 1 there is one), nested
-      // (only if this layer's call set them: the fast one-token kernel does not, and step 212 found
-      // a trace without --canon repeating the last chunk's phases on every generated token)
-      const CpuMoeKernel::CallTimes& c = cpu_moe->last_call;
-      if (c.t[0] >= t_cpu0 && c.t[4] <= t_cpu1) {
-        char sp[64];
-        trace_host("cpu.inputs", c.t[0], c.t[1], 1);
-        snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.gu_spread_us);
-        trace_host("cpu.gate_up", c.t[1], c.t[2], 1, sp);
-        trace_host("cpu.act", c.t[2], c.t[3], 1);
-        snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.d_spread_us);
-        trace_host("cpu.down", c.t[3], c.t[4], 1, sp);
-      }
-      trace_host("issue the CPU rows' copy", t_cpu1, t_copied, 1);
-      trace_host("profile bookkeeping", t_copied, Clock::now(), 1);
-    }
-  }
+  if (profile && (!in_prefill || !trace_path.empty())) report_cpu_experts(L, M, any_cpu, mk0, t_cpu0, t_cpu1, t_copied);
   // the dies' results, waited for in the stream
   if (n_dies) mark("ffn.wait_for_gpu_experts");
   if (local) CHECK(hipStreamWaitEvent(s, ev_local, 0));
@@ -378,5 +303,94 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   if (early_gather) {  // the lists' pointers back (moe_launch)
     d_moe.lists = (MoeList*)((char*)d_moe.lists - short_lists_off());
     h_moe.lists = (MoeList*)((char*)h_moe.lists - short_lists_off());
+  }
+}
+
+// ------------------------------------------------------------------ what a run reports
+// Called from moe_finish with --trace or --profile only; nothing here changes what is computed.
+
+// a trace: each die's experts this layer (slots: one per expert), for its span (a prompt chunk's
+// two halves interleave: the latest span of this layer and half)
+void Runtime::trace_dies_experts(int L, int M) {
+  const int n_dies = (int)dies.size();
+  for (int i = 0; i < n_dies; i++) {
+    std::vector<DieTrace::Span>& sps = die_trace[i].spans;
+    size_t si = sps.size();
+    while (si > 0 && (sps[si - 1].L != L || sps[si - 1].half != cur_half)) si--;
+    if (si == 0) continue;
+    std::set<int> slots;
+    int pairs = 0;
+    for (int t = 0; t < M; t++) {
+      const MoeList& l = h_moe.lists[(size_t)t * kMoeListStride + i];
+      for (int j = 0; j < l.count; j++) slots.insert(l.ids[j]);
+      pairs += l.count;
+    }
+    sps[si - 1].args = "\"distinct experts\":" + std::to_string(slots.size()) + ",\"pairs\":" + std::to_string(pairs) +
+                       ",\"tokens\":" + std::to_string(M);
+  }
+}
+
+// the CPU's experts of one layer. Generation: a record for the profile's histograms and, with the
+// cache, how well the prefetch would have predicted them. A trace: the CPU's span and its phases.
+// mk0: the mark of this layer's wait for the CPU; t_cpu0 .. t_cpu1: the CPU's experts; t_copied:
+// their rows' copy to the home die is issued
+void Runtime::report_cpu_experts(int L, int M, bool any_cpu, size_t mk0, Clock::time_point t_cpu0, Clock::time_point t_cpu1,
+                                 Clock::time_point t_copied) {
+  const int n_dies = (int)dies.size();
+  std::set<int> distinct;
+  int pairs = 0;
+  for (int t = 0; t < M; t++) {
+    const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
+    for (int j = 0; j < lc.count; j++) distinct.insert(lc.ids[j]);
+    pairs += lc.count;
+  }
+  if (!in_prefill) {
+    miss_recs.push_back({M, (int)distinct.size(), pairs, any_cpu ? std::chrono::duration<double, std::milli>(t_cpu1 - t_cpu0).count() : 0.0,
+                         any_cpu ? (int)mk0 : -1});
+    if (cache) {  // the prefetch prediction (README step 52)
+      if (prev_top.empty()) prev_top.assign(hp.n_layer, -1);
+      const std::vector<int> f3 = cache->top_nonresident(L, 3);
+      PredCell& pc = pred_hist[M == 1 ? 0 : M <= 3 ? 1 : M <= 6 ? 2 : 3];
+      pc.layers++;
+      if (distinct.empty()) {
+        pc.wasted++;
+      } else {
+        pc.with_cpu++;
+        pc.freq1 += !f3.empty() && distinct.count(f3[0]);
+        bool any3 = false;
+        for (int e : f3) any3 |= distinct.count(e) > 0;
+        pc.freq3 += any3;
+        pc.prev1 += prev_top[L] >= 0 && distinct.count(prev_top[L]);
+      }
+      std::map<int, int> uses;  // this forward's most used CPU expert of the layer, for the next
+      for (int t = 0; t < M; t++) {
+        const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
+        for (int j = 0; j < lc.count; j++) uses[lc.ids[j]]++;
+      }
+      int best = -1, bn = 0;
+      for (auto& [e, n] : uses)
+        if (n > bn) best = e, bn = n;
+      prev_top[L] = best;
+    }
+  }
+  if (any_cpu && !trace_path.empty()) {
+    trace_host(("CPU experts L" + std::to_string(L) + half_tag()).c_str(), t_cpu0, t_cpu1, 1,
+               "\"distinct experts\":" + std::to_string(distinct.size()) + ",\"pairs\":" + std::to_string(pairs) +
+               ",\"tokens\":" + std::to_string(M));
+    // its phases (README step 84; the last call of the layer: with M == 1 there is one), nested
+    // (only if this layer's call set them: the fast one-token kernel does not, and step 212 found
+    // a trace without --canon repeating the last chunk's phases on every generated token)
+    const CpuMoeKernel::CallTimes& c = cpu_moe->last_call;
+    if (c.t[0] >= t_cpu0 && c.t[4] <= t_cpu1) {
+      char sp[64];
+      trace_host("cpu.inputs", c.t[0], c.t[1], 1);
+      snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.gu_spread_us);
+      trace_host("cpu.gate_up", c.t[1], c.t[2], 1, sp);
+      trace_host("cpu.act", c.t[2], c.t[3], 1);
+      snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.d_spread_us);
+      trace_host("cpu.down", c.t[3], c.t[4], 1, sp);
+    }
+    trace_host("issue the CPU rows' copy", t_cpu1, t_copied, 1);
+    trace_host("profile bookkeeping", t_copied, Clock::now(), 1);
   }
 }

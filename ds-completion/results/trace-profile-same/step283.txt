@@ -1,0 +1,63 @@
+# results/trace-profile-same/cmp_obs.py BASE NEW; BASE: obs.sh with bin-hip/ds-completion of da5a39d (main), NEW: the same with step 283's tree (da5a39d + changes); sclk 6,6,6,6; 2026-12-04
+# run a's text only: the same binary's second run (da5a39d) had 15 plain steps without a draft, the first 22, step 283's 11
+same   run a: the generated text
+same   run b: the generated text
+same   run c: the generated text
+same   run d: the generated text
+same   run b: the trace: 230769 events on 7 tracks (name, kind, arguments but times; in order per track)
+         of them with arguments: 3981
+same   run d: the trace: 60128 events on 7 tracks (name, kind, arguments but times; in order per track)
+         of them with arguments: 9909
+--- run d: "# CPU experts per layer": base 7 lines, new 7 lines
+same   run d: the profile, CPU experts per layer, every count (7 lines)
+  base # CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+  new  # CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+  base #     1 tokens,   0 experts:     96 layers ( 5.1%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+  new  #     1 tokens,   0 experts:     96 layers ( 5.1%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+  base #     1 tokens,   1 experts:    336 layers (17.9%),  1.00 pairs, CPU  0.285 ms, GPU waits  0.223 ms
+  new  #     1 tokens,   1 experts:    336 layers (17.9%),  1.00 pairs, CPU  0.283 ms, GPU waits  0.222 ms
+  base #     1 tokens,   2 experts:    536 layers (28.5%),  2.00 pairs, CPU  0.509 ms, GPU waits  0.448 ms
+  new  #     1 tokens,   2 experts:    536 layers (28.5%),  2.00 pairs, CPU  0.496 ms, GPU waits  0.436 ms
+  base #     1 tokens,   3 experts:    442 layers (23.5%),  3.00 pairs, CPU  0.711 ms, GPU waits  0.652 ms
+  new  #     1 tokens,   3 experts:    442 layers (23.5%),  3.00 pairs, CPU  0.703 ms, GPU waits  0.646 ms
+  base #     1 tokens,   4 experts:    297 layers (15.8%),  4.00 pairs, CPU  0.929 ms, GPU waits  0.874 ms
+  new  #     1 tokens,   4 experts:    297 layers (15.8%),  4.00 pairs, CPU  0.916 ms, GPU waits  0.862 ms
+  base #     1 tokens, 5-7 experts:    173 layers ( 9.2%),  5.20 pairs, CPU  1.186 ms, GPU waits  1.140 ms
+  new  #     1 tokens, 5-7 experts:    173 layers ( 9.2%),  5.20 pairs, CPU  1.168 ms, GPU waits  1.123 ms
+--- run c: "# CPU experts per layer": base 14 lines, new 14 lines
+  base # CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+  new  # CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+  base #     1 tokens,   0 experts:    421 layers (27.0%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+  new  #     1 tokens,   0 experts:    421 layers (27.0%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+  base #     1 tokens,   1 experts:    414 layers (26.5%),  1.00 pairs, CPU  0.296 ms, GPU waits  0.221 ms
+  new  #     1 tokens,   1 experts:    414 layers (26.5%),  1.00 pairs, CPU  0.304 ms, GPU waits  0.229 ms
+  base #     1 tokens,   2 experts:    226 layers (14.5%),  2.00 pairs, CPU  0.513 ms, GPU waits  0.442 ms
+  new  #     1 tokens,   2 experts:    225 layers (14.4%),  2.00 pairs, CPU  0.528 ms, GPU waits  0.457 ms
+  base #     1 tokens,   3 experts:    115 layers ( 7.4%),  3.00 pairs, CPU  0.725 ms, GPU waits  0.659 ms
+  new  #     1 tokens,   3 experts:    116 layers ( 7.4%),  3.00 pairs, CPU  0.753 ms, GPU waits  0.686 ms
+  base #     1 tokens,   4 experts:     51 layers ( 3.3%),  4.00 pairs, CPU  0.967 ms, GPU waits  0.904 ms
+  new  #     1 tokens,   4 experts:     51 layers ( 3.3%),  4.00 pairs, CPU  1.008 ms, GPU waits  0.941 ms
+  base #     1 tokens, 5-7 experts:     13 layers ( 0.8%),  5.23 pairs, CPU  1.232 ms, GPU waits  1.181 ms
+  new  #     1 tokens, 5-7 experts:     13 layers ( 0.8%),  5.23 pairs, CPU  1.282 ms, GPU waits  1.233 ms
+  base #   2-3 tokens,   0 experts:     50 layers ( 3.2%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+  new  #   2-3 tokens,   0 experts:     50 layers ( 3.2%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+  base #   2-3 tokens,   1 experts:     69 layers ( 4.4%),  1.22 pairs, CPU  0.341 ms, GPU waits  0.237 ms
+  new  #   2-3 tokens,   1 experts:     69 layers ( 4.4%),  1.22 pairs, CPU  0.349 ms, GPU waits  0.243 ms
+  base #   2-3 tokens,   2 experts:     76 layers ( 4.9%),  2.36 pairs, CPU  0.589 ms, GPU waits  0.484 ms
+  new  #   2-3 tokens,   2 experts:     80 layers ( 5.1%),  2.36 pairs, CPU  0.607 ms, GPU waits  0.503 ms
+  base #   2-3 tokens,   3 experts:     61 layers ( 3.9%),  3.59 pairs, CPU  0.865 ms, GPU waits  0.760 ms
+  new  #   2-3 tokens,   3 experts:     56 layers ( 3.6%),  3.52 pairs, CPU  0.862 ms, GPU waits  0.755 ms
+  base #   2-3 tokens,   4 experts:     40 layers ( 2.6%),  4.78 pairs, CPU  1.108 ms, GPU waits  1.007 ms
+  new  #   2-3 tokens,   4 experts:     40 layers ( 2.6%),  4.83 pairs, CPU  1.125 ms, GPU waits  1.026 ms
+  base #   2-3 tokens, 5-7 experts:     22 layers ( 1.4%),  6.55 pairs, CPU  1.496 ms, GPU waits  1.412 ms
+  new  #   2-3 tokens, 5-7 experts:     23 layers ( 1.5%),  6.57 pairs, CPU  1.543 ms, GPU waits  1.464 ms
+  base #   2-3 tokens,  8+ experts:      2 layers ( 0.1%),  9.00 pairs, CPU  2.119 ms, GPU waits  2.040 ms
+  new  #   2-3 tokens,  8+ experts:      2 layers ( 0.1%),  9.00 pairs, CPU  2.113 ms, GPU waits  2.039 ms
+--- run c: "# prefetch prediction": base 3 lines, new 3 lines
+  base # prefetch prediction (generation): tokens in the forward: layers, with CPU experts; the guess among them: cache's top-1 non-resident, any of its top 
+  new  # prefetch prediction (generation): tokens in the forward: layers, with CPU experts; the guess among them: cache's top-1 non-resident, any of its top 
+  base #     1 tokens:   1240 layers,    819 with CPU experts (66.0%); top-1 17.3%, top-3 33.5%, previous 16.0%; wasted on 34.0% of layers
+  new  #     1 tokens:   1240 layers,    819 with CPU experts (66.0%); top-1 17.5%, top-3 33.6%, previous 16.0%; wasted on 34.0% of layers
+  base #   2-3 tokens:    320 layers,    270 with CPU experts (84.4%); top-1 27.0%, top-3 43.0%, previous 20.7%; wasted on 15.6% of layers
+  new  #   2-3 tokens:    320 layers,    270 with CPU experts (84.4%); top-1 28.1%, top-3 43.3%, previous 21.1%; wasted on 15.6% of layers
+RESULT: no difference outside times

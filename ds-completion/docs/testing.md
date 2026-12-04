@@ -294,7 +294,8 @@ Stated as facts about the current state; what to do about them is the plan's sub
   make `ds-test`'s per-layer tables until they are made again with the reference. (Since step 187 the
   end-to-end runs need only the cut sets in `tests/data/e2e/`, and hashes take the place of stored logits files.) (The rounding test's data: in git since step 186.)
 - **Not covered by any test today:** `-i` beyond the six stored sessions; `--think-show`
-  (checked once, step 147); `--profile`, `--log-routing` and `--spec-log` outputs; the
+  (checked once, step 147); `--profile`, `--trace`, `--log-routing` and `--spec-log` outputs (for a change
+  to the code behind the first two: `results/trace-profile-same/`, which compares two builds, step 283); the
   metrics and logs of the real server (only against the fake engine); a context above 20,000
   tokens against the reference; the fast (non-`--canon`) mode's outputs across placements,
   which are not expected to be identical; the draft against the reference since step 19.

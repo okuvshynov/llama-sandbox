@@ -10734,3 +10734,64 @@ and six files beside it (`rt_setup` 647, `rt_prefill` 393, `rt_moe` 382, `rt_att
 `rt_prefill_load` 159, and `rt_trace`, 254, from before). Next: the long functions from the
 inside, `moe_finish` (237 lines) first: its trace and statistics out of the path of the
 arithmetic.
+
+## Step 283: `moe_finish` without its reports
+
+The first change inside a long function. `Runtime::moe_finish` (`src/rt_moe.cpp`) was 237
+lines, and 78 of them compute nothing: they write what a `--trace` and a `--profile` show.
+A reader after the arithmetic (the CPU's experts, the copies back, the sum) had to read past
+them twice.
+
+**What changed.** Two blocks are functions of their own, at the end of the file under a
+heading that says nothing there changes what is computed. Their bodies are the old lines,
+two spaces less indented.
+
+- `trace_dies_experts(L, M)`: with `--trace`, the number of distinct experts, pairs and
+  tokens of each die's span of this layer (19 lines of `moe_finish`).
+- `report_cpu_experts(L, M, any_cpu, mk0, t_cpu0, t_cpu1, t_copied)`: with `--profile`, the
+  record for the histogram of the CPU's experts and, with the cache, the prefetch prediction
+  (step 52); with `--trace`, the CPU's span, its phases and the two spans after it (59
+  lines).
+
+Each is called where its block stood, behind the same condition, which stays in
+`moe_finish` so that the reader sees there that neither runs by default. `moe_finish` is 162
+lines. `src/rt.h` declares the two (private). The timestamps the second one needs were
+locals of `moe_finish` and are its arguments; "profile bookkeeping", the span that measures
+the block itself, still ends at the block's end.
+
+**A check for what the checks do not run.** No part of `check.py` passes `--profile` or
+`--trace`, so "all checks passed" says nothing about these 78 lines. For this step:
+`results/trace-profile-same/obs.sh BIN DIR` makes four runs with them, and `cmp_obs.py BASE
+NEW` compares two sets: the generated text; per track of the trace every event's name, kind
+and arguments other than times, in order; and the profile's counts. Times differ between any
+two runs and are not compared. Base: `bin-hip/ds-completion` of `main` (`da5a39d`), copied
+before the change.
+
+| run | compared | result |
+|---|---|---|
+| d: plain decoding, static placement, `--canon`, 48 tokens | text; the trace's 60,128 events (9,909 with arguments); the 7 lines of "CPU experts per layer" | the same |
+| b: the 9,000-byte prompt in chunks, plain, without `--canon` | text; the trace's 230,769 events (3,981 with arguments) | the same |
+| c: `--spec` with the cache, waited for | text; the profile's sections printed | text the same; "CPU experts per layer" and "prefetch prediction" have the same lines, the same numbers of layers (1,240 and 320) and counts within a few of each other |
+| a: `--spec`, static placement | text | the same |
+
+Run c's counts follow which experts the cache has loaded at each moment, so they were not
+expected to be equal. Run a was meant to be the first comparison and was not one: its trace
+differed, 22 steps without a draft in the base and 11 here. Before blaming the change, the
+base binary again: 15. The spec loop decides from measured times whether to draft, so the
+sizes of its forwards are not a function of the input; run d (no draft) was added for the
+counts. The comparison is in `results/trace-profile-same/step283.txt`.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (282 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (458 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; each verdict read with its header (commit `da5a39d` + changes). No speed was
+measured: by default the change is two conditions that were there before, now in front of a
+call.
+
+Next in `moe_finish`: the copies back from the dies are spread over three places (issued
+after the counts, waited for, copied in), each with its `canon` and `early_gather` cases;
+then `prefill_layers`.
