@@ -47,7 +47,7 @@ class ExpertCache {
   };
   // table: the host copy of the runtime's [n_layer][n_expert] table (a table_entry, or kOnCpu),
   // filled by the static placement; d_table its device copy (uploaded by step())
-  ExpertCache(const Model& m, std::vector<ExpertPool*> pools, std::vector<int>& table, int* d_table, int n_expert, Options o);
+  ExpertCache(const Model& m, const std::vector<ExpertPool*>& pools, std::vector<int>& table, int* d_table, int n_expert, Options o);
   ~ExpertCache();
 
   // the dispatch lists of one layer of the current forward (host copies, M tokens): counts use

@@ -21,6 +21,7 @@
 #include <stdexcept>
 #include <set>
 #include <thread>
+#include <utility>
 
 #include "rt_internal.h"
 
@@ -58,7 +59,7 @@ static std::vector<float> rope_freqs(int dim, int original_seq_len, float base, 
 // ------------------------------------------------------------------ construction
 
 Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_path)
-    : m(model), hp(model.hp), opt(options) {
+    : m(model), hp(model.hp), opt(std::move(options)) {
   use_home();
   CHECK(hipStreamCreateWithFlags(&s, hipStreamNonBlocking));
   CHECK(hipStreamCreateWithFlags(&s_engram, hipStreamNonBlocking));
@@ -103,7 +104,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     int fd = open(fp8_path.c_str(), O_RDONLY);
     struct stat st;
     if (fd < 0 || fstat(fd, &st) != 0) throw std::runtime_error("cannot open " + fp8_path);
-    const size_t off = gguf_get_data_offset(g), n = st.st_size - off;
+    const size_t off = gguf_get_data_offset(g);
     void* map = mmap(nullptr, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
     if (map == MAP_FAILED) throw std::runtime_error("cannot map " + fp8_path);
     // each tensor as in the file, except the weight matrices whose rows fp8_row_stride sets apart
@@ -933,7 +934,7 @@ Runtime::ExpertStats Runtime::expert_stats() const {
   return r;
 }
 
-void Runtime::tap(Taps* taps, const char* name, const float* d, std::vector<int64_t> ne) {
+void Runtime::tap(Taps* taps, const char* name, const float* d, const std::vector<int64_t>& ne) {
   if (!taps) return;
   Tap t;
   t.ne = ne;
@@ -1240,8 +1241,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
                         const float* cmp_sc) {
   const LayerW& w = W[L];
   const LayerKind& k = m.layers[L].kind;
-  const int HD = hp.head_dim, RD = hp.rope_dim, E = hp.n_embd;
-  const float eps = hp.rms_eps;
+  const int RD = hp.rope_dim, E = hp.n_embd;
   std::map<int, const int*>& tcur = topk_cur[t];
   topk = nullptr;
   K = 0;
@@ -1340,7 +1340,6 @@ void Runtime::moe_launch(int L, int M) {
     return ExpertSel{lists[die].ids, lists[die].w, &lists[die].count, LS};
   };
   auto place_rows = [&](int p) { return canon_rows + (size_t)p * kChunk * KE * E; };  // canon
-  bool local = false;
   // a short forward (decode, verify): the copies back to the home die are issued here, while the
   // host is ahead of the GPU, a bound of rows each (canon: every pair could be on one die) instead
   // of the counts the host learns after staging; HIP calls there would delay the CPU's experts.
@@ -1349,7 +1348,6 @@ void Runtime::moe_launch(int L, int M) {
   for (int i = 0; i < n_dies; i++) {
     Die& d = dies[i];
     if (!d.st) {  // the home die: its lists on the second stream, next to the shared expert
-      local = true;
       CHECK(hipStreamWaitEvent(s_local, ev_dispatched, 0));
       hipEvent_t tr_a = nullptr;
       if (!trace_path.empty()) CHECK(hipEventRecord(tr_a = trace_ev(i), s_local));

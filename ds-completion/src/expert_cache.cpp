@@ -12,7 +12,7 @@
     if (e_ != hipSuccess) throw std::runtime_error(std::string(#x) + ": " + hipGetErrorString(e_)); \
   } while (0)
 
-ExpertCache::ExpertCache(const Model& m, std::vector<ExpertPool*> pools_, std::vector<int>& table_, int* d_table_, int n_expert_,
+ExpertCache::ExpertCache(const Model& m, const std::vector<ExpertPool*>& pools_, std::vector<int>& table_, int* d_table_, int n_expert_,
                          Options o)
     : n_expert(n_expert_), n_pairs((int)table_.size()), n_dies((int)pools_.size()), opt(o), table(table_), d_table(d_table_),
       pools(pools_) {
