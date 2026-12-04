@@ -10573,3 +10573,42 @@ Next: the experts (`rt_moe.cpp`).
 I committed with `git add ds-completion`, which takes every untracked file under the
 directory. The person saw it. It is removed, `.gitignore` has `.*.sw?`, and a commit here
 adds its files by name, after a look at `git status`.
+
+## Step 279: the experts in a file of their own
+
+The fourth move out of `src/rt.cpp` (step 276's plan).
+
+**What moves.** The two halves of a layer's experts:
+
+| function | what | lines |
+|---|---|---|
+| `moe_launch` | the GPU's part, queued: the router, the dispatch of each token's experts to the dies and the CPU, the staging copy to the host, the dies' experts, the shared expert | 126 |
+| `moe_finish` | the host's part: the wait for the staged lists, the CPU's experts, the copies back, the sum; and among them the trace's spans, the statistics and the taps | 237 |
+
+They are `src/rt_moe.cpp`: 367 lines with their comments, none changed, under a header of 15
+lines. The removed lines of `src/rt.cpp` against the new file's body: no difference. Nothing
+new had to be shared. `src/rt.cpp` is 1,185 lines (1,552); `src/rt.h` is untouched.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (284 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (460 s) |
+| `scripts/tidy.sh` | 0 findings (17 files) |
+
+sclk 6. Each verdict was read with its header (commit `ce9c5d2` + changes); the result
+files of the step before were removed first (step 278's mistake). No speed was measured.
+
+Where the runtime's code is after four moves:
+
+| file | lines | what |
+|---|---|---|
+| `src/rt.cpp` | 1,185 | the constructor, `setup_experts`, the destructor (about 600); verify, commit, the saved points; the engram; the layer's block; the entry points |
+| `src/rt_moe.cpp` | 382 | a layer's experts |
+| `src/rt_prefill.cpp` | 393 | the prompt's two paths |
+| `src/rt_attn.cpp` | 306 | a layer's attention |
+| `src/rt_trace.cpp` | 254 | profile, trace, the memory ledger |
+| `src/rt_prefill_load.cpp` | 159 | the prompt's loads |
+
+Next: the setup (`rt_setup.cpp`), the last move. Then inside the functions: `moe_finish`
+first, where the trace and the statistics stand among the work.
