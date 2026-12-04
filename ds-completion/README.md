@@ -81,6 +81,7 @@ build, every option, the current results, the limits).
 | [docs/process.md](docs/process.md) | how the work was approached: the method, the decision log, predictions against outcomes, mistakes |
 | [docs/testing.md](docs/testing.md) | what checks the engine today: the terms (golden set, variant, table, held-out), every test with its target, what it needs and how long it takes |
 | [docs/reproduce.md](docs/reproduce.md) | how to rebuild the setup and which command produced which results file |
+| [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read: what it does, its default, the step it is from |
 | [docs/record.md](docs/record.md) | `--record`: a run as one JSON object |
 | [docs/requests.md](docs/requests.md), [docs/server.md](docs/server.md) | `--requests`, the protocol between the engine and a front; the HTTP front |
 | [docs/pi.md](docs/pi.md) | the pi coding harness on this engine: the setup, step by step |

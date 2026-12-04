@@ -1,5 +1,5 @@
 // The diagnostic switches of the environment (DS_*). What each one does is said where it is
-// read; docs/testing.md and docs/reproduce.md list them.
+// read; docs/switches.md has every one in a table. A new one gets its row there.
 #pragma once
 
 #include <cstdlib>
