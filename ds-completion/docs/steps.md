@@ -10280,3 +10280,29 @@ upstream now refuses the files or still misreads them silently) are in
 
 The sizes are from the tensors' shapes in the files (256 x 768,022,850 values), read with
 `gguf-py`.
+
+## Step 272: a first page for an agent
+
+The first of a list of readability changes (2026-12-04): the project should be easier to
+enter, for a person and for an AI agent. Documents only.
+
+What an agent had at the start of a session here: the sandbox's `CLAUDE.md`, 60 KB, of which
+this project's part is the rule about documents and three of some forty past mistakes; the
+rest is about other projects (Windows, Vulkan, nano-glm). Nothing said how to build, which
+check to run after a change, or which of the sixteen documents answers which question, and
+`docs/steps.md` (640 KB) cannot be read whole.
+
+`CLAUDE.md` in this directory, about 100 lines, is that page: what the project is and its
+words; the build and the four runs of `scripts/check.py` with their times; the clock after a
+reboot; the code by directory and file; the documents by question, with how to find one step
+in `docs/steps.md`; how a change is made (small, the documents in the same commit, entries in
+increasing order); the traps that belong to this project. It owns no fact: each line points
+at the document that does, so it has to change only when a path or a command does.
+
+Checked: every path in it exists, the commands are QUICKSTART's, and `--record` does list the
+`DS_*` variables that are set (`env_ds_json`, `apps/record.h`). Not measured: whether a
+session that starts from it is faster or makes fewer mistakes.
+
+The sandbox's `CLAUDE.md` is unchanged. The list this step starts, in the order proposed: an
+index of the steps outside `docs/plan.md`; a table of the `DS_*` switches; `src/rt.cpp` split
+by concern, as moves only.
