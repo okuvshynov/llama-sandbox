@@ -10258,3 +10258,25 @@ still misread these files' Engram table (type 43 is unchanged in its `ggml.h`).
 The speed check added its 10 lines to `results/speed/history.tsv` under this repository's
 commit `d5ae5ab`, the code they were measured with; the llama.cpp under them is the new
 one, which that file has no column for.
+
+## Step 271: upstream's fp8 with scales does not read our Engram table
+
+A question after step 270, answered by reading and written down; no code and no run.
+
+One of the 390 upstream commits is "ggml: support quant scales for fp8 and nvfp4"
+(`a38695013`). Does it mean upstream can now read the fp8 Engram table of our files, the
+one tensor it gets wrong?
+
+No. Upstream's fp8 (type 43) is one byte per value with its scales in a second tensor
+(`<name>.scale`); our table has its scales inside the tensor, one byte per 32 values, and
+no such second tensor. The files would have to be made again, and upstream's converter
+would then write this table as BF16: 366 GiB where it is 189 now, the whole model about
+651 GiB where it is 473. That would buy upstream's own programs on the files, and nothing
+for the engine, which decodes the table itself.
+
+Decision: nothing changes. The reasoning, the sizes and what was not checked (whether
+upstream now refuses the files or still misreads them silently) are in
+`docs/llama-cpp-upstream.md`, "Upstream's fp8 with scales".
+
+The sizes are from the tensors' shapes in the files (256 x 768,022,850 values), read with
+`gguf-py`.

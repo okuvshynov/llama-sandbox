@@ -258,3 +258,47 @@ This is less than the gate of step 168 above, which also had the longer golden s
 `check.py complete` was not run. Type 43 is still `F8_E4M3` in upstream's `ggml.h`, so its own
 programs still misread the Engram table, and what the top of this document says about them
 holds. `e626db7ca` is the way back.
+
+## Upstream's fp8 with scales (looked at 2026-12-03, step 271)
+
+Among the 390 commits of step 270 is `a38695013` (2026-11-27), "ggml: support quant scales
+for fp8 and nvfp4". The question it raised: does upstream now read fp8 with scales, and so
+perhaps our files' Engram table?
+
+**No, and the files would have to be made again for it.** Read from the commit, upstream's
+converter and the tensors of our files (`gguf-py` over the nine shards); upstream's own
+programs were not run on the files at this commit.
+
+- What the commit adds: type 43 stays plain `F8_E4M3`, one byte per value, and its scales
+  are a **second tensor**, named as the weight with `.scale` in place of `.weight`. For a
+  matrix that is multiplied (`mul_mat`, `mul_mat_id`) the loader now requires it
+  (`ggml_needs_scale`).
+- Our Engram table has its scales **inside** the tensor: one e8m0 byte per 32 codes, 33
+  bytes per 32 values (above). The files have no `.scale` tensor for it (the only names with
+  "scale" in them are the 80 small `hc_*_scale` ones). So the layout upstream now defines is
+  not the one in the files, and no reading of the same bytes gives it.
+- Upstream's converter for this model has not changed in this: it still writes the table as
+  an exact BF16 lookup, not as fp8 with a scale tensor.
+
+What a move to upstream's own file would mean, for this model:
+
+| | now | upstream's conversion |
+|---|---|---|
+| the Engram table | 188.8 GiB (fp8, scales inside) | 366.2 GiB (BF16) |
+| the model's files | 473 GiB | about 651 GiB |
+
+About 177 GiB more to hold in the page cache (the machine has 755 GiB), 651 GiB to convert
+or fetch, and our loader and row fetch changed to read BF16 rows. What it would give:
+upstream's own programs on the files, so an independent llama.cpp reference again
+(`llama-cli`, `bin/llama-logits`). The engine itself would gain nothing: it decodes the
+table with its own code and does not go through ggml for it.
+
+**Decision: nothing changes.** The files, the loader and "Ways to upstream" above stand.
+
+The commit touches nothing else this project uses: the experts are MXFP4 and the dense
+weights BF16, and neither takes a scale; the build and the checks of step 270 were on a
+commit that has it.
+
+Not known: whether upstream at `59b716523` still loads our files and generates garbage
+without an error, as at `a4d4f2fd4` above, or now refuses them. One load of the model with
+`llama-completion` would say.
