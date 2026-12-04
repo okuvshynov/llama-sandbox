@@ -814,6 +814,7 @@ Step 261: the round's twenty-fifth change: `parse_request_head` out of `run()`.
 Step 262: the round's twenty-sixth change: `report_prefix_mismatch` and `common_prefix` out of `run()`'s choice of a context.
 Step 263: the round's twenty-seventh change: `read_user_line()` and `read_request_line()` out of `run()`.
 Step 264: the round's twenty-eighth change: `Turn::stop(eos)` for the `end` line's cancel, eos or length.
+Step 265: static analysis beside the round: `.clang-tidy` and `scripts/tidy.sh`; the first run has 77 findings (59 `int` products used as sizes). Next: fix those, then the rest, then GitHub's CI.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

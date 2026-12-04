@@ -365,6 +365,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 233 | `prefill/1202-sclk/run.txt`, `runs/`; the lines of commit eb8fd51 in `speed/history.tsv` | `python3 -u scripts/check.py speed` at sclk 6 (19 min), then `scripts/speed_page.py` and the page republished; the clock set to level 2 and to 8 (`scripts/set_vega_freq.sh`, by the person), at each the four commands in `run.txt` (the table and the header by hand from the runs' lines at the file's end) |
 | 234 | `tests/data/speed/prefill.tsv` | by hand: the `prefill` lines of commit eb8fd51 in `speed/history.tsv` (`scripts/check.py speed --store` writes it from a run of its own) |
 | 249 | `tests/data/cases/expected.json` (the key `plain-load/prompt/p6000`) | `python3 tests/cases_check.py default --only plain-load --store`; the controls: the same without `--store`, once with `'--prefill-load'` taken out of `tests/engine.py`'s `plain-load`, once with the case's `stored_bytes` pointing at `plain-canon-1-p20000.out` (both fail) |
+| 265 | `results/tidy/265-first.txt` | `scripts/tidy.sh` (clang-tidy 17 of ROCm 5.7.1, the checks of `.clang-tidy`), with the header line written before it |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)
