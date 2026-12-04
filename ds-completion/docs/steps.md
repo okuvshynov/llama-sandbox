@@ -10003,3 +10003,25 @@ empty lines between requests, so that was run by hand on the plain engine: two r
 with empty lines before, between and after them got their two replies (the same three
 tokens each). `default` and `tests/requests_test.py --no-spec` run while the pull request
 is in review.
+
+## Step 264: how a reply ended, said by the turn
+
+The twenty-eighth small change of the round. No behaviour changes.
+
+A request's reply ends with a line `end stop=cancel|eos|length ...`. Which of the three it
+is was worked out in `run()` (`apps/ds_completion.cpp`), in a condition that only makes
+sense with both generation loops in mind: the speculative loop sets `hit_eos` when the
+model ends the reply; the plain loop keeps the end-of-sequence id as the last of the
+generated ids, one more than were printed.
+
+`Turn::stop(eos)` gives the word, and that difference between the loops is written at it,
+beside the fields it is about.
+
+Tried first and dropped: one helper for the two places where a prompt runs in two parts
+with a saved point between them (a session with `--think`, a request that saves a point).
+They differ in what happens when the second part is cancelled, the request's point being
+recorded then too, so the helper either changed that or needed an extra result to keep it.
+
+`make HIP=1 product`, `make product`: built, no new warning. The three endings in both
+loops: `scripts/check.py default`, `tests/requests_test.py` and the same with `--no-spec`,
+while the pull request is in review.
