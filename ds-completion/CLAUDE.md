@@ -44,7 +44,7 @@ pipe it through `tail`.
 |---|---|
 | `apps/ds_completion.cpp` | the program: options, the record, the two generation loops, requests, `run()` |
 | `src/rt.h`, `src/rt.cpp` | `Runtime`: a token or a chunk through the model on the GPUs; most changes land here |
-| `src/rt_*.cpp` | parts of `Runtime` in files of their own: `rt_trace.cpp` (profile, trace, the memory ledger), `rt_attn.cpp` (a layer's attention, the compressor, the indexer), `rt_moe.cpp` (a layer's experts: the router, the dies, the CPU, the sum), `rt_prefill.cpp` (the prompt's two paths), `rt_prefill_load.cpp` (the prompt's loads); `rt_internal.h`: what they share |
+| `src/rt_*.cpp` | parts of `Runtime` in files of their own: `rt_trace.cpp` (profile, trace, the memory ledger), `rt_attn.cpp` (a layer's attention, the compressor, the indexer), `rt_moe.cpp` (a layer's experts: the router, the dies, the CPU, the sum), `rt_prefill.cpp` (the prompt's two paths), `rt_prefill_load.cpp` (the prompt's loads), `rt_setup.cpp` (the constructor: weights uploaded, buffers allocated); `rt_internal.h`: what they share |
 | `src/kernels.hip`, `src/fp8_gemv.hip`, `src/fp4_moe.hip` | the GPU kernels (HIP; compiled by hipcc) |
 | `src/cpu_moe.cpp`, `src/canon_dot.cpp` | the routed experts on the CPU (AVX-512), the placement-invariant sums |
 | `src/expert_pool.*`, `src/expert_loader.*`, `src/expert_cache.*` | experts on the dies: memory, loads, the adaptive cache |

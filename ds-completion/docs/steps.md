@@ -10612,3 +10612,36 @@ Where the runtime's code is after four moves:
 
 Next: the setup (`rt_setup.cpp`), the last move. Then inside the functions: `moe_finish`
 first, where the trace and the statistics stand among the work.
+
+## Step 280: the constructor in a file of its own
+
+The fifth move out of `src/rt.cpp`, and the first half of the last one planned in step 276.
+The setup there was one row of about 600 lines; the person asked for moves of a small to
+medium size, so it is two: the constructor here, `setup_experts` and the destructor next.
+
+**What moves.** `Runtime::Runtime`, about 360 lines, and the one function only it calls,
+`rope_freqs` (the reference's `precompute_freqs_cis`, 16 lines, `static`). What the
+constructor does, in its order (its comments and its `mem_mark` lines): the streams and the
+dies' contexts; which layers are loaded and whether the kernels fit the model's shapes; the
+rotary frequencies; the fp8 file mapped and its matrices uploaded with their row strides; the
+small weights from the model; the per-token buffers; the sequence state; the draft; then
+`setup_experts()`; last the list of per-token buffers that `set_half` shifts.
+
+They are `src/rt_setup.cpp`: 381 lines with their comments, none changed, under a header of
+26 lines (most of it the includes the constructor needs: `gguf.h` and the calls that map a
+file). The removed lines of `src/rt.cpp` against the new file's body: no difference.
+`dalloc` was shared in step 277, so nothing else had to be. `src/rt.cpp` is 803 lines
+(1,185); `src/rt.h` is untouched.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (283 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (458 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; each verdict read with its header (commit `9eeaf02` + changes). No speed was
+measured.
+
+Next: `setup_experts` and the destructor into `src/rt_setup.cpp`; then the includes of
+`src/rt.cpp`, which five moves have left longer than it needs.
