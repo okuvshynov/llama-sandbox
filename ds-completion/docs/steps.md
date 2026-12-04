@@ -10477,3 +10477,46 @@ since the boot of 2026-12-03. No speed was measured: nothing that runs changed.
 What stays in `src/rt.cpp` then: verify, commit and the saved points, the layer's block, the
 entry points; about 500 lines. Taking the long functions apart inside (the trace and the
 statistics out of `moe_finish` and `prefill_layers`) comes after the moves, not with them.
+
+## Step 277: the prompt's paths in a file of their own
+
+The second move out of `src/rt.cpp` (step 276's plan).
+
+**What moves.** The five functions that are the prompt and nothing else:
+
+| function | what | lines |
+|---|---|---|
+| `prefill` | the entry: chooses the path, runs the chunks, sums the profile, `decode()` for the last token | 46 |
+| `prefill_chunk` | one chunk through every layer (`forward_chunk`), the draft's rings seeded | 13 |
+| `carry_reserve` | host memory for what the tokens carry between layers | 14 |
+| `carry_stages` | the device stages of those copies | 22 |
+| `prefill_layers` | the prompt layer by layer | 267, and 7 of comment |
+
+They are `src/rt_prefill.cpp`: 374 lines, none changed, under a header of 19 lines. The order
+is not `src/rt.cpp`'s: `prefill` stands first, because it is the entry and says which of the
+two paths runs; then the chunk path, then the layer path with its buffers. The bodies are as
+they were: the lines removed from `src/rt.cpp` and the lines of the new file (and of `dalloc`
+below), each sorted, show no difference.
+
+**One helper is shared now.** `carry_stages` allocates device memory with `dalloc`, a
+template that was `static` at the top of `src/rt.cpp`. It is in `src/rt_internal.h`,
+unchanged, where the runtime's files already share `CHECK`. The setup's move (step 276's
+table) needed that anyway.
+
+`src/rt.cpp` is 1,844 lines (2,230). `src/rt.h` is untouched. The new file needed
+`<unistd.h>` for the `pread` of the engram's rows in `prefill_layers`, which `src/rt.cpp` had
+among its includes; `src/rt.cpp`'s own includes are left as they are (some may be unused
+now: for the end of the moves).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (283 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (458 s) |
+| `DS_PREFILL_LAYERS=1 scripts/check.py default` | all checks passed (274 s) |
+| `scripts/tidy.sh` | 0 findings |
+
+The three runs are the three ways through the moved code: chunk by chunk, layer by layer with
+the loads, layer by layer without. sclk 6. No speed was measured: nothing that runs changed.
+
+Next: the attention (`rt_attn.cpp`).
