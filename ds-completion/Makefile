@@ -176,7 +176,7 @@ $(BIN)/obj/rt_moe.o: src/rt_moe.cpp src/rt.h src/rt_internal.h src/expert_cache.
 	@mkdir -p $(BIN)/obj
 	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
 
-$(BIN)/obj/rt_setup.o: src/rt_setup.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
+$(BIN)/obj/rt_setup.o: src/rt_setup.cpp src/rt.h src/rt_internal.h src/fatal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
 	@mkdir -p $(BIN)/obj
 	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
 

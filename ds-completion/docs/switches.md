@@ -39,10 +39,10 @@ not for timings.
 
 | variable | read as | what it does | step | read in |
 |---|---|---|---|---|
-| `DS_ATTN_CHECK` | set / unset | every token of a batched attention launch again alone, the results compared | 68 | `src/rt.cpp` |
-| `DS_IDX_CHECK` | set / unset | every indexer query of a prompt unit again with the one-query kernels, the selections compared | 221 | `src/rt.cpp` |
-| `DS_CMP_CHECK` | set / unset | after a prompt unit's compressor the same tokens one by one over its result: the cache rows, the index keys and the group state must not change | 222 | `src/rt.cpp` |
-| `DS_EARLY_ROWS` | a number, at least 1 (default 3) | with `--canon`: the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt.cpp` |
+| `DS_ATTN_CHECK` | set / unset | every token of a batched attention launch again alone, the results compared | 68 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_IDX_CHECK` | set / unset | every indexer query of a prompt unit again with the one-query kernels, the selections compared | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_CMP_CHECK` | set / unset | after a prompt unit's compressor the same tokens one by one over its result: the cache rows, the index keys and the group state must not change | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_EARLY_ROWS` | a number, at least 1 (default 3) | with `--canon`: the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt_setup.cpp` |
 
 ## The form before a step, kept for comparisons
 
@@ -56,13 +56,13 @@ The step says what the difference was.
 | `DS_STALL_SPLIT` | a number (default 1) | `0`: a light launch of 2017-2048 waves goes out as one launch (~48 us) and not as two | 102 | `src/fp8_gemv.h` |
 | `DS_FP8_VIRT` | a number (default 1) | `0`: the fp8 GEMV for 3 to 8 inputs without the kernel of step 104 | 104 | `src/fp8_gemv.hip` |
 | `DS_FP8_GEMM_VIRT` | a number (default 1) | `0`: the many-input fp8 kernel of step 40 for 64-lane rows | 226 | `src/fp8_gemv.hip` |
-| `DS_ATTN_TOK` | a number, 1 to 64 (default 64) | tokens per launch of the attention core; `8`: as before step 227 | 227 | `src/rt.cpp` |
+| `DS_ATTN_TOK` | a number, 1 to 64 (default 64) | tokens per launch of the attention core; `8`: as before step 227 | 227 | `src/rt_attn.cpp` |
 | `DS_ATTN_OLD` | set / unset | the attention's first partial kernel at any number of tokens | 227 | `src/kernels.hip` |
 | `DS_ATTN_NEW_FROM` | a number (default 16) | the second partial kernel from this many tokens per launch (not read when `DS_ATTN_OLD` is set) | 228 | `src/kernels.hip` |
-| `DS_IDX_PER_TOKEN` | set / unset | the indexer one query per launch in a prompt too, as before step 221 | 221 | `src/rt.cpp` |
-| `DS_CMP_PER_TOKEN` | set / unset | the compressor token by token in a prompt too, as before step 222 | 222 | `src/rt.cpp` |
-| `DS_CARRY_MAIN` | set / unset | on the layer paths: the residual stream's copies from and to host memory on die 0's main stream, as before step 224 | 224 | `src/rt.cpp` |
-| `DS_CACHE_LAYERS` | a number (default 1) | `0`: no swaps of the cache between the prompt's layers, as in step 230 | 231 | `src/rt.cpp` |
+| `DS_IDX_PER_TOKEN` | set / unset | the indexer one query per launch in a prompt too, as before step 221 | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_CMP_PER_TOKEN` | set / unset | the compressor token by token in a prompt too, as before step 222 | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_CARRY_MAIN` | set / unset | on the layer paths: the residual stream's copies from and to host memory on die 0's main stream, as before step 224 | 224 | `src/rt_prefill.cpp` |
+| `DS_CACHE_LAYERS` | a number (default 1) | `0`: no swaps of the cache between the prompt's layers, as in step 230 | 231 | `src/rt_prefill.cpp` |
 
 ## Logs and profiles
 

@@ -8,7 +8,7 @@ in [plan.md](plan.md), item 37.
 
 A prompt of T tokens: T - 1 of them only have to leave the sequence's state behind (per layer:
 the attention's window, the compressor's state, the compressed caches). The last one goes
-through the generation path and gives the first logits. `Runtime::prefill` (`src/rt.cpp`) does
+through the generation path and gives the first logits. `Runtime::prefill` (`src/rt_prefill.cpp`) does
 the first part in one of three ways and always ends with `decode(last token)`.
 
 The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. Die 0
