@@ -816,6 +816,7 @@ Step 263: the round's twenty-seventh change: `read_user_line()` and `read_reques
 Step 264: the round's twenty-eighth change: `Turn::stop(eos)` for the `end` line's cancel, eos or length.
 Step 265: static analysis beside the round: `.clang-tidy` and `scripts/tidy.sh`; the first run has 77 findings (59 `int` products used as sizes). Next: fix those, then the rest, then GitHub's CI.
 Step 266: the first 28 widening findings (four files) fixed by a cast; none was an overflow. 49 findings left.
+Step 267: the other 31 widening findings (`src/rt.cpp`): `n * sizeof(float)` for a copy's bytes, a cast elsewhere. 18 findings left; the plan is looked at again here.
 
 **Triage (2026-11-07, after README step 90).** A 6-token code step (~89 ms traced): die 0 waits
 ~25 ms for the CPU's experts (the part the GPU clock does not touch, step 90), die 0's dense front

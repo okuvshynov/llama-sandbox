@@ -91,9 +91,9 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   const auto f_cmp = rope_freqs(hp.rope_dim, hp.yarn_orig_ctx, hp.compress_rope_base, hp.yarn_factor, hp.yarn_beta_fast,
                                 hp.yarn_beta_slow);
   const int RD2 = hp.rope_dim / 2;
-  freqs_buf = dalloc<float>(2 * RD2);
-  CHECK(hipMemcpy(freqs_buf, f_win.data(), RD2 * 4, hipMemcpyHostToDevice));
-  CHECK(hipMemcpy(freqs_buf + RD2, f_cmp.data(), RD2 * 4, hipMemcpyHostToDevice));
+  freqs_buf = dalloc<float>((size_t)2 * RD2);
+  CHECK(hipMemcpy(freqs_buf, f_win.data(), RD2 * sizeof(float), hipMemcpyHostToDevice));
+  CHECK(hipMemcpy(freqs_buf + RD2, f_cmp.data(), RD2 * sizeof(float), hipMemcpyHostToDevice));
 
   // the fp8 weights: the whole data section of fp8pack's GGUF in one device buffer
   gguf_init_params gp = {true, nullptr};
@@ -247,14 +247,14 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   const int C = kChunk;
   h = dalloc<float>((size_t)C * E * HC);
   h2 = dalloc<float>((size_t)C * E * HC);
-  pre = dalloc<float>(C * HC);
-  a_pre = dalloc<float>(C * HC);
-  a_post = dalloc<float>(C * HC);
-  a_comb = dalloc<float>(C * HC * HC);
-  f_pre = dalloc<float>(C * HC);
-  f_post = dalloc<float>(C * HC);
-  f_comb = dalloc<float>(C * HC * HC);
-  mixes = dalloc<float>(C * (2 + HC) * HC);
+  pre = dalloc<float>((size_t)C * HC);
+  a_pre = dalloc<float>((size_t)C * HC);
+  a_post = dalloc<float>((size_t)C * HC);
+  a_comb = dalloc<float>((size_t)C * HC * HC);
+  f_pre = dalloc<float>((size_t)C * HC);
+  f_post = dalloc<float>((size_t)C * HC);
+  f_comb = dalloc<float>((size_t)C * HC * HC);
+  mixes = dalloc<float>((size_t)C * (2 + HC) * HC);
   x = dalloc<float>((size_t)C * E);
   t1 = dalloc<float>((size_t)C * hp.q_lora);
   qr = dalloc<float>((size_t)C * hp.q_lora);
@@ -280,7 +280,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   ik = dalloc<float>(hp.idx_dim);
   lat_m = dalloc<float>((size_t)C * HD);  // a unit's groups at once (README step 222)
   ik_m = dalloc<float>((size_t)C * hp.idx_dim);
-  iq = dalloc<float>(hp.idx_heads * hp.idx_dim);
+  iq = dalloc<float>((size_t)hp.idx_heads * hp.idx_dim);
   iw = dalloc<float>(hp.idx_heads);
   iscore = dalloc<float>(opt.max_ctx);  // one indexer's scores: up to max_ctx compressed positions (ratio 1)
   // a slice of a prompt unit's queries at once (README step 221)
@@ -637,8 +637,8 @@ void Runtime::commit(int n_keep) {
         if ((verify_p0 + i) % r == slot) last = i;
       const float* kv = last >= 0 ? rows + (size_t)last * 2 * HD : cmp_backup[L] + (size_t)slot * HD;
       const float* sc = last >= 0 ? rows + (size_t)last * 2 * HD + HD : cmp_backup[L] + (size_t)(r + slot) * HD;
-      CHECK(hipMemcpyAsync(S[L].cmp_kv + (size_t)slot * HD, kv, HD * 4, hipMemcpyDeviceToDevice, s));
-      CHECK(hipMemcpyAsync(S[L].cmp_score + (size_t)slot * HD, sc, HD * 4, hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(S[L].cmp_kv + (size_t)slot * HD, kv, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(S[L].cmp_score + (size_t)slot * HD, sc, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
     }
   }
   n_past_ = verify_p0 + n_keep;
@@ -1142,19 +1142,19 @@ void Runtime::compress_token(int L, const float* cmp_kvn, const float* cmp_sc) {
   if (r > 1) {
     float* kv_state = S[L].cmp_kv;
     float* sc_state = S[L].cmp_score;
-    CHECK(hipMemcpyAsync(kv_state + (size_t)(pos % r) * HD, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
-    CHECK(hipMemcpyAsync(sc_state + (size_t)(pos % r) * HD, cmp_sc, HD * 4, hipMemcpyDeviceToDevice, s));
+    CHECK(hipMemcpyAsync(kv_state + (size_t)(pos % r) * HD, cmp_kvn, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
+    CHECK(hipMemcpyAsync(sc_state + (size_t)(pos % r) * HD, cmp_sc, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
     if (verifying) {  // this chunk position's row, for commit
       float* row = cmp_rows.at(L) + (size_t)(pos - verify_p0) * 2 * HD;
-      CHECK(hipMemcpyAsync(row, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
-      CHECK(hipMemcpyAsync(row + HD, cmp_sc, HD * 4, hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(row, cmp_kvn, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(row + HD, cmp_sc, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
     }
     if ((pos + 1) % r == 0) {
       k_compress_pool(kv_state, sc_state, r, HD, lat, s);
       latent = lat;
     }
   } else {
-    CHECK(hipMemcpyAsync(lat, cmp_kvn, HD * 4, hipMemcpyDeviceToDevice, s));
+    CHECK(hipMemcpyAsync(lat, cmp_kvn, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
     latent = lat;
   }
   if (latent) {
@@ -1166,11 +1166,11 @@ void Runtime::compress_token(int L, const float* cmp_kvn, const float* cmp_sc) {
     k_rope(ik, 1, hp.idx_dim, RD, w.freqs, lpos, false, s);
     k_fq4(ik, hp.idx_dim, false, s);
     float* idx_cache = S[L].idx_k;
-    CHECK(hipMemcpyAsync(idx_cache + (size_t)gi * hp.idx_dim, ik, hp.idx_dim * 4, hipMemcpyDeviceToDevice, s));
+    CHECK(hipMemcpyAsync(idx_cache + (size_t)gi * hp.idx_dim, ik, hp.idx_dim * sizeof(float), hipMemcpyDeviceToDevice, s));
     k_rope(lat, 1, HD, RD, w.freqs, lpos, false, s);
     k_fq4(lat, HD, true, s);
     float* comp_cache = S[L].comp;
-    CHECK(hipMemcpyAsync(comp_cache + (size_t)gi * HD, lat, HD * 4, hipMemcpyDeviceToDevice, s));
+    CHECK(hipMemcpyAsync(comp_cache + (size_t)gi * HD, lat, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
   }
 }
 
@@ -1199,8 +1199,8 @@ void Runtime::compress_unit(int L, int p0, int t0, int M) {
   }
   if (r > 1)  // the group state: row (position % r) holds the last token that wrote it
     for (int t = std::max(t0, M - r); t < M; t++) {
-      CHECK(hipMemcpyAsync(S[L].cmp_kv + (size_t)((p0 + t) % r) * HD, cmp_kvn + (size_t)t * HD, HD * 4, hipMemcpyDeviceToDevice, s));
-      CHECK(hipMemcpyAsync(S[L].cmp_score + (size_t)((p0 + t) % r) * HD, cmp_sc + (size_t)t * HD, HD * 4, hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(S[L].cmp_kv + (size_t)((p0 + t) % r) * HD, cmp_kvn + (size_t)t * HD, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(S[L].cmp_score + (size_t)((p0 + t) % r) * HD, cmp_sc + (size_t)t * HD, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
     }
 }
 
@@ -1308,8 +1308,8 @@ void Runtime::moe_launch(int L, int M) {
   if (route_log)  // ids and weights next to each other per token and layer: [ids 8 | weights 8]
     for (int t = 0; t < M; t++) {
       int* dst = d_route + ((size_t)t * hp.n_layer + L) * 16;
-      CHECK(hipMemcpyAsync(dst, rids + t * kMoeIdStride, KE * 4, hipMemcpyDeviceToDevice, s));
-      CHECK(hipMemcpyAsync(dst + 8, rw + t * kMoeIdStride, KE * 4, hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(dst, rids + (size_t)t * kMoeIdStride, KE * sizeof(int), hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(dst + 8, rw + (size_t)t * kMoeIdStride, KE * sizeof(float), hipMemcpyDeviceToDevice, s));
     }
   // split every token's experts by where they live, and stage the lists + x to the host in one
   // copy (the CPU and the other dies read it there)
@@ -1656,7 +1656,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     Tap ti;
     ti.ne = {KE, 1};
     ti.i.resize(KE);
-    CHECK(hipMemcpy(ti.i.data(), rids, KE * 4, hipMemcpyDeviceToHost));
+    CHECK(hipMemcpy(ti.i.data(), rids, KE * sizeof(int), hipMemcpyDeviceToHost));
     (*taps)["router_i"] = ti;
   }
   if (early_gather) {  // the lists' pointers back (moe_launch)
@@ -1726,7 +1726,7 @@ void Runtime::block_post(int L, Taps* taps, int M) {
     Tap tp;
     tp.ne = {K, 1};
     tp.i.resize(K);
-    CHECK(hipMemcpyAsync(tp.i.data(), topk_cur[0][L], K * 4, hipMemcpyDeviceToHost, s));
+    CHECK(hipMemcpyAsync(tp.i.data(), topk_cur[0][L], K * sizeof(int), hipMemcpyDeviceToHost, s));
     CHECK(hipStreamSynchronize(s));
     (*taps)["topk"] = tp;
   }
@@ -2345,8 +2345,8 @@ std::vector<float> Runtime::decode(int32_t tok, bool want_logits) {
   const ggml_bf16_t* row = (const ggml_bf16_t*)((const char*)m.tok_embd->data + (size_t)tok * m.tok_embd->nb[1]);
   for (int i = 0; i < E; i++) emb[i] = ggml_bf16_to_fp32(row[i]);
   one_hot[0] = 1.0f;
-  CHECK(hipMemcpyAsync(x, emb.data(), E * 4, hipMemcpyHostToDevice, s));
-  CHECK(hipMemcpyAsync(pre, one_hot.data(), HC * 4, hipMemcpyHostToDevice, s));
+  CHECK(hipMemcpyAsync(x, emb.data(), E * sizeof(float), hipMemcpyHostToDevice, s));
+  CHECK(hipMemcpyAsync(pre, one_hot.data(), HC * sizeof(float), hipMemcpyHostToDevice, s));
   k_repeat(x, E, HC, h, s);
   for (int L = 0; L < n_run; L++) block(L, nullptr);
   cur_layer = -1;

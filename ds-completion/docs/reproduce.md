@@ -367,6 +367,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 249 | `tests/data/cases/expected.json` (the key `plain-load/prompt/p6000`) | `python3 tests/cases_check.py default --only plain-load --store`; the controls: the same without `--store`, once with `'--prefill-load'` taken out of `tests/engine.py`'s `plain-load`, once with the case's `stored_bytes` pointing at `plain-canon-1-p20000.out` (both fail) |
 | 265 | `results/tidy/265-first.txt` | `scripts/tidy.sh` (clang-tidy 17 of ROCm 5.7.1, the checks of `.clang-tidy`), with the header line written before it |
 | 266 | `results/tidy/266.txt` | `scripts/tidy.sh`, with the header line written before it |
+| 267 | `results/tidy/267.txt` | `scripts/tidy.sh`, with the header line written before it |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)
