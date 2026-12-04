@@ -10025,3 +10025,47 @@ recorded then too, so the helper either changed that or needed an extra result t
 `make HIP=1 product`, `make product`: built, no new warning. The three endings in both
 loops: `scripts/check.py default`, `tests/requests_test.py` and the same with `--no-spec`,
 while the pull request is in review.
+
+## Step 265: clang-tidy, set up and run once
+
+The readability round goes on; this step starts a second line beside it: static analysis.
+The plan: set the tool up and run it (this step), fix what it finds that is worth fixing
+(the next steps), then run it in GitHub's CI and keep it clean.
+
+**The tool.** `clang-tidy` 17, the build that ROCm 5.7.1 has in `/opt/rocm-5.7.1/llvm/bin`
+(nothing was installed; Ubuntu 22.04's own package is version 14). It parses the files that
+hipcc compiles too, given ROCm's include directory and `-D__HIP_PLATFORM_AMD__`.
+
+**What is new.**
+
+- `.clang-tidy`: the checks. On: `clang-analyzer-*`, `bugprone-*`, `performance-*`. Off,
+  each with its reason in the file: `bugprone-easily-swappable-parameters`,
+  `bugprone-narrowing-conversions` (59 places, 40 of them a count or a time to a double for
+  a rate that is printed), `performance-no-int-to-ptr` (the loader works with addresses).
+  Not turned on: `misc-const-correctness` (312 places, 190 in `src/rt.cpp`: a `const` on
+  every local would be noise) and `misc-use-anonymous-namespace` (38, style).
+- `scripts/tidy.sh`: runs it over `src/*.cpp` and `apps/*.cpp` (13 files, about 20 s with 8
+  at a time), prints each finding once and their number by check. Exit code 0 only with no
+  finding.
+
+Not covered: `src/*.hip` (the GPU kernels: another language to the compiler), `tests/`,
+`tools/`.
+
+**The first run** (`results/tidy/265-first.txt`): 77 findings.
+
+| check | findings | what they are |
+|---|---|---|
+| `bugprone-implicit-widening-of-multiplication-result` | 59 | `int * int` used as a `size_t` or a pointer offset: the product overflows before it widens. 41 of the file's findings are in `src/rt.cpp`. To be read one by one |
+| `performance-inefficient-vector-operation` | 8 | `push_back` in a loop without `reserve` |
+| `performance-unnecessary-value-param` | 4 | a parameter copied that could be a reference |
+| `clang-analyzer-deadcode.DeadStores` | 4 | a value stored and never read, in `src/rt.cpp` |
+| `clang-analyzer-optin.performance.Padding` | 1 | `class Runtime` has 68 bytes of padding (there is one of it) |
+| `clang-analyzer-core.UndefinedBinaryOperatorResult` | 1 | `src/engram.cpp:14`: `tok[0]` would be read unset if the model's n-gram length were 0 |
+
+A mistake of my own on the way: a first count by check, before the script, showed no
+finding of the analyzer. The pattern that pulled the check's name out of a line had only
+lowercase letters, and the analyzer's names have capitals (`deadcode.DeadStores`), so six
+findings were in the output and not in the count. The script's pattern has both, and its
+total is the number of lines, which does not depend on the pattern.
+
+No program changed in this step, so no check was run for it.

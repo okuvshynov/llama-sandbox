@@ -1,0 +1,21 @@
+# Static analysis of the engine's C++ (scripts/tidy.sh; docs/steps.md, step 265).
+#
+# On: the analyzer's path-sensitive checks, the bug patterns, the performance patterns.
+# Off, each for a reason:
+#   bugprone-easily-swappable-parameters   every (int layer, int expert) is one; nothing to act on
+#   bugprone-narrowing-conversions         59 at step 265, 40 of them a count or a time to a double
+#                                          for a rate that is printed
+#   performance-no-int-to-ptr              the expert loader registers and copies by address
+#                                          (page-aligned ranges of an mmap): the casts are the point
+# Not on, by choice (step 265): misc-const-correctness (312 places, most of them in src/rt.cpp;
+# a `const` on every local would be noise in review) and misc-use-anonymous-namespace (style).
+Checks: >
+  -*,
+  clang-analyzer-*,
+  bugprone-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -performance-no-int-to-ptr
+# the project's own headers, not llama.cpp's or ROCm's
+HeaderFilterRegex: '(^|/)ds-completion/(src|apps)/|^(src|apps)/'
