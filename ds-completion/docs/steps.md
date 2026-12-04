@@ -10131,3 +10131,33 @@ stores, the padding of `class Runtime`, one read of a possibly unset value.
 
 `make HIP=1 all`: built, no new warning. `scripts/check.py default`, and the same with
 `DS_PREFILL_LOAD=1`, run while the pull request is in review.
+
+## Step 268: four dead stores and four parameters by value
+
+Static analysis, fourth step: eight findings that are what they say. No behaviour changes.
+
+**Values stored and never read** (`clang-analyzer-deadcode.DeadStores`, all in
+`src/rt.cpp`), each a leftover of an earlier version of its function:
+
+| where | the variable |
+|---|---|
+| the constructor, mapping the fp8 file | `n`, the data's length, computed beside its offset |
+| `attn_prep` | `HD` and `eps`, declared with the function's other sizes |
+| `moe_launch` | `local`, set when the home die has experts. (The function after it has its own `local`, which is read: that one stays) |
+
+hipcc compiles these files without `-Wall`, so the compiler had not said it.
+
+**Parameters taken by value that are only read** (`performance-unnecessary-value-param`).
+None of the four is on a path where a copy costs anything that could be measured:
+
+| where | |
+|---|---|
+| `Runtime::tap(..., std::vector<int64_t> ne)` | a `const&` now. Its callers write the shape in braces, so a temporary vector is built either way and nothing is saved at run time: the declaration now says that the function only reads it |
+| the draft's `f32` lambda in `src/dspark.cpp` | the same, at load |
+| `ExpertCache`'s constructor, `pools_` | a `const&`; the member is the one copy |
+| `Runtime`'s constructor, `options` | taken by value as before and moved into the member (it has strings and a vector) |
+
+`scripts/tidy.sh`: 10 findings (`results/tidy/268.txt`; 18 before): 8 `push_back` without
+`reserve`, the padding of `class Runtime`, the possibly unset value in `src/engram.cpp`.
+`make HIP=1 all`, `make all`: built, no new warning. `scripts/check.py default`, and the
+same with `DS_PREFILL_LOAD=1`, run while the pull request is in review.

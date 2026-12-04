@@ -470,7 +470,7 @@ class Runtime {
   void fetch_engram_pending();
   // the greedy next token after each; head = false: no logits (prompt chunks), an empty vector
   std::vector<int32_t> forward_chunk(const std::vector<int32_t>& toks, bool head = true);
-  void tap(Taps* taps, const char* name, const float* d, std::vector<int64_t> ne);
+  void tap(Taps* taps, const char* name, const float* d, const std::vector<int64_t>& ne);
   void mark(const char* group);
   std::vector<std::pair<const char*, hipEvent_t>> marks;
   std::vector<int> mark_layer;  // the layer of each mark (trace)

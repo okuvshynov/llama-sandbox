@@ -110,7 +110,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
     if (off + ggml_nbytes(t) > (size_t)st.st_size) throw std::runtime_error("dspark: " + name + " runs past the end of the file (truncated?)");
     return (const char*)map + off;
   };
-  auto f32 = [&](const std::string& name, std::vector<int64_t> ne) {
+  auto f32 = [&](const std::string& name, const std::vector<int64_t>& ne) {
     int64_t n = 1;
     for (auto v : ne) n *= v;
     return (const float*)upload(T(name, GGML_TYPE_F32, ne), n * 4);
