@@ -7,6 +7,8 @@
 #                                          for a rate that is printed
 #   performance-no-int-to-ptr              the expert loader registers and copies by address
 #                                          (page-aligned ranges of an mmap): the casts are the point
+#   clang-analyzer-optin.performance.Padding   one finding, the 68 bytes of padding in class Runtime,
+#                                          of which there is one object
 # Not on, by choice (step 265): misc-const-correctness (312 places, most of them in src/rt.cpp;
 # a `const` on every local would be noise in review) and misc-use-anonymous-namespace (style).
 Checks: >
@@ -16,6 +18,7 @@ Checks: >
   performance-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions,
-  -performance-no-int-to-ptr
+  -performance-no-int-to-ptr,
+  -clang-analyzer-optin.performance.Padding
 # the project's own headers, not llama.cpp's or ROCm's
 HeaderFilterRegex: '(^|/)ds-completion/(src|apps)/|^(src|apps)/'

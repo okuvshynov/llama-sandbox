@@ -143,6 +143,7 @@ static Hparams read_hparams(gguf_context* g) {
   need((int)h.swiglu_clamp.size() == h.n_layer && (int)h.swiglu_clamp_sh.size() == h.n_layer, "swiglu clamps");
   need(h.n_layer > 0 && h.o_groups > 0, "block_count and o_groups");
   need(h.n_head * h.head_dim % h.o_groups == 0, "heads split into o_groups");
+  need(h.engram_ngram >= 1 && h.engram_ngram <= kEngramMaxNgram, "engram n-gram size (1 to 8: engram_rows has that many tokens on its stack)");
   need(h.engram_mult.size() == h.engram_layers.size() * h.engram_ngram, "engram multipliers");
   need(h.engram_offsets.size() == h.engram_layers.size() * h.engram_cols(), "engram offsets");
   need(h.engram_primes.size() == h.engram_offsets.size(), "engram primes");

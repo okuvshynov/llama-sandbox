@@ -10161,3 +10161,60 @@ None of the four is on a path where a copy costs anything that could be measured
 `reserve`, the padding of `class Runtime`, the possibly unset value in `src/engram.cpp`.
 `make HIP=1 all`, `make all`: built, no new warning. `scripts/check.py default`, and the
 same with `DS_PREFILL_LOAD=1`, run while the pull request is in review.
+
+## Step 269: the last ten findings; the list is empty
+
+Static analysis, fifth step. `scripts/tidy.sh` now ends with `# 0 findings` and exit code 0
+(`results/tidy/269.txt`): 77 at step 265, then 49, 18, 10.
+
+**Eight `push_back` in a loop without `reserve`** (`performance-inefficient-vector-operation`):
+a `reserve` before each loop. Seven are in setup or in a report (the runtime's start, a
+prompt's loads, the record, the trace's summary). One is on the path of every forward
+with experts on the CPU: `src/cpu_moe.cpp` builds its list of expert groups, a few dozen
+entries, and now allocates it once. No speed was measured for it; none is claimed.
+
+**The value that could be read unset** (`src/engram.cpp`). The analyzer's case was an
+n-gram size of 0, with which `tok[0]` is read and never written. Looking at it showed the
+other end too: the tokens are in `uint64_t tok[8]` on the stack, and nothing checked that
+the model's n-gram size is at most 8. A file that said 9 would have written past the
+array. This model's file is in range, so nothing was wrong in any run; the check was
+missing.
+
+- `Model::load` refuses an n-gram size outside 1 .. `kEngramMaxNgram` (8), with the other
+  invariants of the parameters. This is the one change of behaviour in the step, and only
+  for a file that could not have worked.
+- `engram_rows` has the same bound at its array, where the analyzer (which reads one file
+  at a time) and a reader can see it.
+
+**The padding of `class Runtime`** (`clang-analyzer-optin.performance.Padding`, 68 bytes):
+the check is turned off in `.clang-tidy`, with the reason beside it. There is one
+`Runtime`, and its members are in the order that explains them.
+
+So the tool found one thing worth having in 77 findings: the missing bound, and not by
+pointing at it but by pointing next to it. The 59 widened products and the rest were
+right as they stood; they were changed so that the list can be empty, and an empty list is
+what makes the next finding visible.
+
+`make HIP=1 all`, `make all`: built, no new warning. `scripts/check.py default` (the model
+loads, so its n-gram size is in range), and the same with `DS_PREFILL_LOAD=1`, run while
+the pull request is in review.
+
+Next: the same run in GitHub's CI, so that the list stays empty.
+
+In review: two of the eight `reserve`s were in `write_record` (`apps/ds_completion.cpp`),
+on vectors of strings that existed only to be passed to `json_array`; the function had
+four such loops. The question was whether the standard library can now write that as a
+pipeline. It can from C++23 (`views::transform` and `ranges::to`), which this toolchain
+does not have: the Makefile says `-std=c++17`, and g++ 11's library has no `ranges::to`.
+What was done: `json_array` (`apps/record.h`) has a second form that takes numbers, and
+the four loops and their vectors are gone. So six `reserve`s were added by this step, not
+eight.
+
+A record written before and after (`--record`, the same prompt, 48 tokens): the same keys,
+the same arrays (`verified`, `dies`, `placed`, `loads_started_by_die`), the same reply;
+what differs is two times and the split of expert uses between GPUs and CPU, which
+depends on when the cache's loads land. `scripts/tidy.sh`: 0 findings.
+
+On the first commit: `scripts/check.py default` all checks passed (269 s), with
+`DS_PREFILL_LOAD=1` all checks passed (458 s). Neither writes a record, which is why the
+comparison above was made by hand.

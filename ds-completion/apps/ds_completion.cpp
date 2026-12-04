@@ -297,26 +297,19 @@ static bool write_record(FILE* record, const Args& args, const RecordRun& r, con
   auto read = [&](int i) { return r.rd[i] < 0 || r.rd[i + 1] < 0 ? std::string("null") : std::to_string(r.rd[i + 1] - r.rd[i]); };
   fprintf(record, "  \"read_bytes\": {\"load\": %s, \"prompt\": %s, \"gen\": %s},\n", read(0).c_str(), read(1).c_str(), read(2).c_str());
   if (args.spec) {  // totals of the speculative loop; "verified": steps by the number of drafts verified, from 0
-    std::vector<std::string> h;
-    for (long c : r.spec_hist) h.push_back(std::to_string(c));
     fprintf(record, "  \"spec\": {\"steps\": %ld, \"plain_steps\": %ld, \"accepted\": %ld, \"verified\": %s, \"draft_ms\": %.1f, \"verify_ms\": %.1f},\n",
-            r.spec_steps, r.spec_plain, r.spec_accepted, json_array(h).c_str(), r.draft_ms, r.verify_ms);
+            r.spec_steps, r.spec_plain, r.spec_accepted, json_array(r.spec_hist).c_str(), r.draft_ms, r.verify_ms);
   } else {
     fprintf(record, "  \"spec\": null,\n");
   }
   {  // routed experts: uses by where they ran (prompt, generation and rejected drafts), the placement, the cache
     const Runtime::ExpertStats es = rt->expert_stats();
-    std::vector<std::string> dv, pv;
-    for (int d : es.dies) dv.push_back(std::to_string(d));
-    for (int n : es.placed) pv.push_back(std::to_string(n));
     fprintf(record, "  \"experts\": {\"gpu_uses\": %ld, \"cpu_uses\": %ld, \"dies\": %s, \"placed\": %s,\n               \"cache\": ",
-            rt->total_gpu_experts, rt->total_cpu_experts, json_array(dv).c_str(), json_array(pv).c_str());
+            rt->total_gpu_experts, rt->total_cpu_experts, json_array(es.dies).c_str(), json_array(es.placed).c_str());
     if (es.has_cache) {  // loads_started_by_die: in the order of "dies"; the home die takes none (README step 86)
-      std::vector<std::string> lv;
-      for (long n : es.cache.started_by_die) lv.push_back(std::to_string(n));
       fprintf(record, "{\"rebalances\": %ld, \"swaps_planned\": %ld, \"loads_started\": %ld, \"loads_published\": %ld,\n"
                       "                         \"loads_started_by_die\": %s}},\n",
-              es.cache.rebalances, es.cache.swaps_planned, es.cache.loads_started, es.cache.loads_published, json_array(lv).c_str());
+              es.cache.rebalances, es.cache.swaps_planned, es.cache.loads_started, es.cache.loads_published, json_array(es.cache.started_by_die).c_str());
     }
     else
       fprintf(record, "null},\n");

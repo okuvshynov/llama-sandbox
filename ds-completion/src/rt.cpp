@@ -703,6 +703,7 @@ void Runtime::setup_experts() {
   CHECK(hipEventCreateWithFlags(&ev_gathered, hipEventDisableTiming));
   mem_mark("expert path buffers (per die: scratch, staging)");
   std::vector<int> cap;
+  cap.reserve(dies.size());
   // the home die's pool also holds the draft's experts, after the main model's slots
   const int n_draft = dspark ? dspark->pool_slots() : 0;
   for (const Die& d : dies)
@@ -756,6 +757,7 @@ void Runtime::setup_experts() {
   fprintf(stderr, "), loaded in %.1f s\n", ms_since(t0) / 1000);
   if (opt.cache_loads > 0) {
     std::vector<ExpertPool*> pools;
+    pools.reserve(dies.size());
     for (Die& d : dies) pools.push_back(&d.pool);
     int home_die = -1;  // the home die (its index in dies) keeps its startup experts (README step 86)
     for (size_t i = 0; i < dies.size(); i++)
@@ -1904,6 +1906,7 @@ bool Runtime::load_begin() {
     for (size_t i = 0; i < ll.slots.size(); i++) ll.index[table_entry(ll.slots[i].die, ll.slots[i].slot)] = (int)i;
     if (!ll.slots.empty() && !ll.loader && !cache) {  // (with a cache: its loader, step 231)
       std::vector<ExpertPool*> pools;
+      pools.reserve(dies.size());
       for (Die& d : dies) pools.push_back(&d.pool);
       ll.loader.reset(new ExpertLoader(m, pools, false));
       if (!trace_path.empty()) ll.loader->trace_on = true;
@@ -1993,6 +1996,7 @@ void Runtime::load_end(int L_on, bool adapt) {
   }
   if (cache && adapt) {  // step 230: not the lenders back but what the prompt used most (the cache has its counts)
     std::vector<ExpertCache::Lent> lent;
+    lent.reserve(ll.slots.size());
     for (const LayerLoad::Slot& sl : ll.slots) lent.push_back({sl.die, sl.slot, sl.key});
     const std::vector<int> keys = cache->refill(lent);  // (as many as slots: the lenders are candidates)
     ll.refilled = 0;

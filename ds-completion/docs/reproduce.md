@@ -369,6 +369,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 266 | `results/tidy/266.txt` | `scripts/tidy.sh`, with the header line written before it |
 | 267 | `results/tidy/267.txt` | `scripts/tidy.sh`, with the header line written before it |
 | 268 | `results/tidy/268.txt` | `scripts/tidy.sh`, with the header line written before it |
+| 269 | `results/tidy/269.txt` | `scripts/tidy.sh` (exit code 0), with the header line written before it |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)
