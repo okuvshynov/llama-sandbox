@@ -73,6 +73,7 @@ not depend on the tests or the tools.
 | which command made a results file | `docs/reproduce.md` |
 | what each check is | `docs/testing.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
+| what a `DS_*` variable does | `docs/switches.md` |
 
 `docs/steps.md` is 640 KB: never read it whole. Find the step in `docs/steps-index.md`, then
 its heading, and read that section. In comments and older documents "README step N" means its "Step N", and "PLAN.md",
@@ -99,5 +100,6 @@ its heading, and read that section. In comments and older documents "README step
 - Against the official reference with fp8 rounding, compare variant against matching variant
   (`docs/testing.md`): one rounding flips a whole fp8 step, so a mismatch of variants looks
   like a 2-10% error.
-- Environment variables `DS_*` switch experiments on and off at the point of use
-  (`grep -rn 'env_has\|env_int\|getenv' src apps`); a record (`--record`) lists the ones set.
+- Environment variables `DS_*` switch checks and older forms of a kernel on and off at the
+  point of use: `docs/switches.md` has every one. A switch read as set / unset is on at any
+  value, `=0` too. A record (`--record`) lists the ones set.

@@ -124,11 +124,9 @@ and `apps/ds_inspect.cpp` as `tools/ds_inspect.cpp` (step 197); `tests/e2e/`, `t
 195). `tests/outputs/expected.json` was replaced by `tests/data/cases/expected.json` (step 206).
 Where a row's results column names such a file, its place now is given beside it.
 
-Diagnostic switches read from the environment (each explained at its `getenv` and in the step
-that used it; none changes the output): `DS_EARLY_ROWS`,
-`DS_ATTN_CHECK` (`src/rt.cpp`), `DS_DRAFT_PROFILE`, `DS_DRAFT_ROUTE_LOG` (`src/dspark.cpp`),
-`DS_DRAFT_TOKEN_LOG` (`apps/ds_completion.cpp`), `DS_DRAFT_KEEP`, `DS_DRAFT_KEEP_RESIDENT` (`src/dspark.cpp`, steps 124-125; with the placement they change what is loaded and so the speed, never the output), `DS_FP8_PAD`, `DS_FP8_VIRT`,
-`DS_STALL_SPLIT` (`src/fp8_gemv.*`), `DS_F32_PAD` (`src/kernels.hip`). A `DS_*` name next to a
+The switches read from the environment (`DS_*`): [switches.md](switches.md) has every one
+in a table, with the names that only an old build or a patch knows. None changes the output
+with `--canon`. A `DS_*` name next to a
 `git apply results/...patch` below exists only with that patch applied.
 
 Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 placement.

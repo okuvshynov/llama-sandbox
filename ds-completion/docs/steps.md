@@ -10372,3 +10372,51 @@ day) and which were written now. Every row has a line: 274 rows, 273 with a line
 own and step 64 "with step 63".
 
 Next on the list: the table of the `DS_*` switches.
+
+## Step 275: the switches of the environment in one table
+
+The fourth readability change. A document, pointers to it, and two comments.
+
+The programs read 26 environment variables named `DS_*` (`src/`, `apps/`, `tools/`), a test
+and a script one more each. None is an option, so no usage text shows them, and each is read
+where it takes effect, some as a `static const` inside a function. What each does was said
+at its `getenv` and in two lists that were both partial: 11 names in `docs/reproduce.md`
+("Diagnostic switches"), 13 in `docs/testing.md` (the prompt's paths), and two
+(`DS_ATTN_DUMP`, `DS_ATTN_PER`) only inside one row of commands.
+
+`docs/switches.md` has them all, by kind:
+
+| kind | switches |
+|---|---|
+| a path that is not the default (for running the checks on it) | 3 |
+| a check: the same work twice, compared | 4 |
+| the form before a step, kept for comparisons | 12 |
+| logs and profiles | 3 |
+| a study of the draft's experts | 2 |
+| read by a tool, a test or a script only | 4 |
+
+For each: how it is read, its default, what it does, its step, the file. And a last table of
+11 names that `docs/reproduce.md` still uses in the commands of old steps and that a grep
+through the code does not find: removed (steps 133, 135), or alive only with a patch from
+`results/` or in a build that was not kept.
+
+Two things the table makes visible that the code did not:
+
+- **A switch read as set / unset is on at any value.** `DS_ATTN_OLD=0` turns the old kernel
+  on. Eleven of the 28 are read so (`env_has`); the others are numbers or paths.
+- **Twelve switches keep the form before a step alive**: a second path through a kernel or
+  the runtime that no check runs (the tests set only `DS_PREFILL_LOAD`). Step 135 removed
+  such switches once. Whether these stay is left open here: the file's last section.
+
+Checked: a loop over every `"DS_..."` string in `src/`, `apps/`, `tools/` and `tests/` finds
+each in the file. Each row's default and meaning were read at its `getenv`; the steps are the
+ones the comments and the documents name. One sentence of the file is reasoned and not
+measured, and says so: that without `--canon` the switches which change what is loaded where
+can change the output's last bits.
+
+The two comments: `src/env.h` and `apps/record.h` named the old lists and now name the file.
+`scripts/check.py unit` after them: all checks passed. `docs/reproduce.md`'s list is
+replaced by a pointer, `docs/testing.md` keeps its paragraph (it says how the checks use the
+variables) and points to the file.
+
+Next on the list: `src/rt.cpp` split by concern, as moves only.

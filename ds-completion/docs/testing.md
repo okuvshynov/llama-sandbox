@@ -323,6 +323,8 @@ waited 285 s. It is a preparation without a verdict. Times below are from boots 
 waited 105-140 s; right after a boot with the model read once, a start waits ~40-55 s and
 `default` took 259 s.
 
+(Every `DS_*` variable named below, and the others, in one table: [switches.md](switches.md).)
+
 **The prompt layer by layer** (step 215, `--prefill-layers`) is not the default and no fixed run uses it. `DS_PREFILL_LAYERS=1`
 in the environment turns it on for any command: `DS_PREFILL_LAYERS=1 scripts/check.py default` runs the same checks against the
 same stored ids on that path. One check of `tests/requests_test.py` cannot pass there: a cancelled prompt keeps nothing.
