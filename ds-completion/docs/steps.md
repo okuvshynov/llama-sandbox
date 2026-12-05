@@ -11139,3 +11139,41 @@ range and an empty prompt are answered and the next request runs; the others run
 
 Next in `run()`: a session's turn (`-i`: the line read, the tokens of the last reply and of
 the new turn put together), 18 lines; then the reports after a turn.
+
+## Step 292: a session's turn, as a function
+
+The third step into `run()` (`apps/ds_completion.cpp`). With `-i` each turn after the first
+begins with 18 lines in the loop: the user's line is read, and the tokens that must run
+before the reply are put together from what the last turn left (with `--think` the context
+goes back to the turn's mark and runs `</think>` and the answer again; without it, the
+tokens that were printed but not run), the end of sequence and the new turn's text. What a
+turn leaves for the next was four locals of `run()` declared 40 lines above.
+
+**What changed.**
+
+- `read_turn(rt, args, vocab, sess, first, toks)` holds the 18 lines and returns false when
+  the session ends (an empty line, the end of input, or no room in the context): one
+  `break` in the loop for two.
+- `Session` is what one turn leaves for the next: the answer after `</think>`, the tokens
+  printed but not run, and the three values the turn needs (the `</think>` token, the end of
+  sequence, `-n`). The long comment in `run()` on how a session's turns follow each other
+  stays where it is.
+- `turn_text`, the rendering of a user turn in the model's chat format, was a lambda in
+  `run()` that captured `args`; it is a function, and the BOS text a constant.
+
+`run()` is 199 lines (298 before step 290). No message changed (the comparison of step 290).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (272 s) |
+| `python3 tests/sessions_check.py` | all checks passed: the six sessions print the stored bytes |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; the verdict of `default` read with its header (commit `9ab5dc1` + changes).
+`default` has one session; the six of `complete` were run because they are the cases of this
+code: without `--think` at `-n 200` and at `-n 12` (a reply cut by `-n`: the pending
+tokens), with `--think` at four lengths, of which two cut the reply inside the reasoning.
+
+Next in `run()`: the reports after a turn (25 lines), then the setup of the runtime's
+options.

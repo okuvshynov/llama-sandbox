@@ -743,6 +743,52 @@ struct RequestStart {
   return c;
 }
 
+static const std::string kBos = "<｜begin▁of▁sentence｜>";
+
+// a user turn as encoding.py renders it; the first one carries BOS and, with --think, the effort
+static std::string turn_text(const Args& args, const std::string& user, bool first) {
+  std::string t = first ? kBos : "";
+  if (first && args.mode == "think")
+    t += "<｜System｜>Reasoning Effort: " + std::to_string(args.effort) +
+         " (range 1-100, the higher the value, the more thorough the reasoning)\n\n";
+  return t + "<｜User｜>" + user + "<｜Assistant｜>" + (args.mode == "think" ? "<think>" : "</think>");
+}
+
+// -i: what one turn leaves for the next (run() says how a session's turns follow each other)
+struct Session {
+  int32_t think_end;  // the token </think>
+  int eos;
+  int n_predict;      // -n: for every turn, as far as the context has room
+  std::vector<int32_t> answer;   // --think: the last reply after its </think>
+  std::vector<int32_t> pending;  // printed by the last turn but not yet run through the model (it stopped at -n)
+};
+
+// -i: the next turn. Reads the user's line and puts in toks what has to run before the reply:
+// what the last turn left (with --think: back to its mark, then </think> and its answer; else
+// the tokens it printed but did not run), the end of sequence, the new turn's text. Sets
+// args.n_predict for the turn. -> false: the session ends (an empty line, the end of input, or
+// no room left in the context)
+[[maybe_unused]] static bool read_turn(Runtime* rt, Args& args, const llama_vocab* vocab, Session& sess, bool first, std::vector<int32_t>& toks) {
+  fprintf(stderr, "\n> ");
+  const std::string user = read_user_line();
+  if (user.empty()) return false;
+  if (args.mode == "think" && !first) {
+    rt->rewind();
+    toks = {sess.think_end};
+    toks.insert(toks.end(), sess.answer.begin(), sess.answer.end());
+  } else {
+    toks = sess.pending;
+  }
+  sess.pending.clear();
+  if (!first) toks.push_back(sess.eos);
+  const std::vector<int32_t> turn = tokenize(vocab, turn_text(args, user, first));
+  toks.insert(toks.end(), turn.begin(), turn.end());
+  const int room = args.opt.max_ctx - rt->n_past() - (int)toks.size();
+  if (room < 1) { fprintf(stderr, "# the context is full (--max-ctx %d)\n", args.opt.max_ctx); return false; }
+  args.n_predict = std::min(sess.n_predict, room);
+  return true;
+}
+
 static void report_shadow(const Turn& turn) {
   if (turn.drafts.empty()) return;
   // draft g (anchor = gen[g]) guesses gen[g + 1 ..]; its accepted length = the matching prefix
@@ -801,16 +847,7 @@ static int run(int argc, char** argv) {
   if (!tok_model) { fprintf(stderr, "cannot load the tokenizer from %s\n", args.model_path.c_str()); return 1; }
   const llama_vocab* vocab = llama_model_get_vocab(tok_model);
 
-  const std::string bos = "<｜begin▁of▁sentence｜>";
-  // a user turn as encoding.py renders it; the first one carries BOS and, with --think, the effort
-  auto turn_text = [&](const std::string& user, bool first) {
-    std::string t = first ? bos : "";
-    if (first && args.mode == "think")
-      t += "<｜System｜>Reasoning Effort: " + std::to_string(args.effort) +
-           " (range 1-100, the higher the value, the more thorough the reasoning)\n\n";
-    return t + "<｜User｜>" + user + "<｜Assistant｜>" + (args.mode == "think" ? "<think>" : "</think>");
-  };
-  const std::string text = args.mode == "raw" ? bos + args.prompt : turn_text(args.prompt, true);
+  const std::string text = args.mode == "raw" ? kBos + args.prompt : turn_text(args, args.prompt, true);
   std::vector<int32_t> toks;
   if (!args.prompt.empty()) toks = tokenize(vocab, text);  // -i without a prompt: the first turn is read after the load
   // the GPU runtime defaults to the model's original training context (YaRN extends it 16x, to
@@ -870,13 +907,12 @@ static int run(int argc, char** argv) {
   const std::vector<int32_t> think_end_toks = tokenize(vocab, "</think>");
   if (think_end_toks.size() != 1) { fprintf(stderr, "</think> is not one token in this vocabulary\n"); return 1; }
   const int32_t think_end = think_end_toks[0];
-  std::vector<int32_t> answer;  // --think: the last reply after its </think>
   ThinkView view;
   view.mode = args.think_show;
   view.think_end = think_end;
   const int eos = llama_vocab_eos(vocab);
-  [[maybe_unused]] const int n_predict_turn = args.n_predict;
-  std::vector<int32_t> pending;  // printed by the last turn but not yet run through the model (it stopped at -n)
+  Session sess{think_end, eos, args.n_predict, {}, {}};
+  std::vector<int32_t>& pending = sess.pending;
   if (args.requests) {  // the empty context, to return to when a request cannot go on from what is kept
     signal(SIGUSR1, [](int) { g_cancel = 1; });
     rt->prefill_stop = [] { return g_cancel != 0; };
@@ -911,25 +947,7 @@ static int run(int argc, char** argv) {
       printf("prompt tokens=%zu n=%d kept=%zu ctx=%zu common=%zu how=%s\n", toks.size(), args.n_predict, kept, st.n_ctx, st.with_ctx, st.how);
       fflush(stdout);
     }
-    if (args.interactive && (!first || toks.empty())) {
-      fprintf(stderr, "\n> ");
-      const std::string user = read_user_line();
-      if (user.empty()) break;  // an empty line or the end of input ends the session
-      if (args.mode == "think" && !first) {
-        rt->rewind();
-        toks = {think_end};
-        toks.insert(toks.end(), answer.begin(), answer.end());
-      } else {
-        toks = pending;
-      }
-      pending.clear();
-      if (!first) toks.push_back(eos);
-      const std::vector<int32_t> turn = tokenize(vocab, turn_text(user, first));
-      toks.insert(toks.end(), turn.begin(), turn.end());
-      const int room = args.opt.max_ctx - rt->n_past() - (int)toks.size();
-      if (room < 1) { fprintf(stderr, "# the context is full (--max-ctx %d)\n", args.opt.max_ctx); break; }
-      args.n_predict = std::min(n_predict_turn, room);
-    }
+    if (args.interactive && (!first || toks.empty()) && !read_turn(rt.get(), args, vocab, sess, first, toks)) break;
     auto t1 = Clock::now();
     std::vector<float> logits;
     if (args.interactive && args.mode == "think") {  // the mark: after <｜Assistant｜>, before <think>
@@ -986,8 +1004,8 @@ static int run(int argc, char** argv) {
     if (!args.interactive && !args.requests) break;
     {  // --think: what the next turn keeps of this reply
       auto it = std::find(turn.gen.begin(), turn.gen.end(), think_end);
-      answer.assign(it == turn.gen.end() ? it : it + 1, turn.gen.end());
-      if (!answer.empty() && answer.back() == eos) answer.pop_back();
+      sess.answer.assign(it == turn.gen.end() ? it : it + 1, turn.gen.end());
+      if (!sess.answer.empty() && sess.answer.back() == eos) sess.answer.pop_back();
     }
   }
   fatal_phase("main: freeing the tokenizer");
