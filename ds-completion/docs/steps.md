@@ -11147,7 +11147,7 @@ begins with 18 lines in the loop: the user's line is read, and the tokens that m
 before the reply are put together from what the last turn left (with `--think` the context
 goes back to the turn's mark and runs `</think>` and the answer again; without it, the
 tokens that were printed but not run), the end of sequence and the new turn's text. What a
-turn leaves for the next was four locals of `run()` declared 40 lines above.
+turn leaves for the next was among the locals of `run()`, declared before the loop.
 
 **What changed.**
 
@@ -11172,8 +11172,8 @@ turn leaves for the next was four locals of `run()` declared 40 lines above.
 
 sclk 6; the verdict of `default` read with its header (commit `9ab5dc1` + changes).
 `default` has one session; the six of `complete` were run because they are the cases of this
-code: without `--think` at `-n 200` and at `-n 12` (a reply cut by `-n`: the pending
-tokens), with `--think` at four lengths, of which two cut the reply inside the reasoning.
+code: without `--think` at `-n 200` and at `-n 12` (replies cut by `-n`: the pending
+tokens), with `--think` at `-n 20`, `45`, `600` and `2500`.
 
 Next in `run()`: the reports after a turn (25 lines), then the setup of the runtime's
 options.
