@@ -1,6 +1,7 @@
 #include "fp4_moe.h"
 
 #include "canon_math.h"
+#include "mxfp4.h"
 
 #include <hip/hip_fp16.h>
 
@@ -26,11 +27,11 @@ static inline int cdiv(int a, int b) { return (a + b - 1) / b; }
 // with every CU busy, while the expert cache's loads ran next to the draft; this takes 21 us)
 constexpr int kUnpackGroup = 256;
 __global__ void unpack_blocks_kernel(const uint8_t* src, size_t n_blocks, uint8_t* codes, uint8_t* scales) {
-  __shared__ uint32_t sh[kUnpackGroup * 17 / 4 + 1];
+  __shared__ uint32_t sh[kUnpackGroup * kMxfp4BlockBytes / 4 + 1];
   const size_t g0 = (size_t)blockIdx.x * kUnpackGroup;
   const size_t nb = n_blocks - g0 < (size_t)kUnpackGroup ? n_blocks - g0 : kUnpackGroup;
-  const uint8_t* s = src + g0 * 17;  // 4-aligned: kUnpackGroup * 17 is a multiple of 4
-  const size_t bytes = nb * 17;
+  const uint8_t* s = src + g0 * kMxfp4BlockBytes;  // 4-aligned: kUnpackGroup * 17 is a multiple of 4
+  const size_t bytes = nb * kMxfp4BlockBytes;
   for (size_t i = threadIdx.x; i < (bytes + 3) / 4; i += blockDim.x) {
     uint32_t v = 0;
     if (i * 4 + 4 <= bytes) v = ((const uint32_t*)s)[i];
@@ -41,7 +42,7 @@ __global__ void unpack_blocks_kernel(const uint8_t* src, size_t n_blocks, uint8_
   __syncthreads();
   const int t = threadIdx.x;
   if ((size_t)t < nb) {
-    const uint8_t* sb = (const uint8_t*)sh + t * 17;
+    const uint8_t* sb = (const uint8_t*)sh + t * kMxfp4BlockBytes;
     scales[g0 + t] = sb[0];
     uint8_t c[16];
     for (int i = 0; i < 16; i++) c[i] = sb[1 + i];
@@ -60,7 +61,7 @@ GpuMatrix fp4_upload(const void* src, int K, int N, int n_expert, hipStream_t s)
   GpuMatrix m;
   m.N = N;
   m.K = K;
-  const size_t blocks_per_expert = (size_t)N * K / 32;
+  const size_t blocks_per_expert = (size_t)N * K / kMxfp4Block;
   m.codes_stride = blocks_per_expert * 16;
   m.scales_stride = blocks_per_expert;
   CHECK(hipMalloc(&m.codes, blocks_per_expert * n_expert * 16));
@@ -68,14 +69,14 @@ GpuMatrix fp4_upload(const void* src, int K, int N, int n_expert, hipStream_t s)
   // through a staging buffer, 32 experts at a time
   const int chunk = 32;
   uint8_t *stage, *host;  // through pinned host memory, not straight from the mmap (expert_pool.h)
-  CHECK(hipMalloc(&stage, blocks_per_expert * chunk * 17));
-  CHECK(hipHostMalloc(&host, blocks_per_expert * chunk * 17, 0));
+  CHECK(hipMalloc(&stage, blocks_per_expert * chunk * kMxfp4BlockBytes));
+  CHECK(hipHostMalloc(&host, blocks_per_expert * chunk * kMxfp4BlockBytes, 0));
   for (int e0 = 0; e0 < n_expert; e0 += chunk) {
     const int ne = std::min(chunk, n_expert - e0);
     const size_t nb = blocks_per_expert * ne;
     CHECK(hipStreamSynchronize(s));  // the previous chunk's copy out of `host` is done
-    memcpy(host, (const uint8_t*)src + blocks_per_expert * e0 * 17, nb * 17);
-    CHECK(hipMemcpyAsync(stage, host, nb * 17, hipMemcpyHostToDevice, s));
+    memcpy(host, (const uint8_t*)src + blocks_per_expert * e0 * kMxfp4BlockBytes, nb * kMxfp4BlockBytes);
+    CHECK(hipMemcpyAsync(stage, host, nb * kMxfp4BlockBytes, hipMemcpyHostToDevice, s));
     fp4_unpack(stage, nb, m.codes + blocks_per_expert * e0 * 16, m.scales + blocks_per_expert * e0, s);
   }
   CHECK(hipStreamSynchronize(s));

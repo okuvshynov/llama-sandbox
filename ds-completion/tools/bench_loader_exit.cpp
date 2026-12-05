@@ -6,6 +6,8 @@
 //   bin-hip/bench-loader-exit [N = 1000] [serial]     serial: the frees one thread at a time (step 96's change)
 //
 // ~37 ms per iteration; an abort or a crash is the finding, a "done" line the absence of one.
+#include "mxfp4.h"
+
 #include <hip/hip_runtime.h>
 
 #include <atomic>
@@ -29,7 +31,7 @@
 int main(int argc, char** argv) {
   const int N = argc > 1 ? atoi(argv[1]) : 1000;
   const bool serial = argc > 2 && !strcmp(argv[2], "serial");
-  const size_t bytes = (size_t)2304 * 5120 / 32 * 17;  // one mxfp4 expert matrix
+  const size_t bytes = mxfp4_bytes((size_t)2304 * 5120);  // one mxfp4 expert matrix
   int nd = 0;
   CHECK(hipGetDeviceCount(&nd));
   std::mutex free_mu;

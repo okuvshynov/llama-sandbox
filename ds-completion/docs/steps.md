@@ -11461,3 +11461,44 @@ comment has not been seen yet: no comment has been made since it was started.
 This step changes documents and adds a script the engine does not use: no check was run,
 by its own rule. Step 297's pull request (68) is the first watched; its `default` ran
 before it was opened, in the old order.
+
+## Step 299: the sizes of MXFP4 data through one function
+
+Step 297's second part. Six files of `src/` and one tool wrote the size of an expert's
+weights as `N * K / 32 * 17`, or counted blocks with `/ 32` and multiplied by 17 further
+down.
+
+**What changed.** `src/mxfp4.h` has `mxfp4_bytes(values)`, the bytes of that many weights.
+The 20 lines with a 17:
+
+| file | lines | now |
+|---|---|---|
+| `src/fp4_moe.hip` | 8 | `kMxfp4BlockBytes` in `unpack_blocks_kernel` and `fp4_upload`, whose count of blocks divides by `kMxfp4Block` |
+| `src/expert_pool.hip` | 5 | `mxfp4_bytes(F * E)` for the stage buffers (3); the copy of `n_blocks` blocks (2) |
+| `src/expert_loader.cpp` | 2 | `mxfp4_bytes(N * K)`; a count of blocks and its bytes |
+| `src/dspark.cpp` | 2 | `mxfp4_bytes(F * E)` |
+| `src/rt_trace.cpp`, `src/rt_prefill.cpp` | 1, 1 | `mxfp4_bytes(n_embd * n_ff_exp)` in the memory ledger's slot size and the prompt's load line |
+| `tools/bench_loader_exit.cpp` | 1 | `mxfp4_bytes(2304 * 5120)` |
+
+(Step 297 counted 19 lines in `src/`; the tool's makes 20. One comment keeps its 17:
+"kUnpackGroup * 17 is a multiple of 4".) The 16s next to them stay: the
+dies' own layout has a block's codes in 16 bytes and its scales apart (`fp4_moe.h`), which
+is not the file's layout. `tools/bench_fp4_decode.cpp` keeps its own constants and tables:
+it is a benchmark of decode variants and holds copies on purpose.
+
+Every expression gives the number it gave: the products are multiples of 32, so dividing
+before or after the other factors is the same, and the two that are printed as doubles are
+exact integers below 2^53.
+
+The first build failed: `src/rt_trace.cpp` used the function without the header. With the
+include: built, no warning.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built, no warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | started after the pull request was opened (step 298's order): its result is in the next commit of this step |
+
+From step 298: both of its watches ended by themselves when their pull requests (68, 69)
+were merged, with the line "state closed merged=true". Ending on a comment is still unseen.

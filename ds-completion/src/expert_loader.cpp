@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "fatal.h"
+#include "mxfp4.h"
 
 #include <pthread.h>
 
@@ -61,7 +62,7 @@ void load_expert(LoadStage& st, ExpertPool& p, int slot, const Layer& l, int e, 
   const size_t base = (size_t)slot * p.slot_bytes;
   for (auto [t, mat] : {std::make_pair(l.gate_exps, &p.view.gate), std::make_pair(l.up_exps, &p.view.up),
                         std::make_pair(l.down_exps, &p.view.down)}) {
-    const size_t n_blocks = (size_t)mat->N * mat->K / 32, bytes = n_blocks * 17;
+    const size_t n_blocks = (size_t)mat->N * mat->K / kMxfp4Block, bytes = n_blocks * kMxfp4BlockBytes;
     const uint8_t* src = (const uint8_t*)t->data + (size_t)e * t->nb[2];
     const int b = st.next;
     st.next ^= 1;
@@ -205,7 +206,7 @@ void ExpertLoader::work_loop(int d) {
   int lo, hi;
   CHECK(hipSetDevice(p.dev));
   CHECK(hipDeviceGetStreamPriorityRange(&lo, &hi));
-  const size_t bytes = (size_t)p.view.gate.N * p.view.gate.K / 32 * 17;
+  const size_t bytes = mxfp4_bytes((size_t)p.view.gate.N * p.view.gate.K);
   LoadStage st = load_stage_create(p.dev, bytes, lo);
   hipEvent_t fin;  // a served request's completion (blocking: the thread sleeps)
   CHECK(hipEventCreateWithFlags(&fin, hipEventDisableTiming | hipEventBlockingSync));

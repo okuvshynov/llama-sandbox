@@ -1,5 +1,7 @@
 #include "expert_pool.h"
 
+#include "mxfp4.h"
+
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -31,9 +33,9 @@ ExpertPool pool_create(int dev, int n_slots, int E, int F) {
   p.n_slots = n_slots;
   p.slot_bytes = pool_slot_bytes(E, F);
   if (n_slots > 0) CHECK(hipMalloc(&p.base, (size_t)n_slots * p.slot_bytes));
-  CHECK(hipMalloc(&p.stage, (size_t)F * E / 32 * 17));
+  CHECK(hipMalloc(&p.stage, mxfp4_bytes((size_t)F * E)));
   for (int b = 0; b < 2; b++) {
-    CHECK(hipHostMalloc(&p.host_stage[b], (size_t)F * E / 32 * 17, 0));
+    CHECK(hipHostMalloc(&p.host_stage[b], mxfp4_bytes((size_t)F * E), 0));
     CHECK(hipEventCreateWithFlags(&p.host_free[b], hipEventDisableTiming));
     CHECK(hipEventRecord(p.host_free[b], 0));
   }
@@ -64,7 +66,7 @@ int pool_slots_that_fit(int dev, int E, int F, size_t reserve) {
   size_t free_b, total_b;
   CHECK(hipMemGetInfo(&free_b, &total_b));
   CHECK(hipSetDevice(prev));
-  const size_t stage = (size_t)F * E / 32 * 17;
+  const size_t stage = mxfp4_bytes((size_t)F * E);
   if (free_b < reserve + stage) return 0;
   return (int)((free_b - reserve - stage) / pool_slot_bytes(E, F));
 }
@@ -74,12 +76,12 @@ void pool_load(ExpertPool& p, int slot, const void* gate, const void* up, const 
   const size_t base = (size_t)slot * p.slot_bytes;
   for (auto [src, m] : {std::make_pair(gate, &p.view.gate), std::make_pair(up, &p.view.up),
                         std::make_pair(down, &p.view.down)}) {
-    const size_t n_blocks = (size_t)m->N * m->K / 32;
+    const size_t n_blocks = (size_t)m->N * m->K / kMxfp4Block;
     const int b = p.next_buf;
     p.next_buf ^= 1;
     CHECK(hipEventSynchronize(p.host_free[b]));  // its previous copy is done
-    memcpy(p.host_stage[b], src, n_blocks * 17);
-    CHECK(hipMemcpyAsync(p.stage, p.host_stage[b], n_blocks * 17, hipMemcpyHostToDevice, s));
+    memcpy(p.host_stage[b], src, n_blocks * kMxfp4BlockBytes);
+    CHECK(hipMemcpyAsync(p.stage, p.host_stage[b], n_blocks * kMxfp4BlockBytes, hipMemcpyHostToDevice, s));
     CHECK(hipEventRecord(p.host_free[b], s));
     fp4_unpack(p.stage, n_blocks, m->codes + base, m->scales + base, s);
   }
