@@ -117,6 +117,40 @@ void Runtime::carry_stages(int n) {
   carry.stage_cap = n;
 }
 
+// a prompt of T tokens as the layer path's units: chunks of chunk_tokens(), a short one first (so
+// the last chunk is whole: the draft's rings are seeded from it), each in two halves; without
+// the overlap a unit is a chunk. last_chunk_unit: the first unit of the last chunk
+std::vector<Runtime::PromptUnit> Runtime::prompt_units(int T, int* last_chunk_unit) const {
+  const int C = chunk_tokens();
+  std::vector<PromptUnit> units;
+  const bool halves = opt.prefill_overlap;
+  for (int c0 = 0; c0 < T;) {
+    const int M = c0 == 0 && T % C ? T % C : C, n0 = halves && M >= 2 ? M / 2 : M;
+    *last_chunk_unit = (int)units.size();
+    units.push_back({c0, n0, halves ? (int)units.size() % 2 : -1});
+    if (n0 < M) units.push_back({c0 + n0, M - n0, (int)units.size() % 2});
+    c0 += M;
+  }
+  return units;
+}
+
+// the carry before layer 0 (after carry_reserve): each token's embedding in every copy of the
+// stream, the first pre-mix copy 0; no selection and no candidate blocks yet
+void Runtime::carry_begin(const std::vector<int32_t>& toks) {
+  const int T = (int)toks.size(), E = hp.n_embd, HC = hp.hc_mult;
+  const size_t hb = (size_t)E * HC;
+  for (int t = 0; t < T; t++) {
+    const ggml_bf16_t* row = (const ggml_bf16_t*)((const char*)m.tok_embd->data + (size_t)toks[t] * m.tok_embd->nb[1]);
+    float* dst = carry.h + (size_t)t * hb;
+    for (int i = 0; i < E; i++) dst[i] = ggml_bf16_to_fp32(row[i]);
+    for (int c = 1; c < HC; c++) memcpy(dst + (size_t)c * E, dst, (size_t)E * 4);
+    for (int c = 0; c < HC; c++) carry.pre[(size_t)t * HC + c] = c == 0 ? 1.0f : 0.0f;
+  }
+  for (auto& [L, k] : carry.topk_kind) k.assign(T, 0);
+  for (auto& [L, p] : carry.topk) carry.topk_kind[L].assign(T, 0);
+  carry.cand_on.assign(T, 0);
+}
+
 // README step 215. The prompt's tokens through layer 0, then through layer 1, ... Within a layer
 // the work is the chunk path's: units of half a chunk in two alternating slots of the per-token
 // buffers, pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., so the host computes one unit's CPU
@@ -130,19 +164,10 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   const size_t cand_nb = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
   if (n_past_ + T > opt.max_ctx) throw std::runtime_error("runtime: prompt past --max-ctx");
   const auto t_all = Clock::now();
-  // the units: chunks of C tokens, a short one first (so the last chunk is whole: the draft's
-  // rings are seeded from it), each in two halves; without the overlap a unit is a chunk
-  struct Unit { int t0, n, slot; };  // slot 0 / 1: its tokens' rows start at 0 / kChunk / 2; -1: the whole buffers
-  std::vector<Unit> units;
+  using Unit = PromptUnit;
   const bool halves = opt.prefill_overlap;
-  int last_chunk_unit = 0;
-  for (int c0 = 0; c0 < T;) {
-    const int M = c0 == 0 && T % C ? T % C : C, n0 = halves && M >= 2 ? M / 2 : M;
-    last_chunk_unit = (int)units.size();
-    units.push_back({c0, n0, halves ? (int)units.size() % 2 : -1});
-    if (n0 < M) units.push_back({c0 + n0, M - n0, (int)units.size() % 2});
-    c0 += M;
-  }
+  int last_chunk_unit = 0;  // the first unit of the last chunk
+  const std::vector<Unit> units = prompt_units(T, &last_chunk_unit);
   const int U = (int)units.size();
   auto base = [&](const Unit& u) { return u.slot == 1 ? kChunk / 2 : 0; };
   carry_reserve(T);
@@ -170,17 +195,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
                            hipMemcpyHostToDevice, carry.st));
     CHECK(hipEventRecord(carry.ev_in[sl], carry.st));
   };
-  // layer 0's input: each token's embedding in every copy of the stream, the first pre-mix copy 0
-  for (int t = 0; t < T; t++) {
-    const ggml_bf16_t* row = (const ggml_bf16_t*)((const char*)m.tok_embd->data + (size_t)toks[t] * m.tok_embd->nb[1]);
-    float* dst = carry.h + (size_t)t * hb;
-    for (int i = 0; i < E; i++) dst[i] = ggml_bf16_to_fp32(row[i]);
-    for (int c = 1; c < HC; c++) memcpy(dst + (size_t)c * E, dst, (size_t)E * 4);
-    for (int c = 0; c < HC; c++) carry.pre[(size_t)t * HC + c] = c == 0 ? 1.0f : 0.0f;
-  }
-  for (auto& [L, k] : carry.topk_kind) k.assign(T, 0);
-  for (auto& [L, p] : carry.topk) carry.topk_kind[L].assign(T, 0);
-  carry.cand_on.assign(T, 0);
+  carry_begin(toks);  // layer 0's input
   engram_pending.clear();  // the rows are fetched per unit, below
   engram_copied = false;
   Times sum;

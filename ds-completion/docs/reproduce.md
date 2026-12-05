@@ -371,6 +371,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 270 | `results/dist/trunk-59b7165.txt`; 10 lines of `results/speed/history.tsv` | llama.cpp at `59b716523` built with QUICKSTART's two `cmake` lines; `make clean && make all && make HIP=1 all`; `bin/fp8pack -m $M -o <file>` and `cmp` with `$F8`; `scripts/check.py default`; `scripts/check.py speed` |
 | 283 | `results/trace-profile-same/` (`obs.sh`, `cmp_obs.py`, `step283.txt`) | a copy of `bin-hip/ds-completion` built at `da5a39d` (the base); `results/trace-profile-same/obs.sh <base binary> <dir1>`, the same with the binary of the tree under test and `<dir2>` (~2 min each, the runs' files are not kept: the traces are 4-19 MB); `results/trace-profile-same/cmp_obs.py <dir1> <dir2>` |
 | 285 | `results/trace-profile-same/step285.txt` | as step 283's row, the base's files kept from it (run d's by its command in `obs.sh`), the binary of the tree under test for the other set |
+| 286 | 10 lines of `results/speed/history.tsv` (commit `69acd7e`) | `scripts/check.py speed` at that commit (20 min); the page: `data/speed-page/index.html`, which the check writes, published to the artifact of step 225 from a Claude Code session |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)

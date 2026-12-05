@@ -10892,3 +10892,50 @@ routes is empty unless M > 1).
 
 Next: `prefill_layers` (`src/rt_prefill.cpp`), the longest function left in the runtime's
 prompt path.
+
+## Step 286: a speed check after ten steps of moving code; `prefill_layers`, its first two parts
+
+**The speed check.** Steps 276 to 285 moved and restructured the runtime's code and each
+said "no speed was measured". The person asked for one run of `scripts/check.py speed` to see
+that nothing had moved. At `69acd7e` (step 285), sclk 6, 1,203 s:
+
+| measurement | now | baseline | difference |
+|---|---|---|---|
+| generation, mean of the 8 held-out prompts | 44.77 t/s | 44.88 | -0.3% |
+| the prompt of 6,106 tokens (`p20000`) | 203.04 t/s | 202.88 | +0.1% |
+| the prompt of 1,989 tokens (`p6000`) | 136.42 t/s | 134.32 | +1.6% |
+
+All within the 2% the check takes for noise: no difference is claimed, in either direction.
+Per prompt, generation is between -1.6% (`geometry`, `py-lru`) and +3.8% (`cpp-matrix`) of
+its baseline, with the two repeats of each prompt within 1% of each other. The 20 outputs
+are the stored bytes; the second repeat read nothing from storage. The run's ten lines are in
+`results/speed/history.tsv`, and the page (the artifact of step 225) is published again with
+the point.
+
+**`prefill_layers`.** The longest function left in the runtime: 267 lines in
+`src/rt_prefill.cpp`, most of them in four lambdas that capture everything around them
+(a unit's front, its back, the fetch of the next unit's stream, the trace's wrapper). It is
+taken apart in steps; this one takes the two parts that depend on nothing else:
+
+- `prompt_units(T, &last_chunk_unit)`: how a prompt of T tokens is cut into units (chunks,
+  a short one first, each in two halves with `--prefill-overlap`). The unit's type was a
+  struct declared inside the function; it is `Runtime::PromptUnit` in `src/rt.h`, so that
+  the next steps' functions can take one.
+- `carry_begin(toks)`: the carry before layer 0, each token's embedding in every copy of the
+  stream, and no selections yet.
+
+The lines are the old ones. `prefill_layers` is 248 lines.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (282 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (459 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; each verdict read with its header (commit `abd7c5f` + changes). The second row is
+the one that runs `prefill_layers`: with `DS_PREFILL_LOAD` every prompt of the checks goes
+layer by layer.
+
+Next: the engram rows of a unit, which `prefill_layers` fetches with a copy of the loop of
+`fetch_engram_rows` (`src/rt.cpp`); then the unit's front and back as functions.
