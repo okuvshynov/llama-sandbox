@@ -273,6 +273,47 @@ void Runtime::unit_back(const PromptPass& p, int k) {
   }
 }
 
+// the prompt's units through layer p.L: pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., a unit's
+// front issued before the unit before it gets its back (without the overlap: front and back of
+// each unit in turn). Ends synchronized: the layer's results are in the carry
+void Runtime::prompt_layer(PromptPass& p) {
+  const int L = p.L, U = (int)p.units.size();
+  const LayerKind& kind = m.layers[L].kind;
+  last = Times{};
+  marks.clear();
+  cur_layer = -1;
+  trace_step_begin();
+  chunked = true;
+  half_h[0] = half_h[1] = h;
+  half_h2[0] = half_h2[1] = h2;
+  p.hs.clear();  // an engram layer: the history up to each token
+  if (kind.engram >= 0) p.hs = tokens_;
+  auto timed = [&](bool front, int k) {  // --trace: the host's side of a unit's front or back
+    const auto ta = Clock::now();
+    if (front) unit_front(p, k);
+    else unit_back(p, k);
+    if (!trace_path.empty())
+      trace_host(((front ? "front L" : "back L") + std::to_string(L) + (p.units[k].slot < 0 ? "" : p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
+                  (front ? " (issue)" : " (experts, issue)")).c_str(), ta, Clock::now(), 3);
+  };
+  for (int k = 0; k < p.same_slot; k++) unit_fetch(p, k);  // the first unit of each slot
+  if (opt.prefill_overlap) {  // a unit's front is issued before the unit before it gets its back
+    timed(true, 0);
+    for (int k = 0; k < U; k++) {
+      if (k + 1 < U) timed(true, k + 1);
+      timed(false, k);
+    }
+  } else {
+    for (int k = 0; k < U; k++) timed(true, k), timed(false, k);
+  }
+  set_half(-1, 0);
+  pos = n_past_;
+  cur_layer = -1;
+  mark("end");
+  CHECK(hipStreamSynchronize(s));
+  if (p.aside) CHECK(hipStreamSynchronize(carry.st));  // the last results are in host memory
+}
+
 // README step 215. The prompt's tokens through layer 0, then through layer 1, ... Within a layer
 // the work is the chunk path's: units of half a chunk in two alternating slots of the per-token
 // buffers, pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., so the host computes one unit's CPU
@@ -331,41 +372,8 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       return false;
     }
     const auto t0 = Clock::now();
-    const LayerKind& kind = m.layers[L].kind;
-    last = Times{};
-    marks.clear();
-    cur_layer = -1;
-    trace_step_begin();
-    chunked = true;
-    half_h[0] = half_h[1] = h;
-    half_h2[0] = half_h2[1] = h2;
     p.L = L;
-    p.hs.clear();  // an engram layer: the history up to each token
-    if (kind.engram >= 0) p.hs = tokens_;
-    auto timed = [&](bool front, int k) {  // --trace: the host's side of a unit's front or back
-      const auto ta = Clock::now();
-      if (front) unit_front(p, k);
-      else unit_back(p, k);
-      if (!trace_path.empty())
-        trace_host(((front ? "front L" : "back L") + std::to_string(L) + (units[k].slot < 0 ? "" : units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
-                    (front ? " (issue)" : " (experts, issue)")).c_str(), ta, Clock::now(), 3);
-    };
-    for (int k = 0; k < p.same_slot; k++) unit_fetch(p, k);  // the first unit of each slot
-    if (halves) {  // a unit's front is issued before the unit before it gets its back
-      timed(true, 0);
-      for (int k = 0; k < U; k++) {
-        if (k + 1 < U) timed(true, k + 1);
-        timed(false, k);
-      }
-    } else {
-      for (int k = 0; k < U; k++) timed(true, k), timed(false, k);
-    }
-    set_half(-1, 0);
-    pos = n_past_;
-    cur_layer = -1;
-    mark("end");
-    CHECK(hipStreamSynchronize(s));
-    if (p.aside) CHECK(hipStreamSynchronize(carry.st));  // the last results are in host memory
+    prompt_layer(p);
     if (profile) {
       for (size_t i = 0; i + 1 < marks.size(); i++) {
         float ms;
