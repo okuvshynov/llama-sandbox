@@ -11102,3 +11102,40 @@ it started. No speed was measured.
 
 Next in `run()`: reading and checking a request (its header, its prompt's bytes, the
 values), which is the 30 lines before this in the loop; then a session's turn.
+
+## Step 291: reading a request, as a function
+
+The second step into `run()` (`apps/ds_completion.cpp`). With `--requests` the loop began
+with 31 lines that read a request's header and its prompt's bytes and check them, and left
+the loop from five places: two `break`s for the end of the input, one for a header that was
+not understood, and a `continue` for a value out of range or a prompt that cannot run. Which
+of them ends the run and which only this request is the protocol's rule (docs/requests.md,
+step 183), and it was spread over those five lines.
+
+**What changed.** `read_request(vocab, max_ctx, rq, toks)` holds the lines and returns one
+of three: `Run` (the request's values are in `rq`, its prompt in `toks`), `Next` (answered
+with an error, its bytes were read, the next request follows) or `End` (the input ended, or
+cannot be followed). The comment above it says which mistake gives which. In `run()`:
+
+    const Request got = read_request(vocab, args.opt.max_ctx, rq, toks);
+    if (got == Request::End) break;
+    if (got == Request::Next) continue;
+
+The messages are unchanged: the only changed lines that hold a string are two lines of
+comment (step 290's comparison). `run()` is 227 lines (298 before step 290).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (272 s) |
+| `python3 tests/requests_test.py` (with speculation) | all checks passed (67 lines "ok") |
+| `python3 tests/requests_test.py --no-spec` | all checks passed (67 lines "ok") |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; the verdict of `default` read with its header (commit `5712989` + changes). The
+request test has a line for each of the three outcomes: an unknown request line and an
+unknown field close the run ("; closing", exit code 0); `n=0`, a `temp` or `top_p` out of
+range and an empty prompt are answered and the next request runs; the others run.
+
+Next in `run()`: a session's turn (`-i`: the line read, the tokens of the last reply and of
+the new turn put together), 18 lines; then the reports after a turn.
