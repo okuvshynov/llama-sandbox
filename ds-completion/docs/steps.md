@@ -11063,3 +11063,42 @@ of reading.
 
 Next, outside the runtime: `run()` in `apps/ds_completion.cpp`; the words of the project in
 `src/rt.h` and the names "README step N" in comments; the root README's line.
+
+## Step 290: where a request starts in the context, as a function
+
+The first step into `run()` in `apps/ds_completion.cpp`, the program's main function: 298
+lines, in which loading the model, a session's turns, the request protocol and the reports
+after a turn are written one after the other, with the loop over turns or requests around
+most of it.
+
+**What moves.** With `--requests`, each request's prompt is compared with the context the
+engine has kept, and one of three things happens: the prompt goes on after everything there
+("continue"), returns to the saved point ("saved"), or starts on the empty context, perhaps
+putting a saved point (steps 158, 160, 164). That was a block of 36 lines inside the loop
+with a comment of 12, setting five of `run()`'s locals. It is `start_request(rt, vocab,
+toks, keep, saved)` with the comment above it, and it returns a struct, `RequestStart`
+(`how`, `kept`, `save_at`, `n_ctx`, `with_ctx`). `run()` is 252 lines.
+
+The lines are the old ones with `c.` in front of the five names. The substitution was made
+by a script, and it also put `c.` inside two messages ("%zu kept" became "%zu c.kept"). A
+comparison of every changed line that holds a string, before against after, showed the two;
+they were corrected before the build. The messages are on stderr and no check reads them,
+so nothing else would have shown it.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (282 s) |
+| `python3 tests/requests_test.py` (with speculation) | all checks passed (67 lines "ok") |
+| `python3 tests/requests_test.py --no-spec` | all checks passed (67 lines "ok") |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; the verdict of `default` read with its header (commit `c66e231` + changes). The
+request test is part of `complete`, not of `default`, and it is the one that runs this code:
+it checks the "prompt" line's `how`, `ctx`, `common` and `kept` for a context that is kept,
+for one that is not (`keep=0`), and for the saved point. It was run a third time by
+mistake, before the change: I called it with `--help` to see its options, it has none, and
+it started. No speed was measured.
+
+Next in `run()`: reading and checking a request (its header, its prompt's bytes, the
+values), which is the 30 lines before this in the loop; then a session's turn.
