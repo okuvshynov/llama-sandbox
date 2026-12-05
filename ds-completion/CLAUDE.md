@@ -68,6 +68,7 @@ not depend on the tests or the tools.
 | how to build, every option, the current numbers, the limits | `QUICKSTART.md` |
 | how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
 | what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the dated plans |
+| which places of the code readers found confusing, and which are done | `docs/confusing.md` |
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
 | why something was decided | `docs/process.md` (one row per step) |
@@ -100,7 +101,8 @@ its heading, and read that section. In comments and older documents "README step
   4. **The watch**: `scripts/pr_watch.sh N` in the background beside the check. It ends when
      the pull request has a new comment or review or is merged or closed. A comment is
      answered on the branch (a commit, or a reply when nothing changes), and the watch is
-     started again.
+     started again. A question about what the code does is answered in the code; if it
+     names a pattern, it gets a line in `docs/confusing.md`.
   5. **The result**: when the check ends, its lines go into the step (the table of checks),
      as a commit on the same branch, and its verdict into a comment on the pull request. A
      check that fails is said there at once, with the line that failed, and fixed on the

@@ -1,12 +1,71 @@
 # Where the code is hard to follow: a list
 
-A read of `apps/` and `src/` at commit `cf043b8` (step 300). Not a step: nothing was changed or
-measured, and this page is not linked from `README.md`'s table of documents. It lists places
-where a reader has to reconstruct an invariant that the code neither states nor enforces, in
-roughly the order they cost time. The engine is well commented, so most of these are "the reason
+A read of `apps/` and `src/` at commit `cf043b8` (step 300), by readers who found these places
+confusing. It lists places where a reader has to reconstruct an invariant that the code neither
+states nor enforces, in roughly the order they cost time. The engine is well commented, so most of these are "the reason
 is in a comment three functions away", not "the reason is missing". `docs/overview.md`,
 `docs/timing.md` and `docs/prefill.md` already explain the shapes; the items below are about the
 code.
+
+Since step 301 the page is the queue of the readability work (`docs/plan.md`, item 38): each
+item has a status below, and a step that closes one says so here.
+
+## How the page is used
+
+**The items' text is the readers' own**, and stays as written, also where it is wrong: a
+reader who gets a fact wrong after reading the code has shown where the code misleads.
+Step 301 checked every item against the code at `cf043b8`; a correction is a note under the
+item, beginning "Checked:", and what the slip points at is said there.
+
+**When an item is closed.** The invariant is enforced or stated at the place of use, in this
+order of preference: a type that cannot hold the wrong thing; an assertion; a comment beside
+the code that depends on it. A comment in a header three functions away is what most items
+describe, and does not close one.
+
+**The order of work**, cheapest first:
+
+| tier | what | items | its check |
+|---|---|---|---|
+| A | names and comments, no change to what is compiled or only to names | 2, 6, 10, 14, 15, 17 (the name), 19, 22, 24 | `check.py default` |
+| B | small mechanical changes, the same bits | 7, 9, 13, 11, 8, 16 | `default`; `speed` as well in a hot path |
+| C | changes of design, one at a time, each with its own plan | 1, 3, 4, 5, 12, 17 (the wait), 18, 20, 21 | `default`, `speed`, and what the plan names |
+
+**New entries.** A question in a review of the kind "what does X do?" is an entry: its answer
+goes into the code (steps 298, 300), and if it names a pattern and not one line, a line goes
+here.
+
+## Status
+
+| item | | status |
+|---|---|---|
+| 1 | `Runtime` is one class for every path | open (C) |
+| 2 | the scratch buffers' names | open (A) |
+| 3 | whole-chunk and half-chunk addressing | open (C) |
+| 4 | per-step state is ambient | open (C) |
+| 5 | the destructor mirrors the constructor | open (C) |
+| 6 | the MoE copy protocol | open (A: the table; B: a function per case) |
+| 7 | three computations of `early_rows` | open (B): the first to do |
+| 8 | `owed` + `pending` | open (B) |
+| 9 | the expert table's packed ints | open (B) |
+| 10 | the short forward's bound | open (A) |
+| 11 | the layer wiring's combinations | open (B) |
+| 12 | deferred batched work | open (C) |
+| 13 | diagnostic code inside the hot functions | open (B) |
+| 14 | what a stopped prompt leaves; the third mark | open (A) |
+| 15 | `LayerCarry`'s pipeline | open (A) |
+| 16 | `prefill_layers` as a driver | open (B) |
+| 17 | `load_wait`; the name `ll` | open (A: the name; C: the wait) |
+| 18 | verify / commit as a state machine | open (C) |
+| 19 | the `DS_*` switches | open (A) |
+| 20 | `dalloc`'s synchronize; `CHECK` | open (C) |
+| 21 | the current device is ambient | open (C); added in step 301 |
+| 22 | a bare `true` / `false` that chooses a mode | open (A); added in step 301 |
+| 23 | `apps/` is not on the list | open: to be read; added in step 301 |
+| 24 | one name for two things | open (A); added in step 301 |
+
+Checked in step 301 (the lines an item names and the facts it states about them; a count such
+as "~60 pointers" was not counted again) and found as written: 2, 4, 5, 6, 7, 8, 9, 11, 12, 15,
+16, 17. With a correction: 1, 3, 10, 13, 14, 18, 19, 20.
 
 ## The shape of the runtime
 
@@ -16,6 +75,8 @@ public interface, then ~370 lines of private state in which the product, the tes
 `cmp_check`), the trace and the record each own members. Nothing says which subset a decode step
 touches; that is only visible by reading `decode()` and `block()`. Splitting the sequence state
 and the diagnostic state into their own structs would make the header read as the engine again.
+
+Checked: the class is `src/rt.h:78-559`; its public part is 115 lines (79-193), not ~90.
 
 **2. The per-token scratch buffers are named by one or two letters, with no map.**
 `src/rt.h:384-385`: `h, h2, pre, a_pre, a_post, a_comb, f_pre, f_post, f_comb, mixes` and
@@ -31,6 +92,8 @@ buffer. A reader also cannot tell which are `[E][hc_mult]`, `[E]` or `[M][...]` 
 different address range depending on ambient state, and the invariant that makes it safe — "both
 halves end every layer on the same buffer (two swaps per block)" — is a comment at
 `src/rt.cpp:38`.
+
+Checked: the two functions are `src/rt.cpp:16-47`; `verify()` begins at 48.
 
 **4. Per-step state is ambient instead of passed.** `pos` is a member mutated inside loops
 (`pos = p0 + t`, `src/rt_attn.cpp:64`, restored at `137`; again in `compress_unit_check`), as are
@@ -85,6 +148,10 @@ copied before the counts are known, and a die with more gets a second copy (`n_g
 Nothing in the code says why 3 (a die holds ~1.5 of a token's experts), only the comment at
 `src/rt.h:374-375`.
 
+Checked: the item answers itself: the reason is in the code, in that comment. What it shows:
+the reason stands at the member's declaration, and the reader was at its use
+(`src/rt_moe.cpp:64`), which only says "step 97".
+
 ## Attention, and what is deferred
 
 **11. The five-way layer wiring has no single place that says which combinations occur.**
@@ -108,6 +175,11 @@ inside `moe_launch`. About a third of `src/rt_attn.cpp` is comparison code, whic
 arithmetic the minority of what one reads. The two inline blocks want to be functions of their
 own, like `compress_unit_check` already is.
 
+Checked: `moe_launch` has three `if (!trace_path.empty())` (`src/rt_moe.cpp:55`, `70`, `93`);
+seven is the whole file's count. The three comparison blocks of `src/rt_attn.cpp` are 66 of
+its 306 lines, about a fifth. `report_cpu_experts` is a function already, called from one
+line. What the slip shows: hooks spread over a function read as more than they are.
+
 ## The prompt's two paths
 
 **14. `prefill()` picks a path and the two paths differ in what a stop leaves behind.**
@@ -116,6 +188,10 @@ everything via `mark_state(true, kMarks - 1)` (`352-360`), and the caller must `
 (`src/rt.h:91-93`). The third mark slot is reserved for this by convention only
 (`kMarks = 3`, "the last one is the runtime's own", `src/rt.h:142`) and used as a bare index at
 `src/rt_prefill.cpp:352`.
+
+Checked: line 352 is `mark_state(false, kMarks - 1)`, which takes the mark; the return to it is
+elsewhere. `false` and `true` here are "save" and "restore", and the reader read one for the
+other: item 22.
 
 **15. `LayerCarry`'s double-buffered pipeline has no stated invariant.** `src/rt.h:233-250`: two
 stages, five buffer pairs, eight events, `stage()`, `same_slot`, `unit_fetch(p, k + p.same_slot)`
@@ -146,6 +222,8 @@ asserts `n_past_ == verify_p0 + M`. Calling `commit` without a matching `verify`
 error rather than a compile error, and the reason it is needed at all ("a rejected position can
 overwrite a kept one's slot") is in `src/rt.h:441-444`.
 
+Checked: `commit()` is `src/rt.cpp:222-258`; `draft()` begins at 259.
+
 **19. 28 `DS_*` switches, two conventions, sampled at different times.** `src/env.h:9-17`:
 `env_has` ("on at any value, `=0` too") vs `env_int` (`atoi`, "0 for text that is none"). Some are
 read once into a `static const` (`DS_ATTN_TOK`, `src/rt_attn.cpp:117`; `DS_CARRY_MAIN`,
@@ -154,12 +232,45 @@ read once into a `static const` (`DS_ATTN_TOK`, `src/rt_attn.cpp:117`; `DS_CARRY
 exercises. `docs/switches.md` is the table; the code does not mark a switch as diagnostic at the
 point of use.
 
+Checked: `src/` and `apps/` read 24 distinct `DS_*` names, tests and tools 2 more;
+`docs/switches.md` names 39 (the scripts' and the checks' among them). `src/env.h` is 14
+lines. What the slip shows: the switches cannot be counted from the code; there is no one
+place that lists them for the compiler.
+
 **20. `CHECK` and `dalloc` hide a full-device synchronisation in an allocator.**
 `src/rt_internal.h:11-33`: `dalloc` calls `hipDeviceSynchronize()` to order its zero fill, so any
 allocation inside a running forward stalls every die — and `verify`/`mark_state` allocate on
 first use, inside a step (`src/rt.cpp:60-70`, `188-200`). Nothing at those call sites suggests a
 stall, and `CHECK` throwing `std::runtime_error` out of deep device code is the error convention
 everywhere, including places where the stream state is then unknown.
+
+Checked: `src/rt_internal.h` is 27 lines (`CHECK` and `dalloc`: 11-27); the allocations are at
+`src/rt.cpp:59-60` and `197-198`. `hipDeviceSynchronize()` waits for the current device's
+streams, not for every die's. Which device is current is not visible at the call: item 21.
+
+## Added in step 301
+
+**21. The current device is ambient.** `hipSetDevice`, `use_home()` and `use(d)` appear 32 times
+in `src/rt*.cpp`. A call such as `hipMemcpyAsync` or `dalloc` acts on whichever device the last
+of them chose, and the pattern "`use(d)` ... `use_home()`" is kept by hand (in `moe_launch`'s
+lambda, in `dies_copy_back`). Item 20's reader could not tell which device a synchronize
+waits for. The same kind of state as item 4, and the more dangerous: a missing `use_home()`
+sends the next call to another die without an error.
+
+**22. A bare `true` or `false` chooses a mode.** `mark_state(bool restore, int slot)`
+(`src/rt.h`), called as `mark_state(false, kMarks - 1)`: item 14's reader took the save for the
+restore. `load_table(L, true)` / `load_table(L - 1, false)` in `prefill_layers` is the same.
+Two functions, or an enum, at the call.
+
+**23. `apps/` is not on the list.** The page says it read `apps/` and `src/`; its twenty items
+are all in `src/`. `run()` was 298 lines until step 290 and is 181; the first question of a
+review there was what `view.end()` does (step 300). The two generation loops
+(`generate_plain`, `generate_spec`) and `parse_args` have not been read for this page.
+
+**24. One name for two things.** `QB` in `src/cpu_moe.cpp` and `src/canon_dot.cpp` is the weight
+block of MXFP4 and the block the activations are quantized in, both 32 (step 297 left a
+comment). `h` and `h2` are item 2's case. A name that is a role in one line and a buffer in the
+next.
 
 ## What is not on this list
 

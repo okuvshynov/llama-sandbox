@@ -11553,3 +11553,39 @@ again. No warning was new.
 
 Next in `run()`: the setup of the runtime's options (lines of `RtOptions` between the load
 and the loop).
+
+## Step 301: the list of confusing places, checked and made a queue
+
+`docs/confusing.md` came in with pull request 72: twenty places in `src/` that readers found
+hard to follow, written as a read of the code, with the note that it may be incomplete or
+wrong and that a wrong entry is a sign of confusion too. This step checks it and makes it
+the queue of the readability work. No code changes.
+
+**The check.** Every item's lines and stated facts against the code at `cf043b8`. Twelve are
+as written (2, 4, 5, 6, 7, 8, 9, 11, 12, 15, 16, 17). Eight have a slip:
+
+| item | it says | the code | what the slip shows |
+|---|---|---|---|
+| 20 | `dalloc`'s synchronize stalls every die | `hipDeviceSynchronize()` waits for the current device | which device is current is not visible at a call (new item 21) |
+| 19 | 28 `DS_*` switches | 24 names in `src/` and `apps/`, 2 more in tests and tools, 39 in `docs/switches.md` | they cannot be counted from the code |
+| 13 | seven trace branches in `moe_launch`; a third of `rt_attn.cpp` compares | three (seven in the file); 66 of 306 lines | hooks spread over a function read as more |
+| 10 | nothing says why 3, only the comment | the comment says why | the reason is at the declaration, the reader at the use |
+| 14 | the rewind is `mark_state(true, ...)` at line 352 | line 352 is `mark_state(false, ...)`, the save | a bare bool for a mode (new item 22) |
+| 1, 3, 18 | line ranges | 115 public lines, not ~90; `rt.cpp:16-47`; `222-258` | none |
+
+**What was added.** Four items: the current device as ambient state (21), a bare `true` /
+`false` that chooses a mode (22), `apps/` not read for the list (23), one name for two
+things (24).
+
+**How the page is used from here on.** The readers' text stays as written, with a note
+under an item where the check found a slip. An item is closed when its invariant is
+enforced or stated at the place of use: a type, then an assertion, then a comment beside
+the code. The work goes in three tiers: names and comments (2, 6, 10, 14, 15, 19, 22, 24),
+small changes with the same bits (7, 9, 13, 11, 8, 16), changes of design one at a time (1,
+3, 4, 5, 12, 18, 20, 21). A status table has each item; a review question of the kind "what
+does X do?" becomes an entry when it names a pattern.
+
+Linked from `README.md`'s table, `CLAUDE.md` and `docs/plan.md` (item 38). No check was run:
+documents alone (step 298's rule).
+
+Next: item 7, the three computations of `early_rows`.
