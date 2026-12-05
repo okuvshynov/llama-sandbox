@@ -825,12 +825,15 @@ struct TurnStats {
 
 // What is printed when a turn or a request ends. On stdout: the line that ends it (--requests:
 // the protocol's "end" line, docs/requests.md; otherwise a newline after the reply). On stderr:
-// the speculation's counts, the draft's shadow statistics, where the routed experts ran, the
-// speeds. The first of them ends the loop's last stderr line, so view.end() comes after it.
+// the speculation's counts, the reasoning's line if the reply ended inside its reasoning, the
+// draft's shadow statistics, where the routed experts ran, the speeds.
 static void report_turn(const Runtime& rt, bool requests, ThinkView& view, const Turn& turn, int eos, const TurnStats& n) {
   if (turn.spec_steps)
     fprintf(stderr, "\n# speculative: %ld verify steps, %.2f drafts accepted per step, %.2f tokens per step; draft %.1f ms per step\n",
             turn.spec_steps, (double)turn.spec_accepted / turn.spec_steps, (double)turn.n_gen / turn.spec_steps, turn.draft_ms / turn.spec_steps);
+  // A reply that ended inside its reasoning (cut by -n, say) has not had its "# reasoning: N tokens"
+  // line (think_view.h): it is printed here, with "not finished". After the line above, which
+  // begins by ending the generation loop's last stderr line.
   view.end();
   if (requests) {
     printf("end stop=%s prompt_tokens=%zu kept=%zu saved=%zu gen_tokens=%d prompt_s=%.4f gen_s=%.4f\n", turn.stop(eos),

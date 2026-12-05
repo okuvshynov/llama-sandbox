@@ -11528,7 +11528,23 @@ comparison).
 | `make`, `make HIP=1` | built; the only warnings are the two of `src/fp8_gemv.hip` on its occupancy target, as before |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, `tests/requests_test.py` with and without `--no-spec` (the "end" line is the protocol's), started after the pull request was opened | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (71) was opened | all checks passed (268 s) |
+| `python3 tests/requests_test.py` (with speculation; the "end" line is the protocol's) | all checks passed (67 lines "ok") |
+| `python3 tests/requests_test.py --no-spec` | all checks passed (67 lines "ok") |
+
+sclk 6; the three at commit `7eaf970`, the verdict of `default` read with its header.
+
+**From the review.** The pull request's first comment, on the line `view.end();`: "what
+does view.end() do?" Neither the name nor my comment answered it. It closes the reasoning's
+status of a turn (`apps/think_view.h`): a reply that ended inside its reasoning (cut by
+`-n`, say) has not had its "# reasoning: N tokens" line, and `end()` writes it, with "not
+finished"; otherwise it does nothing. That is now a comment at the call, and the comment
+above the function lists the line among what goes to stderr. After that change (comments
+only): built, `check.py unit` passes, `tidy.sh` has 0 findings; the three checks above were
+not run again.
+
+The watch (step 298) ended on that comment 14 seconds after it was made, with its text:
+the first comment of a person it has shown.
 
 A correction to step 299, whose table says "built, no warning": `src/fp8_gemv.hip` was
 compiled again in that step (its rule got the new header) and gives those two warnings
