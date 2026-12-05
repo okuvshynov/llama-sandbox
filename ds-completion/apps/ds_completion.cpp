@@ -642,6 +642,46 @@ static std::string parse_request_head(const std::string& head, RequestHead& rq) 
   return "";
 }
 
+// --requests: one request from stdin, "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B"
+// and then B bytes: the whole prompt as text, special tokens written out, the first one included.
+// A mistake is answered on stdout here.
+//   Run:  rq has the request's values and toks its prompt
+//   Next: a value out of range, or the prompt (empty, too long): answered; its bytes were read,
+//         so the next request follows
+//   End:  the input ended (the run's normal end), or a header was not understood
+enum class Request { Run, Next, End };
+[[maybe_unused]] static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& rq, std::vector<int32_t>& toks) {
+  const std::string head = read_request_line();
+  if (head.empty()) return Request::End;
+  std::string err = parse_request_head(head, rq);
+  const long n = rq.n, bytes = rq.bytes;
+  const SamplerOptions& so = rq.sampler;
+  if (!err.empty()) {
+    // A header that was not understood (an unknown first word, a field that is unknown or not a
+    // number, no length): where its prompt ends is not known, or not to be trusted, so the input
+    // cannot be followed any further. (Until step 183 a bad field after bytes= was answered
+    // without reading the prompt, which was then read as the next header.)
+    printf("error %s; closing\n", err.c_str());
+    fflush(stdout);
+    return Request::End;
+  }
+  std::string text(bytes, '\0');
+  if (fread(text.data(), 1, bytes, stdin) != (size_t)bytes) return Request::End;  // the input ended inside a prompt
+  if (n < 1) err = "n: 1 or more";
+  if (err.empty() && (so.temp < 0 || !(so.top_p > 0 && so.top_p <= 1))) err = "temp: 0 or more; top_p: above 0, up to 1";
+  if (err.empty()) {
+    toks = tokenize(vocab, text);
+    if (toks.empty()) err = "an empty prompt";
+    else if ((int)toks.size() >= max_ctx) err = "the prompt is " + std::to_string(toks.size()) + " tokens; --max-ctx is " + std::to_string(max_ctx);
+  }
+  if (!err.empty()) {
+    printf("error %s\n", err.c_str());
+    fflush(stdout);
+    return Request::Next;
+  }
+  return Request::Run;
+}
+
 // --requests: where a request's prompt starts in the context the engine has kept, in `how`:
 // "continue" (after everything there), "saved" (at the saved point) or "empty"; kept: the
 // prompt's first tokens that do not run again; save_at: where this prompt puts the saved point
@@ -854,37 +894,12 @@ static int run(int argc, char** argv) {
   [[maybe_unused]] size_t save_at = 0;
   for ([[maybe_unused]] bool first = true;; first = false) {
     if (args.requests) {
-      // "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B" and then B bytes: the whole prompt as text,
-      // special tokens written out, the first one included. The end of input ends the run.
-      const std::string head = read_request_line();
-      if (head.empty()) break;
       RequestHead rq;
-      std::string err = parse_request_head(head, rq);
-      const long n = rq.n, bytes = rq.bytes, keep = rq.keep;
+      const Request got = read_request(vocab, args.opt.max_ctx, rq, toks);
+      if (got == Request::End) break;
+      if (got == Request::Next) continue;
+      const long n = rq.n, keep = rq.keep;
       const SamplerOptions& so = rq.sampler;
-      if (!err.empty()) {
-        // A header that was not understood (an unknown first word, a field that is unknown or not a
-        // number, no length): where its prompt ends is not known, or not to be trusted, so the input
-        // cannot be followed any further. (Until step 183 a bad field after bytes= was answered
-        // without reading the prompt, which was then read as the next header.)
-        printf("error %s; closing\n", err.c_str());
-        fflush(stdout);
-        break;
-      }
-      std::string text(bytes, '\0');
-      if (fread(text.data(), 1, bytes, stdin) != (size_t)bytes) break;  // the input ended inside a prompt
-      if (n < 1) err = "n: 1 or more";
-      if (err.empty() && (so.temp < 0 || !(so.top_p > 0 && so.top_p <= 1))) err = "temp: 0 or more; top_p: above 0, up to 1";
-      if (err.empty()) {
-        toks = tokenize(vocab, text);
-        if (toks.empty()) err = "an empty prompt";
-        else if ((int)toks.size() >= args.opt.max_ctx) err = "the prompt is " + std::to_string(toks.size()) + " tokens; --max-ctx is " + std::to_string(args.opt.max_ctx);
-      }
-      if (!err.empty()) {  // a value out of range, or the prompt: its bytes were read, the next request follows
-        printf("error %s\n", err.c_str());
-        fflush(stdout);
-        continue;
-      }
       g_cancel = 0;  // a signal that came after the last request ended was for that one
       first = n_requests++ == 0;  // (the logs are opened by the first request that runs)
       const RequestStart st = start_request(rt.get(), vocab, toks, keep, saved);
