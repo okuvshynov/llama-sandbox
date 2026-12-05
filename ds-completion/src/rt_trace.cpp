@@ -3,6 +3,8 @@
 // mark() at each group's start and the trace_* hooks around a step.
 #include "rt.h"
 
+#include "mxfp4.h"
+
 #include "rt_internal.h"
 
 void Runtime::mem_mark(const char* phase) {
@@ -24,7 +26,7 @@ void Runtime::mem_mark(const char* phase) {
 // one line per phase: GB per device (and, for the expert dies, what it would hold in expert slots)
 void Runtime::mem_report() const {
   if (mem_snaps.empty()) return;
-  const double slot = 3.0 * hp.n_embd * hp.n_ff_exp / 32 * 17;  // an expert slot: gate + up + down in mxfp4
+  const double slot = 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp);  // an expert slot: gate + up + down in mxfp4
   fprintf(stderr, "# GPU memory (GB; the driver's used memory after each startup phase; expert slot = %.1f MB):\n", slot / 1e6);
   fprintf(stderr, "#   %-62s", "phase");
   for (int d : mem_devs) fprintf(stderr, "  GPU %d", d);

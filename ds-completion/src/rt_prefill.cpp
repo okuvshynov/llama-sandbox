@@ -6,6 +6,7 @@
 #include "rt.h"
 
 #include "env.h"
+#include "mxfp4.h"
 
 #include <algorithm>
 #include <cstring>
@@ -420,7 +421,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   }
   if (load)
     fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%.1f GB), the host waited %.0f ms for them; the borrowed pairs back in %.0f ms%s%s\n",
-            ll.loads, ll.slots.size(), (ll.loads + ll.slots.size()) * 3.0 * (hp.n_embd * (double)hp.n_ff_exp / 32 * 17) / 1e9, ll.wait_ms, ll.back_ms,
+            ll.loads, ll.slots.size(), (ll.loads + ll.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, ll.wait_ms, ll.back_ms,
             cache ? (" (" + std::to_string(ll.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
             ll.short_of ? (std::string("; ") + std::to_string(ll.short_of) + " pairs found no free slot").c_str() : "");
   return true;

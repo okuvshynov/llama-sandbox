@@ -5,6 +5,7 @@
 #include "env.h"
 #include "fakequant.h"
 #include "kernels.h"
+#include "mxfp4.h"
 #include "rt.h"
 
 #include "ggml.h"
@@ -198,7 +199,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
     } else {
       w.ex = {fp4_upload(gate_t, E, F, n_expert, up_s), fp4_upload(up_t, E, F, n_expert, up_s),
               fp4_upload(down_t, F, E, n_expert, up_s)};
-      bytes += (size_t)3 * n_expert * F * E / 32 * 17;
+      bytes += (size_t)3 * n_expert * mxfp4_bytes((size_t)F * E);
     }
     w.clamp = clamp[i];
     w.clamp_sh = clamp_sh[i];
@@ -307,7 +308,7 @@ int DSpark::pool_slots() const {
 void DSpark::load_experts(ExpertPool& pool, int base) {
   if (!in_pool) throw std::runtime_error("dspark: load_experts without experts_in_pool");
   const int E = rt.hp.n_embd, F = rt.hp.n_ff_exp;
-  const size_t gate_bytes = (size_t)F * E / 32 * 17;  // one expert's ggml blocks, gate or up or down
+  const size_t gate_bytes = mxfp4_bytes((size_t)F * E);  // one expert's ggml blocks, gate or up or down
   hipStream_t ls;
   CHECK(hipStreamCreate(&ls));
   int first = base;

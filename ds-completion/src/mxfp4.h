@@ -11,11 +11,15 @@
 // fp4_unpack (src/fp4_moe.hip) turns it into the dies' own layout (codes and scales apart).
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
 constexpr int kMxfp4Block = 32;       // values per block
 constexpr int kMxfp4BlockBytes = 17;  // the scale byte and 16 bytes of codes
+
+// the bytes of `values` weights (a multiple of 32): an expert's matrix of N rows x K is mxfp4_bytes(N * K)
+constexpr size_t mxfp4_bytes(size_t values) { return values / kMxfp4Block * kMxfp4BlockBytes; }
 
 // 2 x the value of an e2m1 code (twice, so that it is an integer)
 constexpr int kE2m1Twice[16] = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};

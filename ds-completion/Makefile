@@ -105,7 +105,7 @@ $(BIN)/bench-wave-slots: tools/bench_wave_slots.hip
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_wave_slots.hip
 
-$(BIN)/bench-loader-exit: tools/bench_loader_exit.cpp
+$(BIN)/bench-loader-exit: tools/bench_loader_exit.cpp src/mxfp4.h
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_loader_exit.cpp -lpthread
 
@@ -140,7 +140,7 @@ $(BIN)/bench-expert-pool: tools/bench_expert_pool.cpp $(BIN)/obj/fp4_moe.o $(BIN
 	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -O3 -o $@ tools/bench_expert_pool.cpp src/model.cpp src/cpu_moe.cpp src/canon_dot.cpp src/fakequant.cpp \
 	    $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64 $(LDLIBS)
 
-$(BIN)/obj/%.o: src/%.hip src/kernels.h src/fp8_gemv.h src/env.h src/fp4_moe.h src/expert_pool.h
+$(BIN)/obj/%.o: src/%.hip src/kernels.h src/fp8_gemv.h src/env.h src/fp4_moe.h src/expert_pool.h src/mxfp4.h
 	@mkdir -p $(BIN)/obj
 	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
 
