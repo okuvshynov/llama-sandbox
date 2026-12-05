@@ -642,6 +642,67 @@ static std::string parse_request_head(const std::string& head, RequestHead& rq) 
   return "";
 }
 
+// --requests: where a request's prompt starts in the context the engine has kept, in `how`:
+// "continue" (after everything there), "saved" (at the saved point) or "empty"; kept: the
+// prompt's first tokens that do not run again; save_at: where this prompt puts the saved point
+// (0: nowhere); n_ctx, with_ctx: the context's tokens and how many of them the prompt starts with
+struct RequestStart {
+  const char* how = "empty";
+  size_t kept = 0, save_at = 0, n_ctx = 0, with_ctx = 0;
+};
+
+// README step 158: the context still holds the last request's prompt and the tokens of its
+// reply that were run. A prompt that starts with all of them goes on from there: only its
+// other tokens run, and the reply is the same (the state at a position does not depend on
+// how the tokens before it were split into forwards). Any other prompt: the empty context.
+// README step 160: a prompt that does not go on from the context may still share its start
+// with it (another conversation with the same system prompt and tools). The runtime's
+// second saved point is put at the end of what two such prompts share, when the second of
+// them runs; a later prompt that starts with those tokens returns to it. It stays where it
+// is until a prompt comes that does not start with its tokens: that one runs from the
+// empty context over the positions before the point, which ends the point (rt.h, mark).
+// README step 164: the choice is reported, in the "prompt" line (ctx, common, how) and on
+// stderr, with the tokens around the place where the prompt parts from the context.
+// Reports the choice on stderr, ends the saved point if the prompt does not start with its tokens
+// (`saved`: the tokens before it), and rewinds the runtime to where the prompt starts.
+[[maybe_unused]] static RequestStart start_request(Runtime* rt, const llama_vocab* vocab, const std::vector<int32_t>& toks, bool keep,
+                                                   std::vector<int32_t>& saved) {
+  const size_t kMinSaved = 64;  // the fewest tokens worth a saved point
+  RequestStart c;
+  const std::vector<int32_t>& ctx = rt->tokens();
+  auto common = [&](const std::vector<int32_t>& a) { return common_prefix(a, toks); };
+  c.n_ctx = ctx.size();
+  c.with_ctx = common(ctx);
+  std::string note;  // what becomes of the saved point
+  if (!saved.empty() && common(saved) < saved.size()) {
+    note = "; the saved point at " + std::to_string(saved.size()) + " ends (the prompt starts with " + std::to_string(common(saved)) + " of its tokens)";
+    saved.clear();
+  }
+  const bool go_on = keep && !ctx.empty() && c.with_ctx == ctx.size() && ctx.size() < toks.size();
+  const bool to_saved = !go_on && keep && !saved.empty() && saved.size() < toks.size();
+  if (go_on) {
+    c.how = "continue";
+    c.kept = ctx.size();
+  } else if (to_saved) {
+    c.how = "saved";
+    c.kept = saved.size();
+  } else {
+    c.kept = 0;
+    if (keep && saved.empty() && c.with_ctx >= kMinSaved && c.with_ctx < toks.size()) c.save_at = c.with_ctx;
+  }
+  if (ctx.empty()) fprintf(stderr, "# context: empty; the prompt has %zu tokens: ", toks.size());
+  else fprintf(stderr, "# context: held %zu tokens, the prompt (%zu tokens) starts with %s%zu of them: ", c.n_ctx, toks.size(), c.with_ctx == c.n_ctx ? "all " : "", c.with_ctx);
+  if (go_on) fprintf(stderr, "it goes on from the context (%zu kept)", c.kept);
+  else if (to_saved) fprintf(stderr, "it returns to the saved point (%zu kept)", c.kept);
+  else fprintf(stderr, "it starts on the empty context%s%s", !keep ? " (keep=0)" : !ctx.empty() && c.with_ctx == toks.size() ? " (it has no token after the context's)" : "",
+               c.save_at ? ("; a point is saved at " + std::to_string(c.save_at)).c_str() : "");
+  fprintf(stderr, "%s\n", note.c_str());
+  report_prefix_mismatch(vocab, ctx, toks, c.with_ctx);
+  if (to_saved) rt->rewind(1);  // (after the lines above: ctx is the runtime's own)
+  else if (!go_on) rt->rewind();
+  return c;
+}
+
 static void report_shadow(const Turn& turn) {
   if (turn.drafts.empty()) return;
   // draft g (anchor = gen[g]) guesses gen[g + 1 ..]; its accepted length = the matching prefix
@@ -788,10 +849,9 @@ static int run(int argc, char** argv) {
   [[maybe_unused]] long n_requests = 0;
   [[maybe_unused]] size_t kept = 0;  // --requests: the prompt's first tokens that the context already held
   // --requests (README step 160): the tokens before the runtime's second saved point (empty:
-  // there is none), where this request puts it (0: nowhere), the fewest tokens worth a point
+  // there is none), and where this request puts it (0: nowhere)
   [[maybe_unused]] std::vector<int32_t> saved;
   [[maybe_unused]] size_t save_at = 0;
-  [[maybe_unused]] const size_t kMinSaved = 64;
   for ([[maybe_unused]] bool first = true;; first = false) {
     if (args.requests) {
       // "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B" and then B bytes: the whole prompt as text,
@@ -827,58 +887,13 @@ static int run(int argc, char** argv) {
       }
       g_cancel = 0;  // a signal that came after the last request ended was for that one
       first = n_requests++ == 0;  // (the logs are opened by the first request that runs)
-      // README step 158: the context still holds the last request's prompt and the tokens of its
-      // reply that were run. A prompt that starts with all of them goes on from there: only its
-      // other tokens run, and the reply is the same (the state at a position does not depend on
-      // how the tokens before it were split into forwards). Any other prompt: the empty context.
-      // README step 160: a prompt that does not go on from the context may still share its start
-      // with it (another conversation with the same system prompt and tools). The runtime's
-      // second saved point is put at the end of what two such prompts share, when the second of
-      // them runs; a later prompt that starts with those tokens returns to it. It stays where it
-      // is until a prompt comes that does not start with its tokens: that one runs from the
-      // empty context over the positions before the point, which ends the point (rt.h, mark).
-      // README step 164: the choice is reported, in the "prompt" line (ctx, common, how) and on
-      // stderr, with the tokens around the place where the prompt parts from the context.
-      save_at = 0;
-      const char* how = "empty";
-      size_t n_ctx = 0, with_ctx = 0;
-      {
-        const std::vector<int32_t>& ctx = rt->tokens();
-        auto common = [&](const std::vector<int32_t>& a) { return common_prefix(a, toks); };
-        n_ctx = ctx.size();
-        with_ctx = common(ctx);
-        std::string note;  // what becomes of the saved point
-        if (!saved.empty() && common(saved) < saved.size()) {
-          note = "; the saved point at " + std::to_string(saved.size()) + " ends (the prompt starts with " + std::to_string(common(saved)) + " of its tokens)";
-          saved.clear();
-        }
-        const bool go_on = keep && !ctx.empty() && with_ctx == ctx.size() && ctx.size() < toks.size();
-        const bool to_saved = !go_on && keep && !saved.empty() && saved.size() < toks.size();
-        if (go_on) {
-          how = "continue";
-          kept = ctx.size();
-        } else if (to_saved) {
-          how = "saved";
-          kept = saved.size();
-        } else {
-          kept = 0;
-          if (keep && saved.empty() && with_ctx >= kMinSaved && with_ctx < toks.size()) save_at = with_ctx;
-        }
-        if (ctx.empty()) fprintf(stderr, "# context: empty; the prompt has %zu tokens: ", toks.size());
-        else fprintf(stderr, "# context: held %zu tokens, the prompt (%zu tokens) starts with %s%zu of them: ", n_ctx, toks.size(), with_ctx == n_ctx ? "all " : "", with_ctx);
-        if (go_on) fprintf(stderr, "it goes on from the context (%zu kept)", kept);
-        else if (to_saved) fprintf(stderr, "it returns to the saved point (%zu kept)", kept);
-        else fprintf(stderr, "it starts on the empty context%s%s", !keep ? " (keep=0)" : !ctx.empty() && with_ctx == toks.size() ? " (it has no token after the context's)" : "",
-                     save_at ? ("; a point is saved at " + std::to_string(save_at)).c_str() : "");
-        fprintf(stderr, "%s\n", note.c_str());
-        report_prefix_mismatch(vocab, ctx, toks, with_ctx);
-        if (to_saved) rt->rewind(1);  // (after the lines above: ctx is the runtime's own)
-        else if (!go_on) rt->rewind();
-      }
+      const RequestStart st = start_request(rt.get(), vocab, toks, keep, saved);
+      kept = st.kept;
+      save_at = st.save_at;
       pending.clear();
       args.sampler = so;
       args.n_predict = (int)std::min<long>(n, args.opt.max_ctx - (long)toks.size());
-      printf("prompt tokens=%zu n=%d kept=%zu ctx=%zu common=%zu how=%s\n", toks.size(), args.n_predict, kept, n_ctx, with_ctx, how);
+      printf("prompt tokens=%zu n=%d kept=%zu ctx=%zu common=%zu how=%s\n", toks.size(), args.n_predict, kept, st.n_ctx, st.with_ctx, st.how);
       fflush(stdout);
     }
     if (args.interactive && (!first || toks.empty())) {
