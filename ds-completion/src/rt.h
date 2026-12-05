@@ -443,6 +443,7 @@ class Runtime {
   // the routed + shared experts of the chunk's M tokens (x [M][E] staged in d_moe.x)
   void moe_launch(int L, int M);                           // GPU: router .. the dies' experts, shared expert
   void moe_finish(int L, float* out, int M, Taps* taps);  // host: the CPU's experts, then the sum
+  int cpu_experts(int L, int M, std::vector<char>& has_cpu);  // the experts no die holds, on the CPU (rt_moe.cpp)
   // the dies' rows back to the home die, the two parts of it that moe_finish does (rt_moe.cpp)
   std::vector<char> dies_copy_back(int M, const std::vector<int>& n_rows);
   void dies_gather(int M, const std::vector<int>& n_rows, const std::vector<char>& more);

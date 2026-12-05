@@ -10850,3 +10850,45 @@ says which run a line is from.
 
 Next: the CPU's experts in `moe_finish` (two forms, a chunk and a single token, about 40 lines);
 then `prefill_layers`.
+
+## Step 285: the CPU's experts as one function
+
+The third change inside `Runtime::moe_finish` (`src/rt_moe.cpp`). The experts no die holds
+run on the CPU there, and that was two blocks: one for a chunk (`if (M > 1)`), and a loop
+"for every token, while M is 1" for a single token, each with its own copy of the layer's
+tensors, the mark and the timer, and three variables (`has_cpu`, `any_cpu`, `cpu_row`) that
+both kept up to date in different ways. 41 lines.
+
+**What changed.** `cpu_experts(L, M, has_cpu)`, 22 lines under a comment that says what is
+in `h_yr` afterwards (`--canon`: a row per pair, compact; else a row per token). It counts
+the pairs from the lists, returns 0 if there are none, and otherwise sets up once (the mark,
+the timer, the tensors) and makes one of three calls: `forward_batch` for a chunk,
+`forward_canon_rows` or `forward` for a token. It returns the number of pairs; `moe_finish`
+takes `any_cpu` from it and uses it where `cpu_row` was. Unlike steps 283 and 284 the lines
+are not the old ones. What is the same, by reading: which kernel call is made with which
+arguments, the mark before it and only when something runs, what the timer spans, and
+`has_cpu`. One value differs and is not read: a single token without `--canon` left
+`cpu_row` at 0, and the count is now its pairs; `moe_finish` uses the count only with
+`--canon`.
+
+`moe_finish` is 78 lines (237 before step 283) and reads as its steps: wait for the lists,
+count, the copies that waited for the counts, the CPU's experts and their rows' copy, the
+dies' rows, the sum.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (280 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (463 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+| `results/trace-profile-same/obs.sh` and `cmp_obs.py` against step 283's base | the text of the four runs; the traces of run b (230,769 events) and run d (60,128); run d's profile counts: the same (`step285.txt`) |
+
+sclk 6; each verdict read with its header (commit `2445055` + changes). The comparison of
+step 283 was run again because the mark this function sets is the one the profile's
+"GPU waits" column reads. Its run b is the single token without `--canon` (8 tokens after a
+prompt in chunks), run d the single token with it. No speed was measured: the calls into the
+CPU kernel are the same, and a single token's forward allocates nothing new (the vector of
+routes is empty unless M > 1).
+
+Next: `prefill_layers` (`src/rt_prefill.cpp`), the longest function left in the runtime's
+prompt path.
