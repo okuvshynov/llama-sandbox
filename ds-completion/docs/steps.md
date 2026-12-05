@@ -11233,3 +11233,54 @@ and this step does not say by how much.
 
 Nothing in the procedure changes with this step: QUICKSTART and the checks' baselines stay
 at level 6 with `fans_full.sh`. The files: `results/fans/`.
+
+## Step 294: the fans at half at level 6: the same speed, and die 0 at 88 C in a long prompt
+
+Step 293's open question: the same pair of checks with the fans where they were (850 / 1500
+rpm) and the GPU clock back at level 6, the level of the baselines. Commit `3576a66`, the
+engine unchanged.
+
+| | level 6, fans at 50% | the baseline (level 6, fans full) | |
+|---|---|---|---|
+| `check.py default` | all checks passed (269 s) | all checks passed (272 s at step 292) | the same bytes |
+| generation, the 8 held-out prompts, mean | 44.74 t/s | 44.88 | -0.3% |
+| the prompt, 6,106 tokens | 202.57 t/s | 202.88 | -0.2% |
+| the prompt, 1,989 tokens | 133.08 t/s | 134.32 | -0.9% |
+
+`check.py speed`: all checks passed, each difference "the same within 2%, no difference
+claimed"; 10 lines added to `results/speed/history.tsv`. The fans' level does not show in
+the speed.
+
+The temperatures, the highest value in each part of the log, with step 293's beside them
+(its speed run cut the same way):
+
+| | level 0: `default` | generation | the long prompts | level 6: `default` | generation | the long prompts | the limit |
+|---|---|---|---|---|---|---|---|
+| die 0's junction | 52 C | 50 | 58 | 66 | 61 | **88** | 100 |
+| the other dies' junctions | 47-50 | 44-45 | 53-55 | 62-63 | 49-52 | 73-79 | 100 |
+| a die's memory | 44-48 | 40-45 | 51-53 | 48-54 | 42-51 | 62-65 | 94 |
+| the CPU package | 53 | 56 | 53 | 53 | 54 | 53 | 90 |
+| a die's power | 94-131 W | 67-128 | 126-131 | 108-225 | 86-182 | 228-241 | |
+
+("generation": the 16 runs of the held-out prompts; "the long prompts": the four runs of
+1,989 and 6,106 tokens with `--prefill-load`, 13:33:18 to 13:36:07 here.)
+
+**What it says.**
+
+- **Generation: enough.** The held-out prompts leave die 0 at 61 C at most, 39 under the
+  limit; the means over the speed run are 46-51 C. The CPU does not notice the level.
+- **A long prompt: not settled.** In the second run of the 6,106-token prompt die 0's
+  junction read 54 C, then 80 five seconds later, and then 82, 83, 84 and 88 in the next
+  twenty seconds, at about 200 W; the run ended there. It was above 80 C in 6 of the log's
+  lines and was still rising in the last of them, so 88 is where a prompt of 30 seconds
+  stopped, not where the temperature levels. A prompt of 30,504 tokens runs about three
+  minutes at this power, and this step does not say where die 0 would be at its end.
+- The jump of 26 C in five seconds is faster than air can matter: it is the junction
+  sensor following the die's power. What the fans change is the level it rises from and
+  how far it goes on rising, and no log exists of the same prompt with the fans full, so
+  how much of the 88 is the fans' is not known either.
+
+**Decision.** Nothing in the procedure changes yet. The fans at half are enough for the
+checks as they are and for generation; before they replace `fans_full.sh`, the longest
+prompt (30,504 tokens) is to be logged at both fan levels, with the run stopped if a
+junction passes 95 C. The files: `results/fans/level6/`.
