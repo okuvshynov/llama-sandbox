@@ -83,6 +83,28 @@ its heading, and read that section. In comments and older documents "README step
 ## How a change is made
 
 - One small change at a time that breaks nothing, on its own branch, as a pull request.
+- The order (step 298), so that the review and the check run at the same time:
+  1. **The code is ready**: it builds without a warning, `scripts/check.py unit` passes
+     (30 s, no GPU), `scripts/tidy.sh` has 0 findings, and the step is written in the
+     documents with what is known so far.
+  2. **The pull request**: commit, push, `gh pr create`. Its text says which check is
+     running. Never merge it: the person does.
+  3. **The check**, started right after, its output to a file: `scripts/check.py default`
+     for any change to what the engine runs; `scripts/check.py speed` as well for a change
+     about speed or in a kernel, the experts, the attention or the prompt's path; and the
+     check of `complete` that runs the changed code when `default` does not
+     (`tests/requests_test.py` with and without `--no-spec` for the request protocol,
+     `tests/sessions_check.py` for `-i`, `DS_PREFILL_LOAD=1 scripts/check.py default` for the
+     prompt's loads; `docs/testing.md` has each). Documents or scripts alone: no check, and
+     the pull request says so. One check at a time: they share the GPUs.
+  4. **The watch**: `scripts/pr_watch.sh N` in the background beside the check. It ends when
+     the pull request has a new comment or review or is merged or closed. A comment is
+     answered on the branch (a commit, or a reply when nothing changes), and the watch is
+     started again.
+  5. **The result**: when the check ends, its lines go into the step (the table of checks),
+     as a commit on the same branch, and its verdict into a comment on the pull request. A
+     check that fails is said there at once, with the line that failed, and fixed on the
+     branch.
 - A step: the question, what is expected, the run, the result, the decision. A result inside
   the noise (2% in `check.py speed`) is not claimed.
 - The documents move in the same commit: `docs/steps.md` (a new "Step N" at the end),
