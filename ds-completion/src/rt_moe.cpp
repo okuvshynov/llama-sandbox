@@ -171,47 +171,12 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   }
   if (cache && cache_observe) cache->observe(L, h_moe.lists, M, n_dies);
   const std::vector<char> more = dies_copy_back(M, n_rows);  // the copies to the host that waited for the counts
-  // the host: the CPU's misses; a chunk at once (each expert's rows read once for all its
-  // tokens, the same bits as token by token), a single token directly
+  // the host: the CPU's misses
   std::vector<char> has_cpu(M, 0);
-  bool any_cpu = false;
-  int cpu_row = 0;
   const size_t mk0 = marks.size();  // profile: the next mark is this layer's wait for the CPU
   const auto t_cpu0 = Clock::now();
-  if (M > 1) {
-    std::vector<CpuMoeKernel::CpuRoute> routes(M);
-    for (int t = 0; t < M; t++) {
-      const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
-      routes[t] = {lc.ids, lc.w, lc.count};
-      has_cpu[t] = lc.count > 0;
-      any_cpu |= lc.count > 0;
-      cpu_row += lc.count;
-    }
-    if (any_cpu) {
-      mark("ffn.wait_for_cpu_experts");
-      auto t1c = Clock::now();
-      const Layer& hl = m.layers[L];
-      const CpuExperts ce{hl.gate_exps, hl.up_exps, hl.down_exps, hp.swiglu_clamp[L]};
-      cpu_moe->forward_batch(ce, h_moe.x, M, routes.data(), opt.canon, h_yr);
-      last.cpu_moe_ms += ms_since(t1c);
-    }
-  }
-  for (int t = 0; t < M && M == 1; t++) {
-    const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
-    if (lc.count == 0) continue;
-    if (!any_cpu) mark("ffn.wait_for_cpu_experts");
-    any_cpu = has_cpu[t] = true;
-    auto t1c = Clock::now();
-    const Layer& hl = m.layers[L];  // host tensors: the experts live in the mmap
-    const CpuExperts ce{hl.gate_exps, hl.up_exps, hl.down_exps, hp.swiglu_clamp[L]};
-    if (opt.canon) {
-      cpu_moe->forward_canon_rows(ce, h_moe.x + (size_t)t * E, lc.ids, lc.w, lc.count, h_yr + (size_t)cpu_row * E);
-      cpu_row += lc.count;
-    } else {
-      cpu_moe->forward(ce, h_moe.x + (size_t)t * E, lc.ids, lc.w, lc.count, h_yr + (size_t)t * E);
-    }
-    last.cpu_moe_ms += ms_since(t1c);
-  }
+  const int cpu_pairs = cpu_experts(L, M, has_cpu);
+  const bool any_cpu = cpu_pairs > 0;
   // the CPU's rows to die 0 at once (README step 84: the profile's bookkeeping below used to run
   // first, in traced runs only, and counted as CPU time); in a trace their copy is its own group
   const auto t_cpu1 = Clock::now();
@@ -221,7 +186,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     // queued behind the cache's background loads (a quarter of them waited 0.1-2 ms; README step
     // 84); a prompt chunk's (megabytes) stay on the copy engine
     void* dst = opt.canon ? (void*)place_rows(n_dies) : (void*)yr;
-    const size_t bytes = (opt.canon ? (size_t)cpu_row : (size_t)M) * E * 4;
+    const size_t bytes = (opt.canon ? (size_t)cpu_pairs : (size_t)M) * E * 4;
     if (M <= kEarlyGatherMaxM) k_copy16(dst, h_yr, bytes, s);
     else CHECK(hipMemcpyAsync(dst, h_yr, bytes, hipMemcpyHostToDevice, s));
   }
@@ -254,6 +219,35 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     d_moe.lists = (MoeList*)((char*)d_moe.lists - short_lists_off());
     h_moe.lists = (MoeList*)((char*)h_moe.lists - short_lists_off());
   }
+}
+
+// ------------------------------------------------------------------ the CPU's experts
+// The experts of this forward that no die holds (the lists' last place), from the staged block
+// into h_yr. --canon: a row per (token, expert) pair, compact in the lists' order; without it a
+// row per token, the weighted sum. A chunk goes at once: each expert's rows are read once for all
+// its tokens, with the same bits as token by token. has_cpu[t]: token t had any. Returns the
+// number of pairs; 0: nothing ran
+int Runtime::cpu_experts(int L, int M, std::vector<char>& has_cpu) {
+  const int n_dies = (int)dies.size();
+  std::vector<CpuMoeKernel::CpuRoute> routes(M > 1 ? M : 0);
+  int pairs = 0;
+  for (int t = 0; t < M; t++) {
+    const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
+    if (M > 1) routes[t] = {lc.ids, lc.w, lc.count};
+    has_cpu[t] = lc.count > 0;
+    pairs += lc.count;
+  }
+  if (pairs == 0) return 0;
+  mark("ffn.wait_for_cpu_experts");
+  const auto t1c = Clock::now();
+  const Layer& hl = m.layers[L];  // host tensors: the experts live in the mmap
+  const CpuExperts ce{hl.gate_exps, hl.up_exps, hl.down_exps, hp.swiglu_clamp[L]};
+  const MoeList& l0 = h_moe.lists[n_dies];  // a single token's
+  if (M > 1) cpu_moe->forward_batch(ce, h_moe.x, M, routes.data(), opt.canon, h_yr);
+  else if (opt.canon) cpu_moe->forward_canon_rows(ce, h_moe.x, l0.ids, l0.w, l0.count, h_yr);
+  else cpu_moe->forward(ce, h_moe.x, l0.ids, l0.w, l0.count, h_yr);
+  last.cpu_moe_ms += ms_since(t1c);
+  return pairs;
 }
 
 // ------------------------------------------------------------------ the dies' rows, back to the home die
