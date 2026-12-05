@@ -57,7 +57,6 @@ void Runtime::moe_launch(int L, int M) {
   auto sel = [&](const MoeList* lists, int die) {  // die `die`'s list of every token
     return ExpertSel{lists[die].ids, lists[die].w, &lists[die].count, LS};
   };
-  auto place_rows = [&](int p) { return canon_rows + (size_t)p * kChunk * KE * E; };  // canon
   // a short forward (decode, verify): the copies back to the home die are issued here, while the
   // host is ahead of the GPU, a bound of rows each (canon: every pair could be on one die) instead
   // of the counts the host learns after staging; HIP calls there would delay the CPU's experts.
@@ -145,9 +144,6 @@ void Runtime::moe_launch(int L, int M) {
 // the host part: the CPU's experts, the dies' results back, the sum
 void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   const int E = hp.n_embd, KE = hp.n_expert_used, n_dies = (int)dies.size();
-  auto place_rows = [&](int p) { return canon_rows + (size_t)p * kChunk * KE * E; };  // canon
-  bool local = false;
-  for (const Die& d : dies) local |= !d.st;
   // the host: the lists (counts for the statistics) and the CPU's misses
   auto t0 = Clock::now();
   CHECK(hipEventSynchronize(ev_staged));
@@ -174,37 +170,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     total_cpu_experts += lt[n_dies].count;
   }
   if (cache && cache_observe) cache->observe(L, h_moe.lists, M, n_dies);
-  // a short forward's dies with more rows than the early copies took (step 97): the rest now
-  const int early_rows = M * std::min(KE, early_rows_per_tok);
-  std::vector<char> more(n_dies, 0);
-  if (opt.canon && early_gather)
-    for (int i = 0; i < n_dies; i++) {
-      Die& d = dies[i];
-      if (!d.st || n_rows[i] <= early_rows) continue;
-      more[i] = 1;
-      n_gather_more++;
-      use(d);
-      CHECK(hipMemcpyAsync(d.h_y + (size_t)early_rows * E, d.d_y + (size_t)early_rows * E, (size_t)(n_rows[i] - early_rows) * E * 4,
-                           hipMemcpyDeviceToHost, d.st));
-      CHECK(hipEventRecord(d.done_more, d.st));
-      use_home();
-    }
-  if (early_gather)
-    for (const Die& d : dies) n_gather_dies += d.st != nullptr;
-  if (opt.canon && !early_gather)
-    for (int i = 0; i < n_dies; i++) {
-      Die& d = dies[i];
-      if (!d.st) continue;
-      use(d);
-      if (n_rows[i]) CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)n_rows[i] * E * 4, hipMemcpyDeviceToHost, d.st));
-      CHECK(hipEventRecord(d.done, d.st));
-      use_home();
-      d.owed--;
-      if (d.pending) {  // the next unit's experts, held back by moe_launch
-        d.pending();
-        d.pending = nullptr;
-      }
-    }
+  const std::vector<char> more = dies_copy_back(M, n_rows);  // the copies to the host that waited for the counts
   // the host: the CPU's misses; a chunk at once (each expert's rows read once for all its
   // tokens, the same bits as token by token), a single token directly
   std::vector<char> has_cpu(M, 0);
@@ -264,23 +230,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   if (profile && (!in_prefill || !trace_path.empty())) report_cpu_experts(L, M, any_cpu, mk0, t_cpu0, t_cpu1, t_copied);
   // the dies' results, waited for in the stream
   if (n_dies) mark("ffn.wait_for_gpu_experts");
-  if (local) CHECK(hipStreamWaitEvent(s, ev_local, 0));
-  if (early_gather) CHECK(hipStreamWaitEvent(s, ev_gathered, 0));  // copied in by moe_launch
-  for (int i = 0; i < n_dies; i++)
-    if (more[i]) {
-      CHECK(hipStreamWaitEvent(s, dies[i].done_more, 0));
-      CHECK(hipMemcpyAsync(place_rows(i) + (size_t)early_rows * E, dies[i].h_y + (size_t)early_rows * E,
-                           (size_t)(n_rows[i] - early_rows) * E * 4, hipMemcpyHostToDevice, s));
-    }
-  for (int i = 0; i < n_dies && !early_gather; i++)
-    if (dies[i].st) {
-      CHECK(hipStreamWaitEvent(s, dies[i].done, 0));
-      if (opt.canon) {
-        if (n_rows[i]) CHECK(hipMemcpyAsync(place_rows(i), dies[i].h_y, (size_t)n_rows[i] * E * 4, hipMemcpyHostToDevice, s));
-      } else {
-        CHECK(hipMemcpyAsync(dies[i].y_home, dies[i].h_y, (size_t)M * E * 4, hipMemcpyHostToDevice, s));
-      }
-    }
+  dies_gather(M, n_rows, more);
   mark("ffn.add");
   if (opt.canon) {
     k_moe_combine(ysh, canon_rows, kChunk * KE, d_moe.lists, canon_where, KE, n_dies, M, out, E, s);
@@ -304,6 +254,79 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     d_moe.lists = (MoeList*)((char*)d_moe.lists - short_lists_off());
     h_moe.lists = (MoeList*)((char*)h_moe.lists - short_lists_off());
   }
+}
+
+// ------------------------------------------------------------------ the dies' rows, back to the home die
+// An expert die's results reach the home die through host memory: a copy to the host on the die's
+// stream, then one into the home die. Who issues which, by the kind of forward:
+//   a short forward (early_gather: decode, verify): moe_launch issued both, the second on the
+//     gather stream. Without --canon that is all. With --canon the first took a bound of rows
+//     (early_rows_per_tok per token, step 97): a die with more gets the rest here.
+//   a prompt chunk without --canon: moe_launch issued the copy to the host (one row per token);
+//     dies_gather issues the one into the home die.
+//   a prompt chunk with --canon: both here, as the number of rows is known only from the lists.
+// The home die's own experts wrote in place (ev_local).
+
+// after the lists are on the host (n_rows: each die's rows of this forward): the copies to the host
+// that moe_launch could not issue. Returns the dies of a short forward that had more rows
+std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows) {
+  const int E = hp.n_embd, KE = hp.n_expert_used, n_dies = (int)dies.size();
+  const int early_rows = M * std::min(KE, early_rows_per_tok);
+  std::vector<char> more(n_dies, 0);
+  if (opt.canon && early_gather)
+    for (int i = 0; i < n_dies; i++) {
+      Die& d = dies[i];
+      if (!d.st || n_rows[i] <= early_rows) continue;
+      more[i] = 1;
+      n_gather_more++;
+      use(d);
+      CHECK(hipMemcpyAsync(d.h_y + (size_t)early_rows * E, d.d_y + (size_t)early_rows * E, (size_t)(n_rows[i] - early_rows) * E * 4,
+                           hipMemcpyDeviceToHost, d.st));
+      CHECK(hipEventRecord(d.done_more, d.st));
+      use_home();
+    }
+  if (early_gather)
+    for (const Die& d : dies) n_gather_dies += d.st != nullptr;
+  if (opt.canon && !early_gather)
+    for (int i = 0; i < n_dies; i++) {
+      Die& d = dies[i];
+      if (!d.st) continue;
+      use(d);
+      if (n_rows[i]) CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)n_rows[i] * E * 4, hipMemcpyDeviceToHost, d.st));
+      CHECK(hipEventRecord(d.done, d.st));
+      use_home();
+      d.owed--;
+      if (d.pending) {  // the next unit's experts, held back by moe_launch
+        d.pending();
+        d.pending = nullptr;
+      }
+    }
+  return more;
+}
+
+// queues on the main stream: wait for each die's rows and copy into the home die what is not there
+void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vector<char>& more) {
+  const int E = hp.n_embd, KE = hp.n_expert_used, n_dies = (int)dies.size();
+  const int early_rows = M * std::min(KE, early_rows_per_tok);
+  bool local = false;
+  for (const Die& d : dies) local |= !d.st;
+  if (local) CHECK(hipStreamWaitEvent(s, ev_local, 0));
+  if (early_gather) CHECK(hipStreamWaitEvent(s, ev_gathered, 0));  // copied in by moe_launch
+  for (int i = 0; i < n_dies; i++)
+    if (more[i]) {
+      CHECK(hipStreamWaitEvent(s, dies[i].done_more, 0));
+      CHECK(hipMemcpyAsync(place_rows(i) + (size_t)early_rows * E, dies[i].h_y + (size_t)early_rows * E,
+                           (size_t)(n_rows[i] - early_rows) * E * 4, hipMemcpyHostToDevice, s));
+    }
+  for (int i = 0; i < n_dies && !early_gather; i++)
+    if (dies[i].st) {
+      CHECK(hipStreamWaitEvent(s, dies[i].done, 0));
+      if (opt.canon) {
+        if (n_rows[i]) CHECK(hipMemcpyAsync(place_rows(i), dies[i].h_y, (size_t)n_rows[i] * E * 4, hipMemcpyHostToDevice, s));
+      } else {
+        CHECK(hipMemcpyAsync(dies[i].y_home, dies[i].h_y, (size_t)M * E * 4, hipMemcpyHostToDevice, s));
+      }
+    }
 }
 
 // ------------------------------------------------------------------ what a run reports
