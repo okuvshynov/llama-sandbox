@@ -816,6 +816,41 @@ static void report_shadow(const Turn& turn) {
   }
 }
 
+// A turn's tokens and seconds, for its reports: the prompt's tokens, how many of them the context
+// already held (--requests), the tokens before the saved point, the prompt's and the generation's time.
+struct TurnStats {
+  size_t prompt, kept, saved;
+  double prompt_s, gen_s;
+};
+
+// What is printed when a turn or a request ends. On stdout: the line that ends it (--requests:
+// the protocol's "end" line, docs/requests.md; otherwise a newline after the reply). On stderr:
+// the speculation's counts, the reasoning's line if the reply ended inside its reasoning, the
+// draft's shadow statistics, where the routed experts ran, the speeds.
+static void report_turn(const Runtime& rt, bool requests, ThinkView& view, const Turn& turn, int eos, const TurnStats& n) {
+  if (turn.spec_steps)
+    fprintf(stderr, "\n# speculative: %ld verify steps, %.2f drafts accepted per step, %.2f tokens per step; draft %.1f ms per step\n",
+            turn.spec_steps, (double)turn.spec_accepted / turn.spec_steps, (double)turn.n_gen / turn.spec_steps, turn.draft_ms / turn.spec_steps);
+  // A reply that ended inside its reasoning (cut by -n, say) has not had its "# reasoning: N tokens"
+  // line (think_view.h): it is printed here, with "not finished". After the line above, which
+  // begins by ending the generation loop's last stderr line.
+  view.end();
+  if (requests) {
+    printf("end stop=%s prompt_tokens=%zu kept=%zu saved=%zu gen_tokens=%d prompt_s=%.4f gen_s=%.4f\n", turn.stop(eos),
+           n.prompt, n.kept, n.saved, turn.n_gen, n.prompt_s, n.gen_s);
+  } else {
+    printf("\n");
+  }
+  fflush(stdout);
+  report_shadow(turn);
+  const long routed = rt.total_gpu_experts + rt.total_cpu_experts;
+  if (routed > 0)
+    fprintf(stderr, "# routed experts: %.1f%% on GPUs (%ld of %ld)\n", 100.0 * rt.total_gpu_experts / routed, rt.total_gpu_experts, routed);
+  if (n.kept) fprintf(stderr, "# prompt: %zu of its %zu tokens were in the context\n", n.kept, n.prompt);
+  fprintf(stderr, "# prompt: %zu tokens in %.2f s = %.2f t/s; generation: %d tokens in %.2f s = %.2f t/s\n",
+          n.prompt - n.kept, n.prompt_s, (n.prompt - n.kept) / n.prompt_s, turn.n_gen, n.gen_s, turn.n_gen > 0 ? turn.n_gen / n.gen_s : 0.0);
+}
+
 static int run(int argc, char** argv) {
   AfterMain after_main;
   {
@@ -976,25 +1011,7 @@ static int run(int argc, char** argv) {
     else generate_plain(rt.get(), args, vocab, eos, logits, rt->n_past(), pending, turn);
     const double t_tg = s_since(t2);
     if (record) rd[3] = io_read_bytes();
-    if (turn.spec_steps)
-      fprintf(stderr, "\n# speculative: %ld verify steps, %.2f drafts accepted per step, %.2f tokens per step; draft %.1f ms per step\n",
-              turn.spec_steps, (double)turn.spec_accepted / turn.spec_steps, (double)turn.n_gen / turn.spec_steps, turn.draft_ms / turn.spec_steps);
-    view.end();  // (after the lines above: the loop's last stderr line is ended by them)
-    if (args.requests) {
-      printf("end stop=%s prompt_tokens=%zu kept=%zu saved=%zu gen_tokens=%d prompt_s=%.4f gen_s=%.4f\n", turn.stop(eos),
-             toks.size(), kept, saved.size(), turn.n_gen, t_pp, t_tg);
-    } else {
-      printf("\n");
-    }
-    fflush(stdout);
-    report_shadow(turn);
-    if (rt->total_gpu_experts + rt->total_cpu_experts > 0)
-      fprintf(stderr, "# routed experts: %.1f%% on GPUs (%ld of %ld)\n",
-              100.0 * rt->total_gpu_experts / (rt->total_gpu_experts + rt->total_cpu_experts), rt->total_gpu_experts,
-              rt->total_gpu_experts + rt->total_cpu_experts);
-    if (kept) fprintf(stderr, "# prompt: %zu of its %zu tokens were in the context\n", kept, toks.size());
-    fprintf(stderr, "# prompt: %zu tokens in %.2f s = %.2f t/s; generation: %d tokens in %.2f s = %.2f t/s\n",
-            toks.size() - kept, t_pp, (toks.size() - kept) / t_pp, turn.n_gen, t_tg, turn.n_gen > 0 ? turn.n_gen / t_tg : 0.0);
+    report_turn(*rt, args.requests, view, turn, eos, TurnStats{toks.size(), kept, saved.size(), t_pp, t_tg});
     if (record) {
       const RecordRun r{toks, sclk, rd, t_load, t_pp, t_tg, turn.n_gen, turn.gen, turn.spec_steps, turn.spec_plain, turn.spec_accepted, turn.spec_hist, turn.draft_ms, turn.verify_ms};
       const Runtime* rtp = rt.get();

@@ -11502,3 +11502,54 @@ include: built, no warning.
 
 From step 298: both of its watches ended by themselves when their pull requests (68, 69)
 were merged, with the line "state closed merged=true". Ending on a comment is still unseen.
+
+## Step 300: a turn's reports, as a function
+
+The fourth step into `run()` (`apps/ds_completion.cpp`; steps 290-292). After the
+generation the loop held 19 lines that print what there is to say about the turn: the
+speculation's counts, the line that ends the turn on stdout (with `--requests` the
+protocol's "end" line), the draft's shadow statistics, where the routed experts ran, and
+the speeds.
+
+**What changed.** They are `report_turn(rt, requests, view, turn, eos, stats)`, with a
+comment that says what goes to stdout and what to stderr, and why `view.end()` stands where
+it does (the speculation's line ends the loop's last stderr line). The five numbers the
+lines need (the prompt's tokens, how many the context held, the tokens before the saved
+point, the two times) are a struct, `TurnStats`, built at the call. The sum of the experts
+on the GPUs and on the CPU, written three times in one statement, is a local. The record's
+block (6 lines, with a `return`) stays in `run()`.
+
+`run()` is 181 lines (199 after step 292, 298 before step 290). No message changed: the
+strings on the changed lines, before against after, are the same six (step 290's
+comparison).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built; the only warnings are the two of `src/fp8_gemv.hip` on its occupancy target, as before |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, started after the pull request (71) was opened | all checks passed (268 s) |
+| `python3 tests/requests_test.py` (with speculation; the "end" line is the protocol's) | all checks passed (67 lines "ok") |
+| `python3 tests/requests_test.py --no-spec` | all checks passed (67 lines "ok") |
+
+sclk 6; the three at commit `7eaf970`, the verdict of `default` read with its header.
+
+**From the review.** The pull request's first comment, on the line `view.end();`: "what
+does view.end() do?" Neither the name nor my comment answered it. It closes the reasoning's
+status of a turn (`apps/think_view.h`): a reply that ended inside its reasoning (cut by
+`-n`, say) has not had its "# reasoning: N tokens" line, and `end()` writes it, with "not
+finished"; otherwise it does nothing. That is now a comment at the call, and the comment
+above the function lists the line among what goes to stderr. After that change (comments
+only): built, `check.py unit` passes, `tidy.sh` has 0 findings; the three checks above were
+not run again.
+
+The watch (step 298) ended on that comment 14 seconds after it was made, with its text:
+the first comment of a person it has shown.
+
+A correction to step 299, whose table says "built, no warning": `src/fp8_gemv.hip` was
+compiled again in that step (its rule got the new header) and gives those two warnings
+whenever it is; I had counted the warnings of the second build, which did not compile it
+again. No warning was new.
+
+Next in `run()`: the setup of the runtime's options (lines of `RtOptions` between the load
+and the loop).
