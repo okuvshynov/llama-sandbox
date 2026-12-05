@@ -11271,7 +11271,7 @@ The temperatures, the highest value in each part of the log, with step 293's bes
   limit; the means over the speed run are 46-51 C. The CPU does not notice the level.
 - **A long prompt: not settled.** In the second run of the 6,106-token prompt die 0's
   junction read 54 C, then 80 five seconds later, and then 82, 83, 84 and 88 in the next
-  twenty seconds, at about 200 W; the run ended there. It was above 80 C in 6 of the log's
+  twenty seconds, at about 200 W; the run ended there. It was at 80 C or above in 6 of the log's
   lines and was still rising in the last of them, so 88 is where a prompt of 30 seconds
   stopped, not where the temperature levels. A prompt of 30,504 tokens runs about three
   minutes at this power, and this step does not say where die 0 would be at its end.
