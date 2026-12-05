@@ -11284,3 +11284,50 @@ The temperatures, the highest value in each part of the log, with step 293's bes
 checks as they are and for generation; before they replace `fans_full.sh`, the longest
 prompt (30,504 tokens) is to be logged at both fan levels, with the run stopped if a
 junction passes 95 C. The files: `results/fans/level6/`.
+
+## Step 295: the 30,504-token prompt with the fans at half: stopped at 95 C after a minute
+
+Step 294's open run, its first half: the longest prompt of the measurements
+(`prompts/ds-completion-readme-ddf9b43.md`, 30,504 tokens, `--canon --prefill-load`, about
+three minutes at 176 t/s) at level 6 with the fans at 850 / 1500 rpm, the temperatures
+logged every second, and the engine killed if a junction reads 95 C or more
+(`results/fans/long.sh`). Commit `164a45e`, the engine unchanged.
+
+**The run was stopped.** Die 0's junction read 95 C at 13:41:02, 61 seconds after the
+prompt began, and the script killed the engine; the prompt was not finished and nothing was
+printed.
+
+| die 0's junction | |
+|---|---|
+| before the prompt | 49 C |
+| 2 s into it | 68 C |
+| 10 s | 72 C |
+| 35 s | 83 C |
+| 60 s | 94 C |
+| the rise from 10 s to 35 s, and from 35 s to 60 s | 21 C a minute, both |
+| 1 s after the kill | 67 C |
+| 60 s after | 55 C |
+
+The other dies: their junctions rose with die 0's for the first half minute and then held:
+81, 73 and 79 C at most (dies 1-3), 73-80 C in the last seconds. The memory: 63-67 C (limit
+94). The CPU: 47 C. The dies drew 130-190 W each on average, 246 W at most.
+
+**What it says.**
+
+- With the fans at half, a long prompt does not fit: die 0 rises 21 C a minute and the
+  rate had not fallen after a minute, so a prompt of more than about a minute at level 6
+  reaches the limit. Step 294's 88 C was the same line, cut at 25 seconds.
+- Die 0 alone goes on rising. The other three level near 75-80 C at the same fans and
+  about the same power, so it is not the machine's air as a whole: die 0 has the dense part
+  of every layer besides its experts (step 293 had it 3-4 C warmer at level 0).
+- A junction reading has two parts here: about 20 C that comes and goes within two seconds
+  with the power, and the slow part under it, which the fans answer for (49 C before, 67 C
+  a second after the kill: 18 C in a minute).
+
+**Not known:** the same run with the fans full. Prompts of this length were run at steps
+224-228 with `fans_full.sh` and nothing was logged, so whether die 0 levels there, and
+where, has never been measured. That run decides it, with the same stop at 95 C.
+
+**Decision.** `fans_full.sh` stays the procedure. The middle level is enough for the
+checks and for generation (step 294) and not for a long prompt.
+The files: `results/fans/long.sh`, `results/fans/long/half.*`.
