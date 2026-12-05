@@ -11310,7 +11310,7 @@ printed.
 
 The other dies: their junctions rose with die 0's for the first half minute and then held:
 81, 73 and 79 C at most (dies 1-3), 73-80 C in the last seconds. The memory: 63-67 C (limit
-94). The CPU: 47 C. The dies drew 130-190 W each on average, 246 W at most.
+94). The CPU: 47 C. The dies drew 120-190 W each on average over a half minute.
 
 **What it says.**
 
