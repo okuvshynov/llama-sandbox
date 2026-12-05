@@ -1,0 +1,76 @@
+# scripts/check.py default; commit 71a5a89; sclk 0,0,0,0; 2026-12-05 12:37; outputs in data/check/default-20261205-123740/
+ok    build: make  0.0 s
+ok    build: make HIP=1  12.6 s
+..    the model's files in the page cache (scripts/model_cache.py)
+      | 0 of 473 GiB of the model in the page cache; not whole: 9 of 9 files
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf (0.0 GB)
+      |   0.0 GB in 0 s = 0.28 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00002-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 16 s = 3.22 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00003-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 15 s = 3.30 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00004-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 15 s = 3.27 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00005-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 16 s = 3.23 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00006-of-00009.gguf (50.5 GB)
+      |   50.5 GB in 16 s = 3.23 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00007-of-00009.gguf (36.1 GB)
+      |   36.1 GB in 11 s = 3.24 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00008-of-00009.gguf (202.8 GB)
+      |   202.8 GB in 62 s = 3.25 GB/s
+      | reading DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00009-of-00009.gguf (16.8 GB)
+      |   16.8 GB in 5 s = 3.30 GB/s
+      | registering the expert tensors would take 46 s (6.4, 6.3, 6.4, 6.3, 6.0, 6.4 GB/s by shard)
+ok    the model's files in the page cache  159.5 s
+..    fakequant: the rounding ops against the reference's, bit for bit
+ok    fakequant: the rounding ops against the reference's, bit for bit  0.0 s
+..    sampler: temperature, top-p, one seed one sequence
+ok    sampler: temperature, top-p, one seed one sequence  18.9 s
+..    top-k: the selection kernels against torch and the reference
+ok    top-k: the selection kernels against torch and the reference  2.6 s
+..    kernels: M tokens per launch against one, bit for bit
+ok    kernels: M tokens per launch against one, bit for bit  0.9 s
+..    server: ds_server.py against a fake engine
+ok    server: ds_server.py against a fake engine  8.1 s
+..    logits, the runtime, hello-fp32
+ok    logits, the runtime, hello-fp32  7.0 s
+..    logits, the runtime, readme200
+ok    logits, the runtime, readme200  11.6 s
+..    logits, the runtime, readme1100
+ok    logits, the runtime, readme1100  34.3 s
+..    cases: replies on one engine per configuration (the held-out prompts, sampled ones, a second turn)  (12:41; its lines follow, all of its output: data/check/default-20261205-123740/09-cases.txt)
+      | # engine "full": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --
+      | # its own lines: data/check/cases-default-20261205-124155/full-1.err
+      | # ready after 53 s
+      | ok    full/greedy/tcp-udp        300 tokens fnv1a64:e84010b498310b61;  31.7 t/s; the reference's
+      | ok    full/greedy/py-lru         300 tokens fnv1a64:ccdf68228376b5ca;  38.3 t/s; the reference's
+      | ok    full/greedy/cpp-matrix     300 tokens fnv1a64:55214691a828a176;  48.0 t/s; the reference's
+      | ok    full/greedy/sql-report     300 tokens fnv1a64:f316e2fad109b2e0;  40.9 t/s; the reference's
+      | ok    full/greedy/geometry       345 tokens fnv1a64:39009bbaad3bdfec;  43.1 t/s; the reference's
+      | ok    full/greedy/zh-travel      300 tokens fnv1a64:6fa28c9df3b39c7c;  27.5 t/s; the reference's
+      | ok    full/greedy/ja-email       300 tokens fnv1a64:cb2c332218b24ed0;  30.9 t/s; the reference's
+      | ok    full/greedy/summary-json    98 tokens fnv1a64:963abaf982b15a33;  35.1 t/s; the reference's
+      | ok    full/s1/tcp-udp            300 tokens fnv1a64:92a19b9a44f4e8f7;  34.2 t/s; the single run's
+      | ok    full/s1/cpp-matrix         300 tokens fnv1a64:3426536c97f68ad8;  41.3 t/s; the single run's
+      | ok    full/n5/geometry             5 tokens fnv1a64:c009f7e944566ed8;  32.3 t/s, stop=length; the first 5 ids of the reply of "full/greedy/geometry" in this run
+      | ok    full/turn/first              6 tokens fnv1a64:1822063ec0fb7b5a;  14.4 t/s
+      | ok    full/turn/second             6 tokens fnv1a64:9a660c3c90028189;  30.9 t/s, how=continue, kept=18
+      | ok    full/turn/second-empty       6 tokens fnv1a64:9a660c3c90028189;  37.0 t/s, how=empty, kept=0; the reply of "full/turn/second" in this run
+      | ok    the engine "full" exits with code 0 when its input ends
+      | # engine "full": the 10 replies of 90 tokens and more: mean 37.1 t/s (27.5 to 48.0); 150 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | # engine "plain-load": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.
+      | # its own lines: data/check/cases-default-20261205-124155/plain-load-1.err
+      | # ready after 10 s
+      | ok    plain-load/prompt/p6000    128 tokens fnv1a64:51f78313183751ca;  18.1 t/s; the bytes of the single run's (results/prefill/1201/runs/plain-canon-1-p6000.out); the engine said "# prompt loads: 108
+      | ok    the engine "plain-load" exits with code 0 when its input ends
+      | # engine "plain-load": the 1 replies of 90 tokens and more: mean 18.1 t/s (18.1 to 18.1); 37 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | all checks passed
+ok    cases: replies on one engine per configuration (the held-out prompts, sampled ones, a second turn)  186.6 s
+..    session: one interactive session in a fresh process  (12:45; its lines follow, all of its output: data/check/default-20261205-123740/10-session.txt)
+      | ok    a session of three turns with thinking (-i, a fresh process; results/chat/think/th20.q): the bytes of results/chat/think/th20.out; 21 s with its load
+      | all checks passed
+ok    session: one interactive session in a fresh process  20.5 s
+all checks passed (463 s)

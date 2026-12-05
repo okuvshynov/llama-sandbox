@@ -23,6 +23,7 @@ results file); docs/reproduce.md names each by its path.
 | `profile_verify.py` | the `--profile` output of verify steps as a per-group timeline |
 | `route_stats.py` | read `--log-routing` files (also imported by the simulators under `results/`); writes placement files (`--emit-placement`) |
 | `fans_full.sh`, `set_vega_freq.sh` | the Mac Pro after a boot, with sudo: the four fans at full speed; the GPU clock fixed at one level (6) on the four dies. Before any GPU program (QUICKSTART, "What it needs") |
+| `fans_set.sh`, `temps_log.sh` | the four fans at a percentage between their lowest and highest speed (sudo; 50 without an argument, 100 is `fans_full.sh`); the dies' and the CPU's temperatures, the dies' power and the fans' speeds, a line every 5 s (step 293). The fans at half are enough for the checks and for generation and not for a prompt of more than about a minute, which needs `fans_full.sh` (steps 294-296) |
 
 A new measurement: a matrix file next to its results, read with `records.py`; a new script only
 for what those two cannot do, and then it is filed with its results from the start.

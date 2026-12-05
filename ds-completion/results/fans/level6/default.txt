@@ -1,0 +1,58 @@
+# scripts/check.py default; commit 3576a66; sclk 6,6,6,6; 2026-12-05 13:12; outputs in data/check/default-20261205-131218/
+ok    build: make  0.0 s
+ok    build: make HIP=1  0.0 s
+..    the model's files in the page cache (scripts/model_cache.py)
+      | 473 of 473 GiB of the model in the page cache
+      | registering the expert tensors would take 46 s (6.4, 6.2, 6.3, 6.3, 6.0, 6.3 GB/s by shard)
+ok    the model's files in the page cache  5.6 s
+..    fakequant: the rounding ops against the reference's, bit for bit
+ok    fakequant: the rounding ops against the reference's, bit for bit  0.0 s
+..    sampler: temperature, top-p, one seed one sequence
+ok    sampler: temperature, top-p, one seed one sequence  19.0 s
+..    top-k: the selection kernels against torch and the reference
+ok    top-k: the selection kernels against torch and the reference  2.1 s
+..    kernels: M tokens per launch against one, bit for bit
+ok    kernels: M tokens per launch against one, bit for bit  0.8 s
+..    server: ds_server.py against a fake engine
+ok    server: ds_server.py against a fake engine  8.1 s
+..    logits, the runtime, hello-fp32
+ok    logits, the runtime, hello-fp32  4.7 s
+..    logits, the runtime, readme200
+ok    logits, the runtime, readme200  11.4 s
+..    logits, the runtime, readme1100
+ok    logits, the runtime, readme1100  34.0 s
+..    cases: replies on one engine per configuration (the held-out prompts, sampled ones, a second turn)  (13:13; its lines follow, all of its output: data/check/default-20261205-131218/09-cases.txt)
+      | # engine "full": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --
+      | # its own lines: data/check/cases-default-20261205-131344/full-1.err
+      | # ready after 47 s
+      | ok    full/greedy/tcp-udp        300 tokens fnv1a64:e84010b498310b61;  38.9 t/s; the reference's
+      | ok    full/greedy/py-lru         300 tokens fnv1a64:ccdf68228376b5ca;  46.5 t/s; the reference's
+      | ok    full/greedy/cpp-matrix     300 tokens fnv1a64:55214691a828a176;  59.3 t/s; the reference's
+      | ok    full/greedy/sql-report     300 tokens fnv1a64:f316e2fad109b2e0;  50.1 t/s; the reference's
+      | ok    full/greedy/geometry       345 tokens fnv1a64:39009bbaad3bdfec;  54.4 t/s; the reference's
+      | ok    full/greedy/zh-travel      300 tokens fnv1a64:6fa28c9df3b39c7c;  34.1 t/s; the reference's
+      | ok    full/greedy/ja-email       300 tokens fnv1a64:cb2c332218b24ed0;  37.7 t/s; the reference's
+      | ok    full/greedy/summary-json    98 tokens fnv1a64:963abaf982b15a33;  41.1 t/s; the reference's
+      | ok    full/s1/tcp-udp            300 tokens fnv1a64:92a19b9a44f4e8f7;  39.7 t/s; the single run's
+      | ok    full/s1/cpp-matrix         300 tokens fnv1a64:3426536c97f68ad8;  49.2 t/s; the single run's
+      | ok    full/n5/geometry             5 tokens fnv1a64:c009f7e944566ed8;  35.5 t/s, stop=length; the first 5 ids of the reply of "full/greedy/geometry" in this run
+      | ok    full/turn/first              6 tokens fnv1a64:1822063ec0fb7b5a;  15.3 t/s
+      | ok    full/turn/second             6 tokens fnv1a64:9a660c3c90028189;  34.7 t/s, how=continue, kept=18
+      | ok    full/turn/second-empty       6 tokens fnv1a64:9a660c3c90028189;  44.8 t/s, how=empty, kept=0; the reply of "full/turn/second" in this run
+      | ok    the engine "full" exits with code 0 when its input ends
+      | # engine "full": the 10 replies of 90 tokens and more: mean 45.1 t/s (34.1 to 59.3); 129 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | # engine "plain-load": bin-hip/ds-completion -m ~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/ds-1017-fp8/dense-fp8.gguf --canon --placement placements/study30.
+      | # its own lines: data/check/cases-default-20261205-131344/plain-load-1.err
+      | # ready after 10 s
+      | ok    plain-load/prompt/p6000    128 tokens fnv1a64:51f78313183751ca;  22.0 t/s; the bytes of the single run's (results/prefill/1201/runs/plain-canon-1-p6000.out); the engine said "# prompt loads: 108
+      | ok    the engine "plain-load" exits with code 0 when its input ends
+      | # engine "plain-load": the 1 replies of 90 tokens and more: mean 22.0 t/s (22.0 to 22.0); 35 s with 1 start. Each reply after the others in one process:
+      | #   it compares with this check's earlier runs, not with the documents' numbers (tests/speed_check.py measures those)
+      | all checks passed
+ok    cases: replies on one engine per configuration (the held-out prompts, sampled ones, a second turn)  163.4 s
+..    session: one interactive session in a fresh process  (13:16; its lines follow, all of its output: data/check/default-20261205-131218/10-session.txt)
+      | ok    a session of three turns with thinking (-i, a fresh process; results/chat/think/th20.q): the bytes of results/chat/think/th20.out; 20 s with its load
+      | all checks passed
+ok    session: one interactive session in a fresh process  20.4 s
+all checks passed (269 s)

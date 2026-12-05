@@ -1,0 +1,5 @@
+# results/fans/long.sh half (its own output); commit 164a45e; sclk 6,6,6,6; fans 850,1500,1500,1500 rpm; 2026-12-05
+start 13:39:49
+STOPPED: die 0 at 95 C 13:41:02
+end 13:41:05 exit code 0
+Terminated
