@@ -11589,3 +11589,32 @@ Linked from `README.md`'s table, `CLAUDE.md` and `docs/plan.md` (item 38). No ch
 documents alone (step 298's rule).
 
 Next: item 7, the three computations of `early_rows`.
+
+## Step 302: `early_rows`, once (the list's item 7)
+
+`docs/confusing.md`, item 7. The rows of a die that `moe_launch`'s copy takes were computed
+three times in `src/rt_moe.cpp`: in `moe_launch` as `M * (canon ? min(KE,
+early_rows_per_tok) : 1)`, and in `dies_copy_back` and `dies_gather` as `M * min(KE,
+early_rows_per_tok)`, without the question about `--canon`. The two were right because
+every use of them stands behind `opt.canon` (the second copy exists only there), which a
+reader had to establish from four conditions.
+
+**What changed.** `Runtime::early_rows(M)` in `src/rt.h`, under `early_rows_per_tok` and the
+comment that says why 3, with its own comment: a row per token without `--canon`,
+`early_rows_per_tok` rows per token with it, and a die with more gets a second copy. The
+three functions call it (their local is `n_early`); the two that no longer use `KE` lost
+it. `src/rt.h` includes `<algorithm>` for `std::min`, which it used already.
+
+The numbers are the same: in `moe_launch` the expression is the old one; in the other two
+the value differs from before only without `--canon`, where nothing reads it (`more[i]` is
+set only under `opt.canon && early_gather`).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip`, the file with the two known ones, was not compiled again) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`; `DS_EARLY_ROWS=1 scripts/check.py default` (one early row per token: every die with two of a token's experts takes the second copy, the path of the two functions); `scripts/check.py speed` (the experts' path), started after the pull request was opened | in the next commit of this step |
+
+Next on the list, in tier B: item 9 (the expert table's packed ints), item 13 (the
+comparison blocks out of `attention`).
