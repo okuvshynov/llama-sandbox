@@ -11022,3 +11022,44 @@ each and are not a measurement.
 Next: what `prefill_layers` does at its end (the draft's rings, the cache, the two report
 lines), and then this series' remaining item in the runtime is done; `run()` in
 `apps/ds_completion.cpp` is the next long function.
+
+## Step 289: one layer of a prompt as a function; where the runtime's long functions stand
+
+The fourth and last step into `Runtime::prefill_layers` (`src/rt_prefill.cpp`). After step
+288 its loop over the layers still held, between the loads and the profile's sums, the
+35 lines that take the prompt's units through one layer: the per-layer setup, the first
+fetches, the order of fronts and backs, and the synchronize at the end.
+
+**What changed.** Those lines are `prompt_layer(p)`, unchanged but for the names (`units`
+to `p.units`, `halves` to `opt.prefill_overlap`), under a comment with the order
+`pre(u0) pre(u1) post(u0) pre(u2) post(u1) ...`. `prefill_layers` is 104 lines and its loop
+reads: the loads between two layers, the stop, `prompt_layer`, the profile's sums, the
+trace's span. I looked at the function's end (the loads given back, the draft's rings, the
+cache's boundary, three report lines) and left it: it is a list of things done once, in an
+order that matters (the cache's counts are printed before its step), and a function for each
+would only move the list.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (280 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (458 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+| step 288's prompt (2,731 tokens, `--canon --prefill-load`) with `--profile --trace`, against the base binary | the same text; the trace's 247,726 events on 11 tracks the same (names, arguments but times, in order per track); the profile's line: 12 units of up to 256, 655,200 expert-tokens on the GPUs and 0 on the CPU in both |
+| the same prompt with `DS_CARRY_MAIN=1`, and with `--no-overlap` | the base's text |
+
+sclk 6; each verdict read with its header (commit `54fc17f` + changes). No speed was
+measured.
+
+**Where the long functions stand.** At step 275 `src/rt.cpp` was one file of 2,378 lines
+with functions of 267 (`prefill_layers`), 237 (`moe_finish`) and about 360 lines (the
+constructor). Now, by measuring: seven files, the longest 647 lines; `moe_finish` 78,
+`prefill_layers` 104. The longest that compute are `moe_launch` (125), `attention` (124) and
+`forward_chunk` (105). `moe_launch` has one lambda of 31 lines that could follow the way of
+step 288; the other two read in order and I would leave them. The constructor (359) and the
+destructor (135) are lists of allocations and frees; they could be cut by subject (the
+weights, the per-token buffers, the sequence state), which is a matter of taste more than
+of reading.
+
+Next, outside the runtime: `run()` in `apps/ds_completion.cpp`; the words of the project in
+`src/rt.h` and the names "README step N" in comments; the root README's line.

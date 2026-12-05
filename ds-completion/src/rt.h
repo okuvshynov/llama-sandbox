@@ -273,6 +273,7 @@ class Runtime {
   void unit_fetch(const PromptPass& p, int k);
   void unit_front(PromptPass& p, int k);
   void unit_back(const PromptPass& p, int k);
+  void prompt_layer(PromptPass& p);  // every unit through layer p.L
   // RtOptions::prefill_load. The borrowed slots (on the dies other than the home die, the
   // placement's lowest-ranked pairs there, the dies in turn), which of them are free, and what
   // each layer has in them. All of it changes only between two layers, after a synchronize
