@@ -10955,7 +10955,7 @@ the `pread` with the mapping as the fallback, the decode.
 rows of slot e as floats. Why the rows come by `pread` and not through the mapping (step 73:
 a minor page fault per row) is said once, at the class. The two callers keep what differs
 between them: which tokens, which slots, where the rows go and on which stream they are
-copied to the GPU. `fetch_engram_rows` is 21 lines (33), the block in `prefill_layers` 13
+copied to the GPU. `fetch_engram_rows` is 19 lines (33), the block in `prefill_layers` 13
 (22); `prefill_layers` is 239 lines (248). Neither `src/rt.cpp` nor `src/rt_prefill.cpp`
 calls `pread` any more: `<unistd.h>` left both.
 
