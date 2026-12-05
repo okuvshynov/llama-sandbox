@@ -2,6 +2,7 @@
 
 #include "canon_math.h"
 #include "fakequant.h"
+#include "mxfp4.h"
 
 #include <immintrin.h>
 #include <omp.h>
@@ -15,12 +16,13 @@
 
 namespace {
 
-constexpr int QB = 32, BLK = 17;  // mxfp4: 32 values in 1 scale byte + 16 code bytes
+// a weight block (src/mxfp4.h); the activations are quantized in blocks of the same 32 (act_quant)
+constexpr int QB = kMxfp4Block, BLK = kMxfp4BlockBytes;
 
-// e8m0 byte -> 2^(e - 127) (e = 0 gives 0: 2^-127 is not a normal float; no weight uses it)
+// every e8m0 byte's scale, as a table
 struct ScaleTable {
   float v[256];
-  ScaleTable() { for (int e = 0; e < 256; e++) { uint32_t b = (uint32_t)e << 23; memcpy(&v[e], &b, 4); } }
+  ScaleTable() { for (int e = 0; e < 256; e++) v[e] = e8m0_scale((uint8_t)e); }
 };
 const ScaleTable kScale;
 

@@ -327,6 +327,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/taps.h` | `Tap`, `Taps`: a layer's named intermediates as `run_layer` returns them on either path, for `ds-test`; in serving the runtime's pointer to them is null |
 | `src/options.h` | `Options` (threads, context size, the rounding switch): what the command line fills for either path |
 | `src/cpu_moe.{h,cpp}` | the exact AVX-512 routed-expert kernel |
+| `src/mxfp4.h` | MXFP4 as ggml stores it, the routed experts' format in the GGUF: the block of 32 values in 17 bytes, the codes' values, the scale byte (step 297) |
 | `src/canon_dot.{h,cpp}`, `src/canon_math.h` | `--canon`: one specification of an expert's arithmetic that the CPU and the GPU kernels both reproduce bit for bit, so an expert gives the same bits wherever it runs |
 | `src/sampler.{h,cpp}` | the next token from the logits: greedy, or temperature and top-p with a random number per (seed, position) (README steps 148-151); `tests/test_sampler.cpp` checks it |
 | `src/fakequant.{h,cpp}` | the reference's fp8/fp4 rounding without ggml: the scalar rules, the host functions the runtime calls, the fp8 repack of `fp8pack` |

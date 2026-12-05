@@ -11376,3 +11376,52 @@ the fans full; a clock level below 6 for the prompt only (level 0 left die 0 at 
 6,106-token prompt with the fans at half, at 27% less speed, step 293); the highest junction
 of a run in its record, so that every run says how warm it was.
 The files: `results/fans/long/full.*`.
+
+## Step 297: MXFP4's layout in one header
+
+Back to reading the code. `src/cpu_moe.cpp` and `src/canon_dot.cpp` each began with
+`constexpr int QB = 32, BLK = 17;`, and each had its own decode of the scale byte (a table
+in one, a function in the other); `canon_dot.cpp` had the table of the codes' values. They
+are facts about one file format, MXFP4 as ggml stores it, and the format was described in
+three comments (`cpu_moe.h`, `canon_dot.h`, `fp4_moe.h`) and defined nowhere.
+
+**What else uses it** (a search of `src/`, `apps/`, `tests/`, `tools/` before the change):
+
+| what | where |
+|---|---|
+| `QB = 32, BLK = 17` defined | `src/cpu_moe.cpp`, `src/canon_dot.cpp`, `tools/bench_fp4_decode.cpp` |
+| a size written as `... / 32 * 17` or `n_blocks * 17` | `src/fp4_moe.hip` (8 lines), `src/expert_pool.hip` (5), `src/expert_loader.cpp` (2), `src/dspark.cpp` (2), `src/rt_trace.cpp` (1), `src/rt_prefill.cpp` (1), `tools/bench_loader_exit.cpp` (1) |
+| the scale byte to a float | `src/cpu_moe.cpp` (a table), `src/canon_dot.cpp` (a function) |
+| the codes' values as a table | `src/canon_dot.cpp` (twice the value, integers, and the same plus 12 as bytes in a register), `src/cpu_moe.cpp` (floats in a register, written twice), `tools/bench_fp4_decode.cpp` (both, four times) |
+
+The 32 has a second meaning in the two CPU kernels: the activations are quantized in blocks
+of 32 as well (`act_quant(x, 32)`), and `QB` counts both. The two are equal by the model's
+design and the kernels need them equal (a weight block meets an activation block).
+
+**What changed.** `src/mxfp4.h`: the layout in a comment, `kMxfp4Block` (32),
+`kMxfp4BlockBytes` (17), `kE2m1Twice` (twice a code's value) and `e8m0_scale` (a scale
+byte's float). In the two files `QB` and `BLK` are those constants under their short names,
+with a line on the second meaning; `canon_dot.cpp` uses the header's table and function for
+its own; `cpu_moe.cpp` fills its table of 256 scales with the function. The registers'
+tables stay in the kernels: they are each kernel's own encoding of the same eight values
+(with -0.0 for code 8 in the float one), not the format.
+
+Not in this step, so that it stays small: the 19 lines with a size in the six other files
+of `src/`, which want one function (`mxfp4_bytes(values)`), and `tools/bench_fp4_decode.cpp`.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (301 s) |
+| `scripts/check.py unit` (after a comment was rewrapped) | all checks passed (55 s) |
+| `scripts/tidy.sh` | 0 findings |
+
+sclk 6, the fans full; the verdict of `default` read with its header (commit `061ced4` +
+changes). The cases of `default` run with `--canon`, where the CPU's experts go through
+`canon_dot.cpp`. Which of its runs take `cpu_moe.cpp`'s other kernel (without `--canon`), I
+did not check; what changed there is how the table of 256 scales is filled, by the same
+shift as before. `canon_dot_ref`, the specification that now reads the header's table, is
+called by the benchmarks only and was not run. No speed was measured: the constants are the
+same values at compile time.
+
+Next: `mxfp4_bytes` for the sizes.
