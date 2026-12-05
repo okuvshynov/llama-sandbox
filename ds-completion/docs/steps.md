@@ -11177,3 +11177,59 @@ tokens), with `--think` at `-n 20`, `45`, `600` and `2500`.
 
 Next in `run()`: the reports after a turn (25 lines), then the setup of the runtime's
 options.
+
+## Step 293: the fans at half and the GPU clock at level 0: the speed and the temperatures
+
+A measurement, with two scripts for it. `scripts/fans_full.sh` puts the four fans at their
+highest speed, which is loud, and no run has come near a thermal limit. The question: with
+the fans at a middle level and the GPU clock at its lowest level (0, 999 MHz; every number
+since step 90 is at level 6, 1608 MHz), how much slower is the engine, and how warm does the
+machine get?
+
+**The scripts.**
+
+- `scripts/fans_set.sh [PERCENT]` (sudo): each fan at that point between its own lowest and
+  highest speed, 50 without an argument: fan 1 at 850 rpm (500-1200), fans 2-4 at 1500
+  (500-2500). 100 is what `fans_full.sh` does.
+- `scripts/temps_log.sh [SECONDS]` (no sudo): a line every 5 s with each die's junction and
+  memory temperature and power, the CPU's package temperature and the four fans' speeds.
+
+**The runs.** The person set level 0 on the four dies and ran `scripts/fans_set.sh`; the
+log ran through `scripts/check.py default` and then `scripts/check.py speed` (28 minutes
+together), commit `71a5a89`, the engine unchanged.
+
+| | level 0, fans at 50% | the baseline (level 6, fans full) | |
+|---|---|---|---|
+| `check.py default` | all checks passed (463 s) | all checks passed (272 s at step 292) | the same bytes |
+| generation, the 8 held-out prompts, mean | 36.28 t/s | 44.88 | -19.2% (-16.7% to -21.8% by prompt) |
+| the prompt, 6,106 tokens (`--canon --prefill-load`) | 148.18 t/s | 202.88 | -27.0% |
+| the prompt, 1,989 tokens | 125.80 t/s | 134.32 | -6.3% |
+| plain generation after the long prompts | 18.1, 18.5 t/s | 22.2, 22.8 (step 286) | -18%, -19% |
+
+`check.py speed` says FAILED, as it must: its first failing line is the clock level against
+the baselines'. Its 20 outputs are the stored bytes, the second repeats read 0.0 MB from
+storage, and the two repeats agree within 0.6%; nothing was added to
+`results/speed/history.tsv`. The baseline is the stored one (2026-11-23), not a run of the
+same day; step 286's run at level 6 was within 0.3% of it for generation and +1.6% for the
+shorter prompt.
+
+| the highest value in the log | idle before | `default` | `speed` | the limit |
+|---|---|---|---|---|
+| a die's junction (dies 0-3) | 45-47 C | 52, 49, 47, 50 | 58, 54, 53, 55 | 100 |
+| a die's memory | 41-43 C | 47, 48, 44, 47 | 51, 53, 51, 52 | 94 |
+| the CPU package | 31 C | 53 | 56 | 90 |
+| a die's power | 31-33 W | 94-131 W | 128-131 W | |
+
+The means over the speed run are 42-46 C for the junctions and 41 C for the CPU: the peaks
+are short. Die 0, which has the dense part of every layer, is the warmest by 3-4 C. The
+fans held their targets within 14 rpm.
+
+**What it says.** At level 0 with the fans at half, the warmest sensor stays 42 C under its
+limit, so this fan level is enough for level 0 with a wide margin. Level 0 costs 19% of the
+generation speed and 27% of the long prompt's; the shorter prompt, which waits for its loads
+(step 233), loses 6%. Not measured: level 6 with the fans at half. The power rises with
+the level (step 27: about 30% more at level 8), so the dies would be warmer there than here,
+and this step does not say by how much.
+
+Nothing in the procedure changes with this step: QUICKSTART and the checks' baselines stay
+at level 6 with `fans_full.sh`. The files: `results/fans/`.

@@ -372,6 +372,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 283 | `results/trace-profile-same/` (`obs.sh`, `cmp_obs.py`, `step283.txt`) | a copy of `bin-hip/ds-completion` built at `da5a39d` (the base); `results/trace-profile-same/obs.sh <base binary> <dir1>`, the same with the binary of the tree under test and `<dir2>` (~2 min each, the runs' files are not kept: the traces are 4-19 MB); `results/trace-profile-same/cmp_obs.py <dir1> <dir2>` |
 | 285 | `results/trace-profile-same/step285.txt` | as step 283's row, the base's files kept from it (run d's by its command in `obs.sh`), the binary of the tree under test for the other set |
 | 286 | 10 lines of `results/speed/history.tsv` (commit `69acd7e`) | `scripts/check.py speed` at that commit (20 min); the page: `data/speed-page/index.html`, which the check writes, published to the artifact of step 225 from a Claude Code session |
+| 293 | `results/fans/` (`temps.tsv`, `default.txt`, `speed.txt`) | level 0 on the four dies (`scripts/set_vega_freq.sh` with `L=0`) and `scripts/fans_set.sh` (both sudo); `scripts/temps_log.sh 5 > temps.tsv` in the background, then `scripts/check.py default > default.txt` and `scripts/check.py speed > speed.txt` (8 and 20 min); the header of `temps.tsv` has the times of the two |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)
