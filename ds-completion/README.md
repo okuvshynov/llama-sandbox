@@ -101,4 +101,4 @@ Every commit that changes code, scripts or results updates, in the same commit:
 prediction, result and decision), `docs/reproduce.md` (new scripts and results and what
 produces them), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md`, `docs/timing.md` and
 this page's status when what they say changed. New results files start with a `#` header naming the command or script, the commit,
-the clock level and the date. (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)
+the clock level and the date. A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)

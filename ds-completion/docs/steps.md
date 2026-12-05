@@ -11425,3 +11425,39 @@ called by the benchmarks only and was not run. No speed was measured: the consta
 same values at compile time.
 
 Next: `mxfp4_bytes` for the sizes.
+
+## Step 298: the pull request first, its check beside the review
+
+A change to the process, with one script. Until now a change was checked first
+(`check.py default`, five minutes, or `speed`, twenty and more) and the pull request was
+opened after it, so the person began to read when the machine had finished; and a comment
+on a pull request was seen when the person said there was one.
+
+**The order from here on** (`CLAUDE.md`, "How a change is made", has it as five points):
+
+1. The code is ready: it builds without a warning, `check.py unit` passes, `tidy.sh` has 0
+   findings, the step is written with what is known.
+2. The pull request is opened; its text says which check is running.
+3. The check is started: `default` for a change to what the engine runs, `speed` as well
+   for a change about speed or in a hot path, and the check of `complete` that runs the
+   changed code when `default` does not (steps 290-292 did this by hand: the request test,
+   the six sessions). Documents or scripts alone: none.
+4. `scripts/pr_watch.sh N` runs in the background beside it and ends when the pull request
+   has something new; a comment is answered on the branch and the watch started again.
+5. The check's lines go into the step as a commit on the branch, its verdict into a comment
+   on the pull request; a failure at once.
+
+`docs/testing.md`'s rule stands: the runs are fixed, and "which check" chooses among them,
+it does not put a new one together.
+
+**`scripts/pr_watch.sh N [SECONDS]`** asks GitHub every 60 s for the pull request's
+comments, comments on lines and reviews, and its state; what is there at the start is not
+new; a request that fails is asked again. `gh` has an event listener for this (it names it
+in a hint), which is in preview and has no event for a plain comment, so the script asks
+instead. Tried on pull request 68: its first line ("0 comments and reviews there, state
+open merged=false"), and the three requests take 0.8 s together. That it ends on a new
+comment has not been seen yet: no comment has been made since it was started.
+
+This step changes documents and adds a script the engine does not use: no check was run,
+by its own rule. Step 297's pull request (68) is the first watched; its `default` ran
+before it was opened, in the old order.
