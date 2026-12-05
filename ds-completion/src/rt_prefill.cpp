@@ -7,8 +7,6 @@
 
 #include "env.h"
 
-#include <unistd.h>
-
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -274,22 +272,13 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       }
       if (kind.engram >= 0) {  // this layer's engram rows of the unit (fetch_engram_rows, one slot), on the main stream:
         const auto te = Clock::now();  // the slot's host rows are free, its last unit's back has waited for its front
-        const int e = kind.engram, n_cols = hp.engram_cols(), D = hp.engram_dim;
-        const size_t n = (size_t)n_cols * D, row_bytes = mxfp8_row_bytes(D);
-        const ggml_tensor* tab = m.engram_table;
-        size_t tab_off = 0;
-        const int tab_fd = m.file_of(tab->data, tab_off);
-        std::vector<char> row(row_bytes);
+        const int e = kind.engram;
+        const size_t n = (size_t)hp.engram_cols() * hp.engram_dim;  // one token's rows of one slot
+        EngramReader table(m);
         float* hrows = h_erows + ((size_t)e * kChunk + tb) * n;
         for (int t = 0; t < u.n; t++) {
           hs.push_back(toks[u.t0 + t]);
-          const std::vector<int32_t> rows = engram_rows(hp, hs, e, pos + t);
-          for (int c = 0; c < n_cols; c++) {
-            const char* src = (const char*)tab->data + (size_t)rows[c] * row_bytes;
-            if (tab_fd >= 0 && pread(tab_fd, row.data(), row_bytes, (off_t)(tab_off + (size_t)rows[c] * row_bytes)) == (ssize_t)row_bytes)
-              src = row.data();
-            mxfp8_to_float(src, hrows + (size_t)t * n + (size_t)c * D, D);
-          }
+          table.token(hs, e, pos + t, hrows + (size_t)t * n);
         }
         CHECK(hipMemcpyAsync(erows + (size_t)e * kChunk * n, hrows, (size_t)u.n * n * 4, hipMemcpyHostToDevice, s));
         trace_host("engram fetch", te, Clock::now(), 1);

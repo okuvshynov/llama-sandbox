@@ -1,5 +1,7 @@
 #include "engram.h"
 
+#include <unistd.h>
+
 #include <stdexcept>
 
 std::vector<int32_t> engram_rows(const Hparams& hp, const std::vector<int32_t>& hist, int e, int q) {
@@ -23,4 +25,20 @@ std::vector<int32_t> engram_rows(const Hparams& hp, const std::vector<int32_t>& 
     }
   }
   return ids;
+}
+
+EngramReader::EngramReader(const Model& m) : m(m), row_bytes(mxfp8_row_bytes(m.hp.engram_dim)), row(row_bytes) {
+  tab_fd = m.file_of(m.engram_table->data, tab_off);
+}
+
+void EngramReader::token(const std::vector<int32_t>& hist, int e, int q, float* dst) {
+  const int n_cols = m.hp.engram_cols(), D = m.hp.engram_dim;
+  const ggml_tensor* tab = m.engram_table;  // host mmap, mxfp8
+  const std::vector<int32_t> rows = engram_rows(m.hp, hist, e, q);
+  for (int c = 0; c < n_cols; c++) {
+    const char* src = (const char*)tab->data + (size_t)rows[c] * row_bytes;
+    if (tab_fd >= 0 && pread(tab_fd, row.data(), row_bytes, (off_t)(tab_off + (size_t)rows[c] * row_bytes)) == (ssize_t)row_bytes)
+      src = row.data();
+    mxfp8_to_float(src, dst + (size_t)c * D, D);
+  }
 }

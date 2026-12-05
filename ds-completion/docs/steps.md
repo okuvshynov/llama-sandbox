@@ -10939,3 +10939,40 @@ layer by layer.
 
 Next: the engram rows of a unit, which `prefill_layers` fetches with a copy of the loop of
 `fetch_engram_rows` (`src/rt.cpp`); then the unit's front and back as functions.
+
+## Step 287: the Engram table's rows are read in one place
+
+The second step into `Runtime::prefill_layers`. An engram layer needs, for each token, the
+rows of the Engram table that the token's n-grams hash to, read from the file and decoded
+from MXFP8 to floats. That was written twice: in `fetch_engram_rows` (`src/rt.cpp`: a
+forward's tokens, every slot) and inside the front of a unit in `prefill_layers` (a unit's
+tokens, the layer's slot), where the comment said "fetch_engram_rows, one slot". The same
+eight lines of file handling in both: where the table lies in its file, a buffer for a row,
+the `pread` with the mapping as the fallback, the decode.
+
+**What changed.** `EngramReader` in `src/engram.h` and `src/engram.cpp`, beside `engram_rows`
+(which rows): constructed from the model, and `token(hist, e, q, dst)` writes one token's
+rows of slot e as floats. Why the rows come by `pread` and not through the mapping (step 73:
+a minor page fault per row) is said once, at the class. The two callers keep what differs
+between them: which tokens, which slots, where the rows go and on which stream they are
+copied to the GPU. `fetch_engram_rows` is 21 lines (33), the block in `prefill_layers` 13
+(22); `prefill_layers` is 239 lines (248). Neither `src/rt.cpp` nor `src/rt_prefill.cpp`
+calls `pread` any more: `<unistd.h>` left both.
+
+The reader is made once per forward or unit, as the buffer and the file's offset were before,
+so the number of allocations and of lookups is the same.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (284 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (463 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+
+sclk 6; each verdict read with its header (commit `3c396c6` + changes). The first row runs
+`fetch_engram_rows` (every forward of the chunk path and of generation), the second the
+unit's rows in `prefill_layers`; a wrong row changes a layer's input, which the logits
+checks and the stored outputs would show. No speed was measured.
+
+Next: the unit's front and back in `prefill_layers`, two lambdas of 68 and 22 lines, as
+functions.
