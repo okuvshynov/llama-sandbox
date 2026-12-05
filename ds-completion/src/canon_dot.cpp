@@ -1,6 +1,7 @@
 #include "canon_dot.h"
 
 #include "fakequant.h"
+#include "mxfp4.h"
 
 #include <immintrin.h>
 
@@ -12,17 +13,8 @@
 
 namespace {
 
-constexpr int QB = 32, BLK = 17;
-
-// 2 * e2m1 value by code (bit 3 = sign)
-constexpr int kW2[16] = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
-
-inline float e8m0(uint8_t e) {
-  const uint32_t b = (uint32_t)e << 23;
-  float f;
-  memcpy(&f, &b, 4);
-  return f;
-}
+// a weight block (src/mxfp4.h); the activations are quantized in blocks of the same 32 (act_quant)
+constexpr int QB = kMxfp4Block, BLK = kMxfp4BlockBytes;
 
 }  // namespace
 
@@ -120,10 +112,10 @@ float canon_dot_ref(const uint8_t* row, const CanonAct& a) {
     const uint8_t* blk = row + (size_t)b * BLK;
     int64_t S = 0;
     for (int j = 0; j < 16; j++) {
-      S += (int64_t)kW2[blk[1 + j] & 15] * a.x9[b * QB + j];
-      S += (int64_t)kW2[blk[1 + j] >> 4] * a.x9[b * QB + 16 + j];
+      S += (int64_t)kE2m1Twice[blk[1 + j] & 15] * a.x9[b * QB + j];
+      S += (int64_t)kE2m1Twice[blk[1 + j] >> 4] * a.x9[b * QB + 16 + j];
     }
-    const float v = (float)(int32_t)S * (e8m0(blk[0]) * a.c[b]);
+    const float v = (float)(int32_t)S * (e8m0_scale(blk[0]) * a.c[b]);
     acc[b % 16] += v;
   }
   for (int o = 8; o > 0; o >>= 1) {
@@ -136,10 +128,10 @@ float canon_dot_ref(const uint8_t* row, const CanonAct& a) {
 
 // R rows at a time, 16 blocks per step. Two blocks per register: 128-bit lanes [low nibbles of
 // b, high nibbles of b, low of b + 1, high of b + 1], decoded to 2 w + 12 (unsigned bytes) by a
-// table; the activation digits are in natural order, so byte i of both registers is the same
-// element (loaded once for the R rows). vpdpbusd sums 4 products per 32-bit lane: a block's sum
-// is spread over 8 lanes, collected by an integer transpose-reduce of 8 registers (order-free:
-// integers). Rows are prefetched into L2 16 KB ahead, as in cpu_moe.cpp.
+// table (kE2m1Twice + 12); the activation digits are in natural order, so byte i of both
+// registers is the same element (loaded once for the R rows). vpdpbusd sums 4 products per
+// 32-bit lane: a block's sum is spread over 8 lanes, collected by an integer transpose-reduce of
+// 8 registers (order-free: integers). Rows are prefetched into L2 16 KB ahead, as in cpu_moe.cpp.
 namespace {
 
 constexpr int kPrefetch = 16384;
