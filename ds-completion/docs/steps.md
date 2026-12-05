@@ -11502,3 +11502,38 @@ include: built, no warning.
 
 From step 298: both of its watches ended by themselves when their pull requests (68, 69)
 were merged, with the line "state closed merged=true". Ending on a comment is still unseen.
+
+## Step 300: a turn's reports, as a function
+
+The fourth step into `run()` (`apps/ds_completion.cpp`; steps 290-292). After the
+generation the loop held 19 lines that print what there is to say about the turn: the
+speculation's counts, the line that ends the turn on stdout (with `--requests` the
+protocol's "end" line), the draft's shadow statistics, where the routed experts ran, and
+the speeds.
+
+**What changed.** They are `report_turn(rt, requests, view, turn, eos, stats)`, with a
+comment that says what goes to stdout and what to stderr, and why `view.end()` stands where
+it does (the speculation's line ends the loop's last stderr line). The five numbers the
+lines need (the prompt's tokens, how many the context held, the tokens before the saved
+point, the two times) are a struct, `TurnStats`, built at the call. The sum of the experts
+on the GPUs and on the CPU, written three times in one statement, is a local. The record's
+block (6 lines, with a `return`) stays in `run()`.
+
+`run()` is 181 lines (199 after step 292, 298 before step 290). No message changed: the
+strings on the changed lines, before against after, are the same six (step 290's
+comparison).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built; the only warnings are the two of `src/fp8_gemv.hip` on its occupancy target, as before |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, `tests/requests_test.py` with and without `--no-spec` (the "end" line is the protocol's), started after the pull request was opened | in the next commit of this step |
+
+A correction to step 299, whose table says "built, no warning": `src/fp8_gemv.hip` was
+compiled again in that step (its rule got the new header) and gives those two warnings
+whenever it is; I had counted the warnings of the second build, which did not compile it
+again. No warning was new.
+
+Next in `run()`: the setup of the runtime's options (lines of `RtOptions` between the load
+and the loop).
