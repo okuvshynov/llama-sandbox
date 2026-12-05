@@ -10976,3 +10976,49 @@ checks and the stored outputs would show. No speed was measured.
 
 Next: the unit's front and back in `prefill_layers`, two lambdas of 68 and 22 lines, as
 functions.
+
+## Step 288: a prompt unit's front and back as functions
+
+The third step into `Runtime::prefill_layers` (`src/rt_prefill.cpp`). Its core was four
+lambdas inside the loop over the layers, each capturing everything by reference: `at`
+(where a unit's rows are), `fetch` (the next unit's stream into its stage), `pre_u` (a
+unit's front, 59 lines) and `post_u` (its back, 22). The loop that says in which order
+fronts and backs are issued, which is the idea of the function, came after them.
+
+**What changed.** The four are members of `Runtime`: `unit_at`, `unit_fetch`,
+`unit_front`, `unit_back`, each under a comment that says what it does, in a part of the
+file of their own above `prefill_layers`. What they captured is now stated: a struct
+`PromptPass` in `src/rt.h` with the prompt's tokens, its units, whether the carry's copies
+have their own stream (`aside`), whether the experts are loaded first (`load`), the layer in
+work, and an engram layer's history of tokens. `base(u)` and `slot(u)`, two more lambdas,
+are `PromptUnit::base()` and `PromptUnit::stage()`.
+
+The bodies are the old lines with the names substituted (`aside` to `p.aside`, `base(u)` to
+`u.base()` and so on), and two changes by hand: the unit after this one in the slot is
+`k + p.same_slot` (it was computed from the unit's address), and a loop variable `k` in
+`unit_front`, which would now hide the function's `k`, is `sel`. `prefill_layers` is 137
+lines (239; 267 before step 286): the setup, the loop over the layers with the loads between
+them, the order of fronts and backs, and what is done once at the end.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` (inside `check.py`) | built, no warning |
+| `scripts/check.py default` | all checks passed (297 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (463 s) |
+| `scripts/tidy.sh` | 0 findings (18 files) |
+| `--canon --prefill-load -f tests/data/long-prompt.txt -n 16` (2,731 tokens) | the text of the base (`da5a39d`'s binary) |
+| the same with `DS_CARRY_MAIN=1` | the same text |
+| the same with `--no-overlap` | the same text |
+
+sclk 6; each verdict read with its header (commit `567e42b` + changes). The last two rows
+are the branches the checks do not take: the carry's copies on the main stream (`!aside`,
+the form before step 224) and units that are whole chunks (no halves). The first of the
+three is the default again, on a prompt longer than the checks'. The first attempt at the
+`--no-overlap` run failed at once: I had written the option as `--no-prefill-overlap`
+without looking it up; the exit code (2) showed it, and the run was made again. No speed
+was measured; the three runs' prompt speeds (174, 170 and 86 t/s, the base 173) are one run
+each and are not a measurement.
+
+Next: what `prefill_layers` does at its end (the draft's rings, the cache, the two report
+lines), and then this series' remaining item in the runtime is done; `run()` in
+`apps/ds_completion.cpp` is the next long function.

@@ -253,8 +253,26 @@ class Runtime {
   void carry_begin(const std::vector<int32_t>& toks);  // layer 0's input into the carry
   // a prompt's units on the layer path. slot 0 / 1: the unit's tokens' rows start at 0 / kChunk / 2
   // of the per-token buffers (the halves of a chunk); -1: the whole buffers
-  struct PromptUnit { int t0, n, slot; };
+  struct PromptUnit {
+    int t0, n, slot;
+    int base() const { return slot == 1 ? kChunk / 2 : 0; }  // its first row in the per-token buffers
+    int stage() const { return slot < 0 ? 0 : slot; }         // which of LayerCarry's two stages it uses
+  };
   std::vector<PromptUnit> prompt_units(int T, int* last_chunk_unit) const;
+  // a prompt on the layer path, as the functions of a unit see it (rt_prefill.cpp)
+  struct PromptPass {
+    const std::vector<int32_t>& toks;
+    std::vector<PromptUnit> units;
+    bool aside;      // the carry's copies on a stream of their own (step 224)
+    bool load;       // each layer's experts are loaded first (--prefill-load)
+    int same_slot;   // units[k + same_slot] is the next one in unit k's buffer slot
+    int L;           // the layer in work
+    std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
+  };
+  void unit_at(const PromptUnit& u);
+  void unit_fetch(const PromptPass& p, int k);
+  void unit_front(PromptPass& p, int k);
+  void unit_back(const PromptPass& p, int k);
   // RtOptions::prefill_load. The borrowed slots (on the dies other than the home die, the
   // placement's lowest-ranked pairs there, the dies in turn), which of them are free, and what
   // each layer has in them. All of it changes only between two layers, after a synchronize
