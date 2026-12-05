@@ -11331,3 +11331,48 @@ where, has never been measured. That run decides it, with the same stop at 95 C.
 **Decision.** `fans_full.sh` stays the procedure. The middle level is enough for the
 checks and for generation (step 294) and not for a long prompt.
 The files: `results/fans/long.sh`, `results/fans/long/half.*`.
+
+## Step 296: the same prompt with the fans full: it finishes, with die 0 at 92 C
+
+Step 295's other half: `results/fans/long.sh full` after `scripts/fans_full.sh` (1200 /
+2500 rpm), level 6, the same 30,504-token prompt and the same stop at 95 C. Commit
+`642bd44`, the engine unchanged.
+
+**The run finished:** 30,504 tokens in 172.96 s = 176.36 t/s (176.1 at step 228). The stop
+was not reached, by 3 C.
+
+| die 0's junction, the highest reading within 2 s of | fans full | fans at half (step 295) |
+|---|---|---|
+| before the prompt | 44 C | 49 C |
+| 10 s | 64 | 72 |
+| 35 s | 73 | 83 |
+| 60 s | 77 | 94 |
+| 90 s | 82 | (stopped at 61 s) |
+| 120 s | 78 | |
+| 150 s | 91 | |
+| 170 s | 92 | |
+| 60 s after the end | 53 | 55 |
+
+Over the run: the junctions' highest readings 92, 79, 73 and 79 C (dies 0-3; limit 100),
+the memory 62-64 C (limit 94), the CPU 45 C; 128-161 W a die on average. Die 0's mean over
+each half minute: 67, 73, 74, 74, 81, 81 C; the other dies' 60-70 C throughout.
+
+**What it says.**
+
+- The fans matter: 17 C at the first minute's end (77 against 94), and the difference
+  between a prompt that finishes and one that does not.
+- With the fans full, die 0 still ends a three-minute prompt at 92 C, 8 under its limit.
+  It rose in two parts (to 74 C in the first minute, flat for a minute, 81 C in the last),
+  and the last minute's two halves are the same, so it may have levelled; one run of this
+  length cannot say. A longer prompt (the context holds 65,536 tokens by default) has not
+  been logged at all.
+- So the margin of the procedure as it stood was never wide for long prompts; it had not
+  been looked at. "No thermal problem so far" was true and unmeasured.
+
+**Decision.** `fans_full.sh` stays, and for long prompts it is needed, not a caution. The
+fans at half (`scripts/fans_set.sh`) are for sessions of checks and generation, where die 0
+stays near 60 C (step 294). Open, for a later step: die 0 at a prompt of 60,000 tokens with
+the fans full; a clock level below 6 for the prompt only (level 0 left die 0 at 58 C in the
+6,106-token prompt with the fans at half, at 27% less speed, step 293); the highest junction
+of a run in its record, so that every run says how warm it was.
+The files: `results/fans/long/full.*`.

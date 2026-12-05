@@ -1,0 +1,4 @@
+# results/fans/long.sh full (its own output); commit 642bd44; sclk 6,6,6,6; fans 1200,2500,2500,2500 rpm (scripts/fans_full.sh); 2026-12-05
+start 13:54:46
+end 13:57:54 exit code 0
+# prompt: 30504 tokens in 172.96 s = 176.36 t/s; generation: 7 tokens in 0.43 s = 16.46 t/s
