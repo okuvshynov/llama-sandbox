@@ -11107,10 +11107,10 @@ values), which is the 30 lines before this in the loop; then a session's turn.
 
 The second step into `run()` (`apps/ds_completion.cpp`). With `--requests` the loop began
 with 31 lines that read a request's header and its prompt's bytes and check them, and left
-the loop from five places: two `break`s for the end of the input, one for a header that was
+the loop from four places: two `break`s for the end of the input, one for a header that was
 not understood, and a `continue` for a value out of range or a prompt that cannot run. Which
 of them ends the run and which only this request is the protocol's rule (docs/requests.md,
-step 183), and it was spread over those five lines.
+step 183), and it was spread over those four lines.
 
 **What changed.** `read_request(vocab, max_ctx, rq, toks)` holds the lines and returns one
 of three: `Run` (the request's values are in `rq`, its prompt in `toks`), `Next` (answered
