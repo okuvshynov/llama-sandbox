@@ -323,7 +323,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `apps/record.h` | what `--record` writes beyond the program's own variables: the id hashes, the GPU clock, the storage reads |
 | `apps/fp8pack.cpp` | lossless fp8 repack of the dense weights |
 | `src/model.{h,cpp}` | GGUF loading (zero-copy mmap), the model's schema and hyperparameters |
-| `src/engram.{h,cpp}` | `engram_rows`: which rows of the Engram table a position reads (the n-gram hash), one function for both paths |
+| `src/engram.{h,cpp}` | `engram_rows`: which rows of the Engram table a position reads (the n-gram hash); `EngramReader`: a token's rows from the table as floats, for a forward and for a prompt's unit (step 287) |
 | `src/taps.h` | `Tap`, `Taps`: a layer's named intermediates as `run_layer` returns them on either path, for `ds-test`; in serving the runtime's pointer to them is null |
 | `src/options.h` | `Options` (threads, context size, the rounding switch): what the command line fills for either path |
 | `src/cpu_moe.{h,cpp}` | the exact AVX-512 routed-expert kernel |
