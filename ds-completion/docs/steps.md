@@ -11498,7 +11498,7 @@ include: built, no warning.
 | `make`, `make HIP=1` | built, no warning |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | started after the pull request was opened (step 298's order): its result is in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (70) was opened (step 298's order) | all checks passed (268 s); sclk 6, commit `3c08c5b`, the verdict read with its header |
 
 From step 298: both of its watches ended by themselves when their pull requests (68, 69)
 were merged, with the line "state closed merged=true". Ending on a comment is still unseen.
