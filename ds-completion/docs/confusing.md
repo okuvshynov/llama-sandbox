@@ -44,10 +44,10 @@ here.
 | 4 | per-step state is ambient | open (C) |
 | 5 | the destructor mirrors the constructor | open (C) |
 | 6 | the MoE copy protocol | open (A: the table; B: a function per case) |
-| 7 | three computations of `early_rows` | open (B): the first to do |
+| 7 | three computations of `early_rows` | closed in step 302: one function, `Runtime::early_rows(M)` |
 | 8 | `owed` + `pending` | open (B) |
 | 9 | the expert table's packed ints | open (B) |
-| 10 | the short forward's bound | open (A) |
+| 10 | the short forward's bound | open (A); since step 302 the uses call `early_rows(M)`, which stands under the reason for 3 |
 | 11 | the layer wiring's combinations | open (B) |
 | 12 | deferred batched work | open (C) |
 | 13 | diagnostic code inside the hot functions | open (B) |

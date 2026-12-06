@@ -61,7 +61,7 @@ void Runtime::moe_launch(int L, int M) {
   // host is ahead of the GPU, a bound of rows each (canon: every pair could be on one die) instead
   // of the counts the host learns after staging; HIP calls there would delay the CPU's experts.
   // canon: early_rows_per_tok rows per token (step 97); moe_finish copies a die's rows past them
-  const size_t early_rows = (size_t)M * (opt.canon ? std::min(KE, early_rows_per_tok) : 1);
+  const size_t n_early = (size_t)early_rows(M);
   for (int i = 0; i < n_dies; i++) {
     Die& d = dies[i];
     if (!d.st) {  // the home die: its lists on the second stream, next to the shared expert
@@ -84,7 +84,7 @@ void Runtime::moe_launch(int L, int M) {
     const MoeList* dl = (const MoeList*)(d.d_in + (early_gather ? short_lists_off() : 0));  // as on the home die
     const float* dx = (const float*)(d.d_in + moe_lists_bytes);
     // (by value: a deferred launch runs when the buffers are the other half's)
-    auto issue = [this, i, L, M, KE, E, sel, dl, dx, early_rows, lists_bytes, short_bytes, d_in = d.d_in, d_y = d.d_y, h_y = d.h_y,
+    auto issue = [this, i, L, M, KE, E, sel, dl, dx, n_early, lists_bytes, short_bytes, d_in = d.d_in, d_y = d.d_y, h_y = d.h_y,
                   h_lists = h_moe.lists, h_x = h_moe.x, staged = ev_staged, early = early_gather, half = cur_half] {
       Die& d = dies[i];
       use(d);
@@ -100,7 +100,7 @@ void Runtime::moe_launch(int L, int M) {
       if (opt.canon) {  // the copy back waits for the counts (moe_finish), unless early
         fp4_moe_canon_rows(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
         if (early) {
-          CHECK(hipMemcpyAsync(h_y, d_y, early_rows * E * 4, hipMemcpyDeviceToHost, d.st));
+          CHECK(hipMemcpyAsync(h_y, d_y, n_early * E * 4, hipMemcpyDeviceToHost, d.st));
           CHECK(hipEventRecord(d.done, d.st));
         }
       } else {
@@ -128,7 +128,7 @@ void Runtime::moe_launch(int L, int M) {
     if (early_gather) {
       CHECK(hipStreamWaitEvent(s_gather, d.done, 0));
       // on the copy engine: these run during the CPU's experts (README step 84 tried kernels here)
-      CHECK(hipMemcpyAsync(opt.canon ? place_rows(i) : d.y_home, d.h_y, early_rows * E * 4, hipMemcpyHostToDevice, s_gather));
+      CHECK(hipMemcpyAsync(opt.canon ? place_rows(i) : d.y_home, d.h_y, n_early * E * 4, hipMemcpyHostToDevice, s_gather));
     }
   }
   if (early_gather) CHECK(hipEventRecord(ev_gathered, s_gather));
@@ -264,17 +264,17 @@ int Runtime::cpu_experts(int L, int M, std::vector<char>& has_cpu) {
 // after the lists are on the host (n_rows: each die's rows of this forward): the copies to the host
 // that moe_launch could not issue. Returns the dies of a short forward that had more rows
 std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows) {
-  const int E = hp.n_embd, KE = hp.n_expert_used, n_dies = (int)dies.size();
-  const int early_rows = M * std::min(KE, early_rows_per_tok);
+  const int E = hp.n_embd, n_dies = (int)dies.size();
+  const int n_early = early_rows(M);
   std::vector<char> more(n_dies, 0);
   if (opt.canon && early_gather)
     for (int i = 0; i < n_dies; i++) {
       Die& d = dies[i];
-      if (!d.st || n_rows[i] <= early_rows) continue;
+      if (!d.st || n_rows[i] <= n_early) continue;
       more[i] = 1;
       n_gather_more++;
       use(d);
-      CHECK(hipMemcpyAsync(d.h_y + (size_t)early_rows * E, d.d_y + (size_t)early_rows * E, (size_t)(n_rows[i] - early_rows) * E * 4,
+      CHECK(hipMemcpyAsync(d.h_y + (size_t)n_early * E, d.d_y + (size_t)n_early * E, (size_t)(n_rows[i] - n_early) * E * 4,
                            hipMemcpyDeviceToHost, d.st));
       CHECK(hipEventRecord(d.done_more, d.st));
       use_home();
@@ -300,8 +300,8 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
 
 // queues on the main stream: wait for each die's rows and copy into the home die what is not there
 void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vector<char>& more) {
-  const int E = hp.n_embd, KE = hp.n_expert_used, n_dies = (int)dies.size();
-  const int early_rows = M * std::min(KE, early_rows_per_tok);
+  const int E = hp.n_embd, n_dies = (int)dies.size();
+  const int n_early = early_rows(M);
   bool local = false;
   for (const Die& d : dies) local |= !d.st;
   if (local) CHECK(hipStreamWaitEvent(s, ev_local, 0));
@@ -309,8 +309,8 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
   for (int i = 0; i < n_dies; i++)
     if (more[i]) {
       CHECK(hipStreamWaitEvent(s, dies[i].done_more, 0));
-      CHECK(hipMemcpyAsync(place_rows(i) + (size_t)early_rows * E, dies[i].h_y + (size_t)early_rows * E,
-                           (size_t)(n_rows[i] - early_rows) * E * 4, hipMemcpyHostToDevice, s));
+      CHECK(hipMemcpyAsync(place_rows(i) + (size_t)n_early * E, dies[i].h_y + (size_t)n_early * E,
+                           (size_t)(n_rows[i] - n_early) * E * 4, hipMemcpyHostToDevice, s));
     }
   for (int i = 0; i < n_dies && !early_gather; i++)
     if (dies[i].st) {

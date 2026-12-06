@@ -11589,3 +11589,50 @@ Linked from `README.md`'s table, `CLAUDE.md` and `docs/plan.md` (item 38). No ch
 documents alone (step 298's rule).
 
 Next: item 7, the three computations of `early_rows`.
+
+## Step 302: `early_rows`, once (the list's item 7)
+
+`docs/confusing.md`, item 7. The rows of a die that `moe_launch`'s copy takes were computed
+three times in `src/rt_moe.cpp`: in `moe_launch` as `M * (canon ? min(KE,
+early_rows_per_tok) : 1)`, and in `dies_copy_back` and `dies_gather` as `M * min(KE,
+early_rows_per_tok)`, without the question about `--canon`. The two were right because
+every use of them stands behind `opt.canon` (the second copy exists only there), which a
+reader had to establish from four conditions.
+
+**What changed.** `Runtime::early_rows(M)` in `src/rt.h`, under `early_rows_per_tok` and the
+comment that says why 3, with its own comment: a row per token without `--canon`,
+`early_rows_per_tok` rows per token with it, and a die with more gets a second copy. The
+three functions call it (their local is `n_early`); the two that no longer use `KE` lost
+it. `src/rt.h` includes `<algorithm>` for `std::min`, which it used already.
+
+The numbers are the same: in `moe_launch` the expression is the old one; in the other two
+the value differs from before only without `--canon`, where nothing reads it (`more[i]` is
+set only under `opt.canon && early_gather`).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip`, the file with the two known ones, was not compiled again) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, started after the pull request (74) was opened | all checks passed (269 s) |
+| `DS_EARLY_ROWS=1 scripts/check.py default` (one early row per token: a die with two of a token's experts takes the second copy, the path of the two functions) | all checks passed (272 s) |
+| `scripts/check.py speed` (the experts' path) | all checks passed: generation 44.93 t/s against the baseline's 44.88 (+0.1%), the prompts 203.55 and 136.40 t/s (+0.3%, +1.6%): the same within 2%; 10 lines added to `results/speed/history.tsv` |
+| one prompt (tcp-udp, `--canon --chat -n 60`) plain and with `DS_EARLY_ROWS=1` | the same 253 bytes; the engine's line: 52 of 7,200 (die, layer) results needed a second copy, against 2,017 of 7,200 with the switch |
+
+sclk 6, the fans full. The first check's header names commit `4ca0989`, the others `4c87992`:
+between them `main` was merged into the branch (below), which changed no file of the tree.
+
+The last row is there because the checks do not keep the engine's stderr: that the switch
+did force the second copy in the second check could not be read from its output, so one run
+of each kind was made by hand, with the count read.
+
+**A pull request on another's branch.** This one was opened on step 301's branch while
+that pull request (73) was open, so that the list's status could be changed in it. When 73
+was merged, 74 went on showing both commits: GitHub does not take a merged commit out of a
+pull request that was stacked on it. Merging `main` into the branch did (a rebase needs a
+forced push, which this session may not do). The rule from here on, in `CLAUDE.md`: a
+branch starts from `main` unless the change cannot be made without the open one; if it
+must be stacked, `main` is merged into it as soon as its base is merged.
+
+Next on the list, in tier B: item 9 (the expert table's packed ints), item 13 (the
+comparison blocks out of `attention`).

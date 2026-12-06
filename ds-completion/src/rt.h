@@ -24,6 +24,7 @@
 #include "kernels.h"
 #include "model.h"
 
+#include <algorithm>
 #include <functional>
 #include <hip/hip_runtime.h>
 
@@ -374,6 +375,11 @@ class Runtime {
   // README step 97: a short forward's early copies take this many rows per token and die (of up to
   // n_expert_used: a die holds ~1.5 of a token's experts); a die with more gets a second copy
   int early_rows_per_tok = 3;
+  // the rows of one die that moe_launch's copy takes for a forward of M tokens: without --canon a
+  // row per token (the die's sum for it); with --canon early_rows_per_tok rows per token (a row per
+  // pair, of which a die may hold up to n_expert_used). A die with more rows than this gets a
+  // second copy (dies_copy_back, dies_gather), which happens only with --canon.
+  int early_rows(int M) const { return M * (opt.canon ? std::min(hp.n_expert_used, early_rows_per_tok) : 1); }
   long n_gather_dies = 0, n_gather_more = 0;  // (die, layer) of short forwards; those with a second copy
   // a short forward's lists sit in the last kEarlyGatherMaxM tokens' list slots, next to x: one copy
   size_t short_lists_off() const { return moe_lists_bytes - (size_t)kEarlyGatherMaxM * kMoeListStride * sizeof(MoeList); }
