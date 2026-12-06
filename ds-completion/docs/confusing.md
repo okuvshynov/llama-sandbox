@@ -50,7 +50,7 @@ here.
 | 10 | the short forward's bound | open (A); since step 302 the uses call `early_rows(M)`, which stands under the reason for 3 |
 | 11 | the layer wiring's combinations | open (B) |
 | 12 | deferred batched work | open (C) |
-| 13 | diagnostic code inside the hot functions | open (B) |
+| 13 | diagnostic code inside the hot functions | closed in step 304 for what it asks: the two inline blocks of `attention` are `idx_unit_check` and `attn_core_check`. The trace's hooks in `moe_launch` and `moe_finish` are as they were |
 | 14 | what a stopped prompt leaves; the third mark | open (A) |
 | 15 | `LayerCarry`'s pipeline | open (A) |
 | 16 | `prefill_layers` as a driver | open (B) |

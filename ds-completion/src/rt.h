@@ -458,6 +458,8 @@ class Runtime {
   void compress_token(int L, const float* cmp_kvn, const float* cmp_sc);  // the token at pos, a kv source
   void compress_unit(int L, int p0, int t0, int M);                        // tokens t0 .. M - 1 of a unit (README step 222)
   void compress_unit_check(int L, int p0, int t0, int M);
+  void idx_unit_check(int L, const float* xin, int p0, int t0, int n);            // DS_IDX_CHECK, called by attention()
+  void attn_core_check(int L, int p0, int t0, int n, const float* comp, float scale);  // DS_ATTN_CHECK, called by attention()
   void attn_prep(int L, int t, const float* x_t, Codes qr_t, int& K, const int*& topk, const float* cmp_kvn, const float* cmp_sc);
   std::vector<int> att_K;            // per token of the chunk: its compressed keys (README step 67)
   std::vector<const int*> att_topk;  // and their top-k list

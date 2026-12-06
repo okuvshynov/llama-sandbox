@@ -89,25 +89,7 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
       k_gemv_bf16_m(w.idx_proj, IH, E, xin + (size_t)t0 * E, n, iw_m, partial, s);
       k_index_scores_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, iscore_m, stride, s);
       k_topk_m(iscore_m, stride, p0 + t0, r, hp.idx_topk, n, topk_buf.at(L) + (size_t)(tok_base + t0) * hp.idx_topk, s);
-      if (idx_check) {  // each query again alone: the same selection (DS_IDX_CHECK)
-        const int TK = hp.idx_topk;
-        if (!idx_check_buf) idx_check_buf = dalloc<int>((size_t)kIdxSlice * TK);
-        for (int i = 0; i < n; i++) {
-          const int t = t0 + i, n_comp = (p0 + t + 1) / r;
-          gemv8(w.idx_q_b, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32}, iq);
-          k_rope(iq, IH, ID, RD, w.freqs, p0 + t, false, s);
-          k_fq4(iq, IH * ID, false, s);
-          k_gemv_bf16(w.idx_proj, IH, E, xin + (size_t)t * E, iw, partial, s);
-          k_index_scores(iq, IH, ID, keys, n_comp, iw, wscale, iscore, s);
-          k_topk(iscore, n_comp, TK, idx_check_buf + (size_t)i * TK, s);
-        }
-        std::vector<int> a((size_t)n * TK), b(a.size());
-        CHECK(hipMemcpyAsync(a.data(), topk_buf.at(L) + (size_t)(tok_base + t0) * TK, a.size() * 4, hipMemcpyDeviceToHost, s));
-        CHECK(hipMemcpyAsync(b.data(), idx_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
-        CHECK(hipStreamSynchronize(s));
-        idx_check_tokens += n;
-        for (int i = 0; i < n; i++) idx_check_bad += memcmp(a.data() + (size_t)i * TK, b.data() + (size_t)i * TK, (size_t)TK * 4) != 0;
-      }
+      if (idx_check) idx_unit_check(L, xin, p0, t0, n);
       t0 += n;
     }
   }
@@ -119,19 +101,7 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
     const int n = std::min(att_per, M - t0);
     k_attn_decode_m(q + (size_t)t0 * NH * HD, n, NH, HD, S[L].win, WIN, p0 + t0, comp, att_K.data() + t0,
                     att_topk.data() + t0, w.sinks, scale, o + (size_t)t0 * NH * HD, att_scratch, s, ring_n);
-    if (attn_check) {  // each token again alone, compared bit for bit (DS_ATTN_CHECK)
-      if (!attn_check_buf) attn_check_buf = dalloc<float>((size_t)kAttnMaxTok * NH * HD);
-      for (int i = 0; i < n; i++)
-        k_attn_decode(q + (size_t)(t0 + i) * NH * HD, NH, HD, S[L].win, WIN, p0 + t0 + i, comp, att_topk[t0 + i],
-                      att_K[t0 + i], w.sinks, scale, attn_check_buf + (size_t)i * NH * HD, att_scratch, s, ring_n);
-      std::vector<float> a((size_t)n * NH * HD), b(a.size());
-      CHECK(hipMemcpyAsync(a.data(), o + (size_t)t0 * NH * HD, a.size() * 4, hipMemcpyDeviceToHost, s));
-      CHECK(hipMemcpyAsync(b.data(), attn_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
-      CHECK(hipStreamSynchronize(s));
-      attn_check_calls++;
-      attn_check_tokens += n;
-      for (int i = 0; i < n; i++) attn_check_bad += memcmp(a.data() + (size_t)i * NH * HD, b.data() + (size_t)i * NH * HD, (size_t)NH * HD * 4) != 0;
-    }
+    if (attn_check) attn_core_check(L, p0, t0, n, comp, scale);
   }
   k_rope_m(o, M, NH, HD, RD, w.freqs, p0, true, s);  // take the queries' rotation back out
   pos = p0;
@@ -140,6 +110,52 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   gemv8(w.out_a, B, oa, hp.o_lora, M);  // block-diagonal over the 8 groups
   quant(oa, hp.o_groups * hp.o_lora, B, M);
   gemv8(w.out_b, B, out, 0, M);
+}
+
+// DS_IDX_CHECK (README step 221): the n queries of a unit from token t0 again, each alone with
+// the one-query kernels; the selections must be the slice's (topk_buf). Counts into
+// idx_check_tokens and idx_check_bad, reported when the runtime ends.
+void Runtime::idx_unit_check(int L, const float* xin, int p0, int t0, int n) {
+  const LayerW& w = W[L];
+  const LayerKind& kind = m.layers[L].kind;
+  const int E = hp.n_embd, RD = hp.rope_dim, r = kind.ratio, IH = hp.idx_heads, ID = hp.idx_dim, TK = hp.idx_topk;
+  const float* keys = S[kind.kv_from].idx_k;
+  const float wscale = 1.0f / sqrtf((float)ID) / sqrtf((float)IH);
+  if (!idx_check_buf) idx_check_buf = dalloc<int>((size_t)kIdxSlice * TK);
+  for (int i = 0; i < n; i++) {
+    const int t = t0 + i, n_comp = (p0 + t + 1) / r;
+    gemv8(w.idx_q_b, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32}, iq);
+    k_rope(iq, IH, ID, RD, w.freqs, p0 + t, false, s);
+    k_fq4(iq, IH * ID, false, s);
+    k_gemv_bf16(w.idx_proj, IH, E, xin + (size_t)t * E, iw, partial, s);
+    k_index_scores(iq, IH, ID, keys, n_comp, iw, wscale, iscore, s);
+    k_topk(iscore, n_comp, TK, idx_check_buf + (size_t)i * TK, s);
+  }
+  std::vector<int> a((size_t)n * TK), b(a.size());
+  CHECK(hipMemcpyAsync(a.data(), topk_buf.at(L) + (size_t)(tok_base + t0) * TK, a.size() * 4, hipMemcpyDeviceToHost, s));
+  CHECK(hipMemcpyAsync(b.data(), idx_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
+  CHECK(hipStreamSynchronize(s));
+  idx_check_tokens += n;
+  for (int i = 0; i < n; i++) idx_check_bad += memcmp(a.data() + (size_t)i * TK, b.data() + (size_t)i * TK, (size_t)TK * 4) != 0;
+}
+
+// DS_ATTN_CHECK (README step 68): the n tokens of an attention launch from token t0 again, each
+// alone with the one-token kernel; the outputs (o) must be the launch's, bit for bit. Counts into
+// attn_check_calls, attn_check_tokens and attn_check_bad, reported when the runtime ends.
+void Runtime::attn_core_check(int L, int p0, int t0, int n, const float* comp, float scale) {
+  const LayerW& w = W[L];
+  const int HD = hp.head_dim, NH = hp.n_head, WIN = hp.window;
+  if (!attn_check_buf) attn_check_buf = dalloc<float>((size_t)kAttnMaxTok * NH * HD);
+  for (int i = 0; i < n; i++)
+    k_attn_decode(q + (size_t)(t0 + i) * NH * HD, NH, HD, S[L].win, WIN, p0 + t0 + i, comp, att_topk[t0 + i],
+                  att_K[t0 + i], w.sinks, scale, attn_check_buf + (size_t)i * NH * HD, att_scratch, s, ring_n);
+  std::vector<float> a((size_t)n * NH * HD), b(a.size());
+  CHECK(hipMemcpyAsync(a.data(), o + (size_t)t0 * NH * HD, a.size() * 4, hipMemcpyDeviceToHost, s));
+  CHECK(hipMemcpyAsync(b.data(), attn_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
+  CHECK(hipStreamSynchronize(s));
+  attn_check_calls++;
+  attn_check_tokens += n;
+  for (int i = 0; i < n; i++) attn_check_bad += memcmp(a.data() + (size_t)i * NH * HD, b.data() + (size_t)i * NH * HD, (size_t)NH * HD * 4) != 0;
 }
 
 // Compressor.forward at decode, a kv source: the token at `pos` into its group; pool when complete
