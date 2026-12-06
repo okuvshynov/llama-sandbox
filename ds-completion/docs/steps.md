@@ -11677,3 +11677,45 @@ statement at the place of use, the weakest of the three ways, and the status say
 sclk 6, the fans full; the three at commit `dfbda73`, each verdict read with its header.
 
 Next on the list, in tier B: item 13 (the comparison blocks out of `attention`).
+
+## Step 304: the two checks out of `attention` (the list's item 13)
+
+`docs/confusing.md`, item 13: comparison code stands inside the functions that compute.
+`Runtime::attention` (`src/rt_attn.cpp`, 127 lines) held two blocks that run only under a
+switch: `DS_IDX_CHECK` (a unit's indexer queries again one by one, 19 lines inside the
+indexer's loop) and `DS_ATTN_CHECK` (an attention launch's tokens again one by one, 13
+lines inside the core's loop). The third check of the file, `compress_unit_check`, was a
+function already.
+
+**What changed.** The two blocks are `idx_unit_check(L, xin, p0, t0, n)` and
+`attn_core_check(L, p0, t0, n, comp, scale)`, each under a comment with its switch, what it
+compares and where it counts. In `attention` each is one line:
+
+    if (idx_check) idx_unit_check(L, xin, p0, t0, n);
+    if (attn_check) attn_core_check(L, p0, t0, n, comp, scale);
+
+`attention` is 94 lines. The moved lines are the old ones: every line of the two blocks is
+in the new file as it was (compared with the blanks squeezed), but the two `if` lines and one
+`const int TK`, which is now among the function's first lines. What the blocks took from
+`attention`'s locals (the layer's weights, the key count's ratio, the indexer's scale) each
+function works out for itself from `L`.
+
+The item also names the trace's hooks in `moe_launch` and `moe_finish`; they are one line
+each and stay.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built; the only warnings the two known ones of `src/fp8_gemv.hip` |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| a prompt of 1,989 tokens (`p6000.txt`, `--canon --prefill-load -n 16`) with `DS_IDX_CHECK=1 DS_ATTN_CHECK=1`, the binary before the change and after | the same 30 bytes; both: "1920 launches, 80160 tokens, 0 differ from one-token launches" and "10269 queries of prompt units against one-query launches, 0 selections differ" |
+| `scripts/check.py default`, started after the pull request (76) was opened | all checks passed (266 s) |
+| `scripts/check.py speed` (the attention) | all checks passed: generation 44.95 t/s against the baseline's 44.88 (+0.2%), the prompts 203.36 and 136.52 t/s (+0.2%, +1.6%): the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6; `default` and `speed` at commit `6222fed`, each verdict read with its header. The
+run with the two switches is the one that executes the moved code: no fixed
+check sets them. It was made with the unchanged binary first, so that the counts could be
+compared and not only read.
+
+Next on the list, in tier B: item 11 (the layer wiring's combinations, an assertion at
+load), item 8, item 16.
