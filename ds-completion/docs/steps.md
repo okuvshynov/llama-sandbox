@@ -11758,7 +11758,7 @@ which ones it has been run on.
 | `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, started after the pull request was opened | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (77) was opened | all checks passed (283 s); commit `10968a5`, its build (with `attn_prep`'s comment) without a warning |
 
 sclk 6. No `speed`: the change is a check made once per layer when the model loads, and
 comments. The comment in `attn_prep` was added after the build and the two quick checks of
