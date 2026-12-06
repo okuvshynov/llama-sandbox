@@ -167,6 +167,15 @@ static LayerKind layer_kind(const Hparams& h, int L) {
     if (k.kv_from < 0 || k.idx_from < 0) throw err("layer " + std::to_string(L) + ": compressed attention before any source");
     if (h.compress_ratios[k.kv_from] != k.ratio) throw err("layer " + std::to_string(L) + ": ratio differs from its KV source");
   }
+  // one of the four kinds of model.h (LayerKind): the runtime's attention has not been run on another
+  const bool window = k.ratio == 0 && !k.kv_source && !k.index_source && !k.cand_source;
+  const bool source = k.ratio > 0 && k.kv_source && k.index_source && !k.uses_cands;
+  const bool indexer = k.ratio > 0 && !k.kv_source && k.index_source && !k.cand_source && k.uses_cands;
+  const bool reader = k.ratio > 0 && !k.kv_source && !k.index_source && !k.cand_source;
+  if (!(window || source || indexer || reader))
+    throw err("layer " + std::to_string(L) + ": a combination of sources the engine has not been run on (ratio " + std::to_string(k.ratio) +
+              ", kv source " + std::to_string(k.kv_source) + ", index source " + std::to_string(k.index_source) + ", candidate source " +
+              std::to_string(k.cand_source) + ", uses candidates " + std::to_string(k.uses_cands) + "; src/model.h, LayerKind)");
   for (size_t e = 0; e < h.engram_layers.size(); e++) if (h.engram_layers[e] == L) k.engram = (int)e;
   return k;
 }

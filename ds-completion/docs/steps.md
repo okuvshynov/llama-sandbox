@@ -11719,3 +11719,50 @@ compared and not only read.
 
 Next on the list, in tier B: item 11 (the layer wiring's combinations, an assertion at
 load), item 8, item 16.
+
+## Step 305: the four kinds of a layer's attention, listed and checked at load (the list's item 11)
+
+`docs/confusing.md`, item 11. A layer's attention is wired by seven derived fields
+(`LayerKind` in `src/model.h`: `ratio`, `kv_source`, `index_source`, `cand_source`,
+`uses_cands`, `kv_from`, `idx_from`), and `attn_prep` is a cascade of conditions on them.
+Which combinations exist was a fact about the GGUF that no place stated, so a reader could
+not tell which branches of the cascade are reachable together.
+
+**What the model has** (`bin-hip/ds-inspect` on the 40 layers):
+
+| kind | ratio | kv source | index source | candidates | layers |
+|---|---|---|---|---|---|
+| window | 0 | - | - | - | 0, 1 |
+| source | 2 or 1 | yes | yes | one of them picks the blocks (`cand_source`) | 2, 8, 14; 20 picks |
+| indexer | 1 | - | yes | scores inside the blocks (`uses_cands`) | 24, 28, 32, 36 |
+| reader | 2 or 1 | - | - | - | the other 30 |
+
+So a kv source is always an index source, only a source picks candidates, and an index
+source that is not a kv source comes after the candidate source and uses its blocks.
+
+**What changed.**
+
+- `src/model.h`: that table as a comment above `LayerKind`, with the three sentences.
+- `src/model.cpp`, `layer_kind`: a layer that is none of the four is refused at load, with
+  its number and its five flags in the message.
+- `src/rt_attn.cpp`, `attn_prep`: three lines above the cascade say what each kind does in
+  it.
+
+The cascade itself is as it was: it is written for any combination, and the check says
+which ones it has been run on.
+
+| check | result |
+|---|---|
+| the check can fail: `reader` set to `false` in `layer_kind`, `ds-inspect` built and run, the line restored | "load failed: layer 3: a combination of sources the engine has not been run on (ratio 2, kv source 0, index source 0, candidate source 0, uses candidates 0; src/model.h, LayerKind)", exit code 1 |
+| `bin-hip/ds-inspect` on the 40 layers, before the change and after | loads; the table of the layers is the same |
+| `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, started after the pull request was opened | in the next commit of this step |
+
+sclk 6. No `speed`: the change is a check made once per layer when the model loads, and
+comments. The comment in `attn_prep` was added after the build and the two quick checks of
+the table; `default` builds again.
+
+Next on the list, in tier B: item 8 (`owed` + `pending`), item 16 (`prefill_layers` as a
+driver).
