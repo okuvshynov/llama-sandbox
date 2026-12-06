@@ -380,6 +380,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 302 | 10 lines of `results/speed/history.tsv` (commit `4c87992`) | `scripts/check.py speed` at that commit (20 min) |
 | 303 | 10 lines of `results/speed/history.tsv` (commit `dfbda73`) | `scripts/check.py speed` at that commit (20 min) |
 | 304 | 10 lines of `results/speed/history.tsv` (commit `6222fed`) | `scripts/check.py speed` at that commit (20 min) |
+| 306 | 10 lines of `results/speed/history.tsv` (commit `cdc80ef`) | `scripts/check.py speed` at that commit (20 min) |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)

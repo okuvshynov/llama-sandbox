@@ -11766,3 +11766,57 @@ the table; `default` builds again.
 
 Next on the list, in tier B: item 8 (`owed` + `pending`), item 16 (`prefill_layers` as a
 driver).
+
+## Step 306: a die's held launch, as two functions with their rule (the list's item 8)
+
+`docs/confusing.md`, item 8. With `--canon` in a prompt, `moe_launch` kept a unit's launch
+on a die back when the unit before it still owed its copy back, by storing a
+`std::function` in `Die::pending` and counting in `Die::owed`; `dies_copy_back` decremented
+the count and called the function. The two halves were in two functions 170 lines apart,
+each with its own conditions, and the rule they keep ("on a die's stream a unit's copy back
+stands before the next unit's experts") was not named.
+
+**What changed.** `Die` has the rule in one comment and two functions:
+
+- `launch_after_copy_back(launch)`: run now if no copy back is owed, else hold; count one
+  more owed. Called by `moe_launch`.
+- `copy_back_issued()`: one fewer owed; run the held launch. Called by `dies_copy_back`
+  after it put the copy on the stream.
+
+The members are `copies_owed` and `held_launch`. A second launch held while one waits
+throws: two units are in work at a time (`front(u0) front(u1) back(u0) front(u2) ...`), so
+it cannot happen, and before it would have lost the first launch without a word. The call
+sites are one line each.
+
+**A reason I had wrong.** My first comment said the held launch protects the rows ("the
+experts would run in front of the copy and write the rows it is to copy"). Step 219, which
+made the mechanism, says otherwise: the order is about time. With the copy back behind the
+next unit's experts, the home die waited one run of a die's experts for rows that were
+ready, and `--canon` was 4% slower. The comment has step 219's reason. I had inferred a
+reason from the shape of the code and written it as a fact; the step was one `grep` away.
+
+| check | result |
+|---|---|
+| the path is taken: a temporary build that prints a line per launch, a prompt of 1,989 tokens (`--canon --prefill-load -n 16`), the print removed after | 840 launches held, 120 direct (40 layers x 3 dies x 8 units, the first of each direct); the output the bytes of step 304's base run |
+| `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, started after the pull request (78) was opened | all checks passed (271 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (the prompt's units on every check's prompt) | all checks passed (454 s) |
+| `scripts/check.py speed` (the mechanism exists for speed: its prompts run `--canon --prefill-load`) | all checks passed: generation 44.72 t/s against the baseline's 44.88 (-0.4%), the prompts 203.00 and 132.79 t/s (+0.1%, -1.1%): the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6; the three at commit `cdc80ef`, each verdict read with its header.
+
+**From the review.** On the lines that run the held launch (`const std::function<void()>
+launch = std::move(held_launch); held_launch = nullptr; launch();`): "Is this the best way
+to express 'launch and set to nullptr' in c++17?" It is not: `std::exchange(held_launch,
+nullptr)()` moves the old value out, puts `nullptr` in and returns the old one, in one
+expression (C++14, `<utility>`). The three statements needed their `= nullptr` because a
+function that was moved from is valid but not promised empty. The slot is emptied before
+the call in both forms. Changed after the three checks above had finished (they build from
+the tree); on the new commit: built without a warning, `check.py unit` passes, `tidy.sh` has
+0 findings. Run again at that commit (`274b9eb`): `scripts/check.py default`, all checks
+passed (268 s); `DS_PREFILL_LOAD=1 scripts/check.py default`, all checks passed (458 s).
+`speed` was not run again for the one expression.
+
+Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.

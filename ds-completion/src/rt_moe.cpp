@@ -115,15 +115,9 @@ void Runtime::moe_launch(int L, int M) {
       }
       use_home();
     };
-    // canon, a chunk's halves (README step 219): the unit before this one still owes its copy back,
-    // which moe_finish issues once the counts are known. Issued now, this unit's experts would
-    // stand in front of that copy on the die's stream; moe_finish issues them after it
-    if (opt.canon && !early_gather && d.owed) {
-      d.pending = issue;
-    } else {
-      issue();
-    }
-    if (opt.canon && !early_gather) d.owed++;
+    // canon, a prompt's units: behind the copy back of the unit before, if that is still owed (Die, rt.h)
+    if (opt.canon && !early_gather) d.launch_after_copy_back(issue);
+    else issue();
     use_home();
     if (early_gather) {
       CHECK(hipStreamWaitEvent(s_gather, d.done, 0));
@@ -289,11 +283,7 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
       if (n_rows[i]) CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)n_rows[i] * E * 4, hipMemcpyDeviceToHost, d.st));
       CHECK(hipEventRecord(d.done, d.st));
       use_home();
-      d.owed--;
-      if (d.pending) {  // the next unit's experts, held back by moe_launch
-        d.pending();
-        d.pending = nullptr;
-      }
+      d.copy_back_issued();  // (runs the next unit's experts, if moe_launch held them)
     }
   return more;
 }
