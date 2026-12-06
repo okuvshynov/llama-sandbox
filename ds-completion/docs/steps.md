@@ -11868,5 +11868,5 @@ takes a special case out (the verify step's compressor is the prompt's now).
 
 | check | result |
 |---|---|
-| `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | in the next commit of this step |
+| `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | built, no warning (`src/fp8_gemv.hip` was not compiled again); all checks passed (30 s); 0 findings |
 | `scripts/check.py default`; the same with `DS_CMP_CHECK=1` (the unit's result against the tokens one by one, now in verify steps too); `scripts/check.py speed` | in the next commit of this step |
