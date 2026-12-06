@@ -83,7 +83,10 @@ its heading, and read that section. In comments and older documents "README step
 
 ## How a change is made
 
-- One small change at a time that breaks nothing, on its own branch, as a pull request.
+- One small change at a time that breaks nothing, on its own branch, as a pull request. The
+  branch starts from `main`. On another open pull request's branch only when the change
+  cannot be made without it; then `main` is merged into it as soon as that one is merged
+  (GitHub goes on showing the merged commits otherwise; step 302).
 - The order (step 298), so that the review and the check run at the same time:
   1. **The code is ready**: it builds without a warning, `scripts/check.py unit` passes
      (30 s, no GPU), `scripts/tidy.sh` has 0 findings, and the step is written in the
