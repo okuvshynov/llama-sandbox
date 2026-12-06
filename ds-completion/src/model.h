@@ -53,6 +53,21 @@ struct Hparams {
 
 // How a layer's attention is wired. Derived from the hparams, not from which tensors exist
 // (the loader then checks that the tensors agree with it).
+// How a layer's attention is wired. The fields below are derived from the hyperparameters when the
+// model loads (layer_kind, model.cpp). They combine in four ways, the ones this model has and the
+// engine has been run on; the loader refuses any other.
+//
+//   kind      ratio  kv_source  index_source  cands         what the layer does                           layers (1017)
+//   window    0      -          -             -             the sliding window only                       0, 1
+//   source    r      yes        yes           cand_source   builds the compressed KV and the index keys,  2, 8, 14;
+//                                             or neither    runs its indexer; one of them also picks      20 (cand_source)
+//                                                           the candidate blocks
+//   indexer   r      -          yes           uses_cands    another's KV (kv_from), its own indexer,      24, 28, 32, 36
+//                                                           scoring inside the candidate blocks
+//   reader    r      -          -             -             kv_from's KV with idx_from's selection        the other 30
+//
+// So: a kv source is always an index source; only a source picks candidates; an index source that
+// is not a kv source comes after the candidate source and uses its blocks.
 struct LayerKind {
   int ratio = 0;            // 0: sliding window only; r: also attends to KV compressed r:1
   bool kv_source = false;   // builds the compressed KV (+ index keys) that later layers reuse

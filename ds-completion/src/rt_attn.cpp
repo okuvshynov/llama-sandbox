@@ -270,6 +270,9 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
   std::map<int, const int*>& tcur = topk_cur[t];
   topk = nullptr;
   K = 0;
+  // By the layer's kind (model.h, LayerKind; the loader admits no other): a window layer does
+  // nothing here; a source compresses the token and runs its indexer; an indexer runs its indexer
+  // on kv_from's keys; a reader only takes idx_from's selection (the last line).
   if (k.ratio) {
     const int r = k.ratio;
     mark("attn.compressor");
