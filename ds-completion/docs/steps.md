@@ -11636,3 +11636,40 @@ must be stacked, `main` is merged into it as soon as its base is merged.
 
 Next on the list, in tier B: item 9 (the expert table's packed ints), item 13 (the
 comparison blocks out of `attention`).
+
+## Step 303: the expert table's two numbers, named in one place (the list's item 9)
+
+`docs/confusing.md`, item 9. Two kinds of `int` go with the expert table. A pair key says
+which expert (the index of a layer's expert in the table); a table entry says where it is
+(a die and a slot packed into one number, or `kOnCpu`). `pair_key`, `pair_layer` and
+`pair_expert` were written twice, in `Runtime` and in `ExpertCache`; the entry's functions
+were in `src/kernels.h`; and `rt_prefill_load.cpp` has both kinds side by side, a slot's
+record holding a pair key while a map beside it is keyed by a table entry. Nothing but the
+variables' names said which was which.
+
+**What changed.**
+
+- `src/kernels.h`, where the entry's functions were, now begins that part with a comment
+  on the table and its two numbers, and has `using PairKey = int`, `using TableEntry = int`
+  and `struct PairKeys { int n_expert; key(layer, expert); layer(key); expert(key); }`.
+- `Runtime` and `ExpertCache` each have a member `pairs` of that type in place of their
+  three functions: the 12 calls read `pairs.key(L, e)`, `pairs.layer(k)`, `pairs.expert(k)`.
+- The declarations say which number an `int` is: `std::vector<TableEntry> h_table`,
+  `TableEntry* d_table`, `LayerLoad::Slot { int die, slot; PairKey key; }`,
+  `std::map<TableEntry, int> index`, `Held { PairKey key; int slot; TableEntry was; }`, the
+  cache's `table`, `slot_owner` and `lent_holds`.
+
+**What it does not do.** The two names are the same type to the compiler: a pair key
+passed where a table entry is meant still compiles. Types that cannot be mixed would reach
+the table itself, which a GPU kernel reads as `int` (`k_moe_dispatch`), and every vector
+indexed by a key; that is a change of tier C. By the list's rule the item is closed as a
+statement at the place of use, the weakest of the three ways, and the status says so.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built; the only warnings the two known ones of `src/fp8_gemv.hip` (every file was compiled again: `kernels.h` changed) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`; `DS_PREFILL_LOAD=1 scripts/check.py default` (the prompt's loads: `rt_prefill_load.cpp` has five of the calls); `scripts/check.py speed` (the experts' path), started after the pull request was opened | in the next commit of this step |
+
+Next on the list, in tier B: item 13 (the comparison blocks out of `attention`).
