@@ -11820,3 +11820,55 @@ passed (268 s); `DS_PREFILL_LOAD=1 scripts/check.py default`, all checks passed 
 `speed` was not run again for the one expression.
 
 Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
+
+## Step 310: the speed round's attempts that were not kept, and what they say
+
+The round (the person, 2026-12-05: five attempts at generation with speculation, each on a
+branch, the ones that work as pull requests) gave three changes that add up to +2.0%
+(steps 307, 308, 309). This step is the record of the rest, so that they are not tried
+again without a new reason. The branches stay local; what is needed to repeat one is in
+`results/perf-round/`.
+
+**1. The CPU's experts with one multiply-add fewer (branch `perf-cpu-digits`; nothing).**
+The canonical CPU kernel multiplies each register of decoded weights with three 7-bit
+digits of the activation. Split 4 + 7 + 7 bits, the low digit of a whole register is zero
+in 94% of an expert's inputs and 57% of its activations (`cpu-digits/zero-digits.txt`,
+counted in generation), and its multiply-add can be skipped with the same integers.
+`bench-cpu-moe --decode`, back to back, ms per call: one expert 0.269 against 0.269, three
+0.690 against 0.689, six 1.316 against 1.307. The kernel is bound by memory: the bench's
+read-only control takes 0.18-0.25 ms per expert where the kernel takes 0.24-0.37, and its
+gate/up phase reads at 85-95 GB/s of the ~100 a plain read gets. So the CPU's cost per
+expert is the bytes of the expert; only fewer misses make it cheaper.
+
+**The same on the GPU kernel: not built.** There the arithmetic is the limit (step 54), but
+a block's sum is 8 decodes of about 9 operations and 24 dot products, and a wave's 16 lanes
+hold 16 different blocks, so the low digit can be skipped only when all 16 have none: in
+about 60% of the gate/up iterations and almost none of the down ones. That is 8 of ~100
+operations in 60% of two thirds of the work: under 3% of an expert's time.
+
+**2. The dies' copies by the counts, issued by the main thread (-2.5%).** In step 307; its
+second form, a thread of their own, is the one kept.
+
+**5. OpenMP's settings for the CPU experts' threads (nothing).** The bench has a call after
+a 1.5 ms pause 50-120 us slower than back to back, and the runtime pauses about that long
+between two layers' experts. The unchanged binary with `OMP_WAIT_POLICY=active`: +0.2%
+(inside the spread); with `OMP_PROC_BIND=close OMP_PLACES=cores`: -0.7%; with both: -0.6%
+(`ab-omp.txt`). Steps 78 and 81 had found the same from the other side (libgomp's workers
+already spin through the pause).
+
+**Looked at and not built**, with the number that decided:
+
+- The dies' experts spread evenly over the three dies by the cache: the largest die has
+  14.1 pairs against a mean of 9.8 at 6 tokens, but three dies drawing 29 pairs at random
+  would have about 12.5 at the largest already, and the dies are the later finisher in 37%
+  of layers: under 1%.
+- Small device-to-device copies: 2.5 us each (step 308), not the 8 us guessed.
+- The draft's head in fp8: unchanged since step 99 (the several-input fp8 kernel reads
+  slower than the bf16 head through LDS).
+
+**What the round says about where speed is left.** A 6-token verify step: the home die's
+dense work 37 ms, its wait for the routed experts 45 ms, the draft 8 ms. The CPU's experts
+are at memory speed, the GPU kernels near theirs; what was found was order (who waits for
+whom) and work done one by one that can be done at once, each under 1%. The host's time
+between a layer's lists and its CPU experts is the dearest in the step: seven HIP calls
+there cost 2.5%.

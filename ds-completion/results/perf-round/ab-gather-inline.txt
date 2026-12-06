@@ -1,0 +1,39 @@
+# scripts/ab.py (then data/perf/ab.py), its own first line below; sclk 6; 2026-12-05
+# the builds: base = main at dc3fe22; gather = the copies issued by the main thread (branch perf-gather-counts, 27aa939, not kept)
+# ab.py --bins base=data/perf/bin/ds-completion.base,gather=data/perf/bin/ds-completion.gather --reps 3 --out data/perf/ab-gather; commit dc3fe22; sclk 6,6,6,6; 2026-12-05 23:07
+run rep 0 cpp-matrix   base     rc=0   54.41 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   gather   rc=0   53.61 t/s  4.62 tokens/step  out c7ca1a6a
+run rep 0 tcp-udp      base     rc=0   38.92 t/s  2.08 tokens/step  out 5d981490
+run rep 0 tcp-udp      gather   rc=0   38.54 t/s  2.17 tokens/step  out 5d981490
+run rep 0 ja-email     base     rc=0   36.92 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     gather   rc=0   35.66 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 0 sql-report   base     rc=0   47.10 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   gather   rc=0   45.55 t/s  3.85 tokens/step  out 8d0dcc70
+run rep 1 cpp-matrix   base     rc=0   54.60 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   gather   rc=0   53.28 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 tcp-udp      base     rc=0   38.89 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      gather   rc=0   38.64 t/s  2.17 tokens/step  out 5d981490
+run rep 1 ja-email     base     rc=0   37.11 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 ja-email     gather   rc=0   35.48 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 1 sql-report   base     rc=0   47.22 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   gather   rc=0   45.86 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 cpp-matrix   base     rc=0   54.59 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   gather   rc=0   53.14 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 tcp-udp      base     rc=0   39.08 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      gather   rc=0   38.70 t/s  2.17 tokens/step  out 5d981490
+run rep 2 ja-email     base     rc=0   37.11 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 ja-email     gather   rc=0   35.46 t/s  1.73 tokens/step  out 4f86ddb2
+run rep 2 sql-report   base     rc=0   46.98 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   gather   rc=0   45.51 t/s  3.90 tokens/step  out 8d0dcc70
+
+prompt       build    t/s by repeat                     mean spread  against base
+cpp-matrix   base     54.41 54.60 54.59                54.53   0.3%  
+cpp-matrix   gather   53.61 53.28 53.14                53.34   0.9%  -2.2% (by repeat: -1.5 -2.4 -2.7); same bytes
+tcp-udp      base     38.92 38.89 39.08                38.96   0.5%  
+tcp-udp      gather   38.54 38.64 38.70                38.63   0.4%  -0.9% (by repeat: -1.0 -0.6 -1.0); same bytes
+ja-email     base     36.92 37.11 37.11                37.05   0.5%  
+ja-email     gather   35.66 35.48 35.46                35.53   0.6%  -4.1% (by repeat: -3.4 -4.4 -4.4); same bytes
+sql-report   base     47.10 47.22 46.98                47.10   0.5%  
+sql-report   gather   45.55 45.86 45.51                45.64   0.8%  -3.1% (by repeat: -3.3 -2.9 -3.1); same bytes
+all          base     mean of the prompts 44.41 t/s
+all          gather   mean of the prompts 43.29 t/s  -2.5%

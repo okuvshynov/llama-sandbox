@@ -381,6 +381,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 303 | 10 lines of `results/speed/history.tsv` (commit `dfbda73`) | `scripts/check.py speed` at that commit (20 min) |
 | 304 | 10 lines of `results/speed/history.tsv` (commit `6222fed`) | `scripts/check.py speed` at that commit (20 min) |
 | 306 | 10 lines of `results/speed/history.tsv` (commit `cdc80ef`) | `scripts/check.py speed` at that commit (20 min) |
+| 310 | `results/perf-round/cpu-digits/` (`bench-base.txt`, `bench-digits.txt`, `zero-digits.txt`, `cpu-digits.patch`); `results/perf-round/ab-omp.txt`; `ab-gather-inline.txt` (the same file as step 307's) | `bin/bench-cpu-moe -m MODEL -t 16 --decode 1,3,6 --steps 30 --gap-us 1200` on `main` and with the patch applied; the count: a temporary print in `canon_act_blocks` (not kept); `scripts/ab.py` of step 307 with `--env`, the command in the file's third line |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)

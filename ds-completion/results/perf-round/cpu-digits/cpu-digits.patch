@@ -1,0 +1,135 @@
+diff --git a/ds-completion/src/canon_dot.cpp b/ds-completion/src/canon_dot.cpp
+index 821ea5f..2c1b479 100644
+--- a/ds-completion/src/canon_dot.cpp
++++ b/ds-completion/src/canon_dot.cpp
+@@ -29,6 +29,7 @@ void canon_act_size(int n, CanonAct& a) {
+   a.d1.resize(n);
+   a.d2.resize(n);
+   a.x9.resize(n);
++  a.lo.resize(a.nb);
+   a.corr.resize(a.nb);
+   a.c.resize(a.nb);
+ }
+@@ -39,18 +40,20 @@ void canon_act_blocks_ref(const float* x, int b0, int b1, CanonAct& a) {
+     float q[QB];
+     const float s = fq_fp8_split(x + (size_t)b * QB, q);
+     a.c[b] = s * 0x1p-10f;
+-    int32_t sum = 0;
++    int32_t sum = 0, any_lo = 0;
+     for (int j = 0; j < QB; j++) {
+       const int i = b * QB + j;
+       const int32_t v = (int32_t)(q[j] * 512.0f);  // exact: e4m3 values are multiples of 2^-9
+       const int32_t m = v < 0 ? -v : v, sg = v < 0 ? -1 : 1;
+       a.x9[i] = v;
+-      a.d0[i] = (int8_t)(sg * (m & 127));
+-      a.d1[i] = (int8_t)(sg * ((m >> 7) & 127));
+-      a.d2[i] = (int8_t)(sg * (m >> 14));
++      a.d0[i] = (int8_t)(sg * (m & 15));
++      a.d1[i] = (int8_t)(sg * ((m >> 4) & 127));
++      a.d2[i] = (int8_t)(sg * (m >> 11));
++      any_lo |= m & 15;
+       sum += v;
+     }
+     a.corr[b] = 12 * sum;
++    a.lo[b] = any_lo != 0;
+   }
+ }
+ 
+@@ -58,11 +61,11 @@ void canon_act_blocks_ref(const float* x, int b0, int b1, CanonAct& a) {
+ //   s   = pow2_ceil(max(amax, 1e-4) / 448): the next power of two at or above (exponent bits)
+ //   y   = x / s, as x * (1 / s): s is a power of two, so both give the correctly rounded x 2^-k
+ //   q   = e4m3 round of y: step 2^(binade - 3), binade = max(floor(log2 |y|), -6), ties to even
+-//   v   = q * 512 (exact), its three signed 7-bit digits, corr = 12 sum v, c = s 2^-10
++//   v   = q * 512 (exact), its three signed digits (4, 7 and 7 bits), corr = 12 sum v, c = s 2^-10
+ void canon_act_blocks(const float* x, int b0, int b1, CanonAct& a) {
+   const __m512 absmask = _mm512_castsi512_ps(_mm512_set1_epi32(0x7FFFFFFF));
+   const __m512 lim = _mm512_set1_ps(448.0f), nlim = _mm512_set1_ps(-448.0f);
+-  const __m512i m127 = _mm512_set1_epi32(127), emin = _mm512_set1_epi32(-6);
++  const __m512i m127 = _mm512_set1_epi32(127), m15 = _mm512_set1_epi32(15), emin = _mm512_set1_epi32(-6);
+   for (int b = b0; b < b1; b++) {
+     const float* xb = x + (size_t)b * QB;
+     const __m512 x0 = _mm512_loadu_ps(xb), x1 = _mm512_loadu_ps(xb + 16);
+@@ -77,7 +80,7 @@ void canon_act_blocks(const float* x, int b0, int b1, CanonAct& a) {
+     const uint32_t ib = (uint32_t)(254 - (int)(sb >> 23)) << 23;  // 1 / s, exact
+     memcpy(&inv, &ib, 4);
+     a.c[b] = sc * 0x1p-10f;
+-    __m512i vsum = _mm512_setzero_si512();
++    __m512i vsum = _mm512_setzero_si512(), vlo = _mm512_setzero_si512();
+     for (int h = 0; h < 2; h++) {
+       const __m512 y = _mm512_min_ps(_mm512_max_ps(_mm512_mul_ps(h ? x1 : x0, _mm512_set1_ps(inv)), nlim), lim);
+       const __m512 ay = _mm512_and_ps(y, absmask);
+@@ -93,8 +96,9 @@ void canon_act_blocks(const float* x, int b0, int b1, CanonAct& a) {
+       const __m512i m = _mm512_abs_epi32(v);
+       const __mmask16 neg = _mm512_cmplt_epi32_mask(v, _mm512_setzero_si512());
+       auto sgn = [&](__m512i d) { return _mm512_mask_sub_epi32(d, neg, _mm512_setzero_si512(), d); };
+-      const __m512i e0 = sgn(_mm512_and_si512(m, m127)), e1 = sgn(_mm512_and_si512(_mm512_srli_epi32(m, 7), m127)),
+-                    e2 = sgn(_mm512_srli_epi32(m, 14));
++      const __m512i lo = _mm512_and_si512(m, m15);
++      const __m512i e0 = sgn(lo), e1 = sgn(_mm512_and_si512(_mm512_srli_epi32(m, 4), m127)), e2 = sgn(_mm512_srli_epi32(m, 11));
++      vlo = _mm512_or_si512(vlo, lo);
+       const size_t i = (size_t)b * QB + (size_t)16 * h;
+       _mm512_storeu_si512(a.x9.data() + i, v);
+       _mm_storeu_si128((__m128i*)(a.d0.data() + i), _mm512_cvtepi32_epi8(e0));
+@@ -103,6 +107,7 @@ void canon_act_blocks(const float* x, int b0, int b1, CanonAct& a) {
+       vsum = _mm512_add_epi32(vsum, v);
+     }
+     a.corr[b] = 12 * _mm512_reduce_add_epi32(vsum);
++    a.lo[b] = _mm512_test_epi32_mask(vlo, vlo) != 0;
+   }
+ }
+ 
+@@ -183,6 +188,7 @@ inline void dot_rows_r(const Consts& K, const uint8_t* rows, size_t row_bytes, c
+       const size_t off = (size_t)b * QB;
+       const __m512i x2 = _mm512_loadu_si512(a.d2.data() + off), x1 = _mm512_loadu_si512(a.d1.data() + off),
+                     x0 = _mm512_loadu_si512(a.d0.data() + off);
++      const bool any_lo = (a.lo[b] | a.lo[b + 1]) != 0;  // the same for the R rows
+       for (int i = 0; i < R; i++) {
+         const uint8_t* row = rows + i * row_bytes;
+         if ((k & 1) == 0) _mm_prefetch((const char*)(row + (size_t)b * BLK + kPrefetch), _MM_HINT_T1);
+@@ -192,8 +198,8 @@ inline void dot_rows_r(const Consts& K, const uint8_t* rows, size_t row_bytes, c
+                                              _mm256_broadcastsi128_si256(c1), 1);
+         const __m512i w = _mm512_shuffle_epi8(K.lut, _mm512_and_si512(_mm512_srlv_epi64(v, K.sh), K.low4));
+         __m512i t = _mm512_dpbusd_epi32(_mm512_setzero_si512(), w, x2);
+-        t = _mm512_dpbusd_epi32(_mm512_slli_epi32(t, 7), w, x1);
+-        T[i][k] = _mm512_dpbusd_epi32(_mm512_slli_epi32(t, 7), w, x0);
++        t = _mm512_slli_epi32(_mm512_dpbusd_epi32(_mm512_slli_epi32(t, 7), w, x1), 4);
++        T[i][k] = any_lo ? _mm512_dpbusd_epi32(t, w, x0) : t;
+       }
+     }
+     const __m512i corr = _mm512_maskz_loadu_epi32(live, a.corr.data() + b0);
+@@ -266,11 +272,12 @@ inline void dot_rows_tile(const Consts& K, const uint8_t* rows, size_t row_bytes
+         const size_t off = (size_t)(b0 + 2 * k) * QB;
+         const __m512i d2 = _mm512_loadu_si512(aj.d2.data() + off), d1 = _mm512_loadu_si512(aj.d1.data() + off),
+                       d0 = _mm512_loadu_si512(aj.d0.data() + off);
++        const bool any_lo = (aj.lo[b0 + 2 * k] | aj.lo[b0 + 2 * k + 1]) != 0;
+         for (int i = 0; i < R; i++) {
+           const __m512i w = _mm512_load_si512(&wb[i][k]);
+           __m512i t = _mm512_dpbusd_epi32(_mm512_setzero_si512(), w, d2);
+-          t = _mm512_dpbusd_epi32(_mm512_slli_epi32(t, 7), w, d1);
+-          T[i][k] = _mm512_dpbusd_epi32(_mm512_slli_epi32(t, 7), w, d0);
++          t = _mm512_slli_epi32(_mm512_dpbusd_epi32(_mm512_slli_epi32(t, 7), w, d1), 4);
++          T[i][k] = any_lo ? _mm512_dpbusd_epi32(t, w, d0) : t;
+         }
+       }
+       const __m512i corr = _mm512_maskz_loadu_epi32(live, aj.corr.data() + b0);
+diff --git a/ds-completion/src/canon_dot.h b/ds-completion/src/canon_dot.h
+index d8569c2..a4cd1ca 100644
+--- a/ds-completion/src/canon_dot.h
++++ b/ds-completion/src/canon_dot.h
+@@ -26,9 +26,14 @@
+ // integer block sums.
+ struct CanonAct {
+   int nb = 0;
+-  // 2^9 x = d0 + d1 2^7 + d2 2^14, every digit with the sign of x and |d| <= 127; [nb * 32] each,
+-  // natural element order within a block
++  // 2^9 x = d0 + d1 2^4 + d2 2^11, every digit with the sign of x: |d0| <= 15, |d1| <= 127,
++  // |d2| <= 112 (|2^9 x| <= 448 * 512); [nb * 32] each, natural element order within a block.
++  // The low digit has 4 bits so that it is rarely there: a value has bits under 2^4 only below
++  // 2^-2 of e4m3's range, 1/896 of its block's largest or less. Measured in generation: every d0
++  // of a register (two blocks) is zero in 94% of an expert's inputs and 57% of its activations,
++  // and the routine then leaves that multiply-add out (lo[b] says which blocks have any)
+   std::vector<int8_t> d0, d1, d2;
++  std::vector<uint8_t> lo;    // per block: 1 if any d0 of it is not zero
+   std::vector<int32_t> corr;  // per block: 12 * sum of 2^9 x (the weights enter as 2 w + 12 >= 0)
+   std::vector<float> c;       // per block: s_b * 2^-10
+   std::vector<int32_t> x9;    // [nb * 32]: 2^9 x (for the scalar specification)
