@@ -11709,9 +11709,11 @@ each and stay.
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
 | a prompt of 1,989 tokens (`p6000.txt`, `--canon --prefill-load -n 16`) with `DS_IDX_CHECK=1 DS_ATTN_CHECK=1`, the binary before the change and after | the same 30 bytes; both: "1920 launches, 80160 tokens, 0 differ from one-token launches" and "10269 queries of prompt units against one-query launches, 0 selections differ" |
-| `scripts/check.py default`; `scripts/check.py speed` (the attention), started after the pull request was opened | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (76) was opened | all checks passed (266 s) |
+| `scripts/check.py speed` (the attention) | all checks passed: generation 44.95 t/s against the baseline's 44.88 (+0.2%), the prompts 203.36 and 136.52 t/s (+0.2%, +1.6%): the same within 2%; 10 lines added to `results/speed/history.tsv` |
 
-sclk 6. The run with the two switches is the one that executes the moved code: no fixed
+sclk 6; `default` and `speed` at commit `6222fed`, each verdict read with its header. The
+run with the two switches is the one that executes the moved code: no fixed
 check sets them. It was made with the unchanged binary first, so that the counts could be
 compared and not only read.
 
