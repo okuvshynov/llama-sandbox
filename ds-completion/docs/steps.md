@@ -11890,7 +11890,10 @@ repeat), so the three add up.
 | `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, `scripts/check.py speed`, started after the pull request was opened | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (79) was opened | all checks passed (269 s) |
+| `scripts/check.py speed` | all checks passed: generation 44.95 t/s against the baseline's 44.88 (+0.2%), the prompts +0.2% and +1.9%: the same within 2%, as a change of 0.8% must read there; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, both at commit `6af0514`.
 
 Not done here: the copy to the host still takes the bound of rows (it is issued with the
 die's launch, before the lists).
