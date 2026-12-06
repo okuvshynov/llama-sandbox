@@ -11670,6 +11670,10 @@ statement at the place of use, the weakest of the three ways, and the status say
 | `make`, `make HIP=1` | built; the only warnings the two known ones of `src/fp8_gemv.hip` (every file was compiled again: `kernels.h` changed) |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`; `DS_PREFILL_LOAD=1 scripts/check.py default` (the prompt's loads: `rt_prefill_load.cpp` has five of the calls); `scripts/check.py speed` (the experts' path), started after the pull request was opened | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (75) was opened | all checks passed (268 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (the prompt's loads: `rt_prefill_load.cpp` has five of the calls) | all checks passed (458 s) |
+| `scripts/check.py speed` (the experts' path) | all checks passed: generation 44.67 t/s against the baseline's 44.88 (-0.5%), the prompts 203.04 and 132.92 t/s (+0.1%, -1.0%): the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, the fans full; the three at commit `dfbda73`, each verdict read with its header.
 
 Next on the list, in tier B: item 13 (the comparison blocks out of `attention`).
