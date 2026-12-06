@@ -1,0 +1,73 @@
+# scripts/ab.py, its own first line below; sclk 6; 2026-12-06
+# the builds: base = main at dc3fe22; base2 and base3 = the same binary again (the control), combo = the three changes of ab-three.txt in one build
+# ab.py --bins base=data/perf/bin/ds-completion.base,base2=data/perf/bin/ds-completion.base2,combo=data/perf/bin/ds-completion.combo,base3=data/perf/bin/ds-completion.base2 --reps 3 --out data/perf/ab-combo; commit 23cb8e3; sclk 6,6,6,6; 2026-12-06 00:25
+run rep 0 cpp-matrix   base     rc=0   54.81 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   base2    rc=0   54.62 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   combo    rc=0   56.01 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   base3    rc=0   54.86 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 tcp-udp      base     rc=0   39.11 t/s  2.08 tokens/step  out 5d981490
+run rep 0 tcp-udp      base2    rc=0   39.20 t/s  2.10 tokens/step  out 5d981490
+run rep 0 tcp-udp      combo    rc=0   39.84 t/s  2.08 tokens/step  out 5d981490
+run rep 0 tcp-udp      base3    rc=0   39.26 t/s  2.10 tokens/step  out 5d981490
+run rep 0 ja-email     base     rc=0   37.02 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     base2    rc=0   36.98 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     combo    rc=0   37.62 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 0 ja-email     base3    rc=0   37.00 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 sql-report   base     rc=0   46.94 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   base2    rc=0   46.94 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   combo    rc=0   47.80 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   base3    rc=0   46.99 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 cpp-matrix   base     rc=0   54.41 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   base2    rc=0   54.30 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   combo    rc=0   55.52 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   base3    rc=0   54.37 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 tcp-udp      base     rc=0   38.95 t/s  2.07 tokens/step  out 5d981490
+run rep 1 tcp-udp      base2    rc=0   39.10 t/s  2.10 tokens/step  out 5d981490
+run rep 1 tcp-udp      combo    rc=0   39.83 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      base3    rc=0   38.88 t/s  2.08 tokens/step  out 5d981490
+run rep 1 ja-email     base     rc=0   37.13 t/s  1.79 tokens/step  out 4f86ddb2
+run rep 1 ja-email     base2    rc=0   37.01 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 ja-email     combo    rc=0   37.63 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 1 ja-email     base3    rc=0   37.05 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 sql-report   base     rc=0   46.91 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   base2    rc=0   46.88 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   combo    rc=0   47.81 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   base3    rc=-6   46.94 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 cpp-matrix   base     rc=0   54.33 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   base2    rc=0   54.41 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   combo    rc=0   55.55 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   base3    rc=0   54.40 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 tcp-udp      base     rc=0   39.06 t/s  2.10 tokens/step  out 5d981490
+run rep 2 tcp-udp      base2    rc=0   38.85 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      combo    rc=0   39.88 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      base3    rc=0   39.25 t/s  2.10 tokens/step  out 5d981490
+run rep 2 ja-email     base     rc=0   37.12 t/s  1.79 tokens/step  out 4f86ddb2
+run rep 2 ja-email     base2    rc=0   37.04 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 ja-email     combo    rc=0   37.66 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 2 ja-email     base3    rc=0   37.07 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 sql-report   base     rc=0   47.46 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   base2    rc=0   47.36 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   combo    rc=0   48.53 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   base3    rc=0   47.42 t/s  3.90 tokens/step  out 8d0dcc70
+
+prompt       build    t/s by repeat                     mean spread  against base
+cpp-matrix   base     54.81 54.41 54.33                54.52   0.9%  
+cpp-matrix   base2    54.62 54.30 54.41                54.44   0.6%  -0.1% (by repeat: -0.3 -0.2 +0.1); same bytes
+cpp-matrix   combo    56.01 55.52 55.55                55.69   0.9%  +2.2% (by repeat: +2.2 +2.0 +2.2); same bytes
+cpp-matrix   base3    54.86 54.37 54.40                54.54   0.9%  +0.0% (by repeat: +0.1 -0.1 +0.1); same bytes
+tcp-udp      base     39.11 38.95 39.06                39.04   0.4%  
+tcp-udp      base2    39.20 39.10 38.85                39.05   0.9%  +0.0% (by repeat: +0.2 +0.4 -0.5); same bytes
+tcp-udp      combo    39.84 39.83 39.88                39.85   0.1%  +2.1% (by repeat: +1.9 +2.3 +2.1); same bytes
+tcp-udp      base3    39.26 38.88 39.25                39.13   1.0%  +0.2% (by repeat: +0.4 -0.2 +0.5); same bytes
+ja-email     base     37.02 37.13 37.12                37.09   0.3%  
+ja-email     base2    36.98 37.01 37.04                37.01   0.2%  -0.2% (by repeat: -0.1 -0.3 -0.2); same bytes
+ja-email     combo    37.62 37.63 37.66                37.64   0.1%  +1.5% (by repeat: +1.6 +1.3 +1.5); same bytes
+ja-email     base3    37.00 37.05 37.07                37.04   0.2%  -0.1% (by repeat: -0.1 -0.2 -0.1); same bytes
+sql-report   base     46.94 46.91 47.46                47.10   1.2%  
+sql-report   base2    46.94 46.88 47.36                47.06   1.0%  -0.1% (by repeat: +0.0 -0.1 -0.2); same bytes
+sql-report   combo    47.80 47.81 48.53                48.05   1.5%  +2.0% (by repeat: +1.8 +1.9 +2.3); same bytes
+sql-report   base3    46.99 46.94 47.42                47.12   1.0%  +0.0% (by repeat: +0.1 +0.1 -0.1); same bytes
+all          base     mean of the prompts 44.44 t/s
+all          base2    mean of the prompts 44.39 t/s  -0.1%
+all          combo    mean of the prompts 45.31 t/s  +2.0%
+all          base3    mean of the prompts 44.46 t/s  +0.0%

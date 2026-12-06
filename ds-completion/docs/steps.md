@@ -11820,3 +11820,45 @@ passed (268 s); `DS_PREFILL_LOAD=1 scripts/check.py default`, all checks passed 
 `speed` was not run again for the one expression.
 
 Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
+
+## Step 309: the draft's seeds in one pass, its routed experts next to the shared expert (+0.6%)
+
+The third change of the speed round (step 307 has the round's measurements and its tool,
+`scripts/ab.py`). Two places of the draft where work stood in a line that need not.
+
+**The seeds.** After a verify step `commit` seeds the draft's window with every kept token:
+`DSpark::seed` once per token, each reading `fc` (5,120 x 15,360 in fp8, 79 MB) for one
+input. That is the `commit` span of the traces, 1.0 ms on a code prompt (4.6 tokens kept)
+and 0.5 ms on a chat prompt (2.1). `seed_m` does the kept tokens in one pass: the
+several-input fp8 kernel reads `fc` once (step 104's, the one-input kernel's bits per row).
+The plan had this as triage item 6 of 2026-11-07 ("the draft's window seeded for all kept
+tokens at once (~1%)"), not built then.
+
+**The routed experts.** A draft layer ran its routed experts (15 pairs, 0.56 ms) and then
+its shared expert (0.16 ms) on the one stream. The routed experts now run on the home die's
+second stream, as the main model's own experts do, between two events: they wait for the
+ids, the sum waits for them.
+
+The drafted tokens cannot change the output (the verify step decides), and they do not
+change here either: the same kernels on the same inputs.
+
+**Result** (`results/perf-round/ab-three.txt`, the build `draft`; four prompts, three
+repeats, t/s):
+
+| prompt | base | this step | |
+|---|---|---|---|
+| cpp-matrix | 54.36 | 54.79 | +0.8% |
+| tcp-udp | 38.96 | 39.10 | +0.4% |
+| ja-email | 37.02 | 37.19 | +0.4% |
+| sql-report | 46.91 | 47.21 | +0.6% |
+| mean | 44.31 | 44.57 | +0.6% |
+
+Positive in eleven of the twelve pairs of runs; the outputs are the same bytes. The control
+(`ab-control.txt`): the base against itself -0.1% and 0.0%; this change, step 307's and
+step 308's in one build +2.0%. Alone it is at the edge of what the comparison resolves.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | in the next commit of this step |
+| the two spans in a trace before and after (`commit`, `draft`) | in the next commit of this step |
+| `scripts/check.py default`; `scripts/check.py speed` | in the next commit of this step |

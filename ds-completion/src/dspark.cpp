@@ -239,6 +239,10 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
     quarter = (const float*)upload(qv.data(), (size_t)HC * 4);
   }
   main_x = dz(E);
+  main_xm = dz((size_t)kMaxChunk * E);
+  kvv_m = dz((size_t)kMaxChunk * HD);
+  CHECK(hipEventCreate(&ev_ffn_in));
+  CHECK(hipEventCreate(&ev_routed));
   hblk = dz((size_t)B * HC * E);
   h2 = dz((size_t)B * HC * E);
   pre = dz((size_t)B * HC);
@@ -341,6 +345,8 @@ void DSpark::load_experts(ExpertPool& pool, int base) {
 }
 
 DSpark::~DSpark() {
+  if (ev_ffn_in) (void)hipEventDestroy(ev_ffn_in);
+  if (ev_routed) (void)hipEventDestroy(ev_routed);
   if (hidden_log) fclose(hidden_log);
   if (route_log) fclose(route_log);
   if (!in_pool)  // (in a pool: the slots are the pool's)
@@ -379,6 +385,28 @@ void DSpark::seed(int pos, const float* hidden) {
   for (size_t l = 0; l < L.size(); l++) {
     g8(L[l].kv, rt.A, kvv);
     k_kv_finish(kvv, L[l].kv_norm, HD, RD, rt.freqs_buf, pos, hp.rms_eps, rings[l] + (size_t)(pos % hp.window) * HD, s);
+  }
+}
+
+void DSpark::seed_m(int pos0, const float* hidden, int n) {
+  if (hidden_log || n == 1) {  // (the log writes position by position)
+    for (int i = 0; i < n; i++) seed(pos0 + i, hidden + (size_t)i * target_layers.size() * rt.hp.n_embd);
+    return;
+  }
+  if (n > kMaxChunk) throw std::runtime_error("dspark: seed_m of " + std::to_string(n));
+  const Hparams& hp = rt.hp;
+  const int E = hp.n_embd, HD = hp.head_dim, RD = hp.rope_dim, NT = (int)target_layers.size();
+  hipStream_t s = rt.s;
+  auto g8 = [&](const Fp8& w, Runtime::Codes c, float* out) { rt.gemv8(Runtime::Fp8W{w.q, w.s, w.N, w.K, w.stride}, c, out, 0, n); };
+  rt.quant(hidden, NT * E, rt.A, n);
+  g8(fc, rt.A, main_xm);
+  k_rms_norm(main_xm, enc_norm, main_xm, E, n, hp.rms_eps, s);
+  rt.quant(main_xm, E, rt.A, n);
+  for (size_t l = 0; l < L.size(); l++) {
+    g8(L[l].kv, rt.A, kvv_m);
+    for (int i = 0; i < n; i++)
+      k_kv_finish(kvv_m + (size_t)i * HD, L[l].kv_norm, HD, RD, rt.freqs_buf, pos0 + i, hp.rms_eps,
+                  rings[l] + (size_t)((pos0 + i) % hp.window) * HD, s);
   }
 }
 
@@ -510,7 +538,15 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     k_router(rlog, w.gate_bias, n_expert, n_used, route_norm, route_scale, rids, rw, s, B, 8);
     if (route_log) CHECK(hipMemcpyAsync(route_buf.data() + l * B * 8, rids, (size_t)B * 8 * 4, hipMemcpyDeviceToHost, s));
     if (w.slot_of) k_remap_ids(rids, w.slot_of, B, n_used, 8, s);  // (after the log's copy: it holds expert ids)
-    fp4_moe_chunk(w.ex, xa, ExpertSel{rids, rw, nullptr, 8}, n_used, B, w.clamp, yr, moe_scratch, s);
+    // the routed experts on the home die's second stream, next to the shared expert (as the main
+    // model's own experts there): they wait for the ids, the sum waits for them
+    hipStream_t sx = rt.s_local ? rt.s_local : s;  // (no placement: no second stream)
+    if (sx != s) {
+      CHECK(hipEventRecord(ev_ffn_in, s));
+      CHECK(hipStreamWaitEvent(sx, ev_ffn_in, 0));
+    }
+    fp4_moe_chunk(w.ex, xa, ExpertSel{rids, rw, nullptr, 8}, n_used, B, w.clamp, yr, moe_scratch, sx);
+    if (sx != s) CHECK(hipEventRecord(ev_routed, sx));
     mark("ffn.shared");
     rt.quant(xa, E, rt.A, B);
     g8(w.gate_sh, rt.A, gate, 0, B);
@@ -518,6 +554,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     k_swiglu(gate, up, w.clamp_sh, B * F, act, s);
     rt.quant(act, F, rt.B, B);
     g8(w.down_sh, rt.B, ysh, 0, B);
+    if (rt.s_local) CHECK(hipStreamWaitEvent(s, ev_routed, 0));
     for (int j = 0; j < B; j++) {
       const float* parts[1] = {yr + (size_t)j * E};
       k_add_parts(ysh + (size_t)j * E, parts, 1, y + (size_t)j * E, E, s);
