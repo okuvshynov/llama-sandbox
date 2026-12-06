@@ -604,6 +604,14 @@ Runtime::~Runtime() {
     (void)hipEventDestroy(ev_dispatched);
     (void)hipEventDestroy(ev_local);
   }
+  if (gather_thr.joinable()) {
+    {
+      std::lock_guard<std::mutex> lk(gather_mu);
+      gather_stop = true;
+    }
+    gather_cv.notify_one();
+    gather_thr.join();
+  }
   if (s_gather) {
     (void)hipStreamSynchronize(s_gather);
     (void)hipStreamDestroy(s_gather);
