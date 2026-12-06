@@ -33,6 +33,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 class CpuMoeKernel;  // src/cpu_moe.h: the routed experts on the CPU, exact fp4 x fp8
@@ -355,10 +356,7 @@ class Runtime {
     }
     void copy_back_issued() {  // dies_copy_back, after it put the copy on the stream
       copies_owed--;
-      if (!held_launch) return;
-      const std::function<void()> launch = std::move(held_launch);
-      held_launch = nullptr;
-      launch();
+      if (held_launch) std::exchange(held_launch, nullptr)();  // emptied first: the launch may be followed by the next hold
     }
   };
   std::vector<Die> dies;

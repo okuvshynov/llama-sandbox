@@ -11801,6 +11801,20 @@ reason from the shape of the code and written it as a fact; the step was one `gr
 | `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`; `DS_PREFILL_LOAD=1 scripts/check.py default` (the prompt's units on every check's prompt); `scripts/check.py speed` (the mechanism exists for speed: its prompts run `--canon --prefill-load`), started after the pull request was opened | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (78) was opened | all checks passed (271 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (the prompt's units on every check's prompt) | all checks passed (454 s) |
+| `scripts/check.py speed` (the mechanism exists for speed: its prompts run `--canon --prefill-load`) | all checks passed: generation 44.72 t/s against the baseline's 44.88 (-0.4%), the prompts 203.00 and 132.79 t/s (+0.1%, -1.1%): the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6; the three at commit `cdc80ef`, each verdict read with its header.
+
+**From the review.** On the lines that run the held launch (`const std::function<void()>
+launch = std::move(held_launch); held_launch = nullptr; launch();`): "Is this the best way
+to express 'launch and set to nullptr' in c++17?" It is not: `std::exchange(held_launch,
+nullptr)()` moves the old value out, puts `nullptr` in and returns the old one, in one
+expression (C++14, `<utility>`). The three statements needed their `= nullptr` because a
+function that was moved from is valid but not promised empty. The slot is emptied before
+the call in both forms. Changed after the three checks above had finished (they build from
+the tree); on the new commit: built without a warning, `check.py unit` passes, `tidy.sh` has
+0 findings, and `default` and `DS_PREFILL_LOAD=1 default` are run again (below).
 
 Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
