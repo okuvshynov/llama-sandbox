@@ -11815,6 +11815,8 @@ expression (C++14, `<utility>`). The three statements needed their `= nullptr` b
 function that was moved from is valid but not promised empty. The slot is emptied before
 the call in both forms. Changed after the three checks above had finished (they build from
 the tree); on the new commit: built without a warning, `check.py unit` passes, `tidy.sh` has
-0 findings, and `default` and `DS_PREFILL_LOAD=1 default` are run again (below).
+0 findings. Run again at that commit (`274b9eb`): `scripts/check.py default`, all checks
+passed (268 s); `DS_PREFILL_LOAD=1 scripts/check.py default`, all checks passed (458 s).
+`speed` was not run again for the one expression.
 
 Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
