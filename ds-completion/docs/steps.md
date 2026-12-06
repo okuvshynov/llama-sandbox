@@ -11861,4 +11861,7 @@ step 308's in one build +2.0%. Alone it is at the edge of what the comparison re
 |---|---|
 | `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | built, no warning (`src/fp8_gemv.hip` was not compiled again); all checks passed (30 s); 0 findings |
 | the two spans in a trace before and after (`scripts/trace_critpath.py`, medians per step, ms), a code prompt / a chat prompt | `commit` 1.04 -> 0.46 / 0.45 -> 0.30; `draft` 8.12 -> 7.89 / 7.98 -> 7.75 (in the draft the routed experts' group and the shared expert's now overlap: 1.67 + 0.47 before, 2.04 together after). 0.8 and 0.4 ms of a step, which is the +0.8% and +0.4% of the two prompts above; the outputs the base's bytes |
-| `scripts/check.py default`; `scripts/check.py speed` | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (81) was opened | all checks passed (267 s) |
+| `scripts/check.py speed` | all checks passed: generation 45.20 t/s against the baseline's 44.88 (+0.7%), the prompts +0.0% and -1.4%: the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, both at commit `9aa3e91`.
