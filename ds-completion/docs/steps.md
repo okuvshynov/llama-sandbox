@@ -11820,3 +11820,53 @@ passed (268 s); `DS_PREFILL_LOAD=1 scripts/check.py default`, all checks passed 
 `speed` was not run again for the one expression.
 
 Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
+
+## Step 308: the batched compressor in a verify step too; the pre-mix by a swap (+0.6%)
+
+The second change of the speed round (step 307 has the round's measurements and its tool,
+`scripts/ab.py`).
+
+**What it removes.** In the traces the four layers that build the compressed KV (2, 8, 14,
+20) are the longest of a 6-token verify step, 0.3-0.4 ms over the others each. There the
+compressor ran token by token: for a token of a ratio-2 layer four small copies (the group
+state, and the two rows kept for `commit`), and per complete group ten launches. The prompt
+has had one launch per kernel for all of a unit's groups since step 222 (`compress_unit`);
+a verify step was left out because its rows are kept per position.
+
+**The change.**
+
+- The rows kept for `commit` are the chunk's two projections themselves. `cmp_rows` is laid
+  out as the two blocks (`[kv | score][kMaxChunk][head_dim]`), so `attention()` copies them
+  with two copies per layer, and `compress_token` copies none.
+- With that, a verify step takes `compress_unit` like a prompt's unit.
+- `block_post` ended with a copy `pre <- f_pre` (the next layer's attention mix) in every
+  layer. The two buffers change places instead; in a prompt chunk's halves, which address
+  the same buffers at different tokens, the copy stays.
+
+**How much could it be.** `results/perf-round/bench-d2d.txt`: a small device-to-device copy
+costs 2.5 us on the stream, the same as a small kernel (I had guessed 8 us from the
+`commit` span, which is mostly the draft's seeds: step 309). The change removes about 160
+copies and launches from a 6-token step and about 55 from a 2-token one: 0.4 and 0.14 ms,
+0.5% and 0.3%.
+
+**Result** (`results/perf-round/ab-three.txt`, the build `copies`; four prompts, three
+repeats, t/s):
+
+| prompt | base | this step | |
+|---|---|---|---|
+| cpp-matrix | 54.36 | 54.76 | +0.7% |
+| tcp-udp | 38.96 | 39.29 | +0.8% |
+| ja-email | 37.02 | 37.14 | +0.3% |
+| sql-report | 46.91 | 47.12 | +0.4% |
+| mean | 44.31 | 44.58 | +0.6% |
+
+Positive in all twelve pairs of runs, by less than a prompt's own spread on two of the
+four; the outputs are the same bytes. The control (`ab-control.txt`) has the base against
+itself at -0.1% and 0.0%, and this change, step 307's and step 309's in one build at +2.0%.
+Alone it is at the edge of what the comparison resolves; it is proposed because it also
+takes a special case out (the verify step's compressor is the prompt's now).
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | in the next commit of this step |
+| `scripts/check.py default`; the same with `DS_CMP_CHECK=1` (the unit's result against the tokens one by one, now in verify steps too); `scripts/check.py speed` | in the next commit of this step |

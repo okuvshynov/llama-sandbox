@@ -463,7 +463,7 @@ class Runtime {
   // compressor partial groups (ratio > 1): a later rejected position can overwrite the slot of a
   // kept one (same pos % ratio), so each chunk position's row is kept, and the state before the
   // chunk; commit rebuilds every slot from the last kept position writing it
-  std::map<int, float*> cmp_rows;     // [L] [kMaxChunk][kv | score][head_dim]
+  std::map<int, float*> cmp_rows;     // [L] [kv | score][kMaxChunk][head_dim]: the chunk's two projections
   std::map<int, float*> cmp_backup;   // [L] [kv | score][ratio][head_dim]
 
   int pos = 0;  // position of the current step
