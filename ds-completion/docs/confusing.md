@@ -45,7 +45,7 @@ here.
 | 5 | the destructor mirrors the constructor | open (C) |
 | 6 | the MoE copy protocol | open (A: the table; B: a function per case) |
 | 7 | three computations of `early_rows` | closed in step 302: one function, `Runtime::early_rows(M)` |
-| 8 | `owed` + `pending` | open (B) |
+| 8 | `owed` + `pending` | closed in step 306: the rule is two functions of `Die` (`launch_after_copy_back`, `copy_back_issued`) under one comment, and a second held launch is an error |
 | 9 | the expert table's packed ints | closed in step 303 as a statement: one `PairKeys`, and the names `PairKey` and `TableEntry` in the declarations. Not enforced: the two are still `int` to the compiler |
 | 10 | the short forward's bound | open (A); since step 302 the uses call `early_rows(M)`, which stands under the reason for 3 |
 | 11 | the layer wiring's combinations | closed in step 305: the four kinds in a table at `LayerKind` (`src/model.h`), and the loader refuses a layer that is none of them |

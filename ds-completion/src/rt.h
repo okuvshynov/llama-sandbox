@@ -31,6 +31,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -334,11 +335,31 @@ class Runtime {
     char* d_in = nullptr;        // the staged block on dev
     float *d_y = nullptr, *h_y = nullptr;
     hipEvent_t done_more = nullptr;  // a short forward's rows past the early copy are in h_y (step 97)
-    // canon, a chunk's halves (README step 219): a unit's rows are copied back by moe_finish, when
-    // the counts are known. The next unit's experts are issued after that copy, not at their
-    // moe_launch: on the one stream they would run in front of it
-    int owed = 0;                    // units launched whose copy back is not issued yet
-    std::function<void()> pending;   // the launch held back
+    // canon, a prompt's units (README step 219): a unit's rows are copied back by moe_finish, when
+    // the counts are known, and the next unit's moe_launch comes before that. The rule on the die's
+    // one stream: a unit's copy back stands before the next unit's experts. Behind them, the home
+    // die waited one run of a die's experts for rows that were ready (--canon was 4% slower). So a
+    // launch that finds a copy back owed is held, and runs when that copy back is issued. Two units
+    // are in work at a time (front(u0) front(u1) back(u0) front(u2) ...), so one launch is held at
+    // most; a second is an error.
+    int copies_owed = 0;                 // units launched whose copy back is not issued yet
+    std::function<void()> held_launch;   // the launch waiting for the copy back before it
+    void launch_after_copy_back(std::function<void()> launch) {  // moe_launch
+      if (!copies_owed) {
+        launch();
+      } else {
+        if (held_launch) throw std::runtime_error("a die's second held launch: more than two units in work");
+        held_launch = std::move(launch);
+      }
+      copies_owed++;
+    }
+    void copy_back_issued() {  // dies_copy_back, after it put the copy on the stream
+      copies_owed--;
+      if (!held_launch) return;
+      const std::function<void()> launch = std::move(held_launch);
+      held_launch = nullptr;
+      launch();
+    }
   };
   std::vector<Die> dies;
   // the home die does the dense work (opt.gpu); the other dies only run experts

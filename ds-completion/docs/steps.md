@@ -11766,3 +11766,41 @@ the table; `default` builds again.
 
 Next on the list, in tier B: item 8 (`owed` + `pending`), item 16 (`prefill_layers` as a
 driver).
+
+## Step 306: a die's held launch, as two functions with their rule (the list's item 8)
+
+`docs/confusing.md`, item 8. With `--canon` in a prompt, `moe_launch` kept a unit's launch
+on a die back when the unit before it still owed its copy back, by storing a
+`std::function` in `Die::pending` and counting in `Die::owed`; `dies_copy_back` decremented
+the count and called the function. The two halves were in two functions 170 lines apart,
+each with its own conditions, and the rule they keep ("on a die's stream a unit's copy back
+stands before the next unit's experts") was not named.
+
+**What changed.** `Die` has the rule in one comment and two functions:
+
+- `launch_after_copy_back(launch)`: run now if no copy back is owed, else hold; count one
+  more owed. Called by `moe_launch`.
+- `copy_back_issued()`: one fewer owed; run the held launch. Called by `dies_copy_back`
+  after it put the copy on the stream.
+
+The members are `copies_owed` and `held_launch`. A second launch held while one waits
+throws: two units are in work at a time (`front(u0) front(u1) back(u0) front(u2) ...`), so
+it cannot happen, and before it would have lost the first launch without a word. The call
+sites are one line each.
+
+**A reason I had wrong.** My first comment said the held launch protects the rows ("the
+experts would run in front of the copy and write the rows it is to copy"). Step 219, which
+made the mechanism, says otherwise: the order is about time. With the copy back behind the
+next unit's experts, the home die waited one run of a die's experts for rows that were
+ready, and `--canon` was 4% slower. The comment has step 219's reason. I had inferred a
+reason from the shape of the code and written it as a fact; the step was one `grep` away.
+
+| check | result |
+|---|---|
+| the path is taken: a temporary build that prints a line per launch, a prompt of 1,989 tokens (`--canon --prefill-load -n 16`), the print removed after | 840 launches held, 120 direct (40 layers x 3 dies x 8 units, the first of each direct); the output the bytes of step 304's base run |
+| `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`; `DS_PREFILL_LOAD=1 scripts/check.py default` (the prompt's units on every check's prompt); `scripts/check.py speed` (the mechanism exists for speed: its prompts run `--canon --prefill-load`), started after the pull request was opened | in the next commit of this step |
+
+Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
