@@ -46,7 +46,7 @@ here.
 | 6 | the MoE copy protocol | open (A: the table; B: a function per case) |
 | 7 | three computations of `early_rows` | closed in step 302: one function, `Runtime::early_rows(M)` |
 | 8 | `owed` + `pending` | open (B) |
-| 9 | the expert table's packed ints | open (B) |
+| 9 | the expert table's packed ints | closed in step 303 as a statement: one `PairKeys`, and the names `PairKey` and `TableEntry` in the declarations. Not enforced: the two are still `int` to the compiler |
 | 10 | the short forward's bound | open (A); since step 302 the uses call `early_rows(M)`, which stands under the reason for 3 |
 | 11 | the layer wiring's combinations | open (B) |
 | 12 | deferred batched work | open (C) |

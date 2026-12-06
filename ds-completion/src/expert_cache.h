@@ -47,7 +47,7 @@ class ExpertCache {
   };
   // table: the host copy of the runtime's [n_layer][n_expert] table (a table_entry, or kOnCpu),
   // filled by the static placement; d_table its device copy (uploaded by step())
-  ExpertCache(const Model& m, const std::vector<ExpertPool*>& pools, std::vector<int>& table, int* d_table, int n_expert, Options o);
+  ExpertCache(const Model& m, const std::vector<ExpertPool*>& pools, std::vector<TableEntry>& table, TableEntry* d_table, int n_expert, Options o);
   ~ExpertCache();
 
   // the dispatch lists of one layer of the current forward (host copies, M tokens): counts use
@@ -65,7 +65,7 @@ class ExpertCache {
   // (lent_holds: observe() counts by it) and loads the experts back before the next step().
   struct Lent { int die, slot, key; };
   std::vector<Lent> lend(size_t n);
-  void lent_holds(int die, int slot, int key) { slot_owner[die][slot] = key; }  // key: the pair, or -1
+  void lent_holds(int die, int slot, PairKey key) { slot_owner[die][slot] = key; }  // key: the pair, or -1
   // README step 231: the prompt's loads go through the cache's loader (one stream per die, the
   // direct path), before its swaps. The finished ones into lent slots, since the last call
   void lent_load(int die, int slot, int layer, int expert) { loader->submit({die, slot, layer, expert, true}); }
@@ -91,15 +91,12 @@ class ExpertCache {
 
  private:
   const int n_expert, n_pairs, n_dies;
-  // a pair (a layer's expert) as one number, the index of its entry in `table`, `count`, ...
-  int pair_key(int layer, int expert) const { return layer * n_expert + expert; }
-  int pair_layer(int key) const { return key / n_expert; }
-  int pair_expert(int key) const { return key % n_expert; }
+  const PairKeys pairs;  // a pair (a layer's expert) and its key, the index of its entry in `table`, `count`, ... (src/kernels.h)
   Options opt;
-  std::vector<int>& table;
-  int* d_table;
+  std::vector<TableEntry>& table;  // [pair key]
+  TableEntry* d_table;
   std::vector<ExpertPool*> pools;
-  std::vector<std::vector<int>> slot_owner;  // [die][slot]: pair key, or -1 while loading
+  std::vector<std::vector<PairKey>> slot_owner;  // [die][slot]: the pair there, or -1 while loading
   std::vector<int8_t> loading;               // [pair]: a load into a slot is in flight
   std::vector<int> count;                    // [pair]: uses in the window
   std::vector<int64_t> last_use;             // [pair]: token index of the last use

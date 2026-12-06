@@ -149,13 +149,26 @@ struct MoeList {
   int ids[kMoeMaxK];    // slots on a die; expert ids for the CPU
   float w[kMoeMaxK];    // routing weights
 };
-// An entry of the expert table: the die and the slot that hold an expert, or kOnCpu (no die
-// holds it: the CPU runs it).
-constexpr int kOnCpu = -1;
-constexpr bool on_die(int entry) { return entry >= 0; }
-constexpr int table_entry(int die, int slot) { return die << 16 | slot; }
-constexpr int entry_die(int entry) { return entry >> 16; }
-constexpr int entry_slot(int entry) { return entry & 0xFFFF; }
+// The expert table, [n_layer][n_expert] ints, says where every routed expert is. Two numbers go
+// with it. Both are plain ints and they are different things:
+//   a pair key     which expert: the index in the table of a pair (a layer's expert)
+//   a table entry  where it is: the die and the slot that hold it, or kOnCpu (no die holds it:
+//                  the CPU runs it). A (die, slot) as one number is also how a slot is looked up.
+// The two names say which of them an int is; to the compiler they are the same type.
+using PairKey = int;
+using TableEntry = int;
+// a pair and its key, for a model of n_expert experts per layer
+struct PairKeys {
+  int n_expert;
+  constexpr PairKey key(int layer, int expert) const { return layer * n_expert + expert; }
+  constexpr int layer(PairKey k) const { return k / n_expert; }
+  constexpr int expert(PairKey k) const { return k % n_expert; }
+};
+constexpr TableEntry kOnCpu = -1;
+constexpr bool on_die(TableEntry entry) { return entry >= 0; }
+constexpr TableEntry table_entry(int die, int slot) { return die << 16 | slot; }
+constexpr int entry_die(TableEntry entry) { return entry >> 16; }
+constexpr int entry_slot(TableEntry entry) { return entry & 0xFFFF; }
 // table: [n_expert] of this layer, a table_entry each. For token t of M: ids/w at
 // + t * kMoeIdStride, lists at + t * kMoeListStride; lists[0..n_dies) are the dies, lists[n_dies]
 // the CPU.

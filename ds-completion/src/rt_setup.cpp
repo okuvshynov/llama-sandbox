@@ -51,7 +51,7 @@ static std::vector<float> rope_freqs(int dim, int original_seq_len, float base, 
 // ------------------------------------------------------------------ construction
 
 Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_path)
-    : m(model), hp(model.hp), opt(std::move(options)) {
+    : m(model), hp(model.hp), opt(std::move(options)), pairs{model.hp.n_expert} {
   use_home();
   CHECK(hipStreamCreateWithFlags(&s, hipStreamNonBlocking));
   CHECK(hipStreamCreateWithFlags(&s_engram, hipStreamNonBlocking));
@@ -482,7 +482,7 @@ void Runtime::setup_experts() {
     for (size_t i = 0; i < dies.size(); i++)
       if (is_home(dies[i])) dspark->load_experts(dies[i].pool, placement.used[i]);
   mem_mark("expert slots");
-  std::vector<int>& table = h_table;
+  std::vector<TableEntry>& table = h_table;
   table.assign((size_t)hp.n_layer * X, kOnCpu);
   size_t n_gpu = 0;
   for (size_t k = 0; k < table.size(); k++) {

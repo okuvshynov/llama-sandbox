@@ -20,7 +20,7 @@ Runtime::SlotsByDie Runtime::placement_last_slots(size_t want) {
   const bool others = has_other_dies();
   size_t n = 0;
   for (size_t i = ranked.size(); i-- > 0 && n < want;) {
-    const int key = pair_key(ranked[i].first, ranked[i].second);
+    const int key = pairs.key(ranked[i].first, ranked[i].second);
     if (ranked[i].first >= hp.n_layer || ranked[i].second >= X || !on_die(h_table[key])) continue;
     const int die = entry_die(h_table[key]);
     if (others && is_home(dies[die])) continue;
@@ -91,7 +91,7 @@ void Runtime::load_submit(int L) {
   const int X = hp.n_expert;
   const bool others = has_other_dies();
   for (int e = 0; e < X; e++) {
-    const int was = h_table[pair_key(L, e)];
+    const int was = h_table[pairs.key(L, e)];
     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
     if (on_die(was) && !(opt.prefill_load_home && others && is_home(dies[entry_die(was)]))) continue;
     if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
@@ -100,7 +100,7 @@ void Runtime::load_submit(int L) {
     }
     const int i = ll.free.front();
     ll.free.pop_front();
-    ll.held[L].push_back({pair_key(L, e), i, was});
+    ll.held[L].push_back({pairs.key(L, e), i, was});
     load_start(i, L, L, e);
     ll.loads++;
   }
@@ -147,7 +147,7 @@ void Runtime::load_end(int L_on, bool adapt) {
       ll.slots[i].key = keys[i];
     }
   }
-  for (size_t i = 0; i < ll.slots.size(); i++) load_start((int)i, hp.n_layer, pair_layer(ll.slots[i].key), pair_expert(ll.slots[i].key));
+  for (size_t i = 0; i < ll.slots.size(); i++) load_start((int)i, hp.n_layer, pairs.layer(ll.slots[i].key), pairs.expert(ll.slots[i].key));
   load_wait(hp.n_layer);
   for (const LayerLoad::Slot& sl : ll.slots) {
     h_table[sl.key] = table_entry(sl.die, sl.slot);

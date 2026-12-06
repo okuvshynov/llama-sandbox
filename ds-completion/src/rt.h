@@ -280,13 +280,13 @@ class Runtime {
   // each layer has in them. All of it changes only between two layers, after a synchronize
   struct LayerLoad {
     bool tried = false;
-    struct Slot { int die, slot, key; };  // key: the pair the slot holds between prompts
+    struct Slot { int die, slot; PairKey key; };  // key: the pair the slot holds between prompts
     std::vector<Slot> slots;
-    std::map<int, int> index;             // table_entry(die, slot) -> its index in slots
+    std::map<TableEntry, int> index;      // a slot as table_entry(die, slot) -> its index in slots
     std::deque<int> free;
     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
-    struct Held { int key, slot, was; };  // was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot on the home die)
+    struct Held { PairKey key; int slot; TableEntry was; };  // slot: an index in slots; was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot on the home die)
     std::vector<std::vector<Held>> held;  // [layer]: loaded or loading for it
     std::unique_ptr<ExpertLoader> loader;
     int refilled = 0;                     // with a cache: slots that got another expert than they lent
@@ -342,10 +342,7 @@ class Runtime {
   };
   std::vector<Die> dies;
   // the home die does the dense work (opt.gpu); the other dies only run experts
-  // a pair (a layer's expert) as one number: the index of its entry in h_table, and the cache's key
-  int pair_key(int layer, int expert) const { return layer * hp.n_expert + expert; }
-  int pair_layer(int key) const { return key / hp.n_expert; }
-  int pair_expert(int key) const { return key % hp.n_expert; }
+  const PairKeys pairs;  // a pair (a layer's expert) and its key: the index of its entry in h_table, and the cache's key (src/kernels.h)
   bool is_home(const Die& d) const { return d.dev == opt.gpu; }
   // The device that HIP calls on this thread go to. Work on another die is use(d) ... use_home():
   // the runtime's own streams, events and buffers are the home die's. (A die's index once stood
@@ -357,13 +354,13 @@ class Runtime {
       if (!is_home(d)) return true;
     return false;
   }
-  std::vector<int> h_table;              // host copy of d_table (the cache edits it)
+  std::vector<TableEntry> h_table;       // [pair key]: host copy of d_table (the cache edits it)
   std::unique_ptr<ExpertCache> cache;
   Placement placement;
   // h_table to the device: one layer's entries, or all of them (-1). Only between forwards:
   // a kernel reads d_table
   void upload_table(int L = -1);
-  int* d_table = nullptr;       // [n_layer][n_expert]: a table_entry, or kOnCpu (src/kernels.h)
+  TableEntry* d_table = nullptr;  // [n_layer][n_expert]: a table entry (src/kernels.h)
   hipEvent_t ev_staged;         // the block (x, router outputs, lists) is in host memory
   hipStream_t s_local = nullptr;  // home die: its own expert list, next to the shared expert
   hipEvent_t ev_dispatched = nullptr, ev_local = nullptr;
