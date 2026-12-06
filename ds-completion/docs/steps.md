@@ -11869,4 +11869,9 @@ takes a special case out (the verify step's compressor is the prompt's now).
 | check | result |
 |---|---|
 | `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | built, no warning (`src/fp8_gemv.hip` was not compiled again); all checks passed (30 s); 0 findings |
-| `scripts/check.py default`; the same with `DS_CMP_CHECK=1` (the unit's result against the tokens one by one, now in verify steps too); `scripts/check.py speed` | in the next commit of this step |
+| `scripts/check.py default`, started after the pull request (80) was opened | all checks passed (269 s) |
+| `DS_CMP_CHECK=1 scripts/check.py default` (the unit's result against the tokens one by one) | all checks passed (269 s) |
+| that the check ran in verify steps: one held-out prompt by hand with `DS_CMP_CHECK=1` (the checks do not keep the engine's lines) | "272 units (791 groups) of the compressor against the tokens one by one, 0 units differ" for 66 verify steps over four such layers; the output the base's bytes |
+| `scripts/check.py speed` | all checks passed: generation 44.87 t/s against the baseline's 44.88 (-0.0%), the prompts -0.1% and -1.0%: the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, the three checks at commit `1d3b2b5`.
