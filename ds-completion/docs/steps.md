@@ -12047,6 +12047,51 @@ whom) and work done one by one that can be done at once, each under 1%. The host
 between a layer's lists and its CPU experts is the dearest in the step: seven HIP calls
 there cost 2.5%.
 
+## Step 311: five switches of the fp8 and f32 kernels removed
+
+**The question.** Which code is there only for forms that practice no longer runs? A build
+with line coverage (gcc `--coverage` on the host files) ran the configurations in use: the
+fastest settings, a 2,731-token prompt, a sampled `--think` run, `--profile --trace
+--record`, the request test with and without speculation, an `-i` session. Beside it, the
+twelve "form before a step" switches of `docs/switches.md` were looked up: no test and no
+script sets one. The person (2026-12-08) chose to remove them first, by area. This step is
+the first area: the kernels' five.
+
+| switch | what `0` gave | its measurement |
+|---|---|---|
+| `DS_FP8_PAD` | fp8 rows K bytes apart when K is a multiple of 4096 (half the read speed) | step 101 |
+| `DS_F32_PAD` | the same for f32 rows | step 102 |
+| `DS_STALL_SPLIT` | a light launch of 2017-2048 waves as one launch (~48 us) | step 102 |
+| `DS_FP8_VIRT` | the fp8 GEMV for 3 to 8 inputs without step 104's kernel | step 104 |
+| `DS_FP8_GEMM_VIRT` | step 40's many-input kernel for 64-lane rows | step 226 |
+
+**Expected.** Nothing moves: each switch was read with the default the code now has as a
+constant, so the same kernels launch with the same arguments. The kernels behind the
+switches stay: `fp8_gemv_virt` and `fp8_gemm_virt` return false for shapes without an
+instance and the caller goes on to the other kernel, and `bench-fp8` calls both forms by
+their explicit entry points (`--virt`, `--gemm-virt`).
+
+**The change.** `fp8_row_stride` and `f32_row_stride` add 64 bytes and 16 floats;
+`stall_split`, `virt_choice` and `fp8_gemm_cfg` lose their `on &&`. `src/fp8_gemv.h` no
+longer includes `env.h` (`src/kernels.hip` does, for the attention's switches). To measure
+one of the old forms again: a build of commit 99c474f, as `docs/switches.md` now says.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all checks passed (401 s) |
+| `scripts/check.py speed` | all checks passed (2287 s): generation 45.72 t/s against the baseline's 44.88 (+1.9%), p20000 203.08 against 202.88 (+0.1%), p6000 132.60 against 134.32 (-1.3%); each the same within 2% |
+
+The baseline of the speed check is from before steps 307-309 (+2.1% together, step 310): the
++1.9% in generation is theirs, not this step's.
+
+**Decision.** Removed. Seven switches are left (the attention's five in the next step, the
+prompt path's two after it).
+
 ## Step 313: two switches of the prompt's layer path removed
 
 **The question.** Step 311's, for the third area: the prompt layer by layer. No test and no

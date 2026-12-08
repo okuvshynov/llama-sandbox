@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
     if (!read(name, wq, ne) || !read(name + ".scale", wsc, nullptr)) { printf("%-18s missing\n", sh.name); continue; }
     const int K = (int)ne[0], N = (int)ne[1], groups = sh.rpg_div, rpg = N / groups, Kt = K * groups;
     uint8_t *dw, *ds;
-    // the device copy's rows fp8_row_stride apart, as the runtime's (README step 101; DS_FP8_PAD=0: K apart)
+    // the device copy's rows fp8_row_stride apart, as the runtime's (README step 101)
     const int WST = fp8_row_stride(K);
     {
       std::vector<uint8_t> wp((size_t)N * WST + 64, 0);

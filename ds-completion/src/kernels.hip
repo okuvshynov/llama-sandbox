@@ -1,4 +1,5 @@
 #include "kernels.h"
+#include "env.h"
 #include "fp8_gemv.h"
 
 #include <stdexcept>
@@ -185,8 +186,7 @@ static int gemv_split(int nx, int ny, int M) { return M <= 3 ? stall_split(nx, n
 
 // f32 rows a multiple of 4096 bytes apart read slowly, as the fp8 ones (README steps 101, 102)
 int f32_row_stride(int K) {
-  static const int pad = env_int("DS_F32_PAD", 16);
-  return (K * 4) % 4096 == 0 ? K + pad : K;
+  return (K * 4) % 4096 == 0 ? K + 16 : K;
 }
 
 template <typename T, int VEC>
