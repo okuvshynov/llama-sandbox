@@ -11821,6 +11821,82 @@ passed (268 s); `DS_PREFILL_LOAD=1 scripts/check.py default`, all checks passed 
 
 Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
 
+## Step 307: the dies' rows into the home die by the counts, issued by a thread of their own (+0.8%)
+
+The first of a round of speed experiments on generation with speculation (the person,
+2026-12-05: five attempts, each on a branch; the ones that work get a pull request). This
+step has what was measured before choosing, the tool the round compares builds with, and
+the first change that worked.
+
+**Where a verify step goes today** (traces of two held-out prompts, the fastest settings,
+sclk 6; a 6-token step of 84 ms, a 2-token step of 47 ms):
+
+| per layer, after the dispatch | 6 tokens | 2 tokens |
+|---|---|---|
+| the CPU's experts are done (0 when it has none) | 933 us | 346 us |
+| the last of the three other dies is done | 608 us | 254 us |
+| the sum starts | 1,117 us | 489 us |
+| the later of the two: the CPU / the dies | 63% / 37% of layers | 63% / 37% |
+
+So the routed experts are 45 of a 6-token step's 84 ms, and the home die's own dense work
+37. A die's span is 146 us + 32 us per pair (6 tokens); the three have 9.8 pairs each on
+average and the largest 14.1.
+
+**The gap this step closes.** With `--canon` each die's rows go to the host and from there
+into the home die. `moe_launch` issued those second copies before the lists existed: in die
+order, a bound of rows each (3 per token, step 97), on the one gather stream, each waiting
+for its die. When die 1 was the slowest, the copies of dies 2 and 3 waited behind it, and
+the sum started 150-190 us after the last die was done.
+
+**The change.** `dies_copy_back` issues them when the host has the lists: the die with the
+fewest rows first (it is done first, as a rule), only the rows it has, a die with none left
+out.
+
+**First form: issued by the main thread. Slower.** `results/perf-round/ab-gather-inline.txt`:
+-2.5% on four prompts (-0.9% to -4.1%, every repeat). The seven HIP calls stand between the
+lists' arrival and the CPU's experts, which are the later finisher in 63% of layers: the
+host's time there costs more than the order gains. Step 97's comment had said so ("HIP calls
+there would delay the CPU's experts"); now it has a number: about 6 us per call.
+
+**Second form, kept: a thread issues them.** The main thread fills a job (the copies in
+order) and goes on to the CPU's experts; the gather thread issues the copies and records
+`ev_gathered`. Before the main thread queues its wait for that event (`dies_gather`, after
+the CPU's experts) it waits until the thread has recorded it. A HIP error in the thread is
+thrown by the main thread there.
+
+**The tool.** `scripts/ab.py`: builds in turn on held-out prompts, repeat by repeat, each
+run a fresh engine with the fastest settings; per prompt the difference to the first build
+next to the spread of the repeats, and whether the outputs are the same bytes. A control
+(`results/perf-round/ab-control.txt`): the base binary in three of four places reads -0.1%
+and 0.0% against itself, the spread of a prompt's three repeats is 0.1-1.5%. So it resolves
+about 1% on a prompt and less on the mean, where `check.py speed` claims nothing under 2%.
+
+**Result** (`results/perf-round/ab-three.txt`; four prompts, three repeats, t/s):
+
+| prompt | base | this step | |
+|---|---|---|---|
+| cpp-matrix | 54.36 | 54.84 | +0.9% |
+| tcp-udp | 38.96 | 39.30 | +0.9% |
+| ja-email | 37.02 | 37.26 | +0.6% |
+| sql-report | 46.91 | 47.23 | +0.7% |
+| mean | 44.31 | 44.66 | +0.8% |
+
+Positive in all twelve pairs of runs; the outputs are the same bytes. With the changes of
+steps 308 and 309 in one build: +2.0% (`ab-control.txt`; +1.5% to +2.2% per prompt, every
+repeat), so the three add up.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, started after the pull request (79) was opened | all checks passed (269 s) |
+| `scripts/check.py speed` | all checks passed: generation 44.95 t/s against the baseline's 44.88 (+0.2%), the prompts +0.2% and +1.9%: the same within 2%, as a change of 0.8% must read there; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, both at commit `6af0514`.
+
+Not done here: the copy to the host still takes the bound of rows (it is issued with the
+die's launch, before the lists).
 ## Step 308: the batched compressor in a verify step too; the pre-mix by a swap (+0.6%)
 
 The second change of the speed round (step 307 has the round's measurements and its tool,

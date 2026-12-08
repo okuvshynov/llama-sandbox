@@ -25,7 +25,12 @@
 #include "model.h"
 
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <exception>
 #include <functional>
+#include <mutex>
+#include <thread>
 #include <hip/hip_runtime.h>
 
 #include <deque>
@@ -386,7 +391,28 @@ class Runtime {
   // a short forward: the other dies' results copied into the home die as each finishes (moe_launch)
   hipStream_t s_gather = nullptr;
   hipEvent_t ev_gathered = nullptr;
-  bool early_gather = false;  // this layer's copies were all issued by moe_launch (a short forward)
+  // A short forward with --canon (step 307): the copies of the dies' rows into the home die are
+  // issued when the lists are on the host, by the counts (dies_copy_back), and by a thread of
+  // their own: issued by the main thread, their HIP calls stood between the lists and the CPU's
+  // experts and cost more than the order gained (-2.5%). The main thread hands the thread a job
+  // and goes on to the CPU's experts; before it queues its wait for ev_gathered (dies_gather) it
+  // waits until the thread has recorded that event.
+  struct GatherJob {  // the copies in the order to issue them: each after its die's event
+    int n = 0;
+    void* dst[kMoeMaxDies];
+    const void* src[kMoeMaxDies];
+    size_t bytes[kMoeMaxDies];
+    hipEvent_t done[kMoeMaxDies];
+  };
+  std::thread gather_thr;               // started with the first job
+  std::mutex gather_mu;                 // guards gather_job, gather_has, gather_stop
+  std::condition_variable gather_cv;
+  GatherJob gather_job;
+  bool gather_has = false, gather_stop = false;
+  std::atomic<bool> gather_issued{true};  // the job's copies and ev_gathered are on the gather stream
+  std::exception_ptr gather_error;        // a HIP call of the thread failed (read after gather_issued)
+  void gather_loop();
+  bool early_gather = false;  // this layer is a short forward: the dies' copies to the host were issued by moe_launch
   static constexpr int kEarlyGatherMaxM = 8;
   // README step 97: a short forward's early copies take this many rows per token and die (of up to
   // n_expert_used: a die holds ~1.5 of a token's experts); a die with more gets a second copy
