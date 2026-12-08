@@ -230,8 +230,8 @@ void Runtime::commit(int n_keep) {
       int last = -1;
       for (int i = 0; i < n_keep; i++)
         if ((verify_p0 + i) % r == slot) last = i;
-      const float* kv = last >= 0 ? rows + (size_t)last * 2 * HD : cmp_backup[L] + (size_t)slot * HD;
-      const float* sc = last >= 0 ? rows + (size_t)last * 2 * HD + HD : cmp_backup[L] + (size_t)(r + slot) * HD;
+      const float* kv = last >= 0 ? rows + (size_t)last * HD : cmp_backup[L] + (size_t)slot * HD;
+      const float* sc = last >= 0 ? rows + (size_t)(DSpark::kMaxChunk + last) * HD : cmp_backup[L] + (size_t)(r + slot) * HD;
       CHECK(hipMemcpyAsync(S[L].cmp_kv + (size_t)slot * HD, kv, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
       CHECK(hipMemcpyAsync(S[L].cmp_score + (size_t)slot * HD, sc, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
     }
@@ -241,7 +241,7 @@ void Runtime::commit(int n_keep) {
   const auto t_c1 = Clock::now();
   if (dspark) {
     const size_t nh = dspark->target_layers.size() * hp.n_embd;
-    for (int i = 0; i < n_keep; i++) dspark->seed(verify_p0 + i, dspark->hid_chunk + (size_t)i * nh);
+    dspark->seed_m(verify_p0, dspark->hid_chunk, n_keep);
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(n_keep - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
   }
   const auto t_c2 = Clock::now();
@@ -403,7 +403,10 @@ void Runtime::block_post(int L, Taps* taps, int M) {
   mark("hc");
   k_hc_post(y, h, f_post, f_comb, E, h2, s, M);
   std::swap(h, h2);
-  CHECK(hipMemcpyAsync(pre, f_pre, (size_t)M * HC * 4, hipMemcpyDeviceToDevice, s));
+  // pre <- f_pre, the next layer's attention mix: the two buffers change places. Not in a prompt
+  // chunk's halves: they address the same buffers at different tokens (set_half), so a copy there
+  if (cur_half < 0) std::swap(pre, f_pre);
+  else CHECK(hipMemcpyAsync(pre, f_pre, (size_t)M * HC * 4, hipMemcpyDeviceToDevice, s));
   tap(taps, "h_out", h, {E, HC, 1});
   tap(taps, "pre_out", pre, {HC, 1});
   if (taps && m.layers[L].kind.index_source && topk_cur[0].count(L)) {

@@ -1,0 +1,88 @@
+# ab.py --bins base=data/perf/bin5/ds-completion.base,gather=data/perf/bin5/ds-completion.gather,cmpunit=data/perf/bin5/ds-completion.cmpunit,seeds=data/perf/bin5/ds-completion.seeds,all=data/perf/bin5/ds-completion.all --reps 3 --out data/perf/ab-all-three; commit a6e49c4; sclk 6,6,6,6; 2026-12-06 07:32
+run rep 0 cpp-matrix   base     rc=0   54.51 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   gather   rc=0   54.81 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   cmpunit  rc=0   54.84 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   seeds    rc=0   54.69 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   all      rc=0   55.37 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 tcp-udp      base     rc=0   39.19 t/s  2.10 tokens/step  out 5d981490
+run rep 0 tcp-udp      gather   rc=0   39.28 t/s  2.08 tokens/step  out 5d981490
+run rep 0 tcp-udp      cmpunit  rc=0   39.40 t/s  2.14 tokens/step  out 5d981490
+run rep 0 tcp-udp      seeds    rc=0   39.07 t/s  2.08 tokens/step  out 5d981490
+run rep 0 tcp-udp      all      rc=0   39.76 t/s  2.08 tokens/step  out 5d981490
+run rep 0 ja-email     base     rc=0   36.95 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     gather   rc=0   37.30 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 0 ja-email     cmpunit  rc=0   37.19 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     seeds    rc=0   37.17 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     all      rc=0   37.65 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 0 sql-report   base     rc=0   47.02 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   gather   rc=0   47.26 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   cmpunit  rc=0   47.09 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   seeds    rc=0   47.23 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   all      rc=0   47.88 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 cpp-matrix   base     rc=0   54.40 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   gather   rc=0   54.71 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   cmpunit  rc=0   54.80 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   seeds    rc=0   54.81 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   all      rc=0   55.51 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 tcp-udp      base     rc=0   38.59 t/s  2.05 tokens/step  out 5d981490
+run rep 1 tcp-udp      gather   rc=0   39.31 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      cmpunit  rc=0   38.98 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      seeds    rc=0   39.20 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      all      rc=0   39.88 t/s  2.08 tokens/step  out 5d981490
+run rep 1 ja-email     base     rc=0   36.99 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 ja-email     gather   rc=0   37.41 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 1 ja-email     cmpunit  rc=0   37.11 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 ja-email     seeds    rc=0   37.14 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 ja-email     all      rc=0   37.73 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 1 sql-report   base     rc=0   46.91 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   gather   rc=0   47.30 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   cmpunit  rc=0   47.16 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   seeds    rc=0   47.13 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   all      rc=0   47.82 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 cpp-matrix   base     rc=0   54.51 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   gather   rc=0   54.84 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   cmpunit  rc=0   54.82 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   seeds    rc=0   54.97 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   all      rc=0   55.71 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 tcp-udp      base     rc=0   38.98 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      gather   rc=0   39.32 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      cmpunit  rc=0   39.10 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      seeds    rc=0   39.13 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      all      rc=0   39.87 t/s  2.08 tokens/step  out 5d981490
+run rep 2 ja-email     base     rc=0   37.15 t/s  1.79 tokens/step  out 4f86ddb2
+run rep 2 ja-email     gather   rc=0   37.47 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 2 ja-email     cmpunit  rc=0   37.20 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 ja-email     seeds    rc=0   37.24 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 ja-email     all      rc=0   37.77 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 2 sql-report   base     rc=0   47.13 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   gather   rc=0   47.44 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   cmpunit  rc=0   47.50 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   seeds    rc=0   47.79 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   all      rc=0   48.40 t/s  3.90 tokens/step  out 8d0dcc70
+
+prompt       build    t/s by repeat                     mean spread  against base
+cpp-matrix   base     54.51 54.40 54.51                54.47   0.2%  
+cpp-matrix   gather   54.81 54.71 54.84                54.79   0.2%  +0.6% (by repeat: +0.6 +0.6 +0.6); same bytes
+cpp-matrix   cmpunit  54.84 54.80 54.82                54.82   0.1%  +0.6% (by repeat: +0.6 +0.7 +0.6); same bytes
+cpp-matrix   seeds    54.69 54.81 54.97                54.82   0.5%  +0.6% (by repeat: +0.3 +0.8 +0.8); same bytes
+cpp-matrix   all      55.37 55.51 55.71                55.53   0.6%  +1.9% (by repeat: +1.6 +2.0 +2.2); same bytes
+tcp-udp      base     39.19 38.59 38.98                38.92   1.5%  
+tcp-udp      gather   39.28 39.31 39.32                39.30   0.1%  +1.0% (by repeat: +0.2 +1.9 +0.9); same bytes
+tcp-udp      cmpunit  39.40 38.98 39.10                39.16   1.1%  +0.6% (by repeat: +0.5 +1.0 +0.3); same bytes
+tcp-udp      seeds    39.07 39.20 39.13                39.13   0.3%  +0.6% (by repeat: -0.3 +1.6 +0.4); same bytes
+tcp-udp      all      39.76 39.88 39.87                39.84   0.3%  +2.4% (by repeat: +1.5 +3.3 +2.3); same bytes
+ja-email     base     36.95 36.99 37.15                37.03   0.5%  
+ja-email     gather   37.30 37.41 37.47                37.39   0.5%  +1.0% (by repeat: +0.9 +1.1 +0.9); same bytes
+ja-email     cmpunit  37.19 37.11 37.20                37.17   0.2%  +0.4% (by repeat: +0.6 +0.3 +0.1); same bytes
+ja-email     seeds    37.17 37.14 37.24                37.18   0.3%  +0.4% (by repeat: +0.6 +0.4 +0.2); same bytes
+ja-email     all      37.65 37.73 37.77                37.72   0.3%  +1.9% (by repeat: +1.9 +2.0 +1.7); same bytes
+sql-report   base     47.02 46.91 47.13                47.02   0.5%  
+sql-report   gather   47.26 47.30 47.44                47.33   0.4%  +0.7% (by repeat: +0.5 +0.8 +0.7); same bytes
+sql-report   cmpunit  47.09 47.16 47.50                47.25   0.9%  +0.5% (by repeat: +0.1 +0.5 +0.8); same bytes
+sql-report   seeds    47.23 47.13 47.79                47.38   1.4%  +0.8% (by repeat: +0.4 +0.5 +1.4); same bytes
+sql-report   all      47.88 47.82 48.40                48.03   1.2%  +2.2% (by repeat: +1.8 +1.9 +2.7); same bytes
+all          base     mean of the prompts 44.36 t/s
+all          gather   mean of the prompts 44.70 t/s  +0.8%
+all          cmpunit  mean of the prompts 44.60 t/s  +0.5%
+all          seeds    mean of the prompts 44.63 t/s  +0.6%
+all          all      mean of the prompts 45.28 t/s  +2.1%

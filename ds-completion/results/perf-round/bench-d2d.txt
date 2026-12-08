@@ -1,0 +1,4 @@
+# data/perf/bin/bench-d2d (hipcc -O3 results/perf-round/bench_d2d.cpp), die 0; main at dc3fe22; sclk 6; 2026-12-05
+    16 floats: memcpy D2D: submit 1.43 us, until done 2.51 us each | copy kernel: submit 1.58 us, until done 2.38 us each | between two kernels: memcpy adds 2.46 us, kernel adds 2.35 us
+   512 floats: memcpy D2D: submit 1.40 us, until done 2.57 us each | copy kernel: submit 1.54 us, until done 2.44 us each | between two kernels: memcpy adds 2.52 us, kernel adds 2.43 us
+ 30720 floats: memcpy D2D: submit 1.37 us, until done 2.61 us each | copy kernel: submit 1.62 us, until done 2.47 us each | between two kernels: memcpy adds 2.64 us, kernel adds 2.51 us

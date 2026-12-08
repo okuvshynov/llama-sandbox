@@ -11821,13 +11821,187 @@ passed (268 s); `DS_PREFILL_LOAD=1 scripts/check.py default`, all checks passed 
 
 Next on the list, in tier B: item 16 (`prefill_layers` as a driver). Then tier A.
 
+## Step 307: the dies' rows into the home die by the counts, issued by a thread of their own (+0.8%)
+
+The first of a round of speed experiments on generation with speculation (the person,
+2026-12-05: five attempts, each on a branch; the ones that work get a pull request). This
+step has what was measured before choosing, the tool the round compares builds with, and
+the first change that worked.
+
+**Where a verify step goes today** (traces of two held-out prompts, the fastest settings,
+sclk 6; a 6-token step of 84 ms, a 2-token step of 47 ms):
+
+| per layer, after the dispatch | 6 tokens | 2 tokens |
+|---|---|---|
+| the CPU's experts are done (0 when it has none) | 933 us | 346 us |
+| the last of the three other dies is done | 608 us | 254 us |
+| the sum starts | 1,117 us | 489 us |
+| the later of the two: the CPU / the dies | 63% / 37% of layers | 63% / 37% |
+
+So the routed experts are 45 of a 6-token step's 84 ms, and the home die's own dense work
+37. A die's span is 146 us + 32 us per pair (6 tokens); the three have 9.8 pairs each on
+average and the largest 14.1.
+
+**The gap this step closes.** With `--canon` each die's rows go to the host and from there
+into the home die. `moe_launch` issued those second copies before the lists existed: in die
+order, a bound of rows each (3 per token, step 97), on the one gather stream, each waiting
+for its die. When die 1 was the slowest, the copies of dies 2 and 3 waited behind it, and
+the sum started 150-190 us after the last die was done.
+
+**The change.** `dies_copy_back` issues them when the host has the lists: the die with the
+fewest rows first (it is done first, as a rule), only the rows it has, a die with none left
+out.
+
+**First form: issued by the main thread. Slower.** `results/perf-round/ab-gather-inline.txt`:
+-2.5% on four prompts (-0.9% to -4.1%, every repeat). The seven HIP calls stand between the
+lists' arrival and the CPU's experts, which are the later finisher in 63% of layers: the
+host's time there costs more than the order gains. Step 97's comment had said so ("HIP calls
+there would delay the CPU's experts"); now it has a number: about 6 us per call.
+
+**Second form, kept: a thread issues them.** The main thread fills a job (the copies in
+order) and goes on to the CPU's experts; the gather thread issues the copies and records
+`ev_gathered`. Before the main thread queues its wait for that event (`dies_gather`, after
+the CPU's experts) it waits until the thread has recorded it. A HIP error in the thread is
+thrown by the main thread there.
+
+**The tool.** `scripts/ab.py`: builds in turn on held-out prompts, repeat by repeat, each
+run a fresh engine with the fastest settings; per prompt the difference to the first build
+next to the spread of the repeats, and whether the outputs are the same bytes. A control
+(`results/perf-round/ab-control.txt`): the base binary in three of four places reads -0.1%
+and 0.0% against itself, the spread of a prompt's three repeats is 0.1-1.5%. So it resolves
+about 1% on a prompt and less on the mean, where `check.py speed` claims nothing under 2%.
+
+**Result** (`results/perf-round/ab-three.txt`; four prompts, three repeats, t/s):
+
+| prompt | base | this step | |
+|---|---|---|---|
+| cpp-matrix | 54.36 | 54.84 | +0.9% |
+| tcp-udp | 38.96 | 39.30 | +0.9% |
+| ja-email | 37.02 | 37.26 | +0.6% |
+| sql-report | 46.91 | 47.23 | +0.7% |
+| mean | 44.31 | 44.66 | +0.8% |
+
+Positive in all twelve pairs of runs; the outputs are the same bytes. With the changes of
+steps 308 and 309 in one build: +2.0% (`ab-control.txt`; +1.5% to +2.2% per prompt, every
+repeat), so the three add up.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1` | built, no warning (`src/fp8_gemv.hip` was not compiled again) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, started after the pull request (79) was opened | all checks passed (269 s) |
+| `scripts/check.py speed` | all checks passed: generation 44.95 t/s against the baseline's 44.88 (+0.2%), the prompts +0.2% and +1.9%: the same within 2%, as a change of 0.8% must read there; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, both at commit `6af0514`.
+
+Not done here: the copy to the host still takes the bound of rows (it is issued with the
+die's launch, before the lists).
+## Step 308: the batched compressor in a verify step too; the pre-mix by a swap (+0.6%)
+
+The second change of the speed round (step 307 has the round's measurements and its tool,
+`scripts/ab.py`).
+
+**What it removes.** In the traces the four layers that build the compressed KV (2, 8, 14,
+20) are the longest of a 6-token verify step, 0.3-0.4 ms over the others each. There the
+compressor ran token by token: for a token of a ratio-2 layer four small copies (the group
+state, and the two rows kept for `commit`), and per complete group ten launches. The prompt
+has had one launch per kernel for all of a unit's groups since step 222 (`compress_unit`);
+a verify step was left out because its rows are kept per position.
+
+**The change.**
+
+- The rows kept for `commit` are the chunk's two projections themselves. `cmp_rows` is laid
+  out as the two blocks (`[kv | score][kMaxChunk][head_dim]`), so `attention()` copies them
+  with two copies per layer, and `compress_token` copies none.
+- With that, a verify step takes `compress_unit` like a prompt's unit.
+- `block_post` ended with a copy `pre <- f_pre` (the next layer's attention mix) in every
+  layer. The two buffers change places instead; in a prompt chunk's halves, which address
+  the same buffers at different tokens, the copy stays.
+
+**How much could it be.** `results/perf-round/bench-d2d.txt`: a small device-to-device copy
+costs 2.5 us on the stream, the same as a small kernel (I had guessed 8 us from the
+`commit` span, which is mostly the draft's seeds: step 309). The change removes about 160
+copies and launches from a 6-token step and about 55 from a 2-token one: 0.4 and 0.14 ms,
+0.5% and 0.3%.
+
+**Result** (`results/perf-round/ab-three.txt`, the build `copies`; four prompts, three
+## Step 309: the draft's seeds in one pass, its routed experts next to the shared expert (+0.6%)
+
+The third change of the speed round (step 307 has the round's measurements and its tool,
+`scripts/ab.py`). Two places of the draft where work stood in a line that need not.
+
+**The seeds.** After a verify step `commit` seeds the draft's window with every kept token:
+`DSpark::seed` once per token, each reading `fc` (5,120 x 15,360 in fp8, 79 MB) for one
+input. That is the `commit` span of the traces, 1.0 ms on a code prompt (4.6 tokens kept)
+and 0.5 ms on a chat prompt (2.1). `seed_m` does the kept tokens in one pass: the
+several-input fp8 kernel reads `fc` once (step 104's, the one-input kernel's bits per row).
+The plan had this as triage item 6 of 2026-11-07 ("the draft's window seeded for all kept
+tokens at once (~1%)"), not built then.
+
+**The routed experts.** A draft layer ran its routed experts (15 pairs, 0.56 ms) and then
+its shared expert (0.16 ms) on the one stream. The routed experts now run on the home die's
+second stream, as the main model's own experts do, between two events: they wait for the
+ids, the sum waits for them.
+
+The drafted tokens cannot change the output (the verify step decides), and they do not
+change here either: the same kernels on the same inputs.
+
+**Result** (`results/perf-round/ab-three.txt`, the build `draft`; four prompts, three
+repeats, t/s):
+
+| prompt | base | this step | |
+|---|---|---|---|
+| cpp-matrix | 54.36 | 54.76 | +0.7% |
+| tcp-udp | 38.96 | 39.29 | +0.8% |
+| ja-email | 37.02 | 37.14 | +0.3% |
+| sql-report | 46.91 | 47.12 | +0.4% |
+| mean | 44.31 | 44.58 | +0.6% |
+
+Positive in all twelve pairs of runs, by less than a prompt's own spread on two of the
+four; the outputs are the same bytes. The control (`ab-control.txt`) has the base against
+itself at -0.1% and 0.0%, and this change, step 307's and step 309's in one build at +2.0%.
+Alone it is at the edge of what the comparison resolves; it is proposed because it also
+takes a special case out (the verify step's compressor is the prompt's now).
+| cpp-matrix | 54.36 | 54.79 | +0.8% |
+| tcp-udp | 38.96 | 39.10 | +0.4% |
+| ja-email | 37.02 | 37.19 | +0.4% |
+| sql-report | 46.91 | 47.21 | +0.6% |
+| mean | 44.31 | 44.57 | +0.6% |
+
+Positive in eleven of the twelve pairs of runs; the outputs are the same bytes. The control
+(`ab-control.txt`): the base against itself -0.1% and 0.0%; this change, step 307's and
+step 308's in one build +2.0%. Alone it is at the edge of what the comparison resolves.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | built, no warning (`src/fp8_gemv.hip` was not compiled again); all checks passed (30 s); 0 findings |
+| `scripts/check.py default`, started after the pull request (80) was opened | all checks passed (269 s) |
+| `DS_CMP_CHECK=1 scripts/check.py default` (the unit's result against the tokens one by one) | all checks passed (269 s) |
+| that the check ran in verify steps: one held-out prompt by hand with `DS_CMP_CHECK=1` (the checks do not keep the engine's lines) | "272 units (791 groups) of the compressor against the tokens one by one, 0 units differ" for 66 verify steps over four such layers; the output the base's bytes |
+| `scripts/check.py speed` | all checks passed: generation 44.87 t/s against the baseline's 44.88 (-0.0%), the prompts -0.1% and -1.0%: the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, the three checks at commit `1d3b2b5`.
+| the two spans in a trace before and after (`scripts/trace_critpath.py`, medians per step, ms), a code prompt / a chat prompt | `commit` 1.04 -> 0.46 / 0.45 -> 0.30; `draft` 8.12 -> 7.89 / 7.98 -> 7.75 (in the draft the routed experts' group and the shared expert's now overlap: 1.67 + 0.47 before, 2.04 together after). 0.8 and 0.4 ms of a step, which is the +0.8% and +0.4% of the two prompts above; the outputs the base's bytes |
+| `scripts/check.py default`, started after the pull request (81) was opened | all checks passed (267 s) |
+| `scripts/check.py speed` | all checks passed: generation 45.20 t/s against the baseline's 44.88 (+0.7%), the prompts +0.0% and -1.4%: the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, both at commit `9aa3e91`.
 ## Step 310: the speed round's attempts that were not kept, and what they say
 
 The round (the person, 2026-12-05: five attempts at generation with speculation, each on a
 branch, the ones that work as pull requests) gave three changes that add up to +2.0%
 (steps 307, 308, 309). This step is the record of the rest, so that they are not tried
-again without a new reason. The branches stay local; what is needed to repeat one is in
-`results/perf-round/`.
+again without a new reason. Their branches are not pushed; what is needed to repeat one is
+in `results/perf-round/`.
+
+**The three kept changes add up.** Before they were merged, five builds in turn
+(`scripts/ab.py`, 4 prompts, 3 repeats; `ab-all-three.txt`): `main` 44.36 t/s, step 307
+alone +0.8%, step 308 alone +0.5%, step 309 alone +0.6%, the three together 45.28 t/s,
++2.1% (+1.9% to +2.4% by prompt; the sum of the three alone is +1.9%). The build of all
+three was the fastest in all 12 groups of prompt and repeat; one change alone is at the
+edge of what the method resolves (two of 36 comparisons at or below zero). The same bytes
+from all five builds on every prompt.
 
 **1. The CPU's experts with one multiply-add fewer (branch `perf-cpu-digits`; nothing).**
 The canonical CPU kernel multiplies each register of decoded weights with three 7-bit

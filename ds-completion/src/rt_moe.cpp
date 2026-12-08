@@ -60,7 +60,8 @@ void Runtime::moe_launch(int L, int M) {
   // a short forward (decode, verify): the copies back to the home die are issued here, while the
   // host is ahead of the GPU, a bound of rows each (canon: every pair could be on one die) instead
   // of the counts the host learns after staging; HIP calls there would delay the CPU's experts.
-  // canon: early_rows_per_tok rows per token (step 97); moe_finish copies a die's rows past them
+  // canon: early_rows_per_tok rows per token (step 97), and only the copy to the host is issued
+  // here: the one into the home die waits for the counts (dies_copy_back, step 307)
   const size_t n_early = (size_t)early_rows(M);
   for (int i = 0; i < n_dies; i++) {
     Die& d = dies[i];
@@ -119,13 +120,15 @@ void Runtime::moe_launch(int L, int M) {
     if (opt.canon && !early_gather) d.launch_after_copy_back(issue);
     else issue();
     use_home();
-    if (early_gather) {
+    // without --canon a row per token, whatever the lists say: issued here. With --canon the rows
+    // are the die's pairs, known from the lists: dies_copy_back issues the copies, by the counts
+    if (early_gather && !opt.canon) {
       CHECK(hipStreamWaitEvent(s_gather, d.done, 0));
       // on the copy engine: these run during the CPU's experts (README step 84 tried kernels here)
-      CHECK(hipMemcpyAsync(opt.canon ? place_rows(i) : d.y_home, d.h_y, n_early * E * 4, hipMemcpyHostToDevice, s_gather));
+      CHECK(hipMemcpyAsync(d.y_home, d.h_y, n_early * E * 4, hipMemcpyHostToDevice, s_gather));
     }
   }
-  if (early_gather) CHECK(hipEventRecord(ev_gathered, s_gather));
+  if (early_gather && !opt.canon) CHECK(hipEventRecord(ev_gathered, s_gather));
   mark("ffn.shared");
   quant(xin, E, A, M);
   gemv8(w.gate_sh, A, gate, 0, M);
@@ -247,9 +250,11 @@ int Runtime::cpu_experts(int L, int M, std::vector<char>& has_cpu) {
 // ------------------------------------------------------------------ the dies' rows, back to the home die
 // An expert die's results reach the home die through host memory: a copy to the host on the die's
 // stream, then one into the home die. Who issues which, by the kind of forward:
-//   a short forward (early_gather: decode, verify): moe_launch issued both, the second on the
-//     gather stream. Without --canon that is all. With --canon the first took a bound of rows
-//     (early_rows_per_tok per token, step 97): a die with more gets the rest here.
+//   a short forward (early_gather: decode, verify) without --canon: moe_launch issued both, the
+//     second on the gather stream (a row per token).
+//   a short forward with --canon: moe_launch issued the first, a bound of rows
+//     (early_rows_per_tok per token, step 97); dies_copy_back has the second issued when the
+//     counts are known (step 307), and a die with more rows than the bound gets the rest here.
 //   a prompt chunk without --canon: moe_launch issued the copy to the host (one row per token);
 //     dies_gather issues the one into the home die.
 //   a prompt chunk with --canon: both here, as the number of rows is known only from the lists.
@@ -275,6 +280,32 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
     }
   if (early_gather)
     for (const Die& d : dies) n_gather_dies += d.st != nullptr;
+  // a short forward with --canon: each die's early rows into the home die, on the gather stream.
+  // The copies run one after another there, each when its die is done, so the die with the
+  // fewest rows goes first (it is done first, as a rule: a die's time grows with its pairs) and
+  // the one with the most waits for nobody. Only the rows the die has; a die with none is left
+  // out. The gather thread issues them (rt.h, GatherJob)
+  if (opt.canon && early_gather) {
+    std::vector<int> order;
+    for (int i = 0; i < n_dies; i++)
+      if (dies[i].st && n_rows[i]) order.push_back(i);
+    std::sort(order.begin(), order.end(), [&](int a, int b) { return n_rows[a] != n_rows[b] ? n_rows[a] < n_rows[b] : a < b; });
+    {
+      std::lock_guard<std::mutex> lk(gather_mu);
+      gather_job.n = 0;
+      for (const int i : order) {
+        const int k = gather_job.n++;
+        gather_job.dst[k] = place_rows(i);
+        gather_job.src[k] = dies[i].h_y;
+        gather_job.bytes[k] = (size_t)std::min(n_rows[i], n_early) * E * 4;
+        gather_job.done[k] = dies[i].done;
+      }
+      gather_issued.store(false);
+      gather_has = true;
+      if (!gather_thr.joinable()) gather_thr = std::thread([this] { gather_loop(); });
+    }
+    gather_cv.notify_one();
+  }
   if (opt.canon && !early_gather)
     for (int i = 0; i < n_dies; i++) {
       Die& d = dies[i];
@@ -288,6 +319,31 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
   return more;
 }
 
+// the gather thread (rt.h): issues each job's copies on the gather stream, then the event
+void Runtime::gather_loop() {
+  use_home();
+  for (;;) {
+    GatherJob j;
+    {
+      std::unique_lock<std::mutex> lk(gather_mu);
+      gather_cv.wait(lk, [&] { return gather_has || gather_stop; });
+      if (gather_stop) return;
+      j = gather_job;
+      gather_has = false;
+    }
+    try {
+      for (int k = 0; k < j.n; k++) {
+        CHECK(hipStreamWaitEvent(s_gather, j.done[k], 0));
+        CHECK(hipMemcpyAsync(j.dst[k], j.src[k], j.bytes[k], hipMemcpyHostToDevice, s_gather));
+      }
+      CHECK(hipEventRecord(ev_gathered, s_gather));
+    } catch (...) {
+      gather_error = std::current_exception();  // the main thread throws it (dies_gather)
+    }
+    gather_issued.store(true);
+  }
+}
+
 // queues on the main stream: wait for each die's rows and copy into the home die what is not there
 void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vector<char>& more) {
   const int E = hp.n_embd, n_dies = (int)dies.size();
@@ -295,7 +351,12 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
   bool local = false;
   for (const Die& d : dies) local |= !d.st;
   if (local) CHECK(hipStreamWaitEvent(s, ev_local, 0));
-  if (early_gather) CHECK(hipStreamWaitEvent(s, ev_gathered, 0));  // copied in by moe_launch
+  if (early_gather) {
+    // --canon: the gather thread records ev_gathered; it had the whole of the CPU's experts for it
+    while (!gather_issued.load()) __builtin_ia32_pause();
+    if (gather_error) std::rethrow_exception(std::exchange(gather_error, nullptr));
+    CHECK(hipStreamWaitEvent(s, ev_gathered, 0));
+  }
   for (int i = 0; i < n_dies; i++)
     if (more[i]) {
       CHECK(hipStreamWaitEvent(s, dies[i].done_more, 0));
