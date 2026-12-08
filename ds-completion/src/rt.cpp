@@ -241,7 +241,7 @@ void Runtime::commit(int n_keep) {
   const auto t_c1 = Clock::now();
   if (dspark) {
     const size_t nh = dspark->target_layers.size() * hp.n_embd;
-    for (int i = 0; i < n_keep; i++) dspark->seed(verify_p0 + i, dspark->hid_chunk + (size_t)i * nh);
+    dspark->seed_m(verify_p0, dspark->hid_chunk, n_keep);
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(n_keep - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
   }
   const auto t_c2 = Clock::now();
