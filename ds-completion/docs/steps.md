@@ -12046,3 +12046,45 @@ are at memory speed, the GPU kernels near theirs; what was found was order (who 
 whom) and work done one by one that can be done at once, each under 1%. The host's time
 between a layer's lists and its CPU experts is the dearest in the step: seven HIP calls
 there cost 2.5%.
+
+## Step 311: five switches of the fp8 and f32 kernels removed
+
+**The question.** Which code is there only for forms that practice no longer runs? A build
+with line coverage (gcc `--coverage` on the host files) ran the configurations in use: the
+fastest settings, a 2,731-token prompt, a sampled `--think` run, `--profile --trace
+--record`, the request test with and without speculation, an `-i` session. Beside it, the
+twelve "form before a step" switches of `docs/switches.md` were looked up: no test and no
+script sets one. The person (2026-12-08) chose to remove them first, by area. This step is
+the first area: the kernels' five.
+
+| switch | what `0` gave | its measurement |
+|---|---|---|
+| `DS_FP8_PAD` | fp8 rows K bytes apart when K is a multiple of 4096 (half the read speed) | step 101 |
+| `DS_F32_PAD` | the same for f32 rows | step 102 |
+| `DS_STALL_SPLIT` | a light launch of 2017-2048 waves as one launch (~48 us) | step 102 |
+| `DS_FP8_VIRT` | the fp8 GEMV for 3 to 8 inputs without step 104's kernel | step 104 |
+| `DS_FP8_GEMM_VIRT` | step 40's many-input kernel for 64-lane rows | step 226 |
+
+**Expected.** Nothing moves: each switch was read with the default the code now has as a
+constant, so the same kernels launch with the same arguments. The kernels behind the
+switches stay: `fp8_gemv_virt` and `fp8_gemm_virt` return false for shapes without an
+instance and the caller goes on to the other kernel, and `bench-fp8` calls both forms by
+their explicit entry points (`--virt`, `--gemm-virt`).
+
+**The change.** `fp8_row_stride` and `f32_row_stride` add 64 bytes and 16 floats;
+`stall_split`, `virt_choice` and `fp8_gemm_cfg` lose their `on &&`. `src/fp8_gemv.h` no
+longer includes `env.h` (`src/kernels.hip` does, for the attention's switches). To measure
+one of the old forms again: a build of commit 99c474f, as `docs/switches.md` now says.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | running |
+| `scripts/check.py speed` | running after it |
+
+**Decision.** Removed. Seven switches are left (the attention's five in the next step, the
+prompt path's two after it).
