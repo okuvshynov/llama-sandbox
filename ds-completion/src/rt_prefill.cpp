@@ -116,16 +116,15 @@ void Runtime::carry_stages(int n) {
 }
 
 // a prompt of T tokens as the layer path's units: chunks of chunk_tokens(), a short one first (so
-// the last chunk is whole: the draft's rings are seeded from it), each in two halves; without
-// the overlap a unit is a chunk. last_chunk_unit: the first unit of the last chunk
+// the last chunk is whole: the draft's rings are seeded from it), each in two halves (a
+// chunk of one token: one unit). last_chunk_unit: the first unit of the last chunk
 std::vector<Runtime::PromptUnit> Runtime::prompt_units(int T, int* last_chunk_unit) const {
   const int C = chunk_tokens();
   std::vector<PromptUnit> units;
-  const bool halves = opt.prefill_overlap;
   for (int c0 = 0; c0 < T;) {
-    const int M = c0 == 0 && T % C ? T % C : C, n0 = halves && M >= 2 ? M / 2 : M;
+    const int M = c0 == 0 && T % C ? T % C : C, n0 = M >= 2 ? M / 2 : M;
     *last_chunk_unit = (int)units.size();
-    units.push_back({c0, n0, halves ? (int)units.size() % 2 : -1});
+    units.push_back({c0, n0, (int)units.size() % 2});
     if (n0 < M) units.push_back({c0 + n0, M - n0, (int)units.size() % 2});
     c0 += M;
   }
@@ -153,10 +152,9 @@ void Runtime::carry_begin(const std::vector<int32_t>& toks) {
 // The three functions prefill_layers calls for unit k of the prompt in layer p.L. What a token
 // carries across layers (LayerCarry) is loaded before the unit's front and stored after its back.
 
-// where unit u's rows are in the per-token buffers, and its first position (without halves the
-// buffers stay whole: a set_half between a front and its back would undo the stream's swap)
+// where unit u's rows are in the per-token buffers, and its first position
 void Runtime::unit_at(const PromptUnit& u) {
-  if (u.slot >= 0) set_half(u.slot, u.base());
+  set_half(u.slot, u.base());
   pos = n_past_ + u.t0;
 }
 
@@ -168,7 +166,7 @@ void Runtime::unit_fetch(const PromptPass& p, int k) {
   const int HC = hp.hc_mult;
   const LayerKind& kind = m.layers[p.L].kind;
   const size_t hb = (size_t)hp.n_embd * HC;
-  const int sl = u.stage();
+  const int sl = u.slot;
   CHECK(hipStreamWaitEvent(carry.st, carry.ev_taken[sl], 0));
   CHECK(hipMemcpyAsync(carry.in[sl], carry.h + (size_t)u.t0 * hb, (size_t)u.n * hb * 4, hipMemcpyHostToDevice, carry.st));
   CHECK(hipMemcpyAsync(carry.pre_in[sl], carry.pre + (size_t)u.t0 * HC, (size_t)u.n * HC * 4, hipMemcpyHostToDevice, carry.st));
@@ -189,7 +187,7 @@ void Runtime::unit_front(PromptPass& p, int k) {
   const size_t cand_nb = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
   unit_at(u);
   const int tb = u.base();
-  const int sl = u.stage();  // the unit's rows are in its slot's stage (unit_fetch)
+  const int sl = u.slot;  // the unit's rows are in its slot's stage (unit_fetch)
   CHECK(hipStreamWaitEvent(s, carry.ev_in[sl], 0));
   CHECK(hipMemcpyAsync(h, carry.in[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
   CHECK(hipMemcpyAsync(pre, carry.pre_in[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
@@ -209,7 +207,7 @@ void Runtime::unit_front(PromptPass& p, int k) {
     for (int t = 0; t < u.n; t++) cand_cur[tb + t] = carry.cand_on[u.t0 + t] ? rows + (size_t)t * cand_nb : nullptr;
   }
   CHECK(hipEventRecord(carry.ev_taken[sl], s));
-  unit_fetch(p, k + p.same_slot);  // the slot's next unit lands while this one computes
+  unit_fetch(p, k + 2);  // the slot's next unit (the slots alternate) lands while this one computes
   if (kind.engram >= 0) {  // this layer's engram rows of the unit (fetch_engram_rows, one slot), on the main stream:
     const auto te = Clock::now();  // the slot's host rows are free, its last unit's back has waited for its front
     const int e = kind.engram;
@@ -249,7 +247,7 @@ void Runtime::unit_back(const PromptPass& p, int k) {
   cache_observe = !p.load || u.t0 + u.n > (int)p.toks.size() - opt.cache_window;
   block_post(L, nullptr, u.n);
   cache_observe = true;
-  const int sl = u.stage();
+  const int sl = u.slot;
   CHECK(hipStreamWaitEvent(s, carry.ev_left[sl], 0));  // the slot's last result has left the stage
   CHECK(hipMemcpyAsync(carry.out[sl], h, (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
   CHECK(hipMemcpyAsync(carry.pre_out[sl], pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
@@ -261,8 +259,8 @@ void Runtime::unit_back(const PromptPass& p, int k) {
 }
 
 // the prompt's units through layer p.L: pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., a unit's
-// front issued before the unit before it gets its back (without the overlap: front and back of
-// each unit in turn). Ends synchronized: the layer's results are in the carry
+// front issued before the unit before it gets its back: the host computes one unit's CPU experts
+// while the GPU runs the next one's attention. Ends synchronized: the layer's results are in the carry
 void Runtime::prompt_layer(PromptPass& p) {
   const int L = p.L, U = (int)p.units.size();
   const LayerKind& kind = m.layers[L].kind;
@@ -280,18 +278,14 @@ void Runtime::prompt_layer(PromptPass& p) {
     if (front) unit_front(p, k);
     else unit_back(p, k);
     if (!trace_path.empty())
-      trace_host(((front ? "front L" : "back L") + std::to_string(L) + (p.units[k].slot < 0 ? "" : p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
+      trace_host(((front ? "front L" : "back L") + std::to_string(L) + (p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
                   (front ? " (issue)" : " (experts, issue)")).c_str(), ta, Clock::now(), 3);
   };
-  for (int k = 0; k < p.same_slot; k++) unit_fetch(p, k);  // the first unit of each slot
-  if (opt.prefill_overlap) {  // a unit's front is issued before the unit before it gets its back
-    timed(true, 0);
-    for (int k = 0; k < U; k++) {
-      if (k + 1 < U) timed(true, k + 1);
-      timed(false, k);
-    }
-  } else {
-    for (int k = 0; k < U; k++) timed(true, k), timed(false, k);
+  for (int k = 0; k < 2; k++) unit_fetch(p, k);  // the first unit of each slot
+  timed(true, 0);
+  for (int k = 0; k < U; k++) {
+    if (k + 1 < U) timed(true, k + 1);
+    timed(false, k);
   }
   set_half(-1, 0);
   pos = n_past_;
@@ -314,9 +308,8 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   if (n_past_ + T > opt.max_ctx) throw std::runtime_error("runtime: prompt past --max-ctx");
   const auto t_all = Clock::now();
   using Unit = PromptUnit;
-  const bool halves = opt.prefill_overlap;
   int last_chunk_unit = 0;  // the first unit of the last chunk
-  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, halves ? 2 : 1, 0, {}};
+  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, 0, {}};
   const std::vector<Unit>& units = p.units;
   const int U = (int)units.size();
   carry_reserve(T);
@@ -396,7 +389,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   last.total_ms = ms_since(t_all);
   if (profile) {
     fprintf(stderr, "# prompt profile: layer by layer, %d units of up to %d, %.0f ms (cpu experts %.0f, waiting for the GPU %.0f; expert-tokens gpu %d cpu %d); GPU timeline:",
-            U, halves ? (C + 1) / 2 : C, last.total_ms, sum.cpu_moe_ms, sum.wait_ms, sum.gpu_experts, sum.cpu_experts);
+            U, (C + 1) / 2, last.total_ms, sum.cpu_moe_ms, sum.wait_ms, sum.gpu_experts, sum.cpu_experts);
     for (auto& [g, ms] : groups) fprintf(stderr, " %s %.0f", g.c_str(), ms);
     fprintf(stderr, "\n");
   }

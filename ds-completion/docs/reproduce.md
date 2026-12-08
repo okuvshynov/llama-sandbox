@@ -166,7 +166,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 37 | `prefill/gate.txt`, `prefill/gate/` | `results/prefill/prefill-gate.sh <baseline ds-completion>` (baseline: a build of commit 73b6891, token-by-token prompt) |
 | 37 | `prefill/profile.txt` | `bin-hip/ds-completion ... -f <prompt> -n 1 --profile --prefill-chunk N` (command and stages in the file) |
 | 37 | `prefill/bench-cpu-moe-batch.txt` | `bin/bench-cpu-moe -m $M -t 16 --check-layers "" --batch T` |
-| 38 | `prefill/overlap.txt` | `bin-hip/ds-completion ... -f results/prefill/gate/pN.txt -n 32 [--no-overlap] [--canon] [--profile]` (commands in the file) |
+| 38 | `prefill/overlap.txt` | `bin-hip/ds-completion ... -f results/prefill/gate/pN.txt -n 32 [--no-overlap] [--canon] [--profile]` (commands in the file; `--no-overlap` was removed in step 314: a build of commit 7e1cf98 has it) |
 | 39 | `prefill/bench-fp8-gemm.txt` | `bin-hip/bench-fp8 $F8 --gemm --ms 256 --sweep`, then `--gemm --ms 64,512` |
 | 39 | `prefill/gemm-e2e.txt` | `bin-hip/ds-completion ... -f results/prefill/gate/pN.txt -n 32 [--canon] [--prefill-chunk 1] [--profile]` (commands in the file) |
 | 40 | `prefill/bench-fp8-gemm-tuning.txt` | experimental builds (variants removed; described in the file); `prefill/bench-fp8-gemm.txt` rerun with the kept choice: `bin-hip/bench-fp8 $F8 --gemm --ms 64,256,512` |

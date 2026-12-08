@@ -48,7 +48,6 @@ struct RtOptions {
   int n_threads = 16;  // CPU expert kernel
   int max_ctx = 4096;  // capacity of the compressed caches
   int prefill_chunk = 512;  // prompt tokens per forward (1 .. Runtime::kChunk)
-  bool prefill_overlap = true;  // a prompt chunk in two halves: CPU experts overlap GPU work
   // the prompt layer by layer (README step 215): every token through layer L before layer L + 1,
   // the same half-chunks in the same order within a layer; what a token carries from layer to
   // layer waits in host memory. Each token's arithmetic is as chunk by chunk
@@ -259,12 +258,12 @@ class Runtime {
   void carry_stages(int unit_tokens);
   void carry_reserve(int T);
   void carry_begin(const std::vector<int32_t>& toks);  // layer 0's input into the carry
-  // a prompt's units on the layer path. slot 0 / 1: the unit's tokens' rows start at 0 / kChunk / 2
-  // of the per-token buffers (the halves of a chunk); -1: the whole buffers
+  // a prompt's units on the layer path. slot 0 / 1, alternating from unit to unit: the unit's
+  // tokens' rows start at 0 / kChunk / 2 of the per-token buffers (the halves of a chunk), and it
+  // uses that one of LayerCarry's two stages
   struct PromptUnit {
     int t0, n, slot;
     int base() const { return slot == 1 ? kChunk / 2 : 0; }  // its first row in the per-token buffers
-    int stage() const { return slot < 0 ? 0 : slot; }         // which of LayerCarry's two stages it uses
   };
   std::vector<PromptUnit> prompt_units(int T, int* last_chunk_unit) const;
   // a prompt on the layer path, as the functions of a unit see it (rt_prefill.cpp)
@@ -272,7 +271,6 @@ class Runtime {
     const std::vector<int32_t>& toks;
     std::vector<PromptUnit> units;
     bool load;       // each layer's experts are loaded first (--prefill-load)
-    int same_slot;   // units[k + same_slot] is the next one in unit k's buffer slot
     int L;           // the layer in work
     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
   };
@@ -526,7 +524,7 @@ class Runtime {
   void block_pre(int L, Taps* taps, int M);   // up to the routed experts started
   void block_post(int L, Taps* taps, int M);  // the CPU's experts onwards
 
-  // A prompt chunk in two halves (CPU/GPU overlap, RtOptions::prefill_overlap): while the host
+  // A prompt chunk in two halves (CPU/GPU overlap, step 38): while the host
   // computes one half's CPU experts, the GPU runs the other half's attention. set_half() points
   // every per-token buffer at the half's first token (tok_ptrs), gives it its own residual
   // stream pair (h/h2 swap per sublayer) and its own events; tok_base offsets the per-token
