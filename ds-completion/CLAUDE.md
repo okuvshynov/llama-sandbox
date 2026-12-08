@@ -128,6 +128,6 @@ its heading, and read that section. In comments and older documents "README step
 - Against the official reference with fp8 rounding, compare variant against matching variant
   (`docs/testing.md`): one rounding flips a whole fp8 step, so a mismatch of variants looks
   like a 2-10% error.
-- Environment variables `DS_*` switch checks and older forms of a kernel on and off at the
-  point of use: `docs/switches.md` has every one. A switch read as set / unset is on at any
+- Environment variables `DS_*` switch checks, logs and paths that are not the default on and
+  off at the point of use: `docs/switches.md` has every one. A switch read as set / unset is on at any
   value, `=0` too. A record (`--record`) lists the ones set.

@@ -12133,3 +12133,43 @@ generation is theirs.
 
 **Decision.** Removed. Two switches are left (`DS_CARRY_MAIN`, `DS_CACHE_LAYERS`: the next
 step).
+
+## Step 313: two switches of the prompt's layer path removed
+
+**The question.** Step 311's, for the third area: the prompt layer by layer. No test and no
+script sets either.
+
+| switch | what it gave | its measurement |
+|---|---|---|
+| `DS_CARRY_MAIN` | the residual stream's copies from and to host memory on die 0's main stream | step 224 |
+| `DS_CACHE_LAYERS=0` | no swaps of the cache between the prompt's layers | steps 230, 231 |
+
+**Expected.** Nothing moves. The coverage build of step 311 had the main-stream copies of
+`unit_front` and `unit_back` among the lines never run.
+
+**The change.** `PromptPass::aside` is gone: a unit's rows always come from its slot's
+stage and leave through the out stage, on the carry's stream (`unit_fetch`, `unit_front`,
+`unit_back`, each one path where there were two), and `prefill_layers` always makes the
+stages. With loads the cache's swaps between layers are always on. `src/rt_prefill.cpp`
+reads no variable itself. 19 lines fewer in `src/rt_prefill.cpp`.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all checks passed (338 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (545 s) |
+| `scripts/check.py speed` | all checks passed (2292 s): generation 45.48 t/s against the baseline's 44.88 (+1.3%), p20000 202.91 against 202.88 (+0.0%), p6000 132.38 against 134.32 (-1.4%); each the same within 2% |
+
+The speed check's baseline is from before steps 307-309 (+2.1% together): the +1.3% in
+generation is theirs.
+
+After `main` with steps 311 and 312 was merged in: the build, the unit check and tidy again,
+and `scripts/check.py default`: all checks passed (337 s).
+
+**Decision.** Removed. With steps 311 and 312 none of the twelve is left: `docs/switches.md`
+loses the section and says how to compare with an older form now (a build of that step's
+commit), and `CLAUDE.md` and item 19 of `docs/confusing.md` say so too.

@@ -7,8 +7,8 @@ is set into the record (`env.ds`), read by the program or not, so a misspelt one
 
 How they are read (`src/env.h`), which matters for the values:
 
-- **set / unset** (`env_has`): the variable is on when it is set to *any* value. `DS_ATTN_OLD=0`
-  turns it on, like `DS_ATTN_OLD=1`. To turn it off, unset it.
+- **set / unset** (`env_has`): the variable is on when it is set to *any* value. `DS_ATTN_CHECK=0`
+  turns it on, like `DS_ATTN_CHECK=1`. To turn it off, unset it.
 - **a number** (`env_int`): the value through `atoi`; a text that is no number is 0. Unset:
   the default in the table.
 - **a path**: a file to read or to write.
@@ -43,16 +43,6 @@ not for timings.
 | `DS_IDX_CHECK` | set / unset | every indexer query of a prompt unit again with the one-query kernels, the selections compared | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_CMP_CHECK` | set / unset | after a prompt unit's compressor the same tokens one by one over its result: the cache rows, the index keys and the group state must not change | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_EARLY_ROWS` | a number, at least 1 (default 3) | with `--canon`: the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt_setup.cpp` |
-
-## The form before a step, kept for comparisons
-
-Each gives the same bits as the default and another speed: the "before" of a measurement.
-The step says what the difference was.
-
-| variable | read as | what it does | step | read in |
-|---|---|---|---|---|
-| `DS_CARRY_MAIN` | set / unset | on the layer paths: the residual stream's copies from and to host memory on die 0's main stream, as before step 224 | 224 | `src/rt_prefill.cpp` |
-| `DS_CACHE_LAYERS` | a number (default 1) | `0`: no swaps of the cache between the prompt's layers, as in step 230 | 231 | `src/rt_prefill.cpp` |
 
 ## Logs and profiles
 
@@ -97,14 +87,15 @@ that was not kept.
 | `DS_EXP_SKIP_HOME` | 220 | `results/prefill/1201-kernels/skip-home.patch` |
 | `DS_FP8_PAD`, `DS_F32_PAD`, `DS_STALL_SPLIT`, `DS_FP8_VIRT`, `DS_FP8_GEMM_VIRT` | 101, 102, 104, 226 | removed in step 311 (the default is all there is); a build of commit 99c474f |
 | `DS_ATTN_TOK`, `DS_ATTN_OLD`, `DS_ATTN_NEW_FROM`, `DS_IDX_PER_TOKEN`, `DS_CMP_PER_TOKEN` | 221, 222, 227, 228 | removed in step 312; a build of commit 99c474f |
+| `DS_CARRY_MAIN`, `DS_CACHE_LAYERS` | 224, 231 | removed in step 313; a build of commit 99c474f |
 
-## To decide
+## No older forms behind a switch
 
-Two switches keep the form before a step alive in the code (there were twelve; steps 311 and
-312 removed the five of the fp8 and f32 kernels and the five of the attention). Each was the
-"before" of a measurement that is made and written down, and each is a second path through
-the runtime that the checks do not run. Step 135 removed such switches once
-(`DS_ROUTE_AHEAD` and others) and kept the checks.
+Twelve switches used to keep the form before a step alive in the code, each the "before" of
+a measurement, each a second path through a kernel or the runtime that no check ran. Steps
+311 to 313 removed them (step 135 had removed others the same way); the last table has the
+commit that still reads them. To compare with the form before a step, build that step's
+commit; a switch for a new measurement is removed when the measurement is written down.
 
 A new switch gets its row here in the commit that adds it, and a removed one moves to the
 last table.
