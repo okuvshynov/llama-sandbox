@@ -11897,6 +11897,35 @@ sclk 6, both at commit `6af0514`.
 
 Not done here: the copy to the host still takes the bound of rows (it is issued with the
 die's launch, before the lists).
+## Step 308: the batched compressor in a verify step too; the pre-mix by a swap (+0.6%)
+
+The second change of the speed round (step 307 has the round's measurements and its tool,
+`scripts/ab.py`).
+
+**What it removes.** In the traces the four layers that build the compressed KV (2, 8, 14,
+20) are the longest of a 6-token verify step, 0.3-0.4 ms over the others each. There the
+compressor ran token by token: for a token of a ratio-2 layer four small copies (the group
+state, and the two rows kept for `commit`), and per complete group ten launches. The prompt
+has had one launch per kernel for all of a unit's groups since step 222 (`compress_unit`);
+a verify step was left out because its rows are kept per position.
+
+**The change.**
+
+- The rows kept for `commit` are the chunk's two projections themselves. `cmp_rows` is laid
+  out as the two blocks (`[kv | score][kMaxChunk][head_dim]`), so `attention()` copies them
+  with two copies per layer, and `compress_token` copies none.
+- With that, a verify step takes `compress_unit` like a prompt's unit.
+- `block_post` ended with a copy `pre <- f_pre` (the next layer's attention mix) in every
+  layer. The two buffers change places instead; in a prompt chunk's halves, which address
+  the same buffers at different tokens, the copy stays.
+
+**How much could it be.** `results/perf-round/bench-d2d.txt`: a small device-to-device copy
+costs 2.5 us on the stream, the same as a small kernel (I had guessed 8 us from the
+`commit` span, which is mostly the draft's seeds: step 309). The change removes about 160
+copies and launches from a 6-token step and about 55 from a 2-token one: 0.4 and 0.14 ms,
+0.5% and 0.3%.
+
+**Result** (`results/perf-round/ab-three.txt`, the build `copies`; four prompts, three
 ## Step 309: the draft's seeds in one pass, its routed experts next to the shared expert (+0.6%)
 
 The third change of the speed round (step 307 has the round's measurements and its tool,
@@ -11923,6 +11952,17 @@ repeats, t/s):
 
 | prompt | base | this step | |
 |---|---|---|---|
+| cpp-matrix | 54.36 | 54.76 | +0.7% |
+| tcp-udp | 38.96 | 39.29 | +0.8% |
+| ja-email | 37.02 | 37.14 | +0.3% |
+| sql-report | 46.91 | 47.12 | +0.4% |
+| mean | 44.31 | 44.58 | +0.6% |
+
+Positive in all twelve pairs of runs, by less than a prompt's own spread on two of the
+four; the outputs are the same bytes. The control (`ab-control.txt`) has the base against
+itself at -0.1% and 0.0%, and this change, step 307's and step 309's in one build at +2.0%.
+Alone it is at the edge of what the comparison resolves; it is proposed because it also
+takes a special case out (the verify step's compressor is the prompt's now).
 | cpp-matrix | 54.36 | 54.79 | +0.8% |
 | tcp-udp | 38.96 | 39.10 | +0.4% |
 | ja-email | 37.02 | 37.19 | +0.4% |
@@ -11936,6 +11976,12 @@ step 308's in one build +2.0%. Alone it is at the edge of what the comparison re
 | check | result |
 |---|---|
 | `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | built, no warning (`src/fp8_gemv.hip` was not compiled again); all checks passed (30 s); 0 findings |
+| `scripts/check.py default`, started after the pull request (80) was opened | all checks passed (269 s) |
+| `DS_CMP_CHECK=1 scripts/check.py default` (the unit's result against the tokens one by one) | all checks passed (269 s) |
+| that the check ran in verify steps: one held-out prompt by hand with `DS_CMP_CHECK=1` (the checks do not keep the engine's lines) | "272 units (791 groups) of the compressor against the tokens one by one, 0 units differ" for 66 verify steps over four such layers; the output the base's bytes |
+| `scripts/check.py speed` | all checks passed: generation 44.87 t/s against the baseline's 44.88 (-0.0%), the prompts -0.1% and -1.0%: the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, the three checks at commit `1d3b2b5`.
 | the two spans in a trace before and after (`scripts/trace_critpath.py`, medians per step, ms), a code prompt / a chat prompt | `commit` 1.04 -> 0.46 / 0.45 -> 0.30; `draft` 8.12 -> 7.89 / 7.98 -> 7.75 (in the draft the routed experts' group and the shared expert's now overlap: 1.67 + 0.47 before, 2.04 together after). 0.8 and 0.4 ms of a step, which is the +0.8% and +0.4% of the two prompts above; the outputs the base's bytes |
 | `scripts/check.py default`, started after the pull request (81) was opened | all checks passed (267 s) |
 | `scripts/check.py speed` | all checks passed: generation 45.20 t/s against the baseline's 44.88 (+0.7%), the prompts +0.0% and -1.4%: the same within 2%; 10 lines added to `results/speed/history.tsv` |

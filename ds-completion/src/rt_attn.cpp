@@ -47,15 +47,20 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
     mark("attn.compressor");            // read once (every row the one-token kernel's, bit for bit)
     k_gemv_f32_m(w.cmp_kv, HD, E, xin, M, cmp_kvn, partial, s, f32_row_stride(E));
     if (kind.ratio > 1) k_gemv_f32_m(w.cmp_gate, HD, E, xin, M, cmp_sc, partial, s, f32_row_stride(E));
+    if (verifying && kind.ratio > 1) {  // every chunk position's two rows, for commit (chunk index = position - verify_p0)
+      float* rows = cmp_rows.at(L);
+      CHECK(hipMemcpyAsync(rows, cmp_kvn, (size_t)M * HD * 4, hipMemcpyDeviceToDevice, s));
+      CHECK(hipMemcpyAsync(rows + (size_t)DSpark::kMaxChunk * HD, cmp_sc, (size_t)M * HD * 4, hipMemcpyDeviceToDevice, s));
+    }
   }
   idx_defer = -1;
   idx_unit = M > 1 && !idx_per_token;
   // README step 222: a kv source's compressor for the unit's tokens from the first group that
   // starts in it (cmp_head; the tokens before it complete a group begun earlier, one by one).
   // Not when a token's own indexer reads the keys inside the loop below (candidate blocks,
-  // DS_IDX_PER_TOKEN), and not in a verify step (its rows are kept per position)
+  // DS_IDX_PER_TOKEN). A verify step too: its rows for commit are the projections, copied above
   cmp_unit = false;
-  if (kind.ratio && kind.kv_source && idx_unit && !verifying && !cmp_per_token) {
+  if (kind.ratio && kind.kv_source && idx_unit && !cmp_per_token) {
     const int n_last = (p0 + M) / kind.ratio;
     cmp_head = (kind.ratio - p0 % kind.ratio) % kind.ratio;
     cmp_unit = cmp_head < M && (n_last + hp.cand_block - 1) / hp.cand_block <= hp.cand_topk_blocks;
@@ -170,11 +175,6 @@ void Runtime::compress_token(int L, const float* cmp_kvn, const float* cmp_sc) {
     float* sc_state = S[L].cmp_score;
     CHECK(hipMemcpyAsync(kv_state + (size_t)(pos % r) * HD, cmp_kvn, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
     CHECK(hipMemcpyAsync(sc_state + (size_t)(pos % r) * HD, cmp_sc, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
-    if (verifying) {  // this chunk position's row, for commit
-      float* row = cmp_rows.at(L) + (size_t)(pos - verify_p0) * 2 * HD;
-      CHECK(hipMemcpyAsync(row, cmp_kvn, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
-      CHECK(hipMemcpyAsync(row + HD, cmp_sc, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
-    }
     if ((pos + 1) % r == 0) {
       k_compress_pool(kv_state, sc_state, r, HD, lat, s);
       latent = lat;
