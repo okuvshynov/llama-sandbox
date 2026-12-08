@@ -1,0 +1,73 @@
+# scripts/ab.py, its own first line below; sclk 6; 2026-12-05
+# the builds: base = main at dc3fe22; gather2 = this step (the gather thread; 2b), copies = step 308's change, draft = step 309's
+# ab.py --bins base=data/perf/bin/ds-completion.base,gather2=data/perf/bin/ds-completion.gather2,copies=data/perf/bin/ds-completion.copies,draft=data/perf/bin/ds-completion.draft --reps 3 --out data/perf/ab-three; commit de382f9; sclk 6,6,6,6; 2026-12-05 23:35
+run rep 0 cpp-matrix   base     rc=0   54.53 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   gather2  rc=0   54.96 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   copies   rc=0   54.87 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 cpp-matrix   draft    rc=0   54.95 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 0 tcp-udp      base     rc=0   39.10 t/s  2.08 tokens/step  out 5d981490
+run rep 0 tcp-udp      gather2  rc=0   39.24 t/s  2.08 tokens/step  out 5d981490
+run rep 0 tcp-udp      copies   rc=0   39.48 t/s  2.14 tokens/step  out 5d981490
+run rep 0 tcp-udp      draft    rc=0   39.07 t/s  2.08 tokens/step  out 5d981490
+run rep 0 ja-email     base     rc=0   37.02 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     gather2  rc=0   37.17 t/s  1.74 tokens/step  out 4f86ddb2
+run rep 0 ja-email     copies   rc=0   37.15 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 ja-email     draft    rc=0   37.19 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 0 sql-report   base     rc=0   46.99 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   gather2  rc=0   47.14 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   copies   rc=0   47.03 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 0 sql-report   draft    rc=0   47.21 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 cpp-matrix   base     rc=0   54.45 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   gather2  rc=0   54.80 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   copies   rc=0   54.60 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 cpp-matrix   draft    rc=0   54.68 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 1 tcp-udp      base     rc=0   38.87 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      gather2  rc=0   39.37 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      copies   rc=0   39.06 t/s  2.08 tokens/step  out 5d981490
+run rep 1 tcp-udp      draft    rc=0   39.14 t/s  2.08 tokens/step  out 5d981490
+run rep 1 ja-email     base     rc=0   36.93 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 ja-email     gather2  rc=0   37.23 t/s  1.74 tokens/step  out 4f86ddb2
+run rep 1 ja-email     copies   rc=0   37.10 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 ja-email     draft    rc=0   37.21 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 1 sql-report   base     rc=0   46.84 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   gather2  rc=0   47.29 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   copies   rc=0   47.12 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 1 sql-report   draft    rc=0   47.26 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 cpp-matrix   base     rc=0   54.10 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   gather2  rc=0   54.76 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   copies   rc=0   54.81 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 cpp-matrix   draft    rc=0   54.75 t/s  4.55 tokens/step  out c7ca1a6a
+run rep 2 tcp-udp      base     rc=0   38.91 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      gather2  rc=0   39.30 t/s  2.08 tokens/step  out 5d981490
+run rep 2 tcp-udp      copies   rc=0   39.33 t/s  2.10 tokens/step  out 5d981490
+run rep 2 tcp-udp      draft    rc=0   39.08 t/s  2.08 tokens/step  out 5d981490
+run rep 2 ja-email     base     rc=0   37.12 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 ja-email     gather2  rc=0   37.39 t/s  1.75 tokens/step  out 4f86ddb2
+run rep 2 ja-email     copies   rc=0   37.17 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 ja-email     draft    rc=0   37.16 t/s  1.78 tokens/step  out 4f86ddb2
+run rep 2 sql-report   base     rc=0   46.89 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   gather2  rc=0   47.25 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   copies   rc=0   47.20 t/s  3.90 tokens/step  out 8d0dcc70
+run rep 2 sql-report   draft    rc=0   47.15 t/s  3.85 tokens/step  out 8d0dcc70
+
+prompt       build    t/s by repeat                     mean spread  against base
+cpp-matrix   base     54.53 54.45 54.10                54.36   0.8%  
+cpp-matrix   gather2  54.96 54.80 54.76                54.84   0.4%  +0.9% (by repeat: +0.8 +0.6 +1.2); same bytes
+cpp-matrix   copies   54.87 54.60 54.81                54.76   0.5%  +0.7% (by repeat: +0.6 +0.3 +1.3); same bytes
+cpp-matrix   draft    54.95 54.68 54.75                54.79   0.5%  +0.8% (by repeat: +0.8 +0.4 +1.2); same bytes
+tcp-udp      base     39.10 38.87 38.91                38.96   0.6%  
+tcp-udp      gather2  39.24 39.37 39.30                39.30   0.3%  +0.9% (by repeat: +0.4 +1.3 +1.0); same bytes
+tcp-udp      copies   39.48 39.06 39.33                39.29   1.1%  +0.8% (by repeat: +1.0 +0.5 +1.1); same bytes
+tcp-udp      draft    39.07 39.14 39.08                39.10   0.2%  +0.4% (by repeat: -0.1 +0.7 +0.4); same bytes
+ja-email     base     37.02 36.93 37.12                37.02   0.5%  
+ja-email     gather2  37.17 37.23 37.39                37.26   0.6%  +0.6% (by repeat: +0.4 +0.8 +0.7); same bytes
+ja-email     copies   37.15 37.10 37.17                37.14   0.2%  +0.3% (by repeat: +0.4 +0.5 +0.1); same bytes
+ja-email     draft    37.19 37.21 37.16                37.19   0.1%  +0.4% (by repeat: +0.5 +0.8 +0.1); same bytes
+sql-report   base     46.99 46.84 46.89                46.91   0.3%  
+sql-report   gather2  47.14 47.29 47.25                47.23   0.3%  +0.7% (by repeat: +0.3 +1.0 +0.8); same bytes
+sql-report   copies   47.03 47.12 47.20                47.12   0.4%  +0.4% (by repeat: +0.1 +0.6 +0.7); same bytes
+sql-report   draft    47.21 47.26 47.15                47.21   0.2%  +0.6% (by repeat: +0.5 +0.9 +0.6); same bytes
+all          base     mean of the prompts 44.31 t/s
+all          gather2  mean of the prompts 44.66 t/s  +0.8%
+all          copies   mean of the prompts 44.58 t/s  +0.6%
+all          draft    mean of the prompts 44.57 t/s  +0.6%
