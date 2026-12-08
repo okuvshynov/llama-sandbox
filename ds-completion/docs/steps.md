@@ -12080,8 +12080,11 @@ three checks and loses the switches.
 | build | no new warning |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | running |
-| `scripts/check.py speed` | running after it |
+| `scripts/check.py default` | all checks passed (336 s) |
+| `scripts/check.py speed` | all checks passed (2288 s): generation 45.59 t/s against the baseline's 44.88 (+1.6%), p20000 203.23 against 202.88 (+0.2%), p6000 132.90 against 134.32 (-1.1%); each the same within 2% |
+
+The speed check's baseline is from before steps 307-309 (+2.1% together): the +1.6% in
+generation is theirs.
 
 **Decision.** Removed. Two switches are left (`DS_CARRY_MAIN`, `DS_CACHE_LAYERS`: the next
 step).
