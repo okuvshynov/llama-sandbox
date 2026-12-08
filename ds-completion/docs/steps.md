@@ -12083,8 +12083,11 @@ one of the old forms again: a build of commit 99c474f, as `docs/switches.md` now
 | build | no new warning |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | running |
-| `scripts/check.py speed` | running after it |
+| `scripts/check.py default` | all checks passed (401 s) |
+| `scripts/check.py speed` | all checks passed (2287 s): generation 45.72 t/s against the baseline's 44.88 (+1.9%), p20000 203.08 against 202.88 (+0.1%), p6000 132.60 against 134.32 (-1.3%); each the same within 2% |
+
+The baseline of the speed check is from before steps 307-309 (+2.1% together, step 310): the
++1.9% in generation is theirs, not this step's.
 
 **Decision.** Removed. Seven switches are left (the attention's five in the next step, the
 prompt path's two after it).
