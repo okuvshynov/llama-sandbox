@@ -12091,3 +12091,45 @@ The baseline of the speed check is from before steps 307-309 (+2.1% together, st
 
 **Decision.** Removed. Seven switches are left (the attention's five in the next step, the
 prompt path's two after it).
+
+## Step 312: five switches of the attention removed
+
+**The question.** Step 311's, for the second area: the attention, the indexer and the
+compressor. No test and no script sets one of the five.
+
+| switch | what it gave | its measurement |
+|---|---|---|
+| `DS_ATTN_TOK` | fewer than 64 tokens per launch of the attention core (8: as before step 227) | step 227 |
+| `DS_ATTN_OLD` | the first partial kernel at any number of tokens | step 227 |
+| `DS_ATTN_NEW_FROM` | another least number of tokens for the second partial kernel (16) | step 228 |
+| `DS_IDX_PER_TOKEN` | the indexer one query per launch in a prompt too | step 221 |
+| `DS_CMP_PER_TOKEN` | the compressor token by token in a prompt too | step 222 |
+
+**Expected.** Nothing moves: the defaults become constants. Both partial kernels stay in
+use (the first below 16 tokens per launch, that is in generation; the second from 16), and
+so do the one-query indexer and the one-token compressor (a single token, the tokens before
+a unit's first group, candidate blocks). What is lost is the choice of kernel in
+`bench-slices`' dump (`DS_ATTN_DUMP`); the two kernels are still compared bit for bit by
+`DS_ATTN_CHECK` (a launch of 16 or more tokens against its tokens alone), as the batched
+indexer and compressor are by `DS_IDX_CHECK` and `DS_CMP_CHECK`.
+
+**The change.** `k_attn_decode_m` takes the second kernel from 16 tokens; `attention()`
+launches `kAttnMaxTok` tokens at a time; `Runtime::idx_per_token` and `cmp_per_token` are
+gone, and `src/rt_attn.cpp` and `src/kernels.hip` read no variable themselves. `docs/testing.md` section 7 keeps the
+three checks and loses the switches.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all checks passed (336 s) |
+| `scripts/check.py speed` | all checks passed (2288 s): generation 45.59 t/s against the baseline's 44.88 (+1.6%), p20000 203.23 against 202.88 (+0.2%), p6000 132.90 against 134.32 (-1.1%); each the same within 2% |
+
+The speed check's baseline is from before steps 307-309 (+2.1% together): the +1.6% in
+generation is theirs.
+
+**Decision.** Removed. Two switches are left (`DS_CARRY_MAIN`, `DS_CACHE_LAYERS`: the next
+step).

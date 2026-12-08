@@ -5,7 +5,6 @@
 // (rt.cpp); the kernels are in kernels.hip.
 #include "rt.h"
 
-#include "env.h"
 #include "kernels.h"
 
 #include <algorithm>
@@ -54,13 +53,13 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
     }
   }
   idx_defer = -1;
-  idx_unit = M > 1 && !idx_per_token;
+  idx_unit = M > 1;
   // README step 222: a kv source's compressor for the unit's tokens from the first group that
   // starts in it (cmp_head; the tokens before it complete a group begun earlier, one by one).
-  // Not when a token's own indexer reads the keys inside the loop below (candidate blocks,
-  // DS_IDX_PER_TOKEN). A verify step too: its rows for commit are the projections, copied above
+  // Not when a token's own indexer reads the keys inside the loop below (candidate
+  // blocks). A verify step too: its rows for commit are the projections, copied above
   cmp_unit = false;
-  if (kind.ratio && kind.kv_source && idx_unit && !cmp_per_token) {
+  if (kind.ratio && kind.kv_source && idx_unit) {
     const int n_last = (p0 + M) / kind.ratio;
     cmp_head = (kind.ratio - p0 % kind.ratio) % kind.ratio;
     cmp_unit = cmp_head < M && (n_last + hp.cand_block - 1) / hp.cand_block <= hp.cand_topk_blocks;
@@ -100,10 +99,9 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   }
   mark("attn.core");
   const float scale = 1.0f / sqrtf((float)HD);
-  // README steps 68, 227: up to kAttnMaxTok tokens per launch (DS_ATTN_TOK: fewer; 8 = as before step 227)
-  static const int att_per = std::clamp(env_int("DS_ATTN_TOK", kAttnMaxTok), 1, kAttnMaxTok);
-  for (int t0 = 0; t0 < M; t0 += att_per) {
-    const int n = std::min(att_per, M - t0);
+  // README steps 68, 227: up to kAttnMaxTok tokens per launch
+  for (int t0 = 0; t0 < M; t0 += kAttnMaxTok) {
+    const int n = std::min(kAttnMaxTok, M - t0);
     k_attn_decode_m(q + (size_t)t0 * NH * HD, n, NH, HD, S[L].win, WIN, p0 + t0, comp, att_K.data() + t0,
                     att_topk.data() + t0, w.sinks, scale, o + (size_t)t0 * NH * HD, att_scratch, s, ring_n);
     if (attn_check) attn_core_check(L, p0, t0, n, comp, scale);

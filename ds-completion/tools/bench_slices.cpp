@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
     }
   }
   // README step 227: the attention core's two partial kernels and any number of tokens per launch, bit for bit:
-  // DS_ATTN_OLD picks the kernel per process, DS_ATTN_PER the tokens per launch (default 8); DS_ATTN_DUMP=FILE
+  // the kernel follows the tokens per launch (the second one from 16), DS_ATTN_PER sets them (default 8); DS_ATTN_DUMP=FILE
   // writes the results of three passes, and the files of two runs are compared with cmp
   if (const char* f = getenv("DS_ATTN_DUMP")) {
     std::vector<int> k0(8, 0);

@@ -51,11 +51,6 @@ The step says what the difference was.
 
 | variable | read as | what it does | step | read in |
 |---|---|---|---|---|
-| `DS_ATTN_TOK` | a number, 1 to 64 (default 64) | tokens per launch of the attention core; `8`: as before step 227 | 227 | `src/rt_attn.cpp` |
-| `DS_ATTN_OLD` | set / unset | the attention's first partial kernel at any number of tokens | 227 | `src/kernels.hip` |
-| `DS_ATTN_NEW_FROM` | a number (default 16) | the second partial kernel from this many tokens per launch (not read when `DS_ATTN_OLD` is set) | 228 | `src/kernels.hip` |
-| `DS_IDX_PER_TOKEN` | set / unset | the indexer one query per launch in a prompt too, as before step 221 | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
-| `DS_CMP_PER_TOKEN` | set / unset | the compressor token by token in a prompt too, as before step 222 | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_CARRY_MAIN` | set / unset | on the layer paths: the residual stream's copies from and to host memory on die 0's main stream, as before step 224 | 224 | `src/rt_prefill.cpp` |
 | `DS_CACHE_LAYERS` | a number (default 1) | `0`: no swaps of the cache between the prompt's layers, as in step 230 | 231 | `src/rt_prefill.cpp` |
 
@@ -101,14 +96,15 @@ that was not kept.
 | `DS_EXP_LAYERS` | 214 | step 213's scratch binary, not in the history |
 | `DS_EXP_SKIP_HOME` | 220 | `results/prefill/1201-kernels/skip-home.patch` |
 | `DS_FP8_PAD`, `DS_F32_PAD`, `DS_STALL_SPLIT`, `DS_FP8_VIRT`, `DS_FP8_GEMM_VIRT` | 101, 102, 104, 226 | removed in step 311 (the default is all there is); a build of commit 99c474f |
+| `DS_ATTN_TOK`, `DS_ATTN_OLD`, `DS_ATTN_NEW_FROM`, `DS_IDX_PER_TOKEN`, `DS_CMP_PER_TOKEN` | 221, 222, 227, 228 | removed in step 312; a build of commit 99c474f |
 
 ## To decide
 
-Seven switches keep the form before a step alive in the code (there were twelve; step 311
-removed the five of the fp8 and f32 kernels). Each was the "before" of a measurement that is
-made and written down, and each is a second path through a kernel or the runtime that the
-checks do not run. Step 135 removed such switches once (`DS_ROUTE_AHEAD` and others) and kept
-the checks.
+Two switches keep the form before a step alive in the code (there were twelve; steps 311 and
+312 removed the five of the fp8 and f32 kernels and the five of the attention). Each was the
+"before" of a measurement that is made and written down, and each is a second path through
+the runtime that the checks do not run. Step 135 removed such switches once
+(`DS_ROUTE_AHEAD` and others) and kept the checks.
 
 A new switch gets its row here in the commit that adds it, and a removed one moves to the
 last table.
