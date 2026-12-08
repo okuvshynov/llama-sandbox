@@ -12073,8 +12073,11 @@ reads no variable itself. 19 lines fewer in `src/rt_prefill.cpp`.
 | build | no new warning |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | running |
-| `DS_PREFILL_LOAD=1 scripts/check.py default` | running after it |
-| `scripts/check.py speed` | running after it |
+| `scripts/check.py default` | all checks passed (338 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (545 s) |
+| `scripts/check.py speed` | all checks passed (2292 s): generation 45.48 t/s against the baseline's 44.88 (+1.3%), p20000 202.91 against 202.88 (+0.0%), p6000 132.38 against 134.32 (-1.4%); each the same within 2% |
+
+The speed check's baseline is from before steps 307-309 (+2.1% together): the +1.3% in
+generation is theirs.
 
 **Decision.** Removed. With steps 311 and 312 none of the twelve is left.
