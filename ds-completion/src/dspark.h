@@ -57,6 +57,9 @@ class DSpark {
 
   // the window K/V of main position pos from `hidden` (default: main_hidden, this step's)
   void seed(int pos, const float* hidden = nullptr);
+  // the same for n positions from pos0 on, their hiddens [n][n_targets][n_embd] (a verify chunk's
+  // kept tokens): fc's 79 MB are read once for the n, every row with the bits of seed()
+  void seed_m(int pos0, const float* hidden, int n);
   float* hid_chunk = nullptr;      // device [Runtime::kChunk][n_targets][n_embd]: a forward chunk's hiddens
   static constexpr int kMaxChunk = 8;
   std::vector<float> in_emb, in_one_hot;  // draft()'s input block, on the host (kept for its asynchronous copies)
@@ -100,6 +103,8 @@ class DSpark {
   int rank = 256;
   std::vector<void*> owned;
   // device scratch
+  float *main_xm = nullptr, *kvv_m = nullptr;  // seed_m's: [kMaxChunk][n_embd], [kMaxChunk][head_dim]
+  hipEvent_t ev_ffn_in = nullptr, ev_routed = nullptr;  // the routed experts on the second stream (draft)
   float *main_x, *hblk, *h2, *pre, *a_pre, *a_post, *a_comb, *f_post, *f_comb, *mixes;
   float *xa, *t1, *qr, *qblk, *kvv, *kvblk, *o, *oa, *y, *ysh, *yr, *gate, *up, *act, *rlog, *rw, *xfin, *xn;
   float *logits, *mbias, *memb;

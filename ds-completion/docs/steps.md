@@ -11897,3 +11897,47 @@ sclk 6, both at commit `6af0514`.
 
 Not done here: the copy to the host still takes the bound of rows (it is issued with the
 die's launch, before the lists).
+## Step 309: the draft's seeds in one pass, its routed experts next to the shared expert (+0.6%)
+
+The third change of the speed round (step 307 has the round's measurements and its tool,
+`scripts/ab.py`). Two places of the draft where work stood in a line that need not.
+
+**The seeds.** After a verify step `commit` seeds the draft's window with every kept token:
+`DSpark::seed` once per token, each reading `fc` (5,120 x 15,360 in fp8, 79 MB) for one
+input. That is the `commit` span of the traces, 1.0 ms on a code prompt (4.6 tokens kept)
+and 0.5 ms on a chat prompt (2.1). `seed_m` does the kept tokens in one pass: the
+several-input fp8 kernel reads `fc` once (step 104's, the one-input kernel's bits per row).
+The plan had this as triage item 6 of 2026-11-07 ("the draft's window seeded for all kept
+tokens at once (~1%)"), not built then.
+
+**The routed experts.** A draft layer ran its routed experts (15 pairs, 0.56 ms) and then
+its shared expert (0.16 ms) on the one stream. The routed experts now run on the home die's
+second stream, as the main model's own experts do, between two events: they wait for the
+ids, the sum waits for them.
+
+The drafted tokens cannot change the output (the verify step decides), and they do not
+change here either: the same kernels on the same inputs.
+
+**Result** (`results/perf-round/ab-three.txt`, the build `draft`; four prompts, three
+repeats, t/s):
+
+| prompt | base | this step | |
+|---|---|---|---|
+| cpp-matrix | 54.36 | 54.79 | +0.8% |
+| tcp-udp | 38.96 | 39.10 | +0.4% |
+| ja-email | 37.02 | 37.19 | +0.4% |
+| sql-report | 46.91 | 47.21 | +0.6% |
+| mean | 44.31 | 44.57 | +0.6% |
+
+Positive in eleven of the twelve pairs of runs; the outputs are the same bytes. The control
+(`ab-control.txt`): the base against itself -0.1% and 0.0%; this change, step 307's and
+step 308's in one build +2.0%. Alone it is at the edge of what the comparison resolves.
+
+| check | result |
+|---|---|
+| `make`, `make HIP=1`; `scripts/check.py unit`; `scripts/tidy.sh` | built, no warning (`src/fp8_gemv.hip` was not compiled again); all checks passed (30 s); 0 findings |
+| the two spans in a trace before and after (`scripts/trace_critpath.py`, medians per step, ms), a code prompt / a chat prompt | `commit` 1.04 -> 0.46 / 0.45 -> 0.30; `draft` 8.12 -> 7.89 / 7.98 -> 7.75 (in the draft the routed experts' group and the shared expert's now overlap: 1.67 + 0.47 before, 2.04 together after). 0.8 and 0.4 ms of a step, which is the +0.8% and +0.4% of the two prompts above; the outputs the base's bytes |
+| `scripts/check.py default`, started after the pull request (81) was opened | all checks passed (267 s) |
+| `scripts/check.py speed` | all checks passed: generation 45.20 t/s against the baseline's 44.88 (+0.7%), the prompts +0.0% and -1.4%: the same within 2%; 10 lines added to `results/speed/history.tsv` |
+
+sclk 6, both at commit `9aa3e91`.
