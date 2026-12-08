@@ -1,0 +1,4 @@
+# a temporary count in canon_act_blocks (removed), the fastest settings, 300 tokens; main at dc3fe22; sclk 6; 2026-12-05
+# per register of 64 values (two blocks): every value's low 4 bits (low 7 bits) zero
+cpp-matrix # COUNT x(E): 577200 regs, low4 zero 93.8%, low7 zero 59.6%; act(F): 424260 regs, low4 zero 57.0%, low7 zero 7.1%
+tcp-udp # COUNT x(E): 523120 regs, low4 zero 93.7%, low7 zero 59.4%; act(F): 376596 regs, low4 zero 57.4%, low7 zero 7.0%

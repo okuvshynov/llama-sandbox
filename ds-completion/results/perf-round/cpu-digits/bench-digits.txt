@@ -1,0 +1,28 @@
+# data/perf/bin/bench-cpu-moe.digits -m MODEL -t 16 --decode 1,3,6 --steps 30 --gap-us 1200; digits = branch perf-cpu-digits; sclk 6; 2026-12-05 (the second of two runs in turn)
+# accuracy vs the double-precision reference math
+layer  0: ours relerr 6.28e-08   canonical 6.25e-08   ggml (q8_0 activations) relerr 2.31e-02
+  canonical dot, gate rows of expert 347: 0 of 2304 differ from the scalar specification
+  canonical dot, up rows of expert 347: 0 of 2304 differ from the scalar specification
+  canonical dot, down rows of expert 347: 0 of 5120 differ from the scalar specification
+layer 20: ours relerr 6.37e-08   canonical 6.44e-08   ggml (q8_0 activations) relerr 2.55e-02
+  canonical dot, gate rows of expert 259: 0 of 2304 differ from the scalar specification
+  canonical dot, up rows of expert 259: 0 of 2304 differ from the scalar specification
+  canonical dot, down rows of expert 259: 0 of 5120 differ from the scalar specification
+layer 39: ours relerr 5.60e-08   canonical 5.50e-08   ggml (q8_0 activations) relerr 2.18e-02
+  canonical dot, gate rows of expert 33: 0 of 2304 differ from the scalar specification
+  canonical dot, up rows of expert 33: 0 of 2304 differ from the scalar specification
+  canonical dot, down rows of expert 33: 0 of 5120 differ from the scalar specification
+# decode: 4 layers' experts copied (28.9 GB); anonymous huge pages 0 -> 27552 MB
+# per call: D tokens, each its own fresh expert (18.8 MB); 30 steps x 4 layers; ms per expert (GB/s)
+D 1: 4 KB pages: dynamic 0.345 ( 55)  static 0.464 ( 41)  control 0.218 ( 86) | 2 MB pages: dynamic 0.382 ( 49)  static 0.484 ( 39)  control 0.213 ( 88)
+D 3: 4 KB pages: dynamic 0.265 ( 71)  static 0.428 ( 44)  control 0.184 (102) | 2 MB pages: dynamic 0.265 ( 71)  static 0.361 ( 52)  control 0.182 (103)
+D 6: 4 KB pages: dynamic 0.240 ( 78)  static 0.365 ( 52)  control 0.188 (100) | 2 MB pages: dynamic 0.230 ( 82)  static 0.318 ( 59)  control 0.177 (106)
+# static vs dynamic, 3 tokens sharing experts, fast and canonical, 4 layers: 0 differ
+# per call, gap 0 us: ms
+D 1: forward_batch 0.270 = prep 0.001 + inputs 0.010 + gate_up 0.149 + act 0.009 + down 0.099 + sum 0.002 | one-token kernel 0.265 | empty parallel region 0.003
+D 3: forward_batch 0.689 = prep 0.002 + inputs 0.010 + gate_up 0.404 + act 0.012 + down 0.258 + sum 0.002 | one-token kernel 0.682 | empty parallel region 0.003
+D 6: forward_batch 1.307 = prep 0.003 + inputs 0.011 + gate_up 0.787 + act 0.019 + down 0.482 + sum 0.002 | one-token kernel 1.291 | empty parallel region 0.003
+# per call, gap 1500 us: ms
+D 1: forward_batch 0.362 = prep 0.005 + inputs 0.051 + gate_up 0.180 + act 0.018 + down 0.103 + sum 0.002 | one-token kernel 0.316 | empty parallel region 0.006
+D 3: forward_batch 0.790 = prep 0.009 + inputs 0.053 + gate_up 0.431 + act 0.029 + down 0.261 + sum 0.002 | one-token kernel 0.742 | empty parallel region 0.003
+D 6: forward_batch 1.427 = prep 0.012 + inputs 0.052 + gate_up 0.824 + act 0.045 + down 0.485 + sum 0.002 | one-token kernel 1.377 | empty parallel region 0.006

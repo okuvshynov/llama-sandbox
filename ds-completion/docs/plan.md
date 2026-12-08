@@ -462,6 +462,8 @@ several inputs a launch just over a multiple of ~512 waves pays a whole extra ro
 drafting ahead while the verify runs: estimated in step 106 at ~+1-2% (the guess holds in 25% of
 steps, the draft needs the verify's last layers, code steps have no sixth guess); not built.
 
+Speed round of 2026-12-05 (steps 307-310): +2.1% from three changes of order and batching (the dies' copies by the counts from a thread of their own, the batched compressor in verify steps, the draft's seeds in one pass and its routed experts on the second stream); not kept: the CPU kernel's arithmetic (it is bound by memory), OpenMP's settings; `scripts/ab.py` resolves ~1%.
+
 Backlog (less likely): cache policy tweaks (59 lost; 63-64 2.5% simulated), an LLC prefetch (77:
 x1.2 ceiling), CPU micro-fixes around the idle gap (78, 79, 81), load pacing (85), attention over
 dies 0-1 / TP (76: +0.6%), small-op fusion (65: launches not the limit), speculation tuning and
