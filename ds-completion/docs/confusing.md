@@ -232,6 +232,9 @@ read once into a `static const` (`DS_ATTN_TOK`, `src/rt_attn.cpp:117`; `DS_CARRY
 exercises. `docs/switches.md` is the table; the code does not mark a switch as diagnostic at the
 point of use.
 
+Done in part (steps 311-313): the twelve switches that selected an older code path are removed,
+the three named here among them.
+
 Checked: `src/` and `apps/` read 24 distinct `DS_*` names, tests and tools 2 more;
 `docs/switches.md` names 39 (the scripts' and the checks' among them). `src/env.h` is 14
 lines. What the slip shows: the switches cannot be counted from the code; there is no one

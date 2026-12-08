@@ -441,13 +441,11 @@ class Runtime {
   static constexpr int kIdxSlice = 32;  // queries per launch of a unit's indexer (README step 221)
   float *iscore_m = nullptr, *iq_m = nullptr, *iw_m = nullptr;  // [slice][..]; iscore_m: idx_m_floats in all
   size_t idx_m_floats = 0;
-  bool cmp_per_token = false;  // DS_CMP_PER_TOKEN: the compressor token by token in a prompt too (as before step 222)
   bool cmp_unit = false;       // attention() -> attn_prep: tokens from cmp_head on are compressed with the unit
   int cmp_head = 0;
   bool cmp_check = false;      // DS_CMP_CHECK
   long cmp_check_units = 0, cmp_check_groups = 0, cmp_check_bad = 0;
   float *lat_m = nullptr, *ik_m = nullptr;  // [kChunk][head_dim], [kChunk][idx_dim]
-  bool idx_per_token = false;  // DS_IDX_PER_TOKEN: the indexer one query per launch in a prompt too (as before step 221)
   bool idx_unit = false;  // attention() -> attn_prep: leave such tokens' indexer to the unit
   int idx_t = 0;          // the token's index in the unit
   int idx_defer = -1, idx_defer_end = 0;  // attention(): the first token of the unit whose indexer runs with the unit's (-1: none)
