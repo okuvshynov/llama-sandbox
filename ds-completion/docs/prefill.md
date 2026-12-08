@@ -72,7 +72,6 @@ while the unit before it in the same buffer slot computes, and the front takes t
 device copy; a back leaves its result in an out stage the same way. Events order the two
 streams per slot, and the host waits for both at a layer's end. Any copy from host memory
 left on the main stream between a unit's kernels holds it about 3 ms, whatever its size.
-(`DS_CARRY_MAIN=1`: the copies on the main stream, as before.)
 
 Differences from the chunk path:
 - the engram rows are fetched per unit at the two engram layers;

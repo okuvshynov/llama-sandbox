@@ -12046,3 +12046,35 @@ are at memory speed, the GPU kernels near theirs; what was found was order (who 
 whom) and work done one by one that can be done at once, each under 1%. The host's time
 between a layer's lists and its CPU experts is the dearest in the step: seven HIP calls
 there cost 2.5%.
+
+## Step 313: two switches of the prompt's layer path removed
+
+**The question.** Step 311's, for the third area: the prompt layer by layer. No test and no
+script sets either.
+
+| switch | what it gave | its measurement |
+|---|---|---|
+| `DS_CARRY_MAIN` | the residual stream's copies from and to host memory on die 0's main stream | step 224 |
+| `DS_CACHE_LAYERS=0` | no swaps of the cache between the prompt's layers | steps 230, 231 |
+
+**Expected.** Nothing moves. The coverage build of step 311 had the main-stream copies of
+`unit_front` and `unit_back` among the lines never run.
+
+**The change.** `PromptPass::aside` is gone: a unit's rows always come from its slot's
+stage and leave through the out stage, on the carry's stream (`unit_fetch`, `unit_front`,
+`unit_back`, each one path where there were two), and `prefill_layers` always makes the
+stages. With loads the cache's swaps between layers are always on. `src/rt_prefill.cpp`
+reads no variable itself. 19 lines fewer in `src/rt_prefill.cpp`.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | running |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | running after it |
+| `scripts/check.py speed` | running after it |
+
+**Decision.** Removed. With steps 311 and 312 none of the twelve is left.

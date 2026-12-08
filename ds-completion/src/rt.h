@@ -271,7 +271,6 @@ class Runtime {
   struct PromptPass {
     const std::vector<int32_t>& toks;
     std::vector<PromptUnit> units;
-    bool aside;      // the carry's copies on a stream of their own (step 224)
     bool load;       // each layer's experts are loaded first (--prefill-load)
     int same_slot;   // units[k + same_slot] is the next one in unit k's buffer slot
     int L;           // the layer in work

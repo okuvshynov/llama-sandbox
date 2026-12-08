@@ -5,7 +5,6 @@
 // can be loaded first (rt_prefill_load.cpp). The forward itself is in rt.cpp.
 #include "rt.h"
 
-#include "env.h"
 #include "mxfp4.h"
 
 #include <algorithm>
@@ -162,9 +161,9 @@ void Runtime::unit_at(const PromptUnit& u) {
 }
 
 // unit k's stream from host memory into its slot's stage, once the unit before it there has taken
-// its own (step 224; nothing with DS_CARRY_MAIN, and past the last unit)
+// its own (step 224; nothing past the last unit)
 void Runtime::unit_fetch(const PromptPass& p, int k) {
-  if (!p.aside || k >= (int)p.units.size()) return;
+  if (k >= (int)p.units.size()) return;
   const PromptUnit& u = p.units[k];
   const int HC = hp.hc_mult;
   const LayerKind& kind = m.layers[p.L].kind;
@@ -190,20 +189,14 @@ void Runtime::unit_front(PromptPass& p, int k) {
   const size_t cand_nb = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
   unit_at(u);
   const int tb = u.base();
-  if (p.aside) {
-    const int sl = u.stage();
-    CHECK(hipStreamWaitEvent(s, carry.ev_in[sl], 0));
-    CHECK(hipMemcpyAsync(h, carry.in[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
-    CHECK(hipMemcpyAsync(pre, carry.pre_in[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
-  } else {
-    CHECK(hipMemcpyAsync(h, carry.h + (size_t)u.t0 * hb, (size_t)u.n * hb * 4, hipMemcpyHostToDevice, s));
-    CHECK(hipMemcpyAsync(pre, carry.pre + (size_t)u.t0 * HC, (size_t)u.n * HC * 4, hipMemcpyHostToDevice, s));
-  }
+  const int sl = u.stage();  // the unit's rows are in its slot's stage (unit_fetch)
+  CHECK(hipStreamWaitEvent(s, carry.ev_in[sl], 0));
+  CHECK(hipMemcpyAsync(h, carry.in[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
+  CHECK(hipMemcpyAsync(pre, carry.pre_in[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
   if (kind.ratio && !kind.index_source) {  // the selection of the index source it uses
     const int src = kind.idx_from;
     int* rows = topk_buf.at(src) + (size_t)tb * hp.idx_topk;
-    if (p.aside) CHECK(hipMemcpyAsync(rows, carry.topk_in[u.stage()], (size_t)u.n * hp.idx_topk * 4, hipMemcpyDeviceToDevice, s));
-    else CHECK(hipMemcpyAsync(rows, carry.topk.at(src) + (size_t)u.t0 * hp.idx_topk, (size_t)u.n * hp.idx_topk * 4, hipMemcpyHostToDevice, s));
+    CHECK(hipMemcpyAsync(rows, carry.topk_in[sl], (size_t)u.n * hp.idx_topk * 4, hipMemcpyDeviceToDevice, s));
     for (int t = 0; t < u.n; t++) {
       const uint8_t sel = carry.topk_kind.at(src)[u.t0 + t];  // 0 none, 1 every compressed position, 2 the rows
       if (sel) topk_cur[tb + t][src] = sel == 1 ? iota : rows + (size_t)t * hp.idx_topk;
@@ -215,10 +208,8 @@ void Runtime::unit_front(PromptPass& p, int k) {
     CHECK(hipMemcpyAsync(rows, carry.cand + (size_t)u.t0 * cand_nb, (size_t)u.n * cand_nb, hipMemcpyHostToDevice, s));
     for (int t = 0; t < u.n; t++) cand_cur[tb + t] = carry.cand_on[u.t0 + t] ? rows + (size_t)t * cand_nb : nullptr;
   }
-  if (p.aside) {
-    CHECK(hipEventRecord(carry.ev_taken[u.stage()], s));
-    unit_fetch(p, k + p.same_slot);  // the slot's next unit lands while this one computes
-  }
+  CHECK(hipEventRecord(carry.ev_taken[sl], s));
+  unit_fetch(p, k + p.same_slot);  // the slot's next unit lands while this one computes
   if (kind.engram >= 0) {  // this layer's engram rows of the unit (fetch_engram_rows, one slot), on the main stream:
     const auto te = Clock::now();  // the slot's host rows are free, its last unit's back has waited for its front
     const int e = kind.engram;
@@ -258,20 +249,15 @@ void Runtime::unit_back(const PromptPass& p, int k) {
   cache_observe = !p.load || u.t0 + u.n > (int)p.toks.size() - opt.cache_window;
   block_post(L, nullptr, u.n);
   cache_observe = true;
-  if (p.aside) {
-    const int sl = u.stage();
-    CHECK(hipStreamWaitEvent(s, carry.ev_left[sl], 0));  // the slot's last result has left the stage
-    CHECK(hipMemcpyAsync(carry.out[sl], h, (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
-    CHECK(hipMemcpyAsync(carry.pre_out[sl], pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
-    CHECK(hipEventRecord(carry.ev_out[sl], s));
-    CHECK(hipStreamWaitEvent(carry.st, carry.ev_out[sl], 0));
-    CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, carry.out[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, carry.st));
-    CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, carry.pre_out[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, carry.st));
-    CHECK(hipEventRecord(carry.ev_left[sl], carry.st));
-  } else {
-    CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, h, (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, s));
-    CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, s));
-  }
+  const int sl = u.stage();
+  CHECK(hipStreamWaitEvent(s, carry.ev_left[sl], 0));  // the slot's last result has left the stage
+  CHECK(hipMemcpyAsync(carry.out[sl], h, (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
+  CHECK(hipMemcpyAsync(carry.pre_out[sl], pre, (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
+  CHECK(hipEventRecord(carry.ev_out[sl], s));
+  CHECK(hipStreamWaitEvent(carry.st, carry.ev_out[sl], 0));
+  CHECK(hipMemcpyAsync(carry.h + (size_t)u.t0 * hb, carry.out[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToHost, carry.st));
+  CHECK(hipMemcpyAsync(carry.pre + (size_t)u.t0 * HC, carry.pre_out[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToHost, carry.st));
+  CHECK(hipEventRecord(carry.ev_left[sl], carry.st));
 }
 
 // the prompt's units through layer p.L: pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., a unit's
@@ -312,7 +298,7 @@ void Runtime::prompt_layer(PromptPass& p) {
   cur_layer = -1;
   mark("end");
   CHECK(hipStreamSynchronize(s));
-  if (p.aside) CHECK(hipStreamSynchronize(carry.st));  // the last results are in host memory
+  CHECK(hipStreamSynchronize(carry.st));  // the last results are in host memory
 }
 
 // README step 215. The prompt's tokens through layer 0, then through layer 1, ... Within a layer
@@ -330,17 +316,13 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   using Unit = PromptUnit;
   const bool halves = opt.prefill_overlap;
   int last_chunk_unit = 0;  // the first unit of the last chunk
-  // README step 224: the stream's copies beside the compute (DS_CARRY_MAIN: on the main stream, as before)
-  static const bool carry_main = env_has("DS_CARRY_MAIN");
-  PromptPass p{toks, prompt_units(T, &last_chunk_unit), !carry_main, false, halves ? 2 : 1, 0, {}};
+  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, halves ? 2 : 1, 0, {}};
   const std::vector<Unit>& units = p.units;
   const int U = (int)units.size();
   carry_reserve(T);
-  if (p.aside) {
-    int n_max = 0;
-    for (const Unit& u : units) n_max = std::max(n_max, u.n);
-    carry_stages(n_max);
-  }
+  int n_max = 0;  // README step 224: the stream's copies beside the compute, through stages on the device
+  for (const Unit& u : units) n_max = std::max(n_max, u.n);
+  carry_stages(n_max);
   carry_begin(toks);  // layer 0's input
   engram_pending.clear();  // the rows are fetched per unit, below
   engram_copied = false;
@@ -354,12 +336,11 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   // loaded while it runs
   const bool load = opt.prefill_load && load_begin();
   p.load = load;
-  const bool cache_layers = env_int("DS_CACHE_LAYERS", 1);  // 0: no swaps during the prompt, as in step 230
   if (load) load_submit(0);
   for (int L = 0; L < n_run; L++) {
     if (load) {  // between two layers: nothing is in flight on any die
       load_table(L - 1, false);
-      if (cache && L > 0 && cache_layers) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
+      if (cache && L > 0) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
       const auto tw = Clock::now();
       load_wait(L);
       ll.wait_ms += ms_since(tw);
@@ -390,7 +371,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   }
   chunked = false;
   if (load) {
-    if (cache && cache_layers) {
+    if (cache) {
       load_table(n_run - 1, false);
       cache->step_layer(n_run - 1);
     }

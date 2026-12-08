@@ -61,8 +61,6 @@ The step says what the difference was.
 | `DS_ATTN_NEW_FROM` | a number (default 16) | the second partial kernel from this many tokens per launch (not read when `DS_ATTN_OLD` is set) | 228 | `src/kernels.hip` |
 | `DS_IDX_PER_TOKEN` | set / unset | the indexer one query per launch in a prompt too, as before step 221 | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_CMP_PER_TOKEN` | set / unset | the compressor token by token in a prompt too, as before step 222 | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
-| `DS_CARRY_MAIN` | set / unset | on the layer paths: the residual stream's copies from and to host memory on die 0's main stream, as before step 224 | 224 | `src/rt_prefill.cpp` |
-| `DS_CACHE_LAYERS` | a number (default 1) | `0`: no swaps of the cache between the prompt's layers, as in step 230 | 231 | `src/rt_prefill.cpp` |
 
 ## Logs and profiles
 
@@ -105,13 +103,14 @@ that was not kept.
 | `DS_T_POOLPAD` | 102 | `results/decode-next/pool-pad.patch` |
 | `DS_EXP_LAYERS` | 214 | step 213's scratch binary, not in the history |
 | `DS_EXP_SKIP_HOME` | 220 | `results/prefill/1201-kernels/skip-home.patch` |
+| `DS_CARRY_MAIN`, `DS_CACHE_LAYERS` | 224, 231 | removed in step 313; a build of commit 99c474f |
 
 ## To decide
 
-Twelve switches keep the form before a step alive in the code. Each was the "before" of a
-measurement that is made and written down, and each is a second path through a kernel or the
-runtime that the checks do not run. Which of them a next measurement would still want is the
-person's to say; step 135 removed such switches once (`DS_ROUTE_AHEAD` and others) and kept
+Ten switches keep the form before a step alive in the code (there were twelve; step 313
+removed the two of the prompt's layer path). Each was the "before" of a measurement that is
+made and written down, and each is a second path through a kernel or the runtime that the
+checks do not run. Step 135 removed such switches once (`DS_ROUTE_AHEAD` and others) and kept
 the checks.
 
 A new switch gets its row here in the commit that adds it, and a removed one moves to the
