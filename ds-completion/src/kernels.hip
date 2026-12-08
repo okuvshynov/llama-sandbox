@@ -730,10 +730,9 @@ void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const floa
   const int max_chunks = cdiv(window + max_k, ATT_CHUNK);
   float* part_o = scratch;                                                // [M][max_chunks][n_head][head_dim]
   float* part_ml = scratch + (size_t)M * max_chunks * n_head * head_dim;  // [M][max_chunks][n_head][2]
-  // README steps 227-228: attn_partial64_kernel from `from` tokens per launch (bench-slices: the faster one from 16;
-  // at 8 and below, generation, attn_partial_kernel is). DS_ATTN_NEW_FROM=N: another threshold; DS_ATTN_OLD: never
-  static const int from = env_has("DS_ATTN_OLD") ? 1 << 30 : env_int("DS_ATTN_NEW_FROM", 16);
-  if (n_head == 64 && M >= from)
+  // README steps 227-228: attn_partial64_kernel from 16 tokens per launch (bench-slices: the faster one from there;
+  // at 8 and below, generation, attn_partial_kernel is). The same bits from both (DS_ATTN_CHECK compares them)
+  if (n_head == 64 && M >= 16)
     attn_partial64_kernel<<<dim3(max_chunks, M), 256, 0, s>>>(q, ring, window, ring_n, pos0, comp, tk, scale, part_o, part_ml, max_chunks);
   else
     attn_partial_kernel<<<dim3(n_head / ATT_HPB, max_chunks, M), 256, 0, s>>>(q, head_dim, ring, window, ring_n, pos0, comp,
