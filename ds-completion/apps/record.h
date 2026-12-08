@@ -74,7 +74,7 @@ inline long long io_read_bytes() {
 }
 
 // The environment's DS_* variables as a JSON object, by name: the experiment switches the
-// kernels and the runtime read (docs/switches.md lists them), e.g. {"DS_FP8_PAD": "0"}. Every
+// kernels and the runtime read (docs/switches.md lists them), e.g. {"DS_ATTN_CHECK": "1"}. Every
 // variable of that prefix is written, read by the program or not: a misspelt switch shows too.
 inline std::string env_ds_json() {
   std::vector<std::string> kv;
