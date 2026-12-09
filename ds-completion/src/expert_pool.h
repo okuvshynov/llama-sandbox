@@ -42,6 +42,12 @@ int pool_slots_that_fit(int dev, int E, int F, size_t reserve);
 // (a layer tensor's data + e * nb[2]); s must be a stream on pool.dev (current device = pool.dev)
 void pool_load(ExpertPool& pool, int slot, const void* gate, const void* up, const void* down, hipStream_t s);
 void pool_free(ExpertPool& pool);
+// dev's free memory by the kernel's count (its card's mem_info_vram_total - mem_info_vram_used
+// in sysfs) and by the driver's (hipMemGetInfo). The kernel's includes what the driver's does
+// not: the page tables of registered host memory (README step 201; step 320 is what happens
+// when they are forgotten). For every process on the card. False if sysfs has no such card.
+// The calling thread's current device becomes dev.
+bool gpu_free_bytes(int dev, size_t* kernel_free, size_t* driver_free);
 
 // The ranked (layer, expert) list of a placement file.
 std::vector<std::pair<int, int>> read_placement(const std::string& path);

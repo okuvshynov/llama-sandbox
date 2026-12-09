@@ -44,6 +44,23 @@ void Runtime::mem_report() const {
   fprintf(stderr, "\n#   %-62s", "total");
   for (size_t i = 0; i < mem_devs.size(); i++) fprintf(stderr, " %6.2f", (double)mem_total[i] / 1e9);
   fprintf(stderr, "\n");
+  // The same "free" as the kernel counts it. The driver's count above leaves out the page tables
+  // that registering the expert tensors writes into every die (README step 201: 0.3 to 0.6 GB
+  // each; step 320). Read now: lower still once a registration that is not over ends (the
+  // loader prints the numbers again then).
+  std::vector<size_t> kf(mem_devs.size());
+  int cur;
+  CHECK(hipGetDevice(&cur));
+  bool ok = true;
+  for (size_t i = 0; i < mem_devs.size() && ok; i++) {
+    size_t df;
+    ok = gpu_free_bytes(mem_devs[i], &kf[i], &df);
+  }
+  CHECK(hipSetDevice(cur));
+  if (!ok) return;
+  fprintf(stderr, "#   %-62s", "free by the kernel's count (less: the page tables, step 201)");
+  for (size_t f : kf) fprintf(stderr, " %6.2f", (double)f / 1e9);
+  fprintf(stderr, "\n");
 }
 
 // profile: each layer's GPU wait for the CPU (its "ffn.wait_for_cpu_experts" interval) next to

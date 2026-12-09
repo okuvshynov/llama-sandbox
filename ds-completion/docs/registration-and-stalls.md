@@ -132,7 +132,8 @@ them (below).
 Step 320 measured less: 58 MiB on die 0 and 171 MiB on the others at "ready" (the kernel's
 count, a fault-filled cache), and the server's first long request then failed for memory on
 die 0. Since then nothing is allocated on a die after startup, so the reserve is the page
-tables' alone.
+tables' alone. Since step 321 the startup table's last row and a line after the registration
+show each die's free memory by the kernel's count.
 
 ### Why it is slow
 
