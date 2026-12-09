@@ -12259,3 +12259,49 @@ Nothing is claimed, and the baseline is not replaced here: a new one belongs to 
 `main`.
 
 **Decision.** Removed.
+
+## Step 316: the speed check's baselines, from a run on `main`
+
+**The question.** The generation baseline (`tests/data/speed/baseline.tsv`) was the run of
+commit 3b7bb76 (2026-11-23, mean 44.88 t/s) and the prompt baseline
+(`tests/data/speed/prefill.tsv`) the run of eb8fd51 (2026-12-02): both from before steps
+307-309, which made generation faster (+2.1% together by their A/B runs). Since then every
+speed check read above the baseline (+1.3% to +2.4% in steps 311-315), and the last one
+crossed the 2% line and was reported as faster for a step that removed unused code. The
+person (2026-12-08) asked for new baselines from `main`.
+
+**Expected.** A mean between 45.4 and 46.0 t/s (today's five runs); the prompts where they
+were.
+
+**The run.** `scripts/check.py speed --store` at commit 4791b03 (`main` after step 315; no
+code change in this step), sclk 6 on the four dies, the model in the page cache: all checks
+passed (2343 s), 16 of 16 and 4 of 4 outputs the stored bytes, the second repeat read
+nothing from storage.
+
+| | the old baseline | this run | difference |
+|---|---|---|---|
+| generation, mean of the 8 held-out prompts | 44.88 t/s | 45.36 t/s | +1.1% |
+| cpp-matrix | 52.54 | 53.28 | +1.4% |
+| geometry | 55.60 | 56.78 | +2.1% |
+| ja-email | 37.35 | 37.59 | +0.6% |
+| py-lru | 47.29 | 47.37 | +0.2% |
+| sql-report | 47.72 | 48.24 | +1.1% |
+| summary-json | 45.18 | 44.42 | -1.7% |
+| tcp-udp | 39.23 | 40.22 | +2.5% |
+| zh-travel | 34.19 | 34.98 | +2.3% |
+| the prompt p20000 (6,106 tokens) | 202.88 t/s | 203.07 t/s | +0.1% |
+| the prompt p6000 (1,989 tokens) | 134.32 t/s | 133.02 t/s | -1.0% |
+
+**What it says.** 45.36 is a little under the expected range: the lowest of today's six
+runs of code that computes the same (45.72, 45.59, 45.48, 45.49, 45.95, 45.36; their mean
+45.60, their spread 1.3%). One run is the baseline, as before; it is 0.5% under the six's
+mean, so a later run of unchanged code reads +0.5% on average and up to +1.3%, inside the
+check's 2%. Against the old baseline the same runs read +1.1% to +2.4%, on both sides of
+the line. The prompts did not move in steps 307-309 and their baselines change by less
+than the runs differ (p6000 read 132.38 to 133.45 today).
+
+**Files.** `tests/data/speed/baseline.tsv` and `tests/data/speed/prefill.tsv` written by
+the run (the second by `--store` for the first time; step 234 wrote it by hand), 10 lines
+added to `results/speed/history.tsv`.
+
+**Decision.** These are the baselines.

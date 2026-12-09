@@ -1,5 +1,4 @@
-# tests/speed_check.py: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; commit eb8fd51; 2026-12-02
-# (written by hand from that commit's run of scripts/check.py speed, results/speed/history.tsv; --store writes the next)
+# tests/speed_check.py --store: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; commit 4791b03; 2026-12-08
 # sclk [6, 6, 6, 6]
-p6000 134.320
-p20000 202.880
+p20000 203.074
+p6000 133.024
