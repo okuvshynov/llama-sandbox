@@ -2,6 +2,8 @@
 
 #include "mxfp4.h"
 
+#include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -145,4 +147,26 @@ Placement place_experts(const std::vector<std::pair<int, int>>& ranked, int n_la
     }
   }
   return p;
+}
+
+bool gpu_free_bytes(int dev, size_t* kernel_free, size_t* driver_free) {
+  size_t total;
+  CHECK(hipSetDevice(dev));
+  CHECK(hipMemGetInfo(driver_free, &total));
+  char id[32] = {};
+  if (hipDeviceGetPCIBusId(id, sizeof id - 1, dev) != hipSuccess) return false;
+  for (char* c = id; *c; c++) *c = (char)tolower((unsigned char)*c);  // sysfs spells the address in lower case
+  auto read = [&](const char* name, size_t* v) {
+    FILE* f = fopen((std::string("/sys/bus/pci/devices/") + id + "/" + name).c_str(), "r");
+    if (!f) return false;
+    unsigned long long x = 0;
+    const bool ok = fscanf(f, "%llu", &x) == 1;
+    fclose(f);
+    *v = x;
+    return ok;
+  };
+  size_t k_total, k_used;
+  if (!read("mem_info_vram_total", &k_total) || !read("mem_info_vram_used", &k_used) || k_used > k_total) return false;
+  *kernel_free = k_total - k_used;
+  return true;
 }

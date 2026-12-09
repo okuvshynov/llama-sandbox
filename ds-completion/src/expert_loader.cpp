@@ -162,6 +162,18 @@ ExpertLoader::ExpertLoader(const Model& m_, std::vector<ExpertPool*> pools_, boo
       if (n) {
         fprintf(stderr, "# expert loader: %.1f GB of expert tensors registered in %.1f s (direct loads from now)\n", n / 1e9, s);
         registered = true;
+        // what the memory table could not show: it was printed before the page tables were written
+        std::string line;
+        for (const ExpertPool* p : pools) {
+          size_t kf, df;
+          if (!gpu_free_bytes(p->dev, &kf, &df)) continue;
+          char b[96];
+          snprintf(b, sizeof b, "%s GPU %d: %.2f (%.2f)", line.empty() ? "" : ",", p->dev, kf / 1e9, df / 1e9);
+          line += b;
+        }
+        if (!line.empty())
+          fprintf(stderr, "# GPU memory free after the registration, GB, by the kernel's count (by the driver's):%s. "
+                          "The difference is mostly the registration's page tables\n", line.c_str());
       } else if (stop) {
         fprintf(stderr, "# expert loader: the registration of the expert tensors stopped after %.1f s (the run ended first)\n", s);
       } else {

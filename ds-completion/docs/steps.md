@@ -12568,3 +12568,52 @@ was not read there.
 **Decision.** Kept. No check sends a long prompt through the server with the default
 context; a check that does would have found this on the first cold start, and is the
 next thing to add.
+
+## Step 321: the memory table shows what the kernel counts as free
+
+**The question.** Step 320's failure was invisible at startup: the memory table said 0.75
+GB free on die 0 when 58 MiB were. The table is the driver's count (`hipMemGetInfo`), which
+leaves out the page tables that registering the expert tensors writes into every die. Can
+the engine print the number that includes them?
+
+**The change.**
+
+- `gpu_free_bytes(dev, ...)` (`src/expert_pool.hip`): the kernel's count of a device's free
+  memory, `mem_info_vram_total - mem_info_vram_used` in the sysfs directory of the card
+  with the device's PCI address (`hipDeviceGetPCIBusId`), and the driver's beside it. It
+  needs no root. It is the card's, for every process on it.
+- The memory table ends with a row "free by the kernel's count (less: the page tables,
+  step 201)". It is read when the table is printed: with `--cache-wait` (the server) the
+  registration is over by then; without it the registration goes on and the row is not the
+  last word.
+- So the loader prints the same numbers when the registration ends: "GPU memory free after
+  the registration, GB, by the kernel's count (by the driver's): GPU 0: 0.15 (0.75), ...".
+
+No warning with a threshold: since step 320 nothing is allocated on a die after startup,
+so there is no number that separates enough from too little. The row is for the person
+who changes that.
+
+**The run** (`main` at f73b72c with this change, the server's options, the page cache
+fault-filled as in step 320):
+
+```
+#   free                                                             0.75   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+#   free by the kernel's count (less: the page tables, step 201)     0.15   0.18   0.18   0.18
+```
+
+Without `--cache-wait` (a short run, the registration stopped after 10.8 s): 0.72, 0.74,
+0.74, 0.74 beside the driver's 0.76: the row read before the page tables were written.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (42 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all checks passed (388 s) |
+
+No speed check: two reads of sysfs per die at startup and at the registration's end.
+
+**Decision.** Kept.
