@@ -15,8 +15,8 @@ How they are read (`src/env.h`), which matters for the values:
 
 None of them changes the output with `--canon`: the steps that added them say so, and the
 checks below are how it was shown. Without `--canon` the output follows where the experts run
-(step 31), so the switches that change what is loaded where (`DS_PREFILL_LOAD`,
-`DS_DRAFT_KEEP`) should be able to change its last bits, as any change of the placement
+(step 31), so a switch that changes what is loaded where (`DS_PREFILL_LOAD`)
+should be able to change its last bits, as any change of the placement
 does (reasoned from step 31, not measured).
 
 To find the code: `grep -rn 'env_has\|env_int\|getenv' src apps tools`.
@@ -52,13 +52,6 @@ not for timings.
 | `DS_DRAFT_ROUTE_LOG` | a path, written | per draft call the experts its router chose | 87 | `src/dspark.cpp` |
 | `DS_DRAFT_TOKEN_LOG` | a path, written | per verify step the drafted token ids and the emitted ones | 92 | `apps/ds_completion.cpp` |
 
-## A study of the draft's experts
-
-| variable | read as | what it does | step | read in |
-|---|---|---|---|---|
-| `DS_DRAFT_KEEP` | a path, read | lines "layer expert": the experts the draft's router may choose; with the draft's experts in the home die's pool the others are not loaded and their slots go to the main model. How often drafts are accepted can change, the output cannot (the main model verifies) | 124, 125 | `src/dspark.cpp` |
-| `DS_DRAFT_KEEP_RESIDENT` | a number (default 0) | with `DS_DRAFT_KEEP`: not 0 loads the others all the same (step 124's measurement) | 124 | `src/dspark.cpp` |
-
 ## Read by a tool, a test or a script only
 
 | variable | read as | what it does | step | read in |
@@ -88,6 +81,7 @@ that was not kept.
 | `DS_FP8_PAD`, `DS_F32_PAD`, `DS_STALL_SPLIT`, `DS_FP8_VIRT`, `DS_FP8_GEMM_VIRT` | 101, 102, 104, 226 | removed in step 311 (the default is all there is); a build of commit 99c474f |
 | `DS_ATTN_TOK`, `DS_ATTN_OLD`, `DS_ATTN_NEW_FROM`, `DS_IDX_PER_TOKEN`, `DS_CMP_PER_TOKEN` | 221, 222, 227, 228 | removed in step 312; a build of commit 99c474f |
 | `DS_CARRY_MAIN`, `DS_CACHE_LAYERS` | 224, 231 | removed in step 313; a build of commit 99c474f |
+| `DS_DRAFT_KEEP`, `DS_DRAFT_KEEP_RESIDENT` | 124, 125 | removed in step 315; a build of commit f4baf66 |
 
 ## No older forms behind a switch
 
