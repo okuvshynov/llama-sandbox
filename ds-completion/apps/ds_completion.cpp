@@ -145,7 +145,7 @@ struct Args {
   ThinkView::Mode think_show = ThinkView::All;  // --think-show: where the reasoning is printed (think_view.h)
   Options opt;
   // The runtime's options that an argument sets as it stands (--gpu, --placement, --moe-dies,
-  // --canon, --prefill-chunk, --no-overlap, --cache-*, --dspark); their defaults are RtOptions'.
+  // --canon, --prefill-chunk, --cache-*, --dspark); their defaults are RtOptions'.
   // The threads and the context come from `opt`, the prompt's path from the three below (run()).
   RtOptions rt;
   bool profile = false;
@@ -219,7 +219,6 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--log-routing") args.route_log = next();  // runtime: every token's experts per layer
     else if (a == "--max-ctx") args.max_ctx_set = true, args.opt.max_ctx = atoi(next());
     else if (a == "--prefill-chunk") args.rt.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
-    else if (a == "--no-overlap") args.rt.prefill_overlap = false;  // runtime: prompt chunks without the CPU/GPU overlap
     else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README steps 216, 230)
     else if (a == "--prefill-load-min") args.prefill_load_min = atoi(next());  // runtime: with --prefill-load, shorter prompts run chunk by chunk (README step 232; default 700)
     else if (a == "--prefill-layers") args.prefill_by_layer = true;  // runtime: the prompt layer by layer (README step 215)

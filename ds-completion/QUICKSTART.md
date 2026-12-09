@@ -176,7 +176,6 @@ Options:
 - `--max-ctx N`: the context's size (default 65,536; "Limits" below).
 - `--prefill-chunk N`: prompt tokens per forward (default and most 512, the fastest for
   long prompts in the fast numerics). The output does not depend on it.
-- `--no-overlap`: prompt chunks without the CPU/GPU overlap (slower; for comparisons).
 - `--prefill-layers`: the prompt layer by layer (every token through layer L before layer L + 1) instead of chunk by
   chunk; the same outputs, 1-3% slower with `--canon` and 4-10% without, and a stopped prompt keeps nothing (README
   step 215: the order a later layout of the prompt needs; not a gain by itself). `DS_PREFILL_LAYERS=1` in the

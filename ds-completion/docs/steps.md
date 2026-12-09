@@ -12173,3 +12173,45 @@ and `scripts/check.py default`: all checks passed (337 s).
 **Decision.** Removed. With steps 311 and 312 none of the twelve is left: `docs/switches.md`
 loses the section and says how to compare with an older form now (a build of that step's
 commit), and `CLAUDE.md` and item 19 of `docs/confusing.md` say so too.
+
+## Step 314: `--no-overlap` removed
+
+**The question.** After the twelve switches (steps 311-313): the options of the prompt's
+path that nothing runs. `--no-overlap` ran a prompt chunk in one piece, the GPUs idle while
+the CPU computes its experts: the "before" of step 38 (the two halves: one half's CPU experts
+beside the other half's attention). No test, check or script passes it; `QUICKSTART.md`
+had it as "slower; for comparisons". The person (2026-12-08) chose to remove it.
+
+**Expected.** Nothing moves: the default was the overlap, and it is now the only form.
+
+**The change.**
+
+- `RtOptions::prefill_overlap` and the option are gone. `ds-completion --no-overlap` now
+  ends with the message for an unknown option.
+- On the chunk path (`forward_batch`): a chunk of two or more tokens that is no verify step
+  and has no head goes in two halves, as before by default.
+- On the layer path: a unit always has a buffer slot (0 or 1, alternating), so the case
+  "the whole buffers" (`slot == -1`) is gone from `PromptUnit`, `unit_at` and the trace's
+  names. `PromptPass::same_slot` was 2 with the overlap and is the constant now;
+  `PromptUnit::stage()` returned the slot and is gone. `prompt_layer` has one order of
+  fronts and backs.
+- `src/rt_prefill.cpp` 20 lines in, 27 out; `QUICKSTART.md` loses the option's line.
+
+To measure the form without the overlap again: a build of commit 7e1cf98
+(`docs/reproduce.md`, step 38's row).
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all checks passed (339 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (526 s) |
+| `scripts/check.py speed` | all checks passed (2289 s): generation 45.49 t/s against the baseline's 44.88 (+1.4%), p20000 203.18 against 202.88 (+0.1%), p6000 132.70 against 134.32 (-1.2%); each the same within 2% |
+
+The speed check's baseline is from before steps 307-309 (+2.1% together): the +1.4% in
+generation is theirs.
+
+**Decision.** Removed.
