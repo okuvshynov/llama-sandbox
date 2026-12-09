@@ -1,7 +1,7 @@
-# ./pt_probe anon-4k --gb 16 --touch-random --devs 1
-# gpu-page-tables/pt_probe.cpp at commit f73b72c + this directory (run1: its first form: the copy before the unregister, used devices only); Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
-mode anon-4k (pages touched in random order): 16 GiB in pieces of 1024 MiB, 1 of 4 device(s) used; made in 1 s, registered in 4.3 s (3.69 GiB/s), unregistered in 0.0 s
-host side (/proc/self/smaps_rollup): Rss 16.0 GiB, AnonHugePages 0.0 GiB, FilePmdMapped 0.0 GiB
+# ./pt_probe 4k --gb 16 --devs 1
+# gpu-page-tables/pt_probe.cpp at commit 2bb5e95 + the two-mode form of this commit; Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
+mode 4k (4 KiB pages touched in random order): 16 GiB in pieces of 1024 MiB, 1 of 4 device(s) used; made in 1 s, registered in 4.2 s (3.81 GiB/s), unregistered in 0.0 s
+host side (/proc/self/smaps_rollup): Rss 16.0 GiB, AnonHugePages 0.0 GiB
 
 used memory per device, MiB: the kernel's count (sysfs mem_info_vram_used) | the driver's (hipMemGetInfo; - : no context here)
 stage                                                     GPU 0              GPU 1              GPU 2              GPU 3      

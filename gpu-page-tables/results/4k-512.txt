@@ -1,5 +1,5 @@
-# ./pt_probe anon-4k --gb 512 --touch-random
-# gpu-page-tables/pt_probe.cpp at commit f73b72c + this directory (run1: its first form: the copy before the unregister, used devices only); Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
+# ./pt_probe anon-4k --gb 512 --touch-random   (the probe's earlier form, commit b4539a1; today: ./pt_probe 4k --gb 512)
+# gpu-page-tables/pt_probe.cpp at commit f73b72c + this directory; Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
 mode anon-4k (pages touched in random order): 512 GiB in pieces of 1024 MiB, 4 of 4 device(s) used; made in 60 s, registered in 665.9 s (0.77 GiB/s), unregistered in 0.3 s
 host side (/proc/self/smaps_rollup): Rss 510.3 GiB, AnonHugePages 0.0 GiB, FilePmdMapped 0.0 GiB
 
