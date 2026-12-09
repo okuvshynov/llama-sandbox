@@ -129,6 +129,11 @@ printed before the registration ends. So after it, a die has 0.2 to 0.4 GB reall
 reserve is mostly page tables, on all four dies, including die 0, which never reads through
 them (below).
 
+Step 320 measured less: 58 MiB on die 0 and 171 MiB on the others at "ready" (the kernel's
+count, a fault-filled cache), and the server's first long request then failed for memory on
+die 0. Since then nothing is allocated on a die after startup, so the reserve is the page
+tables' alone.
+
 ### Why it is slow
 
 All figures: 6 GiB of one model shard in 64 MB pieces, wall time.

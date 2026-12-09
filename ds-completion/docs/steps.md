@@ -12472,3 +12472,94 @@ linked packages; its version string is in their naming.
 **Checks.** Documents only: none.
 
 **Decision.** Kept.
+
+## Step 320: the server's first long request ran out of GPU memory
+
+**The question.** On a second machine `scripts/serve.sh` started, and its first request (a
+prompt of 16,807 tokens) ended the engine: `error: hipMalloc(&p, n * sizeof(T)): out of
+memory`. The same request had been served here on 2026-12-05. What changed?
+
+**Expected, and wrong.** A regression of the last days in the prompt's path (steps 303 to
+314 touched it).
+
+**The runs** (`results/server-oom/README.txt`; the request is the stored body of that
+2026-12-05 request, replayed with `curl`).
+
+| run | result |
+|---|---|
+| `main` here | fails the same way, 10 s into the request |
+| the commit before steps 311-315 | fails |
+| the commit of the 2026-12-05 start, built today | fails |
+| the request 120 s after the server is ready | fails |
+| `MAX_CTX=32768` | fails at the same point: the memory saved becomes expert slots |
+| the same prompt from the command line, with and without `--max-ctx 262144` | passes (202.6 t/s) |
+
+So not a regression, not the prompt's length and not the context's size. With the size in
+the error: the allocation that fails is 1.3 MB, a layer's copy of the window for a mark,
+while `hipMemGetInfo` reports 501 MB free on die 0. Two small programs on an idle die show
+no limit of the driver's: 40,000 allocations of 4 KB succeed, and a die can be filled to its
+last byte.
+
+**The cause** is what step 201 measured (`docs/registration-and-stalls.md`): pinning the 289
+GB of expert tensors writes page tables into every die's memory, 330 MB per die when the
+page cache was filled by `cat` and about 540 MB when it was filled by page faults. The 0.75
+GB kept free per die is mostly for them. `hipMemGetInfo` does not count them, and the
+engine's table is printed before the registration ends. The kernel's own count
+(`mem_info_vram_used`) at "ready", today: 58 MiB free on die 0 and 171 MiB on the others,
+where the table says 0.75 GB. Then the first long request through the server allocated on
+die 0, on first use: the layer path's stages (84 MB) and the copies of the mark that a
+prompt returns to when it is stopped (about 85 MB). They did not fit. The command line
+takes no mark and got through with what was left.
+
+Why now: the second machine started with an empty page cache (the script's warning), so
+the model was read by page faults; this machine was rebooted on 2026-12-08 and its cache
+was filled by runs. On 2026-12-05 it was probably filled by `cat`. That day's state cannot
+be checked any more, and a build of that commit fails today, so the code is not the
+difference.
+
+**The change.** Everything a request can need on die 0 is allocated at startup, before
+the expert pools are sized, so the slots get what is left and nothing is allocated when a
+request arrives:
+
+- `Runtime::alloc_request_buffers()` (`src/rt.cpp`), called by the constructor after the
+  draft: the copies of all three marks (the window ring and the compressor's partial group
+  per layer; the draft's rings, `DSpark::alloc_marks()`), a verify step's backups, and with
+  the layer path the stages for a unit of half a chunk.
+- `mark_state()`, `verify()` and `DSpark::mark_rings()` no longer allocate. The
+  synchronisation after `mark_state`'s allocations, which step 317 found redundant, is gone
+  with them.
+- The memory table has a row for it: "for requests: the marks' copies, verify's backups,
+  the prompt's stages", 0.34 GB on GPU 0. Die 0 holds 708 expert slots where it held 726
+  (6,003 experts on the GPUs for 6,021).
+- `dalloc`'s error names the size it asked for ("device memory: 1310720 bytes: out of
+  memory"): the size was what identified the buffer.
+
+Still allocated on first use: the buffers of the two checks behind `DS_IDX_CHECK` and
+`DS_ATTN_CHECK` (by hand only). The stages are sized for the chunk the options give, so
+they do not grow later.
+
+**The result.** The same request through the server: 16,807 prompt tokens in 82.9 s, 151
+tokens (2026-12-05: 82.8 s, 151 tokens). The kernel's count on die 0: 140 MiB free at
+"ready", 101 MiB at the lowest during the request (before: 58 at "ready").
+
+What is not fixed: the margin. With fault-filled page tables a die has 100 to 170 MiB
+really free of the 750 MB the table shows, and the table still cannot see them. Reading
+the model with `cat` before the start (the script's warning asks for it, for speed) should
+give about 200 MB more per die by step 201's numbers; not measured today, since it needs
+the cache dropped first.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (42 s) |
+| `scripts/tidy.sh` | 0 findings |
+| the failing request through the server | passes (above) |
+| `scripts/check.py default` | PENDING-DEFAULT |
+| `tests/requests_test.py`, with and without `--no-spec` | PENDING-REQUESTS |
+| `scripts/check.py speed` | PENDING-SPEED |
+
+**Decision.** Kept. No check sends a long prompt through the server with the default
+context; a check that does would have found this on the first cold start, and is the
+next thing to add.

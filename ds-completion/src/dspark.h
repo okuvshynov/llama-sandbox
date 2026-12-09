@@ -68,6 +68,7 @@ class DSpark {
   DraftResult draft(int32_t anchor, int pos, bool keep_logits);
   // Runtime::mark / rewind: the window rings saved, or put back
   void mark_rings(bool restore, int slot);
+  void alloc_marks();
 
  private:
   struct Fp8 { uint8_t* q = nullptr; uint8_t* s = nullptr; int N = 0, K = 0, stride = 0; };

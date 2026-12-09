@@ -55,10 +55,6 @@ std::vector<int32_t> Runtime::verify(const std::vector<int32_t>& chunk) {
   for (int L = 0; L < hp.n_layer; L++) {
     if (!S[L].cmp_kv) continue;  // ratio > 1 KV sources: the partial group before the chunk
     const int r = m.layers[L].kind.ratio;
-    if (!cmp_rows.count(L)) {
-      cmp_rows[L] = dalloc<float>((size_t)DSpark::kMaxChunk * 2 * HD);
-      cmp_backup[L] = dalloc<float>((size_t)2 * r * HD);
-    }
     CHECK(hipMemcpyAsync(cmp_backup[L], S[L].cmp_kv, (size_t)r * HD * 4, hipMemcpyDeviceToDevice, s));
     CHECK(hipMemcpyAsync(cmp_backup[L] + (size_t)r * HD, S[L].cmp_score, (size_t)r * HD * 4, hipMemcpyDeviceToDevice, s));
   }
@@ -185,21 +181,33 @@ void Runtime::rewind(int slot) {
   mark_state(true, slot);
 }
 
+// What a request can need on the home die beyond the per-token buffers, allocated at startup:
+// the copies of every mark, a verify step's backups, the layer path's stages. Before the expert
+// pools are sized, so that the slots get what is left. Allocated on first use (until step 320)
+// they came out of the memory kept free on the die, which the page tables of the pinned expert
+// tensors mostly fill: the first long request through the server then died of "out of memory".
+void Runtime::alloc_request_buffers() {
+  const int HD = hp.head_dim;
+  for (int L = 0; L < hp.n_layer; L++) {
+    if (!S[L].win) continue;
+    for (int slot = 0; slot < kMarks; slot++) {
+      S[L].win_mark[slot] = dalloc<float>((size_t)ring_n * HD);
+      if (S[L].cmp_kv) S[L].cmp_mark[slot] = dalloc<float>(2 * (size_t)m.layers[L].kind.ratio * HD);
+    }
+    if (!S[L].cmp_kv) continue;
+    cmp_rows[L] = dalloc<float>((size_t)DSpark::kMaxChunk * 2 * HD);
+    cmp_backup[L] = dalloc<float>((size_t)2 * m.layers[L].kind.ratio * HD);
+  }
+  if (dspark) dspark->alloc_marks();
+  if (opt.prefill_load || opt.prefill_by_layer) carry_stages((chunk_tokens() + 1) / 2);  // a unit is half a chunk
+}
+
 void Runtime::mark_state(bool restore, int slot) {
   const int HD = hp.head_dim;
   if (slot < 0 || slot >= kMarks) throw std::runtime_error("mark: no such slot");
   auto copy = [&](float* live, float* saved, size_t n) {
     CHECK(hipMemcpyAsync(restore ? live : saved, restore ? saved : live, n * 4, hipMemcpyDeviceToDevice, s));
   };
-  if (mark_past[slot] < 0 && !restore) {  // the slot's first mark: the copies' buffers
-    for (int L = 0; L < hp.n_layer; L++) {
-      if (!S[L].win) continue;
-      S[L].win_mark[slot] = dalloc<float>((size_t)ring_n * HD);
-      if (S[L].cmp_kv) S[L].cmp_mark[slot] = dalloc<float>(2 * (size_t)m.layers[L].kind.ratio * HD);
-    }
-    // dalloc's zero fill is not on stream s: without this it could land after the first copies
-    CHECK(hipDeviceSynchronize());
-  }
   for (int L = 0; L < hp.n_layer; L++) {
     if (!S[L].win) continue;
     const size_t nc = S[L].cmp_kv ? (size_t)m.layers[L].kind.ratio * HD : 0;

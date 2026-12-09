@@ -18,7 +18,8 @@
 template <class T>
 static T* dalloc(size_t n) {
   void* p;
-  CHECK(hipMalloc(&p, n * sizeof(T)));
+  if (const hipError_t e = hipMalloc(&p, n * sizeof(T)); e != hipSuccess)  // with the size: which buffer it was
+    throw std::runtime_error("device memory: " + std::to_string(n * sizeof(T)) + " bytes: " + hipGetErrorString(e));
   CHECK(hipMemset(p, 0, n * sizeof(T)));
   // the zero fill is not ordered with any stream: a buffer allocated mid-run and written at once
   // (verify's backups, the mark's copies) could be zeroed after its first copy (README step 109)
