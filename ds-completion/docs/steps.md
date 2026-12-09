@@ -12436,7 +12436,7 @@ to keep `DS_DRAFT_TOKEN_LOG`: it is the one way to get the drafted ids of a run,
 | build | no new warning |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | PENDING-DEFAULT |
-| `scripts/check.py speed` | PENDING-SPEED |
+| `scripts/check.py default` | all checks passed (336 s) |
+| `scripts/check.py speed` | all checks passed (2289 s): generation 45.61 t/s against the baseline's 45.36 (+0.6%), p20000 203.50 against 203.07 (+0.2%), p6000 132.67 against 133.02 (-0.3%); each the same within 2%, no difference claimed |
 
 **Decision.** The two removed; `DS_DRAFT_TOKEN_LOG` kept.
