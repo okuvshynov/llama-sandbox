@@ -12397,3 +12397,49 @@ which is two unrelated functions of `Runtime`.
 check's own configurations and passed; they are not a run of `scripts/check.py`.)
 
 **Decision.** The list is the queue as before; the rows marked "to decide" are the person's.
+
+## Step 318: the draft's three logs removed
+
+**The question.** The first of step 317's rows "to decide". Three switches of the draft were
+instruments of old studies: `DS_DRAFT_ROUTE_LOG=FILE` wrote per draft call the experts its
+router chose (step 87), `DS_DRAFT_TOKEN_LOG=FILE` wrote per verify step the drafted ids and
+the emitted ones (step 92; step 126 recomputed the output's hash from it), and
+`DS_DRAFT_PROFILE=1` printed the draft's GPU time per part every 20 calls (step 22, used
+again in step 62). The first two are set only by the commands of those steps, whose results
+are in `results/decode-next/`; the third by no file. Step 317's coverage run executed none
+of their lines. The person (2026-12-09) chose to remove them.
+
+**Expected.** Nothing moves: each was behind a test of its variable.
+
+**The change.**
+
+- `src/dspark.cpp`: the constructor no longer opens the routing log, `draft()` no longer
+  copies each layer's chosen ids to the host or writes them, and the sum of the parts'
+  times with its print is gone. The marks between the parts stay: `--trace` draws them as
+  spans (step 86), and that is now the one way to see where a draft's time goes.
+  `DSpark::route_log` and `route_buf` are gone, and the file no longer includes `env.h`
+  or `<map>`.
+- `apps/ds_completion.cpp`: the speculative loop no longer opens or writes the token log.
+  `--spec-log` (the counts, the times and the confidences per step) stays.
+- 1 line in, 51 out.
+- `docs/switches.md` loses its section "Logs and profiles"; the three names are in its last
+  table with the commit that still reads them (ee861d0), and `docs/reproduce.md` says so in
+  the rows of steps 62, 87, 92 and 126. The studies' scripts stay beside their results:
+  they read the log files, which are kept.
+- `docs/confusing.md` item 19: seven switches are left.
+
+What is lost without a replacement: the drafted ids of a run. `--record` has a hash of the
+printed ids (step 126), not of the drafted ones; `docs/record.md` already lists that as
+missing.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (41 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | PENDING-DEFAULT |
+| `scripts/check.py speed` | PENDING-SPEED |
+
+**Decision.** Removed.

@@ -380,10 +380,6 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
   };
   const char* log_mode = first ? "w" : "a";  // a session's later turns add to the logs
   FILE* spec_log = args.spec_log_path.empty() ? nullptr : fopen(args.spec_log_path.c_str(), log_mode);
-  // README step 92: per verify step the draft's token ids and the ids it emitted (a study of the
-  // draft's head over part of the vocabulary: results/decode-next/draft_vocab_sim.py)
-  FILE* tok_log = getenv("DS_DRAFT_TOKEN_LOG") ? fopen(getenv("DS_DRAFT_TOKEN_LOG"), log_mode) : nullptr;
-  if (tok_log) fprintf(tok_log, "# n_verified accepted verify_ms draft_ms | drafted ids (all of the block; none on a plain step) | emitted ids\n");
   if (spec_log) fprintf(spec_log, "# n_verified accepted verify_ms draft_ms conf[0..block)\n");
   // Draft length per step (unless --spec-n): the confidence head's sigmoid is the chance a draft
   // is accepted given the earlier ones were (calibrated: results/spec-conf/spec_conf.py, README step 25);
@@ -496,13 +492,6 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
         for (float c : d.conf) fprintf(spec_log, " %.4f", c);
         fprintf(spec_log, "\n");
       }
-      if (tok_log) {
-        fprintf(tok_log, "%d %d %.2f %.2f |", (int)chunk.size() - 1, k, vms, dms);
-        for (size_t i = 1; i < d.ids.size(); i++) fprintf(tok_log, " %d", d.ids[i]);
-        fprintf(tok_log, " |");
-        for (int i = 0; i <= k; i++) fprintf(tok_log, " %d", next[i]);
-        fprintf(tok_log, "\n");
-      }
       rt->trace_host("after verify: draft rule, logs", tv1, Clock::now(), 3);
       // the context keeps exactly what is printed: accepted drafts only up to an end of sequence
       // among them and up to -n's limit (the output is the same; an -i session continues from it)
@@ -522,7 +511,6 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
   }
   if (!turn.hit_eos && !turn.gen.empty()) pending = {turn.gen.back()};  // stopped by -n: printed, not yet run
   if (spec_log) fclose(spec_log);
-  if (tok_log) fclose(tok_log);
   turn.spec_hist = n_hist;
   turn.spec_plain = plain_steps;
   fprintf(stderr, "\n# drafts verified per step:");

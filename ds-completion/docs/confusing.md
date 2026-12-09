@@ -58,7 +58,7 @@ here.
 | 16 | `prefill_layers` as a driver | open (B) |
 | 17 | `load_wait`; the name `ll` | open (A: the name; C: the wait) |
 | 18 | verify / commit as a state machine | open (C) |
-| 19 | the `DS_*` switches | open (A) for what is left: ten switches, read in three ways (steps 311-315 removed fourteen, every one that chose an older path) |
+| 19 | the `DS_*` switches | open (A) for what is left: seven switches, read in two ways (steps 311-315 removed fourteen, every one that chose an older path; step 318 the draft's three logs) |
 | 20 | `dalloc`'s synchronize; `CHECK` | open (C) |
 | 21 | the current device is ambient | open (C); added in step 301 |
 | 22 | a bare `true` / `false` that chooses a mode | open (A); added in step 301 |
@@ -278,6 +278,9 @@ three ways, not two: `env_has` (6), a bare `getenv` (3: `DS_EARLY_ROWS` with `at
 logs as a path), and `env_int` is used by one tool only (`tools/bench_slices.cpp`). Only `DS_PREFILL_LOAD` is set by a check;
 the two logs by scripts of steps 87 and 92 in `results/`; the other seven by no file in the
 repository.
+
+Step 318: the three of the draft are removed. Seven are left: six read with `env_has`, and
+`DS_EARLY_ROWS` with a bare `getenv` and `atoi`.
 
 Checked: `src/` and `apps/` read 24 distinct `DS_*` names, tests and tools 2 more;
 `docs/switches.md` names 39 (the scripts' and the checks' among them). `src/env.h` is 14
