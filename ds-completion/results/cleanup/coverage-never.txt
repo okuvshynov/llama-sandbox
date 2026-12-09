@@ -1,0 +1,432 @@
+# results/cleanup/coverage-run.sh on a build of commit 5376f36 with gcc --coverage on the host files (docs/reproduce.md, step 317); sclk 6; 2026-12-08/09
+# the lines of the engine's host files that no configuration in use executed (gcov: '#####'). Not built with coverage: the kernels (*.hip),
+# src/cpu_moe.cpp, src/canon_dot.cpp, src/fakequant.cpp; not run: ds-test and the tools (what only they call shows as never executed)
+#
+# file  lines executed  never executed
+# ds_completion.cpp 552 94
+# record.h 77 13
+# rt.cpp 360 58
+# rt_attn.cpp 169 67
+# rt_moe.cpp 303 19
+# rt_prefill.cpp 289 6
+# rt_prefill_load.cpp 119 2
+# rt_setup.cpp 532 8
+# rt_trace.cpp 191 3
+# dspark.cpp 439 42
+# expert_cache.cpp 175 0
+# expert_loader.cpp 184 8
+# sampler.cpp 68 4
+# model.cpp 325 34
+# engram.cpp 31 0
+#
+# the runs (run-cov.log):
+# == A-fastest 23:43:08
+# rc=0 generation: 300 tokens in 7.65 s = 39.21 t/s
+# == B-long-chunks 23:45:22
+# rc=0 generation: 40 tokens in 1.62 s = 24.72 t/s
+# == B2-long-fastest 23:46:10
+# rc=0 generation: 40 tokens in 1.44 s = 27.76 t/s
+# == C-sampled-think 23:48:32
+# rc=0 generation: 118 tokens in 4.84 s = 24.38 t/s
+# == C2-sampled-spec 23:48:53
+# rc=0 generation: 100 tokens in 2.51 s = 39.77 t/s
+# == D-profile-trace 23:51:02
+# rc=0 generation: 18 tokens in 0.80 s = 22.39 t/s
+# == D2-prefill-load 23:53:09
+# rc=0 generation: 20 tokens in 0.83 s = 24.06 t/s
+# == requests_test.py 23:53:41
+# rc=0
+# == requests_test.py --no-spec 00:02:58
+# rc=0
+# == outputs_check.py 00:13:04
+# rc=0
+# == sessions_check.py 00:13:26
+# rc=0
+# == cases_check.py complete 00:28:11
+# rc=0
+# == done 00:44:37
+# 14
+
+== ds_completion.cpp
+59:    t.resize(-n);
+60:    n = llama_tokenize(v, text.c_str(), (int32_t)text.size(), t.data(), (int32_t)t.size(), false, true);
+95:static void fatal_put(const char* s) {
+96:  ssize_t w = write(2, s, strlen(s));
+97:  (void)w;
+98:}
+99:static void fatal_put_long(long v) {
+100:  char b[24];
+101:  int n = sizeof b;
+102:  b[--n] = 0;
+103:  const bool neg = v < 0;
+104:  unsigned long u = neg ? -(unsigned long)v : (unsigned long)v;
+105:  do b[--n] = (char)('0' + u % 10); while (u /= 10);
+106:  if (neg) b[--n] = '-';
+107:  fatal_put(b + n);
+108:}
+109:static void on_fatal(int sig) {
+110:  char name[32] = "?";
+111:  (void)prctl(PR_GET_NAME, name);
+112:  const long tid = syscall(SYS_gettid);
+113:  fatal_put("# fatal signal ");
+114:  fatal_put_long(sig);
+115:  fatal_put("; phase: ");
+116:  fatal_put(g_fatal_phase.load(std::memory_order_relaxed));
+117:  fatal_put("; thread: ");
+118:  fatal_put(name);
+119:  fatal_put(tid == (long)getpid() ? " (the main thread)" : " (not the main thread)");
+120:  fatal_put("; loads started / finished per die:");
+121:  for (int d = 0; d < kFatalDies; d++) {
+122:    fatal_put(" ");
+123:    fatal_put_long(g_fatal_loads_started[d].load(std::memory_order_relaxed));
+124:    fatal_put("/");
+125:    fatal_put_long(g_fatal_loads_done[d].load(std::memory_order_relaxed));
+127:  fatal_put("\n# backtrace:\n");
+128:  void* bt[64];
+129:  backtrace_symbols_fd(bt, backtrace(bt, 64), 2);
+130:  signal(sig, SIG_DFL);
+131:  raise(sig);
+132:}
+213:      args.rt.moe_dies.clear();
+214:      for (char* q = (char*)next(); *q;) { args.rt.moe_dies.push_back((int)strtol(q, &q, 10)); if (*q == ',') q++; }
+226:    else if (a == "--record-label") {  // key=value[,key=value...]: the caller's names for the run, written back
+227:      const std::string l = next();
+228:      if (!label_add(l, args.record_label)) { fprintf(stderr, "--record-label: key=value[,key=value...], every key once; got %s\n", l.c_str()); return 2; }
+229:    }
+230:    else { fprintf(stderr, "unknown argument %s\n", a.c_str()); return 2; }
+237:    fprintf(stderr, "ds-completion needs --rt <dense-fp8.gguf> (QUICKSTART.md)\n");
+238:    return 2;
+241:    fprintf(stderr, "-i needs --chat or --think, and --rt\n");
+242:    return 2;
+246:    fprintf(stderr, "--requests needs --rt; not with -p, -f, -i, --chat, --think or --record\n");
+247:    return 2;
+250:    fprintf(stderr,
+260:    return 2;
+302:    fprintf(record, "  \"spec\": null,\n");
+314:      fprintf(record, "null},\n");
+386:  if (tok_log) fprintf(tok_log, "# n_verified accepted verify_ms draft_ms | drafted ids (all of the block; none on a plain step) | emitted ids\n");
+431:    turn.cancelled = true;
+495:        fprintf(spec_log, "%d %d %.2f %.2f", (int)chunk.size() - 1, k, vms, dms);
+496:        for (float c : d.conf) fprintf(spec_log, " %.4f", c);
+497:        fprintf(spec_log, "\n");
+500:        fprintf(tok_log, "%d %d %.2f %.2f |", (int)chunk.size() - 1, k, vms, dms);
+501:        for (size_t i = 1; i < d.ids.size(); i++) fprintf(tok_log, " %d", d.ids[i]);
+502:        fprintf(tok_log, " |");
+503:        for (int i = 0; i <= k; i++) fprintf(tok_log, " %d", next[i]);
+504:        fprintf(tok_log, "\n");
+550:      auto td = Clock::now();
+551:      DraftResult d = rt->draft(next);
+552:      turn.draft_ms += ms_since(td);
+553:      turn.drafts.emplace_back(d.ids.begin() + 1, d.ids.end());
+554:      turn.confs.push_back(d.conf);
+555:    }
+794:  const int B = (int)turn.drafts[0].size();
+795:  std::vector<int> hist(B + 1, 0);
+796:  long n = 0, acc_sum = 0;
+797:  std::vector<long> pos_ok(B, 0), pos_n(B, 0);
+798:  for (size_t g = 0; g < turn.drafts.size(); g++) {
+799:    if (g + B >= turn.gen.size()) break;  // only drafts whose whole block can be checked
+801:    while (a < B && turn.drafts[g][a] == turn.gen[g + 1 + a]) a++;
+802:    hist[a]++;
+803:    acc_sum += a;
+804:    n++;
+805:    for (int k = 0; k < B; k++) { pos_n[k]++; pos_ok[k] += turn.drafts[g][k] == turn.gen[g + 1 + k]; }
+807:  if (n > 0) {
+808:    fprintf(stderr, "# dspark shadow: %ld drafts of %d; accepted prefix mean %.2f -> %.2f tokens per main step; %.1f ms per draft\n",
+809:            n, B, (double)acc_sum / n, 1.0 + (double)acc_sum / n, turn.draft_ms / turn.drafts.size());
+810:    fprintf(stderr, "#   accepted 0..%d:", B);
+811:    for (int a = 0; a <= B; a++) fprintf(stderr, " %d", hist[a]);
+812:    fprintf(stderr, "\n#   per position correct:");
+813:    for (int k = 0; k < B; k++) fprintf(stderr, " %.0f%%", 100.0 * pos_ok[k] / pos_n[k]);
+814:    fprintf(stderr, "\n");
+816:}
+897:    args.n_predict = args.opt.max_ctx - (int)toks.size();
+898:    fprintf(stderr, "# generation capped at %d tokens by --max-ctx %d\n", args.n_predict, args.opt.max_ctx);
+
+== record.h
+85:    kv.push_back(json_string(s.substr(0, eq)) + ": " + json_string(s.substr(eq + 1)));
+97:inline bool label_add(const std::string& arg, std::vector<std::pair<std::string, std::string>>& label) {
+98:  size_t i = 0;
+99:  while (i <= arg.size()) {
+100:    const size_t end = std::min(arg.find(',', i), arg.size());
+101:    const std::string part = arg.substr(i, end - i);
+102:    const size_t eq = part.find('=');
+103:    if (eq == std::string::npos || eq == 0) return false;
+104:    for (const auto& kv : label)
+105:      if (kv.first == part.substr(0, eq)) return false;
+106:    label.emplace_back(part.substr(0, eq), part.substr(eq + 1));
+107:    i = end + 1;
+108:  }
+
+== rt.cpp
+299:  Tap t;
+300:  t.ne = ne;
+301:  int64_t n = 1;
+302:  for (auto v : ne) n *= v;
+303:  t.f.resize(n);
+304:  CHECK(hipMemcpyAsync(t.f.data(), d, n * 4, hipMemcpyDeviceToHost, s));
+305:  CHECK(hipStreamSynchronize(s));
+306:  (*taps)[name] = std::move(t);
+307:}
+413:    const int n_comp = (pos + 1) / m.layers[L].kind.ratio, K = std::min(hp.idx_topk, n_comp);
+414:    Tap tp;
+415:    tp.ne = {K, 1};
+416:    tp.i.resize(K);
+417:    CHECK(hipMemcpyAsync(tp.i.data(), topk_cur[0][L], K * sizeof(int), hipMemcpyDeviceToHost, s));
+418:    CHECK(hipStreamSynchronize(s));
+419:    (*taps)["topk"] = tp;
+420:  }
+448:void Runtime::log_routing(const std::string& path) {
+449:  route_log = fopen(path.c_str(), "wb");
+450:  if (!route_log) throw std::runtime_error("cannot write " + path);
+451:  const int32_t hdr[3] = {2, hp.n_layer, hp.n_expert_used};
+452:  fwrite("DSRT", 1, 4, route_log);
+453:  fwrite(hdr, 4, 3, route_log);
+454:  d_route = dalloc<int>((size_t)kChunk * hp.n_layer * 16);
+455:}
+458:void Runtime::write_route_records(const int32_t* toks, int M) {
+459:  const int nl = hp.n_layer, k = hp.n_expert_used;
+460:  std::vector<int32_t> buf((size_t)M * nl * 16);
+461:  CHECK(hipMemcpy(buf.data(), d_route, buf.size() * 4, hipMemcpyDeviceToHost));
+462:  for (int t = 0; t < M; t++) {
+463:    const int32_t head[4] = {pos + t, toks[t], in_prefill ? 1 : 0, route_step};
+464:    std::vector<int16_t> ids((size_t)nl * k, -1);
+465:    std::vector<float> w((size_t)nl * k, 0.0f);
+466:    for (int L = 0; L < nl; L++) {
+467:      if (!m.layers[L].loaded) continue;
+468:      const int32_t* r = buf.data() + ((size_t)t * nl + L) * 16;
+469:      for (int j = 0; j < k; j++) {
+470:        ids[L * k + j] = (int16_t)r[j];
+471:        memcpy(&w[L * k + j], &r[8 + j], 4);
+474:    fwrite(head, 4, 4, route_log);
+475:    fwrite(ids.data(), 2, ids.size(), route_log);
+476:    fwrite(w.data(), 4, w.size(), route_log);
+477:  }
+478:  route_step++;
+479:}
+489:Taps Runtime::run_layer(int L, const std::vector<float>& h_in, const std::vector<float>& pre_in) {
+490:  Taps taps;
+491:  CHECK(hipMemcpyAsync(h, h_in.data(), h_in.size() * 4, hipMemcpyHostToDevice, s));
+492:  CHECK(hipMemcpyAsync(pre, pre_in.data(), pre_in.size() * 4, hipMemcpyHostToDevice, s));
+493:  block(L, &taps);
+494:  CHECK(hipStreamSynchronize(s));
+495:  return taps;
+522:    mark("end");
+523:    end_step();
+524:    step_stats();
+525:    last.total_ms = ms_since(t0);
+526:    trace_host("decode (no logits)", t0, Clock::now(), 3);
+527:    return {};
+
+== rt_attn.cpp
+121:void Runtime::idx_unit_check(int L, const float* xin, int p0, int t0, int n) {
+122:  const LayerW& w = W[L];
+123:  const LayerKind& kind = m.layers[L].kind;
+124:  const int E = hp.n_embd, RD = hp.rope_dim, r = kind.ratio, IH = hp.idx_heads, ID = hp.idx_dim, TK = hp.idx_topk;
+125:  const float* keys = S[kind.kv_from].idx_k;
+126:  const float wscale = 1.0f / sqrtf((float)ID) / sqrtf((float)IH);
+127:  if (!idx_check_buf) idx_check_buf = dalloc<int>((size_t)kIdxSlice * TK);
+128:  for (int i = 0; i < n; i++) {
+129:    const int t = t0 + i, n_comp = (p0 + t + 1) / r;
+130:    gemv8(w.idx_q_b, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32}, iq);
+131:    k_rope(iq, IH, ID, RD, w.freqs, p0 + t, false, s);
+132:    k_fq4(iq, IH * ID, false, s);
+133:    k_gemv_bf16(w.idx_proj, IH, E, xin + (size_t)t * E, iw, partial, s);
+134:    k_index_scores(iq, IH, ID, keys, n_comp, iw, wscale, iscore, s);
+135:    k_topk(iscore, n_comp, TK, idx_check_buf + (size_t)i * TK, s);
+137:  std::vector<int> a((size_t)n * TK), b(a.size());
+138:  CHECK(hipMemcpyAsync(a.data(), topk_buf.at(L) + (size_t)(tok_base + t0) * TK, a.size() * 4, hipMemcpyDeviceToHost, s));
+139:  CHECK(hipMemcpyAsync(b.data(), idx_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
+140:  CHECK(hipStreamSynchronize(s));
+141:  idx_check_tokens += n;
+142:  for (int i = 0; i < n; i++) idx_check_bad += memcmp(a.data() + (size_t)i * TK, b.data() + (size_t)i * TK, (size_t)TK * 4) != 0;
+143:}
+148:void Runtime::attn_core_check(int L, int p0, int t0, int n, const float* comp, float scale) {
+149:  const LayerW& w = W[L];
+150:  const int HD = hp.head_dim, NH = hp.n_head, WIN = hp.window;
+151:  if (!attn_check_buf) attn_check_buf = dalloc<float>((size_t)kAttnMaxTok * NH * HD);
+152:  for (int i = 0; i < n; i++)
+153:    k_attn_decode(q + (size_t)(t0 + i) * NH * HD, NH, HD, S[L].win, WIN, p0 + t0 + i, comp, att_topk[t0 + i],
+154:                  att_K[t0 + i], w.sinks, scale, attn_check_buf + (size_t)i * NH * HD, att_scratch, s, ring_n);
+155:  std::vector<float> a((size_t)n * NH * HD), b(a.size());
+156:  CHECK(hipMemcpyAsync(a.data(), o + (size_t)t0 * NH * HD, a.size() * 4, hipMemcpyDeviceToHost, s));
+157:  CHECK(hipMemcpyAsync(b.data(), attn_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
+158:  CHECK(hipStreamSynchronize(s));
+159:  attn_check_calls++;
+160:  attn_check_tokens += n;
+161:  for (int i = 0; i < n; i++) attn_check_bad += memcmp(a.data() + (size_t)i * NH * HD, b.data() + (size_t)i * NH * HD, (size_t)NH * HD * 4) != 0;
+162:}
+233:void Runtime::compress_unit_check(int L, int p0, int t0, int M) {
+234:  const int HD = hp.head_dim, ID = hp.idx_dim, r = m.layers[L].kind.ratio;
+235:  const int G = (M - t0) / r, gi0 = (p0 + t0) / r;
+236:  const size_t n_st = r > 1 ? (size_t)r * HD : 0;
+237:  std::vector<float> a[2], b[2], c[2], d[2];
+238:  auto read = [&](int i) {
+239:    a[i].resize((size_t)G * HD), b[i].resize((size_t)G * ID), c[i].resize(n_st), d[i].resize(n_st);
+240:    if (G) CHECK(hipMemcpyAsync(a[i].data(), S[L].comp + (size_t)gi0 * HD, a[i].size() * 4, hipMemcpyDeviceToHost, s));
+241:    if (G) CHECK(hipMemcpyAsync(b[i].data(), S[L].idx_k + (size_t)gi0 * ID, b[i].size() * 4, hipMemcpyDeviceToHost, s));
+242:    if (n_st) CHECK(hipMemcpyAsync(c[i].data(), S[L].cmp_kv, n_st * 4, hipMemcpyDeviceToHost, s));
+243:    if (n_st) CHECK(hipMemcpyAsync(d[i].data(), S[L].cmp_score, n_st * 4, hipMemcpyDeviceToHost, s));
+244:    CHECK(hipStreamSynchronize(s));
+245:  };
+246:  read(0);
+247:  const int pos_was = pos;
+248:  for (int t = t0; t < M; t++) {
+249:    pos = p0 + t;
+250:    compress_token(L, cmp_kvn + (size_t)t * HD, cmp_sc + (size_t)t * HD);
+252:  pos = pos_was;
+253:  read(1);
+254:  auto differ = [](const std::vector<float>& x, const std::vector<float>& y) { return !x.empty() && memcmp(x.data(), y.data(), x.size() * 4) != 0; };
+255:  cmp_check_units++;
+256:  cmp_check_groups += G;
+257:  cmp_check_bad += differ(a[0], a[1]) || differ(b[0], b[1]) || differ(c[0], c[1]) || differ(d[0], d[1]);
+258:}
+306:          uint8_t* keep = cand_keep + (size_t)t * (opt.max_ctx / hp.cand_block + 1);
+307:          k_candidate_blocks(iscore, n_comp, hp.cand_block, hp.cand_topk_blocks, cand_bscore, cand_bidx, keep, s);
+308:          cand_cur[t] = keep;
+311:        k_mask_candidates(iscore, n_comp, hp.cand_block, cand_cur[t], s);
+314:        tcur[L] = iota;  // every compressed position is picked
+
+== rt_moe.cpp
+27:    for (int t = 0; t < M; t++) {
+28:      int* dst = d_route + ((size_t)t * hp.n_layer + L) * 16;
+29:      CHECK(hipMemcpyAsync(dst, rids + (size_t)t * kMoeIdStride, KE * sizeof(int), hipMemcpyDeviceToDevice, s));
+30:      CHECK(hipMemcpyAsync(dst + 8, rw + (size_t)t * kMoeIdStride, KE * sizeof(float), hipMemcpyDeviceToDevice, s));
+75:        fp4_moe_chunk(d.pool.view, xin, sel(d_moe.lists, i), KE, M, hp.swiglu_clamp[L], d.y_home, d.scratch, s_local);
+108:        fp4_moe_chunk(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
+109:        CHECK(hipMemcpyAsync(h_y, d_y, (size_t)M * E * 4, hipMemcpyDeviceToHost, d.st));
+110:        CHECK(hipEventRecord(d.done, d.st));
+126:      CHECK(hipStreamWaitEvent(s_gather, d.done, 0));
+128:      CHECK(hipMemcpyAsync(d.y_home, d.h_y, n_early * E * 4, hipMemcpyHostToDevice, s_gather));
+208:    tap(taps, "router_w", rw, {KE, 1});  // (synchronizes the stream)
+209:    Tap ti;
+210:    ti.ne = {KE, 1};
+211:    ti.i.resize(KE);
+212:    CHECK(hipMemcpy(ti.i.data(), rids, KE * sizeof(int), hipMemcpyDeviceToHost));
+213:    (*taps)["router_i"] = ti;
+214:  }
+306:    }
+372:        CHECK(hipMemcpyAsync(dies[i].y_home, dies[i].h_y, (size_t)M * E * 4, hipMemcpyHostToDevice, s));
+
+== rt_prefill.cpp
+36:    in_prefill = false;
+37:    return {};
+281:      trace_host(((front ? "front L" : "back L") + std::to_string(L) + (p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
+345:      if (load) load_end(L);
+346:      mark_state(true, kMarks - 1);
+347:      return false;
+
+== rt_prefill_load.cpp
+98:      ll.short_of++;
+99:      continue;
+
+== rt_setup.cpp
+73:    if (m.layers[L].loaded) throw std::runtime_error("runtime: the loaded layers must be layers 0 .. k");
+78:    throw std::runtime_error("runtime: the kernels need hc_mult 4, at most " + std::to_string(kMoeMaxK) + " experts per token, n_embd <= 8192 and n_embd, n_f
+291:        throw std::runtime_error("runtime: a candidate consumer with another compression ratio than its source");
+316:  }
+503:    cache.reset(new ExpertCache(m, pools, h_table, d_table, X,
+517:    fprintf(stderr, "# attention check (README step 68): %ld launches, %ld tokens, %ld differ from one-token launches\n",
+520:    fprintf(stderr, "# DS_CMP_CHECK: %ld units (%ld groups) of the compressor against the tokens one by one, %ld units differ\n", cmp_check_units, cmp_check
+522:    fprintf(stderr, "# DS_IDX_CHECK: %ld queries of prompt units against one-query launches, %ld selections differ\n", idx_check_tokens, idx_check_bad);
+
+== rt_trace.cpp
+195:    for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " prompt loads (host view)");
+196:    for (const ExpertLoader::LoadSpan& l : ll.loader->take_trace())
+197:      trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);
+
+== dspark.cpp
+43:    throw std::runtime_error("dspark: " + name + " is not exact fp8 in 32x32 blocks");
+71:    throw std::runtime_error(path + ": not a dflash (DSpark) GGUF");
+157:      w.ex = {fp4_upload(gate_t, E, F, n_expert, up_s), fp4_upload(up_t, E, F, n_expert, up_s),
+158:              fp4_upload(down_t, F, E, n_expert, up_s)};
+159:      bytes += (size_t)3 * n_expert * mxfp4_bytes((size_t)F * E);
+184:    munmap(map, st.st_size);
+197:  }
+228:    route_log = fopen(p, "w");
+229:    if (!route_log) throw std::runtime_error(std::string("cannot write ") + p);
+230:    fprintf(route_log, "# DS_DRAFT_ROUTE_LOG: per draft call: its main position, then per draft layer and block position '|' and the %d chosen experts (of %
+231:    route_buf.resize((size_t)8 * B * 8);
+246:  }
+293:    for (LayerW& w : L) {
+294:      fp4_free(w.ex.gate);
+295:      fp4_free(w.ex.up);
+296:      fp4_free(w.ex.down);
+316:    std::vector<float> v(target_layers.size() * E);
+317:    CHECK(hipMemcpyAsync(v.data(), hidden, v.size() * 4, hipMemcpyDeviceToHost, s));
+318:    CHECK(hipStreamSynchronize(s));
+319:    fwrite(v.data(), 4, v.size(), hidden_log);
+320:  }
+427:    dbg.resize(L.size() * 4 * B * E);
+428:    CHECK(hipMemcpyAsync(dbg.data() + (l * 4 + what) * B * E, d, (size_t)B * E * 4, hipMemcpyDeviceToHost, s));
+506:    fwrite(dbg.data(), 4, dbg.size(), debug_log);
+507:    fclose(debug_log);
+508:    debug_log = nullptr;
+536:    r.logits.resize((size_t)B * V);
+537:    CHECK(hipMemcpyAsync(r.logits.data(), logits, r.logits.size() * 4, hipMemcpyDeviceToHost, s));
+542:    fprintf(route_log, "%d", pos);
+543:    for (size_t l = 0; l < L.size(); l++)
+544:      for (int j = 0; j < B; j++) {
+545:        fprintf(route_log, " |");
+546:        for (int k = 0; k < n_used; k++) fprintf(route_log, " %d", route_buf[(size_t)l * B * 8 + (size_t)j * 8 + k]);
+548:    fprintf(route_log, "\n");
+572:    for (size_t i = 0; i + 1 < ev_i; i++) {
+573:      float ms;
+574:      CHECK(hipEventElapsedTime(&ms, ev[i].second, ev[i + 1].second));
+575:      prof_ms[ev[i].first] += ms;
+577:    if (++prof_n % 20 == 0) {
+578:      fprintf(stderr, "\n# draft GPU time per call (%d calls):", prof_n);
+579:      for (auto& [k, v] : prof_ms) fprintf(stderr, " %s %.2f", k.c_str(), v / prof_n);
+580:      fprintf(stderr, "\n");
+
+== expert_loader.cpp
+117:    for (const Range& piece : done) (void)hipHostUnregister((void*)piece.first);
+118:    return 0;
+125:        (void)hipGetLastError();
+126:        return give_up();
+146:    else (void)hipGetLastError();
+165:      } else if (stop) {
+166:        fprintf(stderr, "# expert loader: the registration of the expert tensors stopped after %.1f s (the run ended first)\n", s);
+168:        fprintf(stderr, "# expert loader: registering the expert tensors failed; pinned loads\n");
+
+== sampler.cpp
+38:    for (; i < n; i++)
+39:      if (l[i] == m) return i;
+42:  return (int32_t)(std::max_element(l, l + n) - l);
+112:  return cand[keep - 1];
+
+== model.cpp
+20:static std::runtime_error err(const std::string& s) { return std::runtime_error(s); }
+25:  else snprintf(s, sizeof s, "%.1f MiB", b / (1 << 20));
+32:struct Meta {
+46:      case GGUF_TYPE_UINT8: return gguf_get_val_u8(g, i);
+49:      case GGUF_TYPE_INT64: return gguf_get_val_i64(g, i);
+50:      case GGUF_TYPE_UINT64: return (int64_t)gguf_get_val_u64(g, i);
+52:      default: throw err("key " + key + " is not an integer");
+71:        case GGUF_TYPE_INT64: out[j] = (T)((const int64_t*)d)[j]; break;
+74:        default: throw err("array " + key + " has an unsupported element type");
+69:        case GGUF_TYPE_INT32: out[j] = (T)((const int32_t*)d)[j]; break;
+70:        case GGUF_TYPE_UINT32: out[j] = (T)((const uint32_t*)d)[j]; break;
+71:        case GGUF_TYPE_INT64: out[j] = (T)((const int64_t*)d)[j]; break;
+73:        case GGUF_TYPE_FLOAT32: out[j] = (T)((const float*)d)[j]; break;
+74:        default: throw err("array " + key + " has an unsupported element type");
+69:        case GGUF_TYPE_INT32: out[j] = (T)((const int32_t*)d)[j]; break;
+70:        case GGUF_TYPE_UINT32: out[j] = (T)((const uint32_t*)d)[j]; break;
+71:        case GGUF_TYPE_INT64: out[j] = (T)((const int64_t*)d)[j]; break;
+72:        case GGUF_TYPE_UINT64: out[j] = (T)((const uint64_t*)d)[j]; break;
+74:        default: throw err("array " + key + " has an unsupported element type");
+71:        case GGUF_TYPE_INT64: out[j] = (T)((const int64_t*)d)[j]; break;
+72:        case GGUF_TYPE_UINT64: out[j] = (T)((const uint64_t*)d)[j]; break;
+73:        case GGUF_TYPE_FLOAT32: out[j] = (T)((const float*)d)[j]; break;
+74:        default: throw err("array " + key + " has an unsupported element type");
+176:    throw err("layer " + std::to_string(L) + ": a combination of sources the engine has not been run on (ratio " + std::to_string(k.ratio) +
+177:              ", kv source " + std::to_string(k.kv_source) + ", index source " + std::to_string(k.index_source) + ", candidate source " +
+178:              std::to_string(k.cand_source) + ", uses candidates " + std::to_string(k.uses_cands) + "; src/model.h, LayerKind)");
+263:        throw err(std::string("cannot bind tensor ") + name);
+276:      throw err(name + ": type " + ggml_type_name(t->type) + ", expected " + ggml_type_name(type));
+280:        char s[256];
+281:        snprintf(s, sizeof s, "%s: ne = [%" PRId64 ", %" PRId64 ", %" PRId64 "], expected [%" PRId64 ", %" PRId64 ", %" PRId64 "]",
+282:                 name.c_str(), t->ne[0], t->ne[1], t->ne[2], ne[0], ne[1], ne[2]);
+283:        throw err(s);
+315:        throw err("the Engram table is not MXFP8 (33 bytes per 32 values): it has " + std::to_string(room) + " bytes in its file, " +
+316:                  std::to_string(need) + " are needed (docs/llama-cpp-upstream.md)");

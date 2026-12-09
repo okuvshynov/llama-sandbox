@@ -12334,3 +12334,66 @@ the run (the second by `--store` for the first time; step 234 wrote it by hand),
 added to `results/speed/history.tsv`.
 
 **Decision.** These are the baselines.
+
+## Step 317: the list of confusing places read again; what no configuration in use runs
+
+**The question.** After the removals of steps 311-315: what does `docs/confusing.md` say that
+is no longer so, what did a second read find, and which code is still there that nothing in
+use runs? The person (2026-12-08) asked for another round of review and for the list to be
+checked again.
+
+**The run.** As in step 311, and kept this time: `main` (commit 5376f36) built with gcc
+`--coverage` on the host files (not the kernels, and not `src/cpu_moe.cpp`,
+`src/canon_dot.cpp`, `src/fakequant.cpp`, which stay at `-O3` so that a run takes minutes),
+then `results/cleanup/coverage-run.sh`: the fastest settings, a 2,731-token prompt chunk by
+chunk and with `--prefill-load`, two sampled runs, `--profile --trace --record`, and the
+checks of `complete` that start the engine (`requests_test.py` with and without `--no-spec`,
+`outputs_check.py`, `sessions_check.py`, `cases_check.py complete`). All of them passed on
+that build (61 minutes). `results/cleanup/coverage-never.txt` has every line of the host
+files that was never executed. ds-test and the tools were not run: what only they call
+shows as never executed.
+
+**What the product never runs**, beside error paths and the crash handler:
+
+| what | lines, about | who else runs it | |
+|---|---|---|---|
+| the experts without `--canon` when a placement is given: `fp4_moe_chunk` on the dies, the copies into `Die::y_home` | 10 in `src/rt_moe.cpp`, with the kernel and the buffers | nothing in use; ds-test and the checks' plain configuration run without a placement (every expert on the CPU, summed by `k_add_parts`: another path, and it ran) | to decide: require `--canon` with `--placement`. The copy protocol's four cases become two (item 6) |
+| shadow mode: `--dspark` without `--spec` | 30 in `apps/ds_completion.cpp` (`report_shadow`, the plain loop's drafts, `Turn::drafts`, `confs`) | no test, no script | to decide |
+| `--log-routing` | 40 (`log_routing`, `write_route_records`, the copies in `moe_launch`); it also keeps a prompt on the chunk path | `scripts/route_stats.py`, which made the placements | keep: a new placement needs it |
+| `DS_DRAFT_ROUTE_LOG`, `DS_DRAFT_TOKEN_LOG`, `DS_DRAFT_PROFILE` | 35 in `src/dspark.cpp` and the speculative loop | scripts of steps 87 and 92 in `results/`; the third none | to decide: the instruments of two studies, as `DS_DRAFT_KEEP` was |
+| the draft's experts outside the pool (`in_pool` false: a draft without a placement) | 10 in `src/dspark.cpp` | ds-test | keep while ds-test runs without a placement |
+| `run_layer`, `tap`, the `if (taps)` blocks, `decode()` without logits, `draft()` with logits, the draft's `hidden_log` and `debug_log` | 60 | ds-test (`--runtime`, `--dspark-out`) | keep: the checks against the reference (item 1) |
+| the three checks under `DS_ATTN_CHECK`, `DS_CMP_CHECK`, `DS_IDX_CHECK` | 75 in `src/rt_attn.cpp` | by hand only; no check sets them | to decide: into `check.py complete`, since a check that nothing runs can stop working unseen |
+| `--moe-dies`, `--record-label` | option parsing | the second by `scripts/run_matrix.py` | `--moe-dies`: to decide, with `--gpu` (no script passes either) |
+| `--prefill-layers` without loads, `DS_PREFILL_LAYERS`, `DS_PREFILL_HOME_EXPERTS` | the options; the path is `--prefill-load`'s | no file in the repository | to decide (from the first round) |
+
+The three checks were run once here on the production build of the same commit, since
+nothing else does: a 2,731-token prompt chunk by chunk and with `--prefill-load`, all three
+set: 110,800 tokens of batched attention, 48 compressor units and 16,205 indexer queries, 0
+differences, the output the same bytes. `DS_EARLY_ROWS=1` with `--spec`: 1,156 of 3,120
+second copies (66 of 4,800 at the default), the same bytes.
+
+**What the product runs and nobody reads.** With `--profile` and the cache every generation
+fills step 52's prefetch table (item 26). Options that no test or script passes but whose
+code is the default's with another number: `--cache-window`, `--cache-min`,
+`--prefill-chunk`, `--prefill-load-min`.
+
+**Tool-only entry points in the engine's files** (declared and defined in `src/`, called only
+from `tools/`): `fp4_moe_canon` and `fp4_moe_canon_scratch_bytes` (`src/fp4_moe.hip`),
+`CpuMoeKernel::forward_canon` and `touch` (`src/cpu_moe.cpp`), `canon_act`,
+`canon_act_blocks_ref` and `canon_dot_ref` (`src/canon_dot.cpp`; the two `_ref` are the
+scalar specification a benchmark compares with).
+
+**The list** (`docs/confusing.md`). Nothing closed. Notes "Step 317:" at items 1, 3, 6, 15,
+19, 23, 24 and the other open items' lines in one paragraph. What changed: item 15 lost two
+of its names in step 314; item 19 is ten switches read in three ways, none an older path;
+item 6's four cases are two for every configuration in use; item 23 has the two generation
+loops read (thirteen `[[maybe_unused]]` from before step 173, a comment that lost its
+function, two conventions for how a reply ended in one struct). Two new items: 25, a step's
+beginning and end written in three places; 26, the profile's study. Item 24 gained `mark`,
+which is two unrelated functions of `Runtime`.
+
+**Checks.** Documents and a results file only: none. (The coverage build's runs are the
+check's own configurations and passed; they are not a run of `scripts/check.py`.)
+
+**Decision.** The list is the queue as before; the rows marked "to decide" are the person's.
