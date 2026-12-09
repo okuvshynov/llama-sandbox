@@ -6,26 +6,19 @@
 // pages lie in physical memory: a 2 MiB run of contiguous pages takes one entry, 512 scattered
 // 4 KiB pages take 512.
 //
-//   pt_probe MODE [--gb N] [--devs N] [--dir DIR] [--piece-mb N] [--threads N] [--touch-random]
+//   pt_probe 4k|2m [--gb N] [--devs N] [--piece-mb N] [--threads N]
 //
-// MODE, how the N GiB of host memory are made before they are registered:
-//   anon-4k      anonymous memory, huge pages forbidden (MADV_NOHUGEPAGE), touched in order, or
-//                with --touch-random every page first touched in random order (scattered in
-//                physical memory: the worst case)
-//   anon-2m      anonymous memory, huge pages asked for (MADV_HUGEPAGE), touched
-//   file-seq     files of 1 GiB in DIR, dropped from the page cache, read from start to end
-//                (as `cat` does), then mapped
-//   file-random  the same files, dropped, mapped, their pages touched in random order with
-//                read-ahead off (as a program that faults a cold file in)
+// How the N GiB of anonymous host memory are made before they are registered:
+//   4k   huge pages forbidden (MADV_NOHUGEPAGE), every page first touched in random order: the
+//        pages are scattered in physical memory, the worst case
+//   2m   huge pages asked for (MADV_HUGEPAGE), touched in order: the best case
 //
 // It prints, per GPU, the free memory by the kernel's count and by the driver's: before, after
 // the memory is made, after it is registered, after it is unregistered, after a copy from a part
 // registered again, and after the memory is unmapped. README.md has what was measured.
 #include <hip/hip_runtime.h>
 
-#include <fcntl.h>
 #include <sys/mman.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -115,12 +108,10 @@ static void in_threads(int n_threads, size_t n_items, F f) {
 
 int main(int argc, char** argv) {
   try {
-    if (argc < 2) throw std::runtime_error("usage: pt_probe anon-4k|anon-2m|file-seq|file-random [--gb N] [--devs N] [--dir DIR] [--piece-mb N] [--threads N]");
+    if (argc < 2) throw std::runtime_error("usage: pt_probe 4k|2m [--gb N] [--devs N] [--piece-mb N] [--threads N]");
     const std::string mode = argv[1];
     size_t gb = 256, piece_mb = 1024;
     int n_dev = 0, threads = 16;
-    std::string dir = "pt_probe_files";
-    bool touch_random = false;  // anonymous memory: its pages touched in random order
     for (int i = 2; i < argc; i++) {
       const std::string a = argv[i];
       auto next = [&] {
@@ -129,14 +120,12 @@ int main(int argc, char** argv) {
       };
       if (a == "--gb") gb = strtoull(next(), nullptr, 10);
       else if (a == "--devs") n_dev = atoi(next());
-      else if (a == "--dir") dir = next();
       else if (a == "--piece-mb") piece_mb = strtoull(next(), nullptr, 10);
       else if (a == "--threads") threads = atoi(next());
-      else if (a == "--touch-random") touch_random = true;
       else throw std::runtime_error("unknown option " + a);
     }
-    const bool anon = mode == "anon-4k" || mode == "anon-2m", file = mode == "file-seq" || mode == "file-random";
-    if (!anon && !file) throw std::runtime_error("unknown mode " + mode);
+    if (mode != "4k" && mode != "2m") throw std::runtime_error("unknown mode " + mode);
+    const bool huge = mode == "2m";
     int n_all = 0;
     CHECK(hipGetDeviceCount(&n_all));
     if (n_dev <= 0 || n_dev > n_all) n_dev = n_all;
@@ -152,96 +141,28 @@ int main(int argc, char** argv) {
     // ---- the host memory: gb pieces of 1 GiB ----
     std::vector<uint8_t*> base(gb);
     const double t_make = now_s();
-    if (anon) {
-      // one mapping, aligned to 2 MiB so that a huge page can start at its first byte
-      uint8_t* all = (uint8_t*)mmap(nullptr, gb * kGiB + 2 * kMiB, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-      if (all == MAP_FAILED) throw std::runtime_error("mmap of anonymous memory failed");
-      all = (uint8_t*)(((uintptr_t)all + 2 * kMiB - 1) & ~(uintptr_t)(2 * kMiB - 1));
-      if (madvise(all, gb * kGiB, mode == "anon-2m" ? MADV_HUGEPAGE : MADV_NOHUGEPAGE)) throw std::runtime_error("madvise failed");
-      for (size_t g = 0; g < gb; g++) base[g] = all + g * kGiB;
-      if (!touch_random || mode == "anon-2m") {
-        in_threads(threads, gb, [&](size_t g) {
-          for (size_t o = 0; o < kGiB; o += kPage) base[g][o] = (uint8_t)(g + o / kPage);
-        });
-      } else {
-        // every page's first touch in random order over the whole range: the kernel hands out
-        // physical pages in the order they are asked for, so neighbours in the mapping are not
-        // neighbours in memory
-        const size_t n_pages = gb * (kGiB / kPage);
-        std::vector<uint32_t> order(n_pages);
-        for (size_t i = 0; i < n_pages; i++) order[i] = (uint32_t)i;
-        std::shuffle(order.begin(), order.end(), std::mt19937_64(1));
-        in_threads(threads, n_pages, [&](size_t i) { all[(size_t)order[i] * kPage] = (uint8_t)order[i]; });
-      }
-    } else {
-      mkdir(dir.c_str(), 0755);
-      // the files: written once and kept between runs (remove the directory afterwards)
-      in_threads(std::min(threads, 4), gb, [&](size_t g) {
-        const std::string p = dir + "/piece-" + std::to_string(g) + ".bin";
-        struct stat st;
-        if (stat(p.c_str(), &st) == 0 && (size_t)st.st_size == kGiB) return;
-        const int fd = open(p.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0644);
-        if (fd < 0) throw std::runtime_error("cannot write " + p);
-        std::vector<uint8_t> buf(16 * kMiB);
-        std::mt19937_64 rng(g);
-        for (size_t o = 0; o < kGiB; o += buf.size()) {
-          for (size_t i = 0; i < buf.size(); i += 8) {
-            const uint64_t x = rng();
-            memcpy(&buf[i], &x, 8);
-          }
-          if (write(fd, buf.data(), buf.size()) != (ssize_t)buf.size()) throw std::runtime_error("short write to " + p);
-        }
-        fsync(fd);
-        close(fd);
+    // one mapping, aligned to 2 MiB so that a huge page can start at its first byte
+    uint8_t* all = (uint8_t*)mmap(nullptr, gb * kGiB + 2 * kMiB, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (all == MAP_FAILED) throw std::runtime_error("mmap of anonymous memory failed");
+    all = (uint8_t*)(((uintptr_t)all + 2 * kMiB - 1) & ~(uintptr_t)(2 * kMiB - 1));
+    if (madvise(all, gb * kGiB, huge ? MADV_HUGEPAGE : MADV_NOHUGEPAGE)) throw std::runtime_error("madvise failed");
+    for (size_t g = 0; g < gb; g++) base[g] = all + g * kGiB;
+    if (huge) {
+      in_threads(threads, gb, [&](size_t g) {
+        for (size_t o = 0; o < kGiB; o += kPage) base[g][o] = (uint8_t)(g + o / kPage);
       });
-      fprintf(stderr, "# files ready after %.0f s\n", now_s() - t_make);
-      // out of the page cache (clean pages of our own files: no root needed), then in again the mode's way
-      std::vector<int> fds(gb);
-      for (size_t g = 0; g < gb; g++) {
-        fds[g] = open((dir + "/piece-" + std::to_string(g) + ".bin").c_str(), O_RDONLY);
-        if (fds[g] < 0) throw std::runtime_error("cannot open a piece");
-        if (posix_fadvise(fds[g], 0, 0, POSIX_FADV_DONTNEED)) throw std::runtime_error("posix_fadvise failed");
-      }
-      const double t_fill = now_s();
-      if (mode == "file-seq") {
-        // one file after the other, from start to end, as `cat` reads them
-        std::vector<uint8_t> buf(kMiB);
-        for (size_t g = 0; g < gb; g++) {
-          for (size_t o = 0; o < kGiB;) {
-            const ssize_t r = pread(fds[g], buf.data(), buf.size(), (off_t)o);
-            if (r <= 0) throw std::runtime_error("short read");
-            o += (size_t)r;
-          }
-          if (g % 32 == 31) fprintf(stderr, "# read %zu of %zu files\n", g + 1, gb);
-        }
-      }
-      for (size_t g = 0; g < gb; g++) {
-        base[g] = (uint8_t*)mmap(nullptr, kGiB, PROT_READ, MAP_SHARED, fds[g], 0);
-        if (base[g] == MAP_FAILED) throw std::runtime_error("mmap of a piece failed");
-      }
-      if (mode == "file-random") {
-        // every page by a fault, in random order over all files, read-ahead off
-        for (size_t g = 0; g < gb; g++) madvise(base[g], kGiB, MADV_RANDOM);
-        const size_t n_pages = gb * (kGiB / kPage);
-        std::vector<uint32_t> order(n_pages);
-        for (size_t i = 0; i < n_pages; i++) order[i] = (uint32_t)i;
-        std::shuffle(order.begin(), order.end(), std::mt19937_64(1));
-        std::vector<uint64_t> sums(threads);
-        in_threads(threads, n_pages, [&](size_t i) {
-          const size_t pg = order[i];
-          sums[i % threads] += base[pg / (kGiB / kPage)][(pg % (kGiB / kPage)) * kPage];
-        });
-      } else {
-        // map what the sequential read left in the cache (no I/O: the pages are there)
-        in_threads(threads, gb, [&](size_t g) {
-          volatile uint8_t x = 0;
-          for (size_t o = 0; o < kGiB; o += kPage) x = (uint8_t)(x + base[g][o]);
-        });
-      }
-      fprintf(stderr, "# page cache filled in %.0f s\n", now_s() - t_fill);
+    } else {
+      // every page's first touch in random order over the whole range: the kernel hands out
+      // physical pages in the order they are asked for, so neighbours in the mapping are not
+      // neighbours in memory
+      const size_t n_pages = gb * (kGiB / kPage);
+      std::vector<uint32_t> order(n_pages);
+      for (size_t i = 0; i < n_pages; i++) order[i] = (uint32_t)i;
+      std::shuffle(order.begin(), order.end(), std::mt19937_64(1));
+      in_threads(threads, n_pages, [&](size_t i) { all[(size_t)order[i] * kPage] = (uint8_t)order[i]; });
     }
     const double made_s = now_s() - t_make;
-    const size_t anon_huge_kb = smaps_kb("AnonHugePages"), file_pmd_kb = smaps_kb("FilePmdMapped"), rss_kb = smaps_kb("Rss");
+    const size_t anon_huge_kb = smaps_kb("AnonHugePages"), rss_kb = smaps_kb("Rss");
     snaps.push_back(snap("host memory made and touched", n_dev, n_all));
 
     // ---- registered, in pieces ----
@@ -278,15 +199,14 @@ int main(int argc, char** argv) {
     // ---- the host memory given back: are the tables? ----
     CHECK(hipHostUnregister(base[0]));
     if (gb > 1) CHECK(hipHostUnregister(base[gb - 1]));
-    for (size_t g = 0; g < gb; g++) munmap(base[g], kGiB);
+    munmap(all, gb * kGiB);
     sleep(2);
     snaps.push_back(snap("host memory unmapped", n_dev, n_all));
 
     // ---- the report ----
-    printf("mode %s%s: %zu GiB in pieces of %zu MiB, %d of %d device(s) used; made in %.0f s, registered in %.1f s (%.2f GiB/s), unregistered in %.1f s\n", mode.c_str(),
-           touch_random && mode == "anon-4k" ? " (pages touched in random order)" : "", gb, piece_mb, n_dev, n_all, made_s, reg_s, gb / reg_s, unreg_s);
-    printf("host side (/proc/self/smaps_rollup): Rss %.1f GiB, AnonHugePages %.1f GiB, FilePmdMapped %.1f GiB\n", rss_kb / 1048576.0,
-           anon_huge_kb / 1048576.0, file_pmd_kb / 1048576.0);
+    printf("mode %s: %zu GiB in pieces of %zu MiB, %d of %d device(s) used; made in %.0f s, registered in %.1f s (%.2f GiB/s), unregistered in %.1f s\n",
+           huge ? "2m (2 MiB pages)" : "4k (4 KiB pages touched in random order)", gb, piece_mb, n_dev, n_all, made_s, reg_s, gb / reg_s, unreg_s);
+    printf("host side (/proc/self/smaps_rollup): Rss %.1f GiB, AnonHugePages %.1f GiB\n", rss_kb / 1048576.0, anon_huge_kb / 1048576.0);
     printf("\nused memory per device, MiB: the kernel's count (sysfs mem_info_vram_used) | the driver's (hipMemGetInfo; - : no context here)\n");
     printf("%-50s", "stage");
     for (int d = 0; d < n_all; d++) printf("        GPU %d      ", d);

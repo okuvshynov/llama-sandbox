@@ -1,5 +1,5 @@
-# ./pt_probe anon-2m --gb 512 (after the run above)
-# gpu-page-tables/pt_probe.cpp at commit f73b72c + this directory (run1: its first form: the copy before the unregister, used devices only); Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
+# ./pt_probe anon-2m --gb 512   (the probe's earlier form, commit b4539a1; today: ./pt_probe 2m --gb 512)
+# gpu-page-tables/pt_probe.cpp at commit f73b72c + this directory; Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
 mode anon-2m: 512 GiB in pieces of 1024 MiB, 4 of 4 device(s) used; made in 21 s, registered in 54.2 s (9.45 GiB/s), unregistered in 0.0 s
 host side (/proc/self/smaps_rollup): Rss 512.0 GiB, AnonHugePages 512.0 GiB, FilePmdMapped 0.0 GiB
 
