@@ -8,7 +8,9 @@ is in a comment three functions away", not "the reason is missing". `docs/overvi
 code.
 
 Since step 301 the page is the queue of the readability work (`docs/plan.md`, item 38): each
-item has a status below, and a step that closes one says so here.
+item has a status below, and a step that closes one says so here. Step 317 read the list
+against the code again (commit `5376f36`, after the removals of steps 311-315) and ran the
+configurations in use on a build with line coverage; its notes begin "Step 317:".
 
 ## How the page is used
 
@@ -38,7 +40,7 @@ here.
 
 | item | | status |
 |---|---|---|
-| 1 | `Runtime` is one class for every path | open (C) |
+| 1 | `Runtime` is one class for every path | open (C); step 317: which of its parts the product never runs |
 | 2 | the scratch buffers' names | open (A) |
 | 3 | whole-chunk and half-chunk addressing | open (C) |
 | 4 | per-step state is ambient | open (C) |
@@ -52,20 +54,32 @@ here.
 | 12 | deferred batched work | open (C) |
 | 13 | diagnostic code inside the hot functions | closed in step 304 for what it asks: the two inline blocks of `attention` are `idx_unit_check` and `attn_core_check`. The trace's hooks in `moe_launch` and `moe_finish` are as they were |
 | 14 | what a stopped prompt leaves; the third mark | open (A) |
-| 15 | `LayerCarry`'s pipeline | open (A) |
+| 15 | `LayerCarry`'s pipeline | open (A); step 314 removed `stage()` and `same_slot`, the rest is as written |
 | 16 | `prefill_layers` as a driver | open (B) |
 | 17 | `load_wait`; the name `ll` | open (A: the name; C: the wait) |
 | 18 | verify / commit as a state machine | open (C) |
-| 19 | the `DS_*` switches | open (A) |
+| 19 | the `DS_*` switches | open (A) for what is left: ten switches, read in three ways (steps 311-315 removed fourteen, every one that chose an older path) |
 | 20 | `dalloc`'s synchronize; `CHECK` | open (C) |
 | 21 | the current device is ambient | open (C); added in step 301 |
 | 22 | a bare `true` / `false` that chooses a mode | open (A); added in step 301 |
-| 23 | `apps/` is not on the list | open: to be read; added in step 301 |
-| 24 | one name for two things | open (A); added in step 301 |
+| 23 | `apps/` is not on the list | open: the two generation loops read in step 317 (two notes), `parse_args` and `run()` not yet |
+| 24 | one name for two things | open (A); added in step 301; step 317: `mark` |
+| 25 | a step's beginning and end, written three times | open (B); added in step 317 |
+| 26 | what `--profile` prints at the end includes a study's table | open (A: remove); added in step 317 |
 
 Checked in step 301 (the lines an item names and the facts it states about them; a count such
 as "~60 pointers" was not counted again) and found as written: 2, 4, 5, 6, 7, 8, 9, 11, 12, 15,
 16, 17. With a correction: 1, 3, 10, 13, 14, 18, 19, 20.
+
+Step 317, the open items not noted below, at commit `5376f36`: as written, at these lines.
+2: `src/rt.h:429-430`, `src/rt.cpp:359-421` (the swaps at 387 and 405). 4: `pos = p0 + t` at
+`src/rt_attn.cpp:70`, restored at 108. 5: the destructor is `src/rt_setup.cpp:511-653`, the
+constructor 53-411. 14: `src/rt_prefill.cpp:18-63`, the mark taken at 327 and returned to at
+346, `kMarks` at `src/rt.h:149`. 16: `src/rt_prefill.cpp:305-402`. 17:
+`src/rt_prefill_load.cpp:109-119`, `LayerLoad` at `src/rt.h:285-299`. 18: `verify()` is
+`src/rt.cpp:48-71`, `commit()` 222-257. 20: `src/rt_internal.h:11-27`; and `mark_state`
+synchronizes the device once more after its own `dalloc`s (`src/rt.cpp:200-201`), which each
+did already. 21: 33 times now. 22: the calls are `src/rt_prefill.cpp:327`, `335`, `341`, `346`.
 
 ## The shape of the runtime
 
@@ -77,6 +91,14 @@ touches; that is only visible by reading `decode()` and `block()`. Splitting the
 and the diagnostic state into their own structs would make the header read as the engine again.
 
 Checked: the class is `src/rt.h:78-559`; its public part is 115 lines (79-193), not ~90.
+
+Step 317: the class is `src/rt.h:85-604`. By the coverage run
+(`results/cleanup/coverage-never.txt`) the product never executes: `run_layer` and `tap`
+with the three `if (taps)` blocks (ds-test's), the three checks `idx_unit_check`,
+`attn_core_check` and `compress_unit_check` (by hand: no check sets their switches; run once
+in step 317, 0 differences), `log_routing` and `write_route_records` (`--log-routing`, a
+study's log), `decode()` without logits (ds-test's), and the expert launches without
+`--canon`. That is the measured form of "nothing says which subset a decode step touches".
 
 **2. The per-token scratch buffers are named by one or two letters, with no map.**
 `src/rt.h:384-385`: `h, h2, pre, a_pre, a_post, a_comb, f_pre, f_post, f_comb, mixes` and
@@ -94,6 +116,9 @@ halves end every layer on the same buffer (two swaps per block)" — is a commen
 `src/rt.cpp:38`.
 
 Checked: the two functions are `src/rt.cpp:16-47`; `verify()` begins at 48.
+
+Step 317: `PromptUnit::slot()` and `stage()` are gone (step 314); a unit has `slot` and
+`base()` (`src/rt.h:264-267`). The rest as written.
 
 **4. Per-step state is ambient instead of passed.** `pos` is a member mutated inside loops
 (`pos = p0 + t`, `src/rt_attn.cpp:64`, restored at `137`; again in `compress_unit_check`), as are
@@ -121,6 +146,12 @@ additionally rebases `d_moe.lists`/`h_moe.lists` forward by `short_lists_off()` 
 (`38-41`, `218-220`) so lists and `x` travel in one copy. A four-row table (the three flags, who
 copies what) beside the comment, or one function per case, would make this the easiest part of
 the runtime instead of the hardest.
+
+Step 317: the comment (`src/rt_moe.cpp:250-261`) lists four kinds of forward, two of them
+without `--canon`. No configuration in use runs those two (the coverage run: the
+`fp4_moe_chunk` launches and the copies into `y_home` never executed); they are there for a
+placement without `--canon`, which only an older measurement's command gives. With `--canon`
+required for a placement the four cases are two and `early_gather` is the only flag left.
 
 **7. Three computations of the same `early_rows`, two of them canon-blind.**
 `src/rt_moe.cpp:64` (`M * (canon ? min(KE, early_rows_per_tok) : 1)`) against `268` and `304`
@@ -200,6 +231,10 @@ the last read; its result leaves before the next write") are in the comments at
 `src/rt.h:240-249` only. Events named after what they mean (`host_read_done`,
 `device_copy_done`) and the four-line invariant in one place would be enough.
 
+Step 317: after step 314 there is no `stage()` and no `same_slot`: a unit's stage is its
+`slot`, and the next fetch is `unit_fetch(p, k + 2)` (`src/rt_prefill.cpp:210`). The struct is
+`src/rt.h:240-257`; the buffers, the events and where the rules stand are as written.
+
 **16. `prefill_layers` is a driver with eight concerns and ordering that only comments enforce.**
 `src/rt_prefill.cpp:325-428`: cancellation mark, `load_begin`, then per layer `load_table` off ->
 `cache->step_layer` -> `load_wait` -> `load_table` on -> `load_submit`, plus `cache->step(load ? 0
@@ -234,6 +269,15 @@ point of use.
 
 Done in part (steps 311-313): the twelve switches that selected an older code path are removed,
 the three named here among them.
+
+Step 317: `src/` and `apps/` read ten: three checks (`DS_ATTN_CHECK`, `DS_CMP_CHECK`,
+`DS_IDX_CHECK`), `DS_EARLY_ROWS`, three of the draft (`DS_DRAFT_PROFILE`,
+`DS_DRAFT_ROUTE_LOG`, `DS_DRAFT_TOKEN_LOG`) and three of the prompt (`DS_PREFILL_LOAD`,
+`DS_PREFILL_LAYERS`, `DS_PREFILL_HOME_EXPERTS`). None chooses an older path. They are read in
+three ways, not two: `env_has` (6), a bare `getenv` (3: `DS_EARLY_ROWS` with `atoi`, the two
+logs as a path), and `env_int` is used by one tool only (`tools/bench_slices.cpp`). Only `DS_PREFILL_LOAD` is set by a check;
+the two logs by scripts of steps 87 and 92 in `results/`; the other seven by no file in the
+repository.
 
 Checked: `src/` and `apps/` read 24 distinct `DS_*` names, tests and tools 2 more;
 `docs/switches.md` names 39 (the scripts' and the checks' among them). `src/env.h` is 14
@@ -270,10 +314,46 @@ are all in `src/`. `run()` was 298 lines until step 290 and is 181; the first qu
 review there was what `view.end()` does (step 300). The two generation loops
 (`generate_plain`, `generate_spec`) and `parse_args` have not been read for this page.
 
+Step 317, the two loops read:
+- Thirteen `[[maybe_unused]]` (eight functions, five variables of `run()`) are from the time
+  the file also compiled without the runtime (until step 173). All are used now; the
+  attribute says to a reader that they may not be.
+- The line "Shadow mode's result: ..." (`apps/ds_completion.cpp:565`) stands above
+  `read_user_line`; its function, `report_shadow`, is at 791.
+- `Turn` holds two loops' results in one struct, and `Turn::stop()` has to tell them apart:
+  the speculative loop sets `hit_eos`, the plain loop keeps the end-of-sequence id as the last
+  of `gen`. One convention would remove the function's second half.
+- Shadow mode (`--dspark` without `--spec`: the plain loop drafts and `report_shadow`
+  compares) ran in no configuration of the coverage run; no test or script uses it.
+
 **24. One name for two things.** `QB` in `src/cpu_moe.cpp` and `src/canon_dot.cpp` is the weight
 block of MXFP4 and the block the activations are quantized in, both 32 (step 297 left a
 comment). `h` and `h2` are item 2's case. A name that is a role in one line and a buffer in the
 next.
+
+Step 317: `mark`. `Runtime::mark(int slot)` saves the sequence (with `rewind`, `mark_state`,
+`mark_past`, `win_mark`, `cmp_mark`, `kMarks`); `Runtime::mark(const char* group)` is the
+profile's boundary between two groups of launches (with `marks`, `mark_layer`, `mark_part`,
+`mark_host`, `MissRec::mark`); `mem_mark` is the memory ledger's. Two overloads of one name
+in one class for unrelated things: a reader of `block_pre` meets `mark("hc")` after having
+learnt `mark()` from the header's public part.
+
+## Added in step 317
+
+**25. A step's beginning and end are written three times.** The beginning (the position,
+`topk_cur` and `cand_cur` cleared, `last` and `marks` reset, `trace_step_begin`, the engram
+rows pending) is in `begin_step` (`src/rt.cpp:425-439`), again in `forward_chunk` (`83-92`)
+and in part in `prompt_layer` (`src/rt_prefill.cpp:267-270`). The end (the routing records,
+`cache->step`, `n_past_`, `tokens_`, the profile's groups) is in `end_step` (`481-487`), in
+`forward_chunk` (`160-178`) and in `prefill_layers` (`386-389`). `decode()` is a forward of
+one token with its own embedding, head and bookkeeping beside `forward_chunk`'s. A new piece
+of per-step state has to be reset in three places, and nothing fails if one is missed.
+
+**26. `--profile` carries a study.** At the end of a run with `--profile` and the cache the
+runtime prints "prefetch prediction": how often a guessed expert was among a layer's CPU
+experts (`pred_hist`, `prev_top`, `ExpertCache::top_nonresident`; `src/rt_moe.cpp:418-442`,
+`src/rt_setup.cpp:550-563`). It is step 52's instrument; the step found the guess right 17-28%
+of the time and built nothing. It runs in every profiled generation since.
 
 ## What is not on this list
 
