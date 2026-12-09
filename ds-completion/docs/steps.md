@@ -12215,3 +12215,41 @@ The speed check's baseline is from before steps 307-309 (+2.1% together): the +1
 generation is theirs.
 
 **Decision.** Removed.
+
+## Step 315: the study of the draft's experts removed (`DS_DRAFT_KEEP`)
+
+**The question.** The next of the code that nothing runs (step 311's coverage build: about
+45 lines of `src/dspark.cpp` never executed). `DS_DRAFT_KEEP=FILE` let the draft's router
+choose only the listed experts, and with the draft's experts in the home die's pool left
+the others out, so that their slots went to the main model; `DS_DRAFT_KEEP_RESIDENT`
+loaded them all the same. It was the instrument of steps 124 and 125 (which draft experts
+are used, and what leaving the rest out is worth); their results are in
+`results/draft-pool/`. No test or script outside those two steps' sets it. The person
+(2026-12-08) chose to remove it.
+
+**Expected.** Nothing moves: without the variable every expert had its slot and the bias
+was the file's.
+
+**The change.**
+
+- `DSpark`'s constructor no longer reads the file or masks a layer's router bias;
+  `pool_slots()` is the layers times the experts; `load_experts()` puts expert e in its
+  layer's slot e.
+- `LayerW::slot_of` and `DSpark::kept` are gone, and with them the launch that mapped the
+  router's ids to slots in `draft()` and its kernel (`k_remap_ids`, used nowhere else).
+- 6 lines in, 87 out (`src/dspark.cpp`, `src/dspark.h`, `src/kernels.hip`, `src/kernels.h`).
+- `docs/switches.md` loses the study's section; the two names are in its last table with
+  the commit that still reads them (f4baf66), and `docs/reproduce.md` says so in the rows
+  of steps 124 and 125. Their scripts stay beside the results.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| build | no new warning |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | running |
+| `scripts/check.py speed` | running after it |
+
+**Decision.** Removed.
