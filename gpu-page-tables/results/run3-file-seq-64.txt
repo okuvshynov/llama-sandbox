@@ -1,0 +1,20 @@
+# ./pt_probe file-seq --gb 64 (after the 512 GiB runs and a cat of 488 GiB)
+# gpu-page-tables/pt_probe.cpp at commit f73b72c + this directory (run1: its first form: the copy before the unregister, used devices only); Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
+mode file-seq: 64 GiB in pieces of 1024 MiB, 4 of 4 device(s) used; made in 25 s, registered in 15.7 s (4.08 GiB/s), unregistered in 0.0 s
+host side (/proc/self/smaps_rollup): Rss 64.0 GiB, AnonHugePages 0.0 GiB, FilePmdMapped 0.0 GiB
+
+used memory per device, MiB: the kernel's count (sysfs mem_info_vram_used) | the driver's (hipMemGetInfo; - : no context here)
+stage                                                     GPU 0              GPU 1              GPU 2              GPU 3      
+start (a context and 64 MiB on each used device)       74.4 |   130.0     74.5 |   130.0     74.5 |   130.0     74.5 |   130.0
+host memory made and touched                           74.4 |   130.0     74.5 |   130.0     74.5 |   130.0     74.5 |   130.0
+registered                                            149.0 |   130.0    149.0 |   130.0    149.0 |   130.0    149.0 |   130.0
+unregistered                                          149.0 |   130.0    149.0 |   130.0    149.0 |   130.0    149.0 |   130.0
+5 s later                                             149.0 |   130.0    149.0 |   130.0    149.0 |   130.0    149.0 |   130.0
+2 GiB registered again, 64 MiB copied                 331.8 |   276.0    331.8 |   276.0    331.8 |   276.0    331.8 |   276.0
+host memory unmapped                                  280.1 |   276.0    280.1 |   276.0    280.1 |   276.0    280.1 |   276.0
+
+the registration, per device:
+  GPU 0: the kernel counts +74.6 MiB (1.165 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
+  GPU 1: the kernel counts +74.6 MiB (1.165 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
+  GPU 2: the kernel counts +74.6 MiB (1.165 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
+  GPU 3: the kernel counts +74.6 MiB (1.165 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
