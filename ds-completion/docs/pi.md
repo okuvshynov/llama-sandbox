@@ -21,7 +21,7 @@ Three parts, which need not be on one machine:
    (step 160 for the saved point, 161 for the stream, under "What to expect").
 2. The server also reads the model's own chat format, which is not in the GGUF files:
    `~/llms/ds-flash/encoding/encoding.py`, from the model's Hugging Face repository
-   (the directory `encoding/` of DeepSeek-V4.1-Flash). Another place: `--encoding PATH`.
+   (its directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main/encoding)). Another place: `--encoding PATH`.
 3. After a reboot, read the model files once, or the first minutes are several times slower:
 
        cat ~/llms/UD-Q8_K_XL/*.gguf > /dev/null        # 508 GB, ~3 min
