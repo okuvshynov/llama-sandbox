@@ -12612,7 +12612,7 @@ Without `--cache-wait` (a short run, the registration stopped after 10.8 s): 0.7
 | build | no new warning |
 | `scripts/check.py unit` | all checks passed (42 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | PENDING-DEFAULT |
+| `scripts/check.py default` | all checks passed (388 s) |
 
 No speed check: two reads of sysfs per die at startup and at the registration's end.
 
