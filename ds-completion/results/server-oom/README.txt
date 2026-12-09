@@ -35,3 +35,6 @@
 #
 # the kernel log (journalctl -k): "workqueue: svm_range_evict_svm_bo_worker [amdgpu] hogged CPU" within seconds of
 #   each failing request (09:38:03, 09:41:35, 09:44:43, 09:55:32), never in the boot of 2026-12-05
+#
+# the second machine (the person's report, 2026-12-09): main at ee861d0, without the fix: fails with an empty page cache
+#   (the model read by page faults), passes after a reboot and  cat  of the model's files; its cards' free memory not read

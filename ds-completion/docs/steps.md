@@ -12545,8 +12545,13 @@ tokens (2026-12-05: 82.8 s, 151 tokens). The kernel's count on die 0: 140 MiB fr
 What is not fixed: the margin. With fault-filled page tables a die has 100 to 170 MiB
 really free of the 750 MB the table shows, and the table still cannot see them. Reading
 the model with `cat` before the start (the script's warning asks for it, for speed) should
-give about 200 MB more per die by step 201's numbers; not measured today, since it needs
-the cache dropped first.
+give about 200 MB more per die by step 201's numbers; not measured here today, since it
+needs the cache dropped first.
+
+On the second machine (the person's report, 2026-12-09): after a reboot and the model read
+with `cat`, `main` at ee861d0, without this change, serves the request that had failed
+there with the cache empty. That is what the explanation predicts; the cards' free memory
+was not read there.
 
 **Checks.**
 
