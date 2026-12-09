@@ -12207,8 +12207,11 @@ To measure the form without the overlap again: a build of commit 7e1cf98
 | build | no new warning |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | running |
-| `DS_PREFILL_LOAD=1 scripts/check.py default` | running after it |
-| `scripts/check.py speed` | running after it |
+| `scripts/check.py default` | all checks passed (339 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (526 s) |
+| `scripts/check.py speed` | all checks passed (2289 s): generation 45.49 t/s against the baseline's 44.88 (+1.4%), p20000 203.18 against 202.88 (+0.1%), p6000 132.70 against 134.32 (-1.2%); each the same within 2% |
+
+The speed check's baseline is from before steps 307-309 (+2.1% together): the +1.4% in
+generation is theirs.
 
 **Decision.** Removed.
