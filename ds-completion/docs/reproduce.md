@@ -59,7 +59,7 @@ one full run.
 | file | source | size |
 |---|---|---|
 | `~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-0000{1..9}-of-00009.gguf` | [unsloth/DeepSeek-V4.1-Flash-1017-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF) of deepseek-ai/DeepSeek-V4.1-Flash-1017 (GGUF metadata: `quantized_by Unsloth`, `repo_url https://huggingface.co/unsloth`, base model `https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017`) (revision not recorded; the checksum manifest below pins the bytes) | 474 GB |
-| `~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf` | Unsloth's DSpark draft head GGUF (arch `dflash`, metadata as above) (revision not recorded; the checksum manifest below pins the bytes) | 8.5 GB |
+| `~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf` | Unsloth's DSpark draft head GGUF (the directory [`dspark`](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/dspark) of the same repository) (arch `dflash`, metadata as above) (revision not recorded; the checksum manifest below pins the bytes) | 8.5 GB |
 | `~/llms/ds-flash/` | the base DeepSeek-V4.1-Flash safetensors (HF commit `314113f8`); only for weight provenance checks. The GGUF matches the 1017 release (HF commit `1bae0e10`) instead, which `ref/check_weights.py --hf remote` reads by HTTP range requests (README "Which checkpoint") | 510 GB |
 | `~/llms/ds-1017-fp8/dense-fp8.gguf` | made here: `bin/fp8pack -m $M -o ~/llms/ds-1017-fp8/dense-fp8.gguf` (lossless fp8 repack of the dense weights, ~20 s; README step 5) | 6.8 GB |
 
@@ -392,6 +392,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 316 | 10 lines of `results/speed/history.tsv` (commit `dd88bda`), the second run | `scripts/check.py speed` at that commit (38 min); the step's table of seven runs is the day's `heldout` lines of that file, column 10 |
 | 317 | `results/cleanup/coverage-never.txt`, `results/cleanup/coverage-run.sh` | in a worktree of the commit, with `data` linked: `src/cpu_moe.cpp`, `src/canon_dot.cpp`, `src/fakequant.cpp` compiled as usual into `hot/*.o`; `make HIP=1 bin-hip/ds-completion CORE="src/model.cpp src/engram.cpp src/sampler.cpp"` with `CXXFLAGS` at `-O1 --coverage` and `LDLIBS` with the three objects first; the ten host objects of `RT_OBJ` (`rt*.cpp`, `expert_loader.cpp`, `expert_cache.cpp`, `dspark.cpp`) compiled again by `g++ -O1 --coverage -D__HIP_PLATFORM_AMD__ -I/opt/rocm-6.3.4/include` over hipcc's, and the link line of the make run again; then `results/cleanup/coverage-run.sh` (61 min) and `gcov -o <dir> <each .gcda>`: the file is the lines marked `#####` |
 | 318 | none | a removal. `DS_DRAFT_PROFILE` (step 62's row) and `DS_DRAFT_ROUTE_LOG` (step 87's) are read by a build of commit ee861d0 or earlier, not by the tree |
+| 319 | none | documents only (the links of `QUICKSTART.md` "What it needs") |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)

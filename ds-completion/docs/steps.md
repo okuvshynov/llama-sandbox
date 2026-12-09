@@ -12440,3 +12440,35 @@ to keep `DS_DRAFT_TOKEN_LOG`: it is the one way to get the drafted ids of a run,
 | `scripts/check.py speed` | all checks passed (2289 s): generation 45.61 t/s against the baseline's 45.36 (+0.6%), p20000 203.50 against 203.07 (+0.2%), p6000 132.67 against 133.02 (-0.3%); each the same within 2%, no difference claimed |
 
 **Decision.** The two removed; `DS_DRAFT_TOKEN_LOG` kept.
+
+## Step 319: the quickstart links to what it needs
+
+**The question.** `QUICKSTART.md` named what the engine needs and linked one of them (the
+model's GGUF repository). One requirement was not in its list at all: the server and its
+test read the model's `encoding.py`, which is in no GGUF file, and the list never said
+where it comes from. The person (2026-12-09) asked for links.
+
+**The change.** In "What it needs", each with its link:
+
+| what | link |
+|---|---|
+| the T2 kernel | the t2linux wiki and its Ubuntu kernel packages |
+| ROCm 6.3.4 | AMD's package repository of that version |
+| the model | its repository, `deepseek-ai/DeepSeek-V4.1-Flash-1017` |
+| the nine GGUF files | the directory `UD-Q8_K_XL` of Unsloth's repository |
+| the draft | the directory `dspark` of the same repository (it was named without a source) |
+| `encoding.py` | the directory `encoding` of the model's repository: a new entry in the list, saying that only the server and its test need it |
+| llama.cpp | the repository and the pinned commit |
+
+Also pi's repository where the server's clients are named, and the `encoding` link in
+`docs/pi.md`, which named the base release's repository in words.
+
+Checked on 2026-12-09: every link answers 200; the draft's file in `dspark/` has the size of
+the local one (8,506,281,280 bytes); `encoding.py` of the 1017 repository has the same
+SHA-256 as the local copy from the base release (`13231c59...`), so the link to the 1017
+repository gives the file in use. Not checked: that the kernel here was installed from the
+linked packages; its version string is in their naming.
+
+**Checks.** Documents only: none.
+
+**Decision.** Kept.

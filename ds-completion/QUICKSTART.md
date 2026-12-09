@@ -23,9 +23,11 @@ the placement. `--canon` makes the output independent of where an expert runs.
 
 ## What it needs
 
-- **System:** Ubuntu 22.04 with the T2 kernel (`6.10.5-1-t2-jammy` here), booted with
+- **System:** Ubuntu 22.04 with the T2 kernel (`6.10.5-1-t2-jammy` here, from
+  [t2linux](https://wiki.t2linux.org/); the packages:
+  [T2-Debian-and-Ubuntu-Kernel](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel)), booted with
   `pcie_ports=native intel_iommu=on iommu=pt pm_async=off pci=realloc pci-stub.ids=106b:2005`;
-  ROCm 6.3.4 in `/opt/rocm-6.3.4`; the user in the `video` and `render` groups. (The cards' XGMI
+  ROCm 6.3.4 in `/opt/rocm-6.3.4` (AMD's packages: [repo.radeon.com/rocm/apt/6.3.4](https://repo.radeon.com/rocm/apt/6.3.4/)); the user in the `video` and `render` groups. (The cards' XGMI
   bridges are not needed: the runtime never copies between dies directly.)
 - **The GPU clock level** is set outside the program, as root, and again after a reboot; it
   changes the speed only, never the output. The numbers below are at sclk 6 unless marked:
@@ -39,17 +41,25 @@ the placement. `--canon` makes the output independent of where an expert runs.
   Set it right after a boot, before any GPU program runs (`scripts/set_vega_freq.sh` is this
   loop): once, set after a program had run, the level was in effect but the starred line read 1
   whenever the GPUs idled, and the records labelled the runs wrongly (README steps 178-179).
-- **Model files** (in `~/llms/`; 488 GiB = 524 GB, run from the page cache, so the RAM must hold them):
+- **Model files** (of [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017); in `~/llms/`; 488 GiB = 524 GB, run from the page cache, so the RAM must hold them):
   - `UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-0000{1..9}-of-00009.gguf` (474 GiB = 508 GB; Unsloth's
-    [DeepSeek-V4.1-Flash-1017-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF));
-  - `dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf` (8.5 GB): the DSpark draft for `--spec`;
+    [DeepSeek-V4.1-Flash-1017-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF),
+    its directory [`UD-Q8_K_XL`](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/UD-Q8_K_XL));
+  - `dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf` (8.5 GB): the DSpark draft for `--spec`
+    (the same repository, its directory
+    [`dspark`](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/dspark));
   - `ds-1017-fp8/dense-fp8.gguf` (6.8 GB): made from the model by `bin/fp8pack` (below).
 
   Copies of files this size have come out silently corrupted on this hardware before, so check
   them: `cd ~/llms && grep -v '^#' ~/projects/llama-sandbox/checksums/DS-V4.1-Flash-1017.sha256 | sha256sum -c`
   (paths relative to the model directory; `dense-fp8.gguf` after making it). After a copy, check
   again after a reboot: a check right after it may only read the page cache.
-- **llama.cpp**, upstream (its `master` branch), pinned to one commit: `59b716523` (2026-12-03),
+- **The model's chat format**, for the server and its test only (a single prompt and `-i` do
+  not need it): `~/llms/ds-flash/encoding/encoding.py`, which is not in the GGUF files. It is
+  the directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main/encoding)
+  of the model's repository; a few small files, no weights. Another place: `--encoding PATH`.
+- **[llama.cpp](https://github.com/ggml-org/llama.cpp)**, upstream (its `master` branch), pinned to one commit:
+  [`59b716523`](https://github.com/ggml-org/llama.cpp/commit/59b716523) (2026-12-03),
   the one the checks were last run with (step 270; `e626db7ca` from step 175 until then). Used for ggml, GGUF reading and the
   tokenizer, as static libraries in `~/projects/llama.cpp/build/` (`make LLAMA_CPP=<dir>` for another
   place; the Python reference reads the same variable from the environment). No fork and no
@@ -258,7 +268,7 @@ every minute) in a new directory under `~/ds-serve-logs/` per start, and `--max-
 (`MAX_CTX` for another; it warns if pi's `models.json` asks for more).
 
 It prints `listening 8080` when the model is loaded (~2.5 min). A client: the Anthropic SDK with
-`base_url="http://127.0.0.1:8080"` (or `ANTHROPIC_BASE_URL`) and any API key; or the pi coding
+`base_url="http://127.0.0.1:8080"` (or `ANTHROPIC_BASE_URL`) and any API key; or the [pi](https://github.com/earendil-works/pi) coding
 harness with `server/pi-models.json` (the setup: [docs/pi.md](docs/pi.md)).
 
 - **What it reads of a request:** user and assistant text turns, a system prompt, tools,
