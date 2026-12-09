@@ -2,7 +2,6 @@
 
 #include "fp8_gemv.h"
 
-#include "env.h"
 #include "fakequant.h"
 #include "kernels.h"
 #include "mxfp4.h"
@@ -17,7 +16,6 @@
 #include <unistd.h>
 
 #include <algorithm>
-#include <map>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -224,12 +222,6 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   up = dz((size_t)B * F);
   act = dz((size_t)B * F);
   rlog = dz((size_t)B * n_expert);
-  if (const char* p = getenv("DS_DRAFT_ROUTE_LOG")) {  // README step 87: the draft router's choices
-    route_log = fopen(p, "w");
-    if (!route_log) throw std::runtime_error(std::string("cannot write ") + p);
-    fprintf(route_log, "# DS_DRAFT_ROUTE_LOG: per draft call: its main position, then per draft layer and block position '|' and the %d chosen experts (of %d)\n", n_used, n_expert);
-    route_buf.resize((size_t)8 * B * 8);
-  }
   rw = dz((size_t)B * 8);
   xfin = dz((size_t)B * E);
   xn = dz((size_t)B * E);
@@ -288,7 +280,6 @@ DSpark::~DSpark() {
   if (ev_ffn_in) (void)hipEventDestroy(ev_ffn_in);
   if (ev_routed) (void)hipEventDestroy(ev_routed);
   if (hidden_log) fclose(hidden_log);
-  if (route_log) fclose(route_log);
   if (!in_pool)  // (in a pool: the slots are the pool's)
     for (LayerW& w : L) {
       fp4_free(w.ex.gate);
@@ -378,17 +369,13 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   auto g8 = [&](const Fp8& w, Runtime::Codes c, float* out, int rpg, int M) {
     rt.gemv8(Runtime::Fp8W{w.q, w.s, w.N, w.K, w.stride}, c, out, rpg, M);
   };
-  // DS_DRAFT_PROFILE=1: GPU time per part of the draft, summed over the run, printed at exit
-  static const bool prof = env_has("DS_DRAFT_PROFILE");
   const bool tracing = !rt.trace_path.empty();  // README step 86: the parts as spans in --trace
-  static std::map<std::string, double> prof_ms;
-  static int prof_n = 0;
   static std::vector<std::pair<std::string, hipEvent_t>> ev;
   static std::vector<int> ev_layer;  // the draft layer of each mark (-1 outside the layers)
   size_t ev_i = 0;
   int cur_l = -1;
   auto mark = [&](const char* name) {
-    if (!prof && !tracing) return;
+    if (!tracing) return;
     if (ev_i == ev.size()) {
       hipEvent_t e;
       CHECK(hipEventCreate(&e));
@@ -476,7 +463,6 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     mark("ffn.routed");
     k_gemv_f32_m(w.gate_inp, n_expert, E, xa, B, rlog, rt.partial, s);
     k_router(rlog, w.gate_bias, n_expert, n_used, route_norm, route_scale, rids, rw, s, B, 8);
-    if (route_log) CHECK(hipMemcpyAsync(route_buf.data() + l * B * 8, rids, (size_t)B * 8 * 4, hipMemcpyDeviceToHost, s));
     // the routed experts on the home die's second stream, next to the shared expert (as the main
     // model's own experts there): they wait for the ids, the sum waits for them
     hipStream_t sx = rt.s_local ? rt.s_local : s;  // (no placement: no second stream)
@@ -538,15 +524,6 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   }
   mark("end");
   CHECK(hipStreamSynchronize(s));
-  if (route_log) {  // README step 87: per draft, per layer, per block position, the chosen experts
-    fprintf(route_log, "%d", pos);
-    for (size_t l = 0; l < L.size(); l++)
-      for (int j = 0; j < B; j++) {
-        fprintf(route_log, " |");
-        for (int k = 0; k < n_used; k++) fprintf(route_log, " %d", route_buf[(size_t)l * B * 8 + (size_t)j * 8 + k]);
-      }
-    fprintf(route_log, "\n");
-  }
   if (tracing) rt.trace_host("draft: issue", t_call0, t_issued, 3);
   if (tracing && ev_i > 1) {  // on the host clock from the end, which completed just before the sync returned
     const double t_end = rt.trace_us();
@@ -566,18 +543,6 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
       std::string name = std::string("draft.") + ev[i].first;
       if (ev_layer[i] >= 0) name += " L" + std::to_string(ev_layer[i]);
       rt.trace_evs.push_back({name, 2, at[i], at[i + 1] - at[i], ""});
-    }
-  }
-  if (prof) {
-    for (size_t i = 0; i + 1 < ev_i; i++) {
-      float ms;
-      CHECK(hipEventElapsedTime(&ms, ev[i].second, ev[i + 1].second));
-      prof_ms[ev[i].first] += ms;
-    }
-    if (++prof_n % 20 == 0) {
-      fprintf(stderr, "\n# draft GPU time per call (%d calls):", prof_n);
-      for (auto& [k, v] : prof_ms) fprintf(stderr, " %s %.2f", k.c_str(), v / prof_n);
-      fprintf(stderr, "\n");
     }
   }
   r.conf.resize(B);

@@ -48,8 +48,6 @@ not for timings.
 
 | variable | read as | what it does | step | read in |
 |---|---|---|---|---|
-| `DS_DRAFT_PROFILE` | set / unset | the draft's GPU time per part, summed over the run, printed at exit | 22 | `src/dspark.cpp` |
-| `DS_DRAFT_ROUTE_LOG` | a path, written | per draft call the experts its router chose | 87 | `src/dspark.cpp` |
 | `DS_DRAFT_TOKEN_LOG` | a path, written | per verify step the drafted token ids and the emitted ones | 92 | `apps/ds_completion.cpp` |
 
 ## Read by a tool, a test or a script only
@@ -82,6 +80,7 @@ that was not kept.
 | `DS_ATTN_TOK`, `DS_ATTN_OLD`, `DS_ATTN_NEW_FROM`, `DS_IDX_PER_TOKEN`, `DS_CMP_PER_TOKEN` | 221, 222, 227, 228 | removed in step 312; a build of commit 99c474f |
 | `DS_CARRY_MAIN`, `DS_CACHE_LAYERS` | 224, 231 | removed in step 313; a build of commit 99c474f |
 | `DS_DRAFT_KEEP`, `DS_DRAFT_KEEP_RESIDENT` | 124, 125 | removed in step 315; a build of commit f4baf66 |
+| `DS_DRAFT_PROFILE`, `DS_DRAFT_ROUTE_LOG` | 22 and 62, 87 | removed in step 318; a build of commit ee861d0 |
 
 ## No older forms behind a switch
 
