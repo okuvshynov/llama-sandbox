@@ -59,7 +59,7 @@ here.
 | 17 | `load_wait`; the name `ll` | open (A: the name; C: the wait) |
 | 18 | verify / commit as a state machine | open (C) |
 | 19 | the `DS_*` switches | open (A) for what is left: eight switches, read in three ways (steps 311-315 removed fourteen, every one that chose an older path; step 318 two of the draft's) |
-| 20 | `dalloc`'s synchronize; `CHECK` | open (C) |
+| 20 | `dalloc`'s synchronize; `CHECK` | open (C) for `CHECK`; step 320 moved the allocations inside a step to startup (they had run a die out of memory) |
 | 21 | the current device is ambient | open (C); added in step 301 |
 | 22 | a bare `true` / `false` that chooses a mode | open (A); added in step 301 |
 | 23 | `apps/` is not on the list | open: the two generation loops read in step 317 (two notes), `parse_args` and `run()` not yet |
@@ -298,6 +298,12 @@ everywhere, including places where the stream state is then unknown.
 Checked: `src/rt_internal.h` is 27 lines (`CHECK` and `dalloc`: 11-27); the allocations are at
 `src/rt.cpp:59-60` and `197-198`. `hipDeviceSynchronize()` waits for the current device's
 streams, not for every die's. Which device is current is not visible at the call: item 21.
+
+Step 320: `verify` and `mark_state` no longer allocate: their buffers and the layer path's
+stages are allocated by `Runtime::alloc_request_buffers()` at startup. The reason was not the
+stall but memory: allocated on first use they came out of the reserve that the page tables
+mostly fill, and the server's first long request ended in "out of memory". What still
+allocates inside a run: the two checks' buffers (`src/rt_attn.cpp:127`, `151`).
 
 ## Added in step 301
 

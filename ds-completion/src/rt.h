@@ -424,6 +424,7 @@ class Runtime {
   size_t short_lists_off() const { return moe_lists_bytes - (size_t)kEarlyGatherMaxM * kMoeListStride * sizeof(MoeList); }
   void setup_experts();
   void mark_state(bool restore, int slot);
+  void alloc_request_buffers();  // the marks' copies, verify's backups, the layer path's stages: at startup
 
   // device scratch, per token of a chunk: [kChunk][...]
   float *h, *h2, *pre, *a_pre, *a_post, *a_comb, *f_pre, *f_post, *f_comb, *mixes;

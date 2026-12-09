@@ -341,13 +341,17 @@ void DSpark::seed_m(int pos0, const float* hidden, int n) {
   }
 }
 
+// the copies of every mark, at startup (Runtime::alloc_request_buffers)
+void DSpark::alloc_marks() {
+  const size_t n = (size_t)rt.hp.window * rt.hp.head_dim * 4;
+  for (std::vector<float*>& rings_mark : this->rings_mark)
+    for (size_t l = 0; l < rings.size(); l++) rings_mark.push_back((float*)upload(nullptr, n));
+  CHECK(hipDeviceSynchronize());  // the buffers' zero fill is on no stream
+}
+
 void DSpark::mark_rings(bool restore, int slot) {
   const size_t n = (size_t)rt.hp.window * rt.hp.head_dim * 4;
   std::vector<float*>& rings_mark = this->rings_mark[slot];
-  if (rings_mark.empty()) {
-    for (size_t l = 0; l < rings.size(); l++) rings_mark.push_back((float*)upload(nullptr, n));
-    CHECK(hipDeviceSynchronize());  // the buffers' zero fill is not on rt.s
-  }
   for (size_t l = 0; l < rings.size(); l++)
     CHECK(hipMemcpyAsync(restore ? rings[l] : rings_mark[l], restore ? rings_mark[l] : rings[l], n, hipMemcpyDeviceToDevice, rt.s));
 }

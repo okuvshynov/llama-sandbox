@@ -356,6 +356,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     dspark.reset(new DSpark(*this, opt.dspark, home_pool));
   }
   mem_mark("draft (DSpark)");
+  alloc_request_buffers();
+  mem_mark("for requests: the marks' copies, verify's backups, the prompt's stages");
   setup_experts();
 
   // the per-token buffers, for addressing half a chunk (set_half); h / h2 are kept per half
