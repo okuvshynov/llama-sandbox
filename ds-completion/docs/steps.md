@@ -12561,9 +12561,9 @@ was not read there.
 | `scripts/check.py unit` | all checks passed (42 s) |
 | `scripts/tidy.sh` | 0 findings |
 | the failing request through the server | passes (above) |
-| `scripts/check.py default` | PENDING-DEFAULT |
-| `tests/requests_test.py`, with and without `--no-spec` | PENDING-REQUESTS |
-| `scripts/check.py speed` | PENDING-SPEED |
+| `scripts/check.py default` | all checks passed (339 s) |
+| `tests/requests_test.py`, with and without `--no-spec` | all checks passed, both |
+| `scripts/check.py speed` | all checks passed (2290 s): generation 45.56 t/s against the baseline's 45.36 (+0.4%), p20000 203.92 against 203.07 (+0.4%), p6000 133.53 against 133.02 (+0.4%); each the same within 2%, no difference claimed. The 18 slots fewer on die 0 do not show |
 
 **Decision.** Kept. No check sends a long prompt through the server with the default
 context; a check that does would have found this on the first cold start, and is the
