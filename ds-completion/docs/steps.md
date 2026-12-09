@@ -12300,6 +12300,35 @@ check's 2%. Against the old baseline the same runs read +1.1% to +2.4%, on both 
 the line. The prompts did not move in steps 307-309 and their baselines change by less
 than the runs differ (p6000 read 132.38 to 133.45 today).
 
+**A second run, for the spread** (the person's request; `scripts/check.py speed` at this
+step's first commit, dd88bda, without `--store`): all checks passed (2289 s), generation
+45.45 t/s against the new baseline's 45.36 (+0.2%), the prompts 203.63 and 135.53 t/s
+(+0.3%, +1.9%). The day's seven runs, second repeat, t/s:
+
+| commit | cpp-matrix | geometry | ja-email | py-lru | sql-report | summary-json | tcp-udp | zh-travel | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| 0eeceba (311) | 53.88 | 56.88 | 37.63 | 47.80 | 48.34 | 45.93 | 40.25 | 35.01 | 45.71 |
+| a281e1e (312) | 55.96 | 56.50 | 37.90 | 47.38 | 48.17 | 43.63 | 40.27 | 34.93 | 45.59 |
+| 69617ff (313) | 53.86 | 56.92 | 37.73 | 47.64 | 48.17 | 44.39 | 40.12 | 34.97 | 45.47 |
+| 6199bb7 (314) | 53.50 | 57.21 | 37.65 | 47.47 | 48.53 | 44.54 | 39.99 | 35.07 | 45.50 |
+| 4cf41ac (315) | 56.28 | 56.95 | 37.59 | 47.52 | 48.43 | 45.81 | 40.09 | 34.94 | 45.95 |
+| 4791b03 (the baseline) | 53.28 | 56.78 | 37.59 | 47.37 | 48.24 | 44.42 | 40.22 | 34.98 | 45.36 |
+| dd88bda (the second run) | 53.51 | 57.05 | 37.54 | 47.61 | 48.53 | 44.55 | 39.86 | 34.94 | 45.45 |
+| standard deviation | 2.3% | 0.4% | 0.3% | 0.3% | 0.3% | 1.8% | 0.4% | 0.1% | 0.44% |
+| highest over lowest | 5.6% | 1.3% | 1.0% | 0.9% | 0.7% | 5.3% | 1.0% | 0.4% | 1.3% |
+
+The mean of the seven is 45.58 t/s. Two prompts carry the spread: cpp-matrix reads about
+53.5 in five runs and about 56 in two, summary-json about 44.4 in five and about 45.9 in
+two (43.63 once); the other six stay within 0.1% to 0.4%. Between its two speeds
+cpp-matrix moves the mean of eight by 0.8% and summary-json by 0.6%: together about the
+whole of the 1.3%. Why they have two speeds
+was not looked at (both are the same tokens in every run: the outputs are the stored
+bytes). The prompts: p20000 202.75 to 203.63 (0.4%), p6000 132.38 to 135.53 (2.4%, the
+last run alone above 133.5). The second run's 10 lines are in `results/speed/history.tsv`.
+
+The baseline stays the first run's: the second one confirms it (+0.2%), and it holds the
+common value of the two prompts that vary.
+
 **Files.** `tests/data/speed/baseline.tsv` and `tests/data/speed/prefill.tsv` written by
 the run (the second by `--store` for the first time; step 234 wrote it by hand), 10 lines
 added to `results/speed/history.tsv`.
