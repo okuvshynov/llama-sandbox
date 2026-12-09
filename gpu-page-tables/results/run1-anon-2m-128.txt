@@ -1,0 +1,18 @@
+# ./pt_probe anon-2m --gb 128
+# gpu-page-tables/pt_probe.cpp at commit f73b72c + this directory (run1: its first form: the copy before the unregister, used devices only); Mac Pro 2019, 4 Vega II dies, ROCm 6.3.4, kernel 6.10.5-1-t2-jammy, 755 GB RAM; 2026-12-09
+mode anon-2m: 128 GiB in pieces of 1024 MiB, 4 device(s); made in 3 s, registered in 13.4 s (9.57 GiB/s), unregistered in 0.0 s
+host side (/proc/self/smaps_rollup): Rss 128.0 GiB, AnonHugePages 128.0 GiB, FilePmdMapped 0.0 GiB
+
+used memory per device, MiB: the kernel's count (sysfs mem_info_vram_used) | the driver's (hipMemGetInfo)
+stage                                             GPU 0              GPU 1              GPU 2              GPU 3      
+start (a context and 64 MiB on each device)     74.4 |   130.0     74.5 |   130.0     74.5 |   130.0     74.5 |   130.0
+host memory made and touched                   74.4 |   130.0     74.5 |   130.0     74.5 |   130.0     74.5 |   130.0
+registered                                     74.9 |   130.0     75.0 |   130.0     75.0 |   130.0     75.0 |   130.0
+after a copy from it to each device           257.7 |   276.0    257.7 |   276.0    257.7 |   276.0    257.7 |   276.0
+unregistered                                  257.7 |   276.0    257.7 |   276.0    257.7 |   276.0    257.7 |   276.0
+
+the registration, per device:
+  GPU 0: the kernel counts +0.5 MiB (0.004 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
+  GPU 1: the kernel counts +0.5 MiB (0.004 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
+  GPU 2: the kernel counts +0.5 MiB (0.004 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
+  GPU 3: the kernel counts +0.5 MiB (0.004 MiB per GiB; all 4 KiB pages would be 2.000, all 2 MiB pages 0.004), the driver +0.0 MiB
