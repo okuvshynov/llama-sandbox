@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -23,7 +24,13 @@ static const size_t kGiB = 1ull << 30, kMiB = 1ull << 20, kPage = 4096;
 
 // show all GPU readings vs just one.
 static const bool kAll  = false;
-static const int  kWait = 5;
+static const int  kWait = 3;
+
+static double now_s() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+static const double start_s = now_s();
 
 // one value from the card's sysfs directory, found by the device's PCI address
 static bool sysfs_value(int dev, const char* name, size_t* v) {
@@ -45,10 +52,23 @@ static bool sysfs_value(int dev, const char* name, size_t* v) {
   return ok;
 }
 
+static bool rss(long* rss_pages) {
+  FILE* f = fopen("/proc/self/statm", "r");
+  if (!f) {
+    return false;
+  }
+  long total, resident;
+  const bool ok = fscanf(f, "%ld %ld", &total, &resident) == 2;
+  fclose(f);
+  *rss_pages = resident;
+  return ok;
+}
+
 static void print_usage(const std::string& label, int n_devices) {
   if (!kAll) {
     n_devices = std::min(n_devices, 1);
   }
+  printf("%8.3fs ", now_s() - start_s);
   printf("%-25s ", label.c_str());
   printf("mem_info_vram_used: ");
   for (int d = 0; d < n_devices; d++) {
@@ -59,7 +79,7 @@ static void print_usage(const std::string& label, int n_devices) {
     if (d != 0) {
       printf(",");
     }
-    printf("%.2lf", kernel_used / double(kMiB));
+    printf("%8.2lf", kernel_used / double(kMiB));
   }
   printf(" | hip_total - hip_free: ");
   for (int d = 0; d < n_devices; d++) {
@@ -69,15 +89,20 @@ static void print_usage(const std::string& label, int n_devices) {
     if (d != 0) {
       printf(",");
     }
-    printf("%.2lf", (hip_total - hip_free) / double(kMiB));
+    printf("%8.2lf", (hip_total - hip_free) / double(kMiB));
   }
+  long rss_pages = 0;
+  if (!rss(&rss_pages)) {
+    throw std::runtime_error("unable to read host resident memory usage");
+  }
+  printf(" | rss_pages: %ld", rss_pages);
   printf("\n");
 }
 
 int main(int argc, char** argv) {
   try {
     if (argc < 2) throw std::runtime_error("usage: pt_probe [--huge] [--shuffle] [--gb N] [--piece-mb N] [--sanity]");
-    size_t gb = 256, piece_mb = 1024;
+    size_t gb = 128, piece_mb = 1024;
     bool huge = false;
     bool shuffle = false;
     bool sanity = false;
@@ -115,6 +140,7 @@ int main(int argc, char** argv) {
       }
     }
 
+    print_usage("host:before_mmap", n_devices);
     uint8_t* all = (uint8_t*)mmap(
         nullptr,
         gb * kGiB + 2 * kMiB, // extra 2 MiB to allow alignment
@@ -126,12 +152,15 @@ int main(int argc, char** argv) {
     if (all == MAP_FAILED) {
       throw std::runtime_error("mmap of anonymous memory failed");
     }
+    print_usage("host:after_mmap", n_devices);
 
     // align to 2MiB
     all = (uint8_t*)(((uintptr_t)all + 2 * kMiB - 1) & ~(uintptr_t)(2 * kMiB - 1));
+    print_usage("host:before_madvise", n_devices);
     if (madvise(all, gb * kGiB, huge ? MADV_HUGEPAGE : MADV_NOHUGEPAGE)) {
       throw std::runtime_error("madvise failed");
     }
+    print_usage("host:after_madvise", n_devices);
 
     // base pointers to each 1GiB
     std::vector<uint8_t*> base(gb);
