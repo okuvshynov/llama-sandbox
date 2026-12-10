@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -106,7 +107,7 @@ int main(int argc, char** argv) {
     bool huge = false;
     bool shuffle = false;
     bool sanity = false;
-    int seed = 42;
+    int seed = std::time(nullptr);
     for (int i = 1; i < argc; i++) {
       const std::string a = argv[i];
       auto next = [&] {
