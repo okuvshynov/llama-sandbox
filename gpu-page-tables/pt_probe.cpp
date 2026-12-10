@@ -59,12 +59,6 @@ static bool sysfs_value(int dev, const char* name, size_t* v) {
   return ok;
 }
 
-struct Snap {
-  std::string name;
-  double t;
-  std::vector<size_t> kernel_used, driver_used;  // bytes, per device
-};
-
 static void print_usage(int n_devices) {
   for (int d = 0; d < n_devices; d++) {
     size_t kernel_used = 0;
@@ -77,19 +71,6 @@ static void print_usage(int n_devices) {
     printf("D%d: K:%.1lfMiB, H:%.1lfMiB | ", d, kernel_used / double(kMiB), (hip_total - hip_free) / double(kMiB));
   }
   printf("\n");
-}
-
-// a line of /proc/self/smaps_rollup, in kB (0 if absent)
-static size_t smaps_kb(const char* key) {
-  FILE* f = fopen("/proc/self/smaps_rollup", "r");
-  if (!f) return 0;
-  char line[256];
-  size_t v = 0;
-  const size_t n = strlen(key);
-  while (fgets(line, sizeof line, f))
-    if (!strncmp(line, key, n) && line[n] == ':') v = strtoull(line + n + 1, nullptr, 10);
-  fclose(f);
-  return v;
 }
 
 template <class F>
@@ -107,7 +88,6 @@ int main(int argc, char** argv) {
     if (argc < 2) throw std::runtime_error("usage: pt_probe 4k|2m [--gb N] [--devs N] [--piece-mb N] [--threads N]");
     const std::string mode = argv[1];
     size_t gb = 256, piece_mb = 1024;
-    int threads = 16;
     for (int i = 2; i < argc; i++) {
       const std::string a = argv[i];
       auto next = [&] {
@@ -116,7 +96,6 @@ int main(int argc, char** argv) {
       };
       if (a == "--gb") gb = strtoull(next(), nullptr, 10);
       else if (a == "--piece-mb") piece_mb = strtoull(next(), nullptr, 10);
-      else if (a == "--threads") threads = atoi(next());
       else throw std::runtime_error("unknown option " + a);
     }
     if (mode != "4k" && mode != "2m") throw std::runtime_error("unknown mode " + mode);
@@ -159,12 +138,12 @@ int main(int argc, char** argv) {
       base[g] = all + g * kGiB;
     }
     if (huge) {
-      in_threads(threads, gb, [&](size_t g) {
+      for (size_t g = 0; g < gb; g++) {
         for (size_t o = 0; o < kGiB; o += kPage) {
           // touch huge page in order within each GiB
           base[g][o] = (uint8_t)(g + o / kPage);
         }
-      });
+      }
     } else {
       // every page's first touch in random order over the whole range: the kernel hands out
       // physical pages in the order they are asked for, so neighbours in the mapping are not
@@ -175,7 +154,9 @@ int main(int argc, char** argv) {
           order[i] = (uint32_t)i;
       }
       std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
-      in_threads(threads, n_pages, [&](size_t i) { all[(size_t)order[i] * kPage] = (uint8_t)order[i]; });
+      for (size_t i = 0; i < n_pages; i++) {
+        all[(size_t)order[i] * kPage] = (uint8_t)order[i];
+      }
     }
     print_usage(n_devices);
 
