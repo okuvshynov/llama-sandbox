@@ -1,21 +1,3 @@
-// pt_probe: what registering host memory for GPU copies costs in GPU memory, and who can see it.
-//
-// hipHostRegister pins host pages and writes the GPU's own page tables for them, so that the GPU
-// can read the pages directly. Those page tables live in the GPU's memory. hipMemGetInfo does not
-// count them; the kernel's counter in sysfs does. How large they are depends on how the host
-// pages lie in physical memory: a 2 MiB run of contiguous pages takes one entry, 512 scattered
-// 4 KiB pages take 512.
-//
-//   pt_probe 4k|2m [--gb N] [--devs N] [--piece-mb N] [--threads N]
-//
-// How the N GiB of anonymous host memory are made before they are registered:
-//   4k   huge pages forbidden (MADV_NOHUGEPAGE), every page first touched in random order: the
-//        pages are scattered in physical memory, the worst case
-//   2m   huge pages asked for (MADV_HUGEPAGE), touched in order: the best case
-//
-// It prints, per GPU, the free memory by the kernel's count and by the driver's: before, after
-// the memory is made, after it is registered, after it is unregistered, after a copy from a part
-// registered again, and after the memory is unmapped. README.md has what was measured.
 #include <hip/hip_runtime.h>
 
 #include <sys/mman.h>
@@ -40,6 +22,11 @@
 
 static const size_t kGiB = 1ull << 30, kMiB = 1ull << 20, kPage = 4096;
 
+// config-like constants
+
+// show all GPU readings vs just one
+static const bool kAll = false;
+
 static double now_s() {
   return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -47,10 +34,16 @@ static double now_s() {
 // one value from the card's sysfs directory, found by the device's PCI address
 static bool sysfs_value(int dev, const char* name, size_t* v) {
   char id[32] = {};
-  if (hipDeviceGetPCIBusId(id, sizeof id - 1, dev) != hipSuccess) return false;
-  for (char* c = id; *c; c++) *c = (char)tolower((unsigned char)*c);
+  if (hipDeviceGetPCIBusId(id, sizeof id - 1, dev) != hipSuccess) {
+    return false;
+  }
+  for (char* c = id; *c; c++) {
+    *c = (char)tolower((unsigned char)*c);
+  }
   FILE* f = fopen((std::string("/sys/bus/pci/devices/") + id + "/" + name).c_str(), "r");
-  if (!f) return false;
+  if (!f) {
+    return false;
+  }
   unsigned long long x = 0;
   const bool ok = fscanf(f, "%llu", &x) == 1;
   fclose(f);
@@ -59,48 +52,73 @@ static bool sysfs_value(int dev, const char* name, size_t* v) {
 }
 
 static void print_usage(int n_devices) {
+  if (!kAll) {
+    n_devices = std::min(n_devices, 1);
+  }
+  printf("mem_info_vram_used: ");
   for (int d = 0; d < n_devices; d++) {
     size_t kernel_used = 0;
     if (!sysfs_value(d, "mem_info_vram_used", &kernel_used)) {
       throw std::runtime_error("no mem_info_vram_used in sysfs for device " + std::to_string(d));
     }
+    if (d != 0) {
+      printf(",");
+    }
+    printf("%.2lf", kernel_used / double(kMiB));
+  }
+  printf(" | hip_total - hip_free: ");
+  for (int d = 0; d < n_devices; d++) {
     size_t hip_free, hip_total;
     CHECK(hipSetDevice(d));
     CHECK(hipMemGetInfo(&hip_free, &hip_total));
-    printf("%d: K:%.1lfMiB, H:%.1lfMiB | ", d, kernel_used / double(kMiB), (hip_total - hip_free) / double(kMiB));
+    if (d != 0) {
+      printf(",");
+    }
+    printf("%.2lf", (hip_total - hip_free) / double(kMiB));
   }
   printf("\n");
 }
 
 int main(int argc, char** argv) {
   try {
-    if (argc < 2) throw std::runtime_error("usage: pt_probe 4k|2m [--gb N] [--devs N] [--piece-mb N] [--threads N]");
-    const std::string mode = argv[1];
+    if (argc < 2) throw std::runtime_error("usage: pt_probe [--huge] [--shuffle] [--gb N] [--piece-mb N] [--sanity]");
     size_t gb = 256, piece_mb = 1024;
-    for (int i = 2; i < argc; i++) {
+    bool huge = false;
+    bool shuffle = false;
+    bool sanity = false;
+    for (int i = 1; i < argc; i++) {
       const std::string a = argv[i];
       auto next = [&] {
         if (i + 1 >= argc) throw std::runtime_error(a + " needs a value");
         return argv[++i];
       };
-      if (a == "--gb") gb = strtoull(next(), nullptr, 10);
+      if (a == "--gb")            gb = strtoull(next(), nullptr, 10);
       else if (a == "--piece-mb") piece_mb = strtoull(next(), nullptr, 10);
+      else if (a == "--huge")     huge = true;
+      else if (a == "--shuffle")  shuffle = true;
+      else if (a == "--sanity")  sanity = true;
       else throw std::runtime_error("unknown option " + a);
     }
-    if (mode != "4k" && mode != "2m") throw std::runtime_error("unknown mode " + mode);
-    const bool huge = mode == "2m";
     int n_devices = 0;
     CHECK(hipGetDeviceCount(&n_devices));
     printf("start\n");
     print_usage(n_devices);
-    printf("allocating 64MiB as a sanity check\n");
-    std::vector<void*> buf(n_devices);
-    for (int d = 0; d < n_devices; d++) {
-      CHECK(hipSetDevice(d));
-      CHECK(hipMalloc(&buf[d], 64 * kMiB));
+    if (sanity) {
+      printf("sanity check: allocating 64MiB");
+      std::vector<void*> buf(n_devices);
+      for (int d = 0; d < n_devices; d++) {
+        CHECK(hipSetDevice(d));
+        CHECK(hipMalloc(&buf[d], 64 * kMiB));
+      }
+      print_usage(n_devices);
+      printf("sanity check: deallocating 64MiB");
+      for (int d = 0; d < n_devices; d++) {
+        CHECK(hipSetDevice(d));
+        CHECK(hipFree(buf[d]));
+      }
+      print_usage(n_devices);
+      printf("sanity check: done\n");
     }
-    printf("allocated\n");
-    print_usage(n_devices);
 
     // ---- the host memory: gb pieces of 1 GiB ----
     std::vector<uint8_t*> base(gb);
@@ -134,7 +152,9 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < n_pages; i++) {
       order[i] = (uint32_t)i;
     }
-    //std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
+    if (shuffle) {
+      std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
+    }
     for (size_t i = 0; i < n_pages; i++) {
       all[(size_t)order[i] * kPage] = (uint8_t)order[i];
     }
