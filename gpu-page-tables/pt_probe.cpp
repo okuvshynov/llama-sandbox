@@ -106,6 +106,7 @@ int main(int argc, char** argv) {
     bool huge = false;
     bool shuffle = false;
     bool sanity = false;
+    int seed = 42;
     for (int i = 1; i < argc; i++) {
       const std::string a = argv[i];
       auto next = [&] {
@@ -114,6 +115,7 @@ int main(int argc, char** argv) {
       };
       if (a == "--gb")            gb = strtoull(next(), nullptr, 10);
       else if (a == "--piece-mb") piece_mb = strtoull(next(), nullptr, 10);
+      else if (a == "--seed") seed = strtol(next(), nullptr, 10);
       else if (a == "--huge")     huge = true;
       else if (a == "--shuffle")  shuffle = true;
       else if (a == "--sanity")  sanity = true;
@@ -175,7 +177,7 @@ int main(int argc, char** argv) {
       order[i] = (uint32_t)i;
     }
     if (shuffle) {
-      std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
+      std::shuffle(order.begin(), order.end(), std::mt19937_64(seed));
     }
     for (size_t i = 0; i < n_pages; i++) {
       all[(size_t)order[i] * kPage] = (uint8_t)order[i];
