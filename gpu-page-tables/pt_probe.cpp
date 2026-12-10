@@ -30,7 +30,6 @@
 #include <random>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <vector>
 
 #define CHECK(x)                                                                                   \
@@ -68,19 +67,9 @@ static void print_usage(int n_devices) {
     size_t hip_free, hip_total;
     CHECK(hipSetDevice(d));
     CHECK(hipMemGetInfo(&hip_free, &hip_total));
-    printf("D%d: K:%.1lfMiB, H:%.1lfMiB | ", d, kernel_used / double(kMiB), (hip_total - hip_free) / double(kMiB));
+    printf("%d: K:%.1lfMiB, H:%.1lfMiB | ", d, kernel_used / double(kMiB), (hip_total - hip_free) / double(kMiB));
   }
   printf("\n");
-}
-
-template <class F>
-static void in_threads(int n_threads, size_t n_items, F f) {
-  std::vector<std::thread> th;
-  for (int t = 0; t < n_threads; t++)
-    th.emplace_back([=] {
-      for (size_t i = t; i < n_items; i += n_threads) f(i);
-    });
-  for (auto& x : th) x.join();
 }
 
 int main(int argc, char** argv) {
@@ -129,7 +118,7 @@ int main(int argc, char** argv) {
     if (all == MAP_FAILED) {
         throw std::runtime_error("mmap of anonymous memory failed");
     }
-    // aligned to 2MiB
+    // align to 2MiB
     all = (uint8_t*)(((uintptr_t)all + 2 * kMiB - 1) & ~(uintptr_t)(2 * kMiB - 1));
     if (madvise(all, gb * kGiB, huge ? MADV_HUGEPAGE : MADV_NOHUGEPAGE)) {
       throw std::runtime_error("madvise failed");
@@ -153,7 +142,7 @@ int main(int argc, char** argv) {
       for (size_t i = 0; i < n_pages; i++) {
           order[i] = (uint32_t)i;
       }
-      std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
+      //std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
       for (size_t i = 0; i < n_pages; i++) {
         all[(size_t)order[i] * kPage] = (uint8_t)order[i];
       }
