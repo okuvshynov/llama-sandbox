@@ -62,7 +62,7 @@ static void print_usage(int n_devices) {
   for (int d = 0; d < n_devices; d++) {
     size_t kernel_used = 0;
     if (!sysfs_value(d, "mem_info_vram_used", &kernel_used)) {
-        throw std::runtime_error("no mem_info_vram_used in sysfs for device " + std::to_string(d));
+      throw std::runtime_error("no mem_info_vram_used in sysfs for device " + std::to_string(d));
     }
     size_t hip_free, hip_total;
     CHECK(hipSetDevice(d));
@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
         0
     );
     if (all == MAP_FAILED) {
-        throw std::runtime_error("mmap of anonymous memory failed");
+      throw std::runtime_error("mmap of anonymous memory failed");
     }
     // align to 2MiB
     all = (uint8_t*)(((uintptr_t)all + 2 * kMiB - 1) & ~(uintptr_t)(2 * kMiB - 1));
@@ -126,26 +126,17 @@ int main(int argc, char** argv) {
     for (size_t g = 0; g < gb; g++) {
       base[g] = all + g * kGiB;
     }
-    if (huge) {
-      for (size_t g = 0; g < gb; g++) {
-        for (size_t o = 0; o < kGiB; o += kPage) {
-          // touch huge page in order within each GiB
-          base[g][o] = (uint8_t)(g + o / kPage);
-        }
-      }
-    } else {
-      // every page's first touch in random order over the whole range: the kernel hands out
-      // physical pages in the order they are asked for, so neighbours in the mapping are not
-      // neighbours in memory
-      const size_t n_pages = gb * (kGiB / kPage);
-      std::vector<uint32_t> order(n_pages);
-      for (size_t i = 0; i < n_pages; i++) {
-          order[i] = (uint32_t)i;
-      }
-      //std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
-      for (size_t i = 0; i < n_pages; i++) {
-        all[(size_t)order[i] * kPage] = (uint8_t)order[i];
-      }
+    // every page's first touch in random order over the whole range: the kernel hands out
+    // physical pages in the order they are asked for, so neighbours in the mapping are not
+    // neighbours in memory. (If shuffled)
+    const size_t n_pages = gb * (kGiB / kPage);
+    std::vector<uint32_t> order(n_pages);
+    for (size_t i = 0; i < n_pages; i++) {
+      order[i] = (uint32_t)i;
+    }
+    //std::shuffle(order.begin(), order.end(), std::mt19937_64(42));
+    for (size_t i = 0; i < n_pages; i++) {
+      all[(size_t)order[i] * kPage] = (uint8_t)order[i];
     }
     print_usage(n_devices);
 
