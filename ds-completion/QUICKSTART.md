@@ -356,5 +356,9 @@ Means over all 17 steps: 1.8e-2 to 2.5e-2 for every mode.
   bug). Sampling (`--temp 1 --top-p 0.95`, the model card's settings) is the way around it.
 - The server: one request at a time, no forced tool use, no images, one context and one saved
   point kept between requests, tool calls streamed only when complete, the Anthropic API only.
+- Nothing that fills memory beside the engine: when free memory runs out and the kernel moves
+  or drops pages of the model, every GPU stops until they are mapped again (two stops of 56 and
+  51 s in step 322; nothing while memory is free). `cat /sys/class/kfd/kfd/proc/<pid>/stats_*/evicted_ms`
+  shows afterwards how long.
 
 Details: [docs/timing.md](docs/timing.md) (where the time goes, one page), [docs/overview.md](docs/overview.md) (a 20-minute summary), [docs/steps.md](docs/steps.md) (all measurements and checks, step by step), [docs/plan.md](docs/plan.md) (what's next).

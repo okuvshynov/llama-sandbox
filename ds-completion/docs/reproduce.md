@@ -395,6 +395,7 @@ Unless stated: sclk 2, 16 CPU threads (32 before README step 18), the study30 pl
 | 319 | none | documents only (the links of `QUICKSTART.md` "What it needs") |
 | 320 | `results/server-oom/README.txt`, `small_allocs.cpp`, `fill_die.cpp` | `scripts/serve.sh` on port 8091, then the stored body of request 1 of `~/ds-serve-logs/20261205-173850/dump/` (not in the repository: a coding agent's first request, 16,807 tokens; any prompt that long through the server does the same) with `curl`; the cards' `mem_info_vram_used` sampled meanwhile; the two programs with `hipcc -O2` |
 | 321 | none (the lines are in the step) | `scripts/fastest.sh`'s command with `--cache-wait --max-ctx 262144 --requests < /dev/null`: the startup table's last row and the loader's line |
+| 322 | `evictions/` (`README.txt`, `sample.sh`, `hog.py`, `samples.txt`, `pulse2.txt`, `hog1.txt`, `hog2.txt`, `engine.err.txt`) | `results/evictions/README.txt`: the engine's command, `sample.sh <pid> 2` beside it, `hog.py 312 16 2` and `hog.py 352 16 2` while it generated, the loop of the second pulse. Depends on what else holds memory; the page cache has to be read again afterwards (`scripts/model_cache.py`) |
 | 167 | `server/serve.txt` | by hand: `DS_LOGS=<a directory> scripts/serve.sh`, one request with `curl` (the one of `docs/pi.md`, section 1), a minute's wait for `metrics.prom`, Ctrl-C; the file's parts are named in it |
 
 ## 7. Open items (to confirm)
