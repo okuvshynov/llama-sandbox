@@ -21,10 +21,10 @@
     if (e_ != hipSuccess) throw std::runtime_error(std::string(#x) + ": " + hipGetErrorString(e_)); \
   } while (0)
 
-static const size_t kGiB = 1ull << 30, kMiB = 1ull << 20, kPage = 4096;
+static const size_t kGiB = 1ull << 30, kMiB = 1ull << 20, kPage = sysconf(_SC_PAGESIZE);
 
 // show all GPU readings vs just one.
-static const bool kAll  = false;
+static bool show_all  = false;
 static const int  kWait = 3;
 
 static double now_s() {
@@ -53,7 +53,7 @@ static bool sysfs_value(int dev, const char* name, size_t* v) {
   return ok;
 }
 
-static bool rss(long* rss_pages) {
+static bool rss(double* rss_mb) {
   FILE* f = fopen("/proc/self/statm", "r");
   if (!f) {
     return false;
@@ -61,17 +61,17 @@ static bool rss(long* rss_pages) {
   long total, resident;
   const bool ok = fscanf(f, "%ld %ld", &total, &resident) == 2;
   fclose(f);
-  *rss_pages = resident;
+  *rss_mb = double(resident) * kPage / kMiB;
   return ok;
 }
 
 static void print_usage(const std::string& label, int n_devices) {
-  if (!kAll) {
+  if (!show_all) {
     n_devices = std::min(n_devices, 1);
   }
   printf("%8.3fs ", now_s() - start_s);
   printf("%-25s ", label.c_str());
-  printf("mem_info_vram_used: ");
+  printf("mem_info_vram_used (MiB): ");
   for (int d = 0; d < n_devices; d++) {
     size_t kernel_used = 0;
     if (!sysfs_value(d, "mem_info_vram_used", &kernel_used)) {
@@ -82,7 +82,7 @@ static void print_usage(const std::string& label, int n_devices) {
     }
     printf("%8.2lf", kernel_used / double(kMiB));
   }
-  printf(" | hip_total - hip_free: ");
+  printf(" | hip_total - hip_free (MiB): ");
   for (int d = 0; d < n_devices; d++) {
     size_t hip_free, hip_total;
     CHECK(hipSetDevice(d));
@@ -92,11 +92,11 @@ static void print_usage(const std::string& label, int n_devices) {
     }
     printf("%8.2lf", (hip_total - hip_free) / double(kMiB));
   }
-  long rss_pages = 0;
-  if (!rss(&rss_pages)) {
+  double rss_mb = 0;
+  if (!rss(&rss_mb)) {
     throw std::runtime_error("unable to read host resident memory usage");
   }
-  printf(" | rss_pages: %ld", rss_pages);
+  printf(" | rss (MiB): %8.2lf", rss_mb);
   printf("\n");
 }
 
@@ -120,6 +120,7 @@ int main(int argc, char** argv) {
       else if (a == "--huge")     huge = true;
       else if (a == "--shuffle")  shuffle = true;
       else if (a == "--sanity")  sanity = true;
+      else if (a == "--show-all")  show_all = true;
       else throw std::runtime_error("unknown option " + a);
     }
     int n_devices = 0;
@@ -129,7 +130,7 @@ int main(int argc, char** argv) {
       std::vector<void*> buf(n_devices);
       for (int d = 0; d < n_devices; d++) {
         CHECK(hipSetDevice(d));
-        CHECK(hipMalloc(&buf[d], 64 * kMiB));
+        CHECK(hipMalloc(&buf[d], 64 * kMiB + d * 64 * kMiB));
       }
       print_usage("sanity:allocated", n_devices);
       for (int d = 0; d < n_devices; d++) {
@@ -141,6 +142,7 @@ int main(int argc, char** argv) {
         sleep(1);
         print_usage("sanity:wait", n_devices);
       }
+      return 0;
     }
 
     print_usage("host:before_mmap", n_devices);
