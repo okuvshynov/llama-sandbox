@@ -12617,3 +12617,65 @@ Without `--cache-wait` (a short run, the registration stopped after 10.8 s): 0.7
 No speed check: two reads of sysfs per die at startup and at the registration's end.
 
 **Decision.** Kept.
+
+## Step 322: what happens when the kernel moves or drops a registered page
+
+**The question.** The expert tensors are registered with the GPUs where they lie, in the page
+cache (step 30). Registered is not pinned: read in Linux 6.10.5, the registration is the
+driver's shared-virtual-memory path, which follows the pages and is told when one changes
+(`svm_range_cpu_invalidate_pagetables`, `drivers/gpu/drm/amd/amdkfd/kfd_svm.c`). On this GPU
+(no retry faults) the answer to anything but an unmap is `svm_range_evict`: every queue of
+the process on every die is stopped (`kgd2kfd_quiesce_mm`), and a worker maps the ranges
+again and starts the queues, 1 ms later at the earliest and again every 1 ms while it fails.
+Step 201's trace saw no such event during generation. Does it happen, and what does it cost
+when it does?
+
+**Expected.** Nothing in a normal run: nothing moves pages while memory is free. Under
+memory pressure, stops of milliseconds each.
+
+**The run** (`results/evictions/`, `README.txt` there; commit cc64f71, sclk 6, the page cache
+filled by one sequential read just before). The engine with `scripts/fastest.sh`'s settings and
+`--cache-wait` on one long chat request (30,000 tokens asked for). Every 2 s:
+`evicted_ms` of each die (`/sys/class/kfd/kfd/proc/<pid>/stats_<gpu>/evicted_ms`: the time the
+process's queues on that die were stopped; no root) and the kernel's counters of migrated,
+compacted and reclaimed pages. Then, as a positive control, memory pressure twice while it
+generated: `hog.py` takes anonymous memory on 2 MiB pages, 16 GiB every 2 s, and holds it.
+250 GiB were free when it began.
+
+| | the kernel | `evicted_ms`, each die | the engine |
+|---|---|---|---|
+| 4.5 min: the load, the registration (71.9 s), 150 s of generation | no page migrated, compacted or reclaimed | 0 | as always |
+| `hog.py` to 320 GiB (23:49:30 to 23:51:31) | from 23:50:37, with ~1.7 GiB free: 3.73 M pages migrated, 7,711 compaction stalls, 73 GiB of file pages reclaimed; the page cache 495 -> 424 GiB | +56.3 s, in one step at 23:51:34 | (not sampled) |
+| `hog.py` to 352 GiB (23:53:17 to 23:54:58, killed 23:55:17) | from 23:54:44, with ~1 GiB free: 1.66 M pages migrated in 14 s; the page cache 424 -> 393 GiB; after the kill it grew 8.9 GiB in 16 s | +51.2 s, in one step at 23:55:34 | no byte of output from 23:54:44 to 23:55:34 |
+
+- **Nothing happens while memory is free.** Not one page was touched by the kernel before
+  free memory was at 1-2 GiB.
+- **When it happens the engine stands still, on all four dies, for as long as the pressure
+  lasts and longer.** In the second pulse the output stopped in the second the first page
+  moved. The migration was over 14 s later and the memory given back 33 s later; the queues
+  ran again 17 s after that, at the moment the page cache stopped growing. My reading, not
+  checked in a trace: the worker has to bring every dropped page of a registered range back
+  from the disk before it may start the queues (0.56 GiB/s here).
+- **The counter moves at the end of a stop**, by the whole stop (`evict_duration_counter` is
+  added to when the queues are restored). It reads 0 during one.
+- **The engine survives it.** It generated on after both: 28,537 tokens in 852.2 s, 33.5 t/s
+  with the 107.5 s of stops in it, 38.3 without them. Whether the text after a stop is what
+  an undisturbed run writes was not checked.
+
+The expectation was wrong in size by four orders: tens of seconds, not milliseconds,
+because one stop lasts until the kernel is done with all the memory it is working on.
+
+**Not measured.** The likelier pressure in practice: other files read until the 250 GiB of
+free memory are page cache too, so that the kernel reclaims (this was anonymous memory, and
+compaction for huge pages). A long run of the server without pressure (4.5 min is all the
+baseline there is). The output after a stop against a reference.
+
+**Checks.** None: no code changed. The measurement used the GPUs and no check ran beside it.
+
+**Decision.**
+
+- Nothing that fills memory runs beside the engine: no other large program, no large file
+  read once free memory is low (QUICKSTART, "Limits").
+- One more reason for the experts on huge pages of the hugetlb pool (plan item 36, C2):
+  those pages are not reclaimed, and compaction does not move them.
+- A stop is visible afterwards in `evicted_ms`, at no cost. Not built: the server reporting it.

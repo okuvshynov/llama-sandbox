@@ -1,0 +1,24 @@
+# python3 results/evictions/hog.py 352 16 2 ; commit cc64f71 (the engine built 2026-12-09 from 2cc224a), sclk 6, 2026-12-10 23:44 to 2026-12-11 00:00
+23:53:19 hog holds 16 GiB
+23:53:24 hog holds 32 GiB
+23:53:28 hog holds 48 GiB
+23:53:32 hog holds 64 GiB
+23:53:36 hog holds 80 GiB
+23:53:41 hog holds 96 GiB
+23:53:45 hog holds 112 GiB
+23:53:49 hog holds 128 GiB
+23:53:53 hog holds 144 GiB
+23:53:58 hog holds 160 GiB
+23:54:02 hog holds 176 GiB
+23:54:06 hog holds 192 GiB
+23:54:11 hog holds 208 GiB
+23:54:15 hog holds 224 GiB
+23:54:19 hog holds 240 GiB
+23:54:23 hog holds 256 GiB
+23:54:27 hog holds 272 GiB
+23:54:32 hog holds 288 GiB
+23:54:36 hog holds 304 GiB
+23:54:40 hog holds 320 GiB
+23:54:45 hog holds 336 GiB
+23:54:58 hog holds 352 GiB
+hog: holding; waiting for a kill

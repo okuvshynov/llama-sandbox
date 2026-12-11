@@ -180,6 +180,10 @@ page tables on every die, die 0 included. Before A or C2: the engine measured wi
 prompt). If the registration stays: below HIP, for dies 1-3 (~10-31 s instead of ~39-100, extrapolated). The reserve of
 0.75 GB per die is mostly those page tables and stays.
 
+**After step 322:** registered pages are not pinned. When the kernel migrates or reclaims one, every queue of the
+process stops until all is mapped again: 56 and 51 s under memory pressure, nothing in a normal run. Pages of the
+hugetlb pool are not reclaimed or compacted: one more reason for C2.
+
 ## The testing process (2026-11-22)
 
 The current state, test by test, with terms, needs and times: [testing.md](testing.md) (step 184).
