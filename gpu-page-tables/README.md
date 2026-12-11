@@ -24,16 +24,23 @@ ended a server on its first long request.
 
 ## The measurement
 
-`pt_probe` makes N GiB of anonymous host memory in one of two ways, registers it in pieces
-of 1 GiB, and prints each card's used memory by both counts after every stage: made,
-registered, unregistered, 5 s later, a part registered again and copied from, unmapped.
+`pt_probe` makes N GiB of anonymous host memory (128 by default), touches every 4 KiB page
+once, registers the memory in pieces, unregisters it, and prints GPU 0's used memory by both
+counts and the process's resident pages at every stage.
 
     make
-    ./pt_probe 4k --gb 512    # 4 KiB pages, first touched in random order: the worst case
-    ./pt_probe 2m --gb 512    # 2 MiB pages: the best case
+    ./pt_probe --shuffle --gb 512            # 4 KiB pages, first touched in random order: the worst case
+    ./pt_probe --huge --gb 512               # 2 MiB pages: the best case
+    ./pt_probe --huge --piece-mb 1           # registered in pieces of 1 MiB (the default is 1024)
 
-`--devs N` uses only the first N devices; `--piece-mb N` changes the piece size. It needs no
-root.
+`--huge` asks for 2 MiB pages (`MADV_HUGEPAGE`; without it they are forbidden), `--shuffle`
+touches the pages in random order (`--seed N` to repeat one), `--sanity` allocates and frees
+64 MiB on every card first. `run.sh` and `run_huge.sh` run the piece sizes 1 to 16 MiB, in
+order and shuffled, on 4 KiB and on 2 MiB pages, into `results/<time>/`. It needs no root.
+
+The 512 GiB and one-die results below are from the probe's earlier form (`pt_probe 4k|2m`,
+up to commit c45eb82), which also registered a part again, copied from it and unmapped the
+memory.
 
 ## Results
 
@@ -68,6 +75,43 @@ out by itself: it merges adjacent pages into larger entries where it can.
   touched in order (0.56 MiB per GiB, and 1.26 later in the same session) and file pages
   (1.10 to 1.17 read in order, 2.004 faulted in at random).
 
+### The piece size
+
+128 GiB registered in pieces of one size (`run.sh`, nine times; `run_huge.sh`, once). Growth
+of GPU 0's used memory by the kernel's count, MiB:
+
+| pieces | 4 KiB pages, shuffled | 4 KiB pages, in order | 2 MiB pages (either order) |
+|---|---|---|---|
+| 1 MiB | 256.5 | 256.5 | 256.5 |
+| 2 to 16 MiB | 256.5 | 152 to 206 | 0.5 |
+
+A piece of 1 MiB costs the worst case whatever the memory is, 2 MiB pages included. From
+2 MiB up the piece size does not matter. The time does depend on it: 133 s at 1 MiB and 20 s
+at 16 MiB on 2 MiB pages, 143 to 166 s and 40 to 53 s on 4 KiB pages.
+
+### Why: the kernel's side
+
+Read in Linux 6.10.5 (`drivers/gpu/drm/amd/`) and ROCm 6.3's runtime; a run under `strace`
+confirmed the calls.
+
+- With the kernel's SVM support (`CONFIG_HSA_AMD_SVM`; "HMM registered" in the kernel log)
+  `hipHostRegister` is two `AMDKFD_IOC_SVM` calls per card, and `hipHostUnregister` is no
+  call at all: nothing can come back.
+- Each call makes a range of its own in the kernel, exactly the piece, and maps it at once
+  on every card that has access so far (`svm_range_set_attr`, `amdkfd/kfd_svm.c`). Ranges
+  are not merged.
+- The pages are mapped for DMA one by one, and `amdgpu_vm_update_range` (`amdgpu/amdgpu_vm.c`)
+  cuts their addresses into runs that are contiguous or not. With an IOMMU that translates,
+  neighbours would not stay neighbours: this machine boots with `iommu=pt`.
+- `amdgpu_vm_pte_fragment` (`amdgpu/amdgpu_vm_pt.c`) gives a run that is not contiguous 4 KiB
+  entries, and a contiguous one the smaller of its start address's alignment and its length.
+  From 2 MiB on, `amdgpu_vm_ptes_update` writes the entry one level up and the table below is
+  never made. A piece of 1 MiB is a range of 256 pages, so it never gets there.
+- A table is a 4 KiB buffer of the kernel's in the card's memory. Unmapping clears entries
+  and frees no table (the update is "unlocked": leaves only); they go with the process.
+- What `hipMemGetInfo` reports takes off a fixed estimate for page tables (total memory
+  / 16384, `amdgpu_amdkfd_get_available_memory`), not what they use.
+
 ### Every card, and for the life of the process
 
 From `results/4k-16-one-die.txt`: 16 GiB registered by a process that uses
@@ -92,7 +136,8 @@ the tables go when the process does.
   every card per GiB registered.
 - Allocate before registering, or allocate everything at startup: a late allocation is the
   one that fails.
-- Where the memory is the program's own, ask for 2 MiB pages before touching it.
+- Where the memory is the program's own, ask for 2 MiB pages before touching it, and register
+  it in pieces that start on a 2 MiB boundary and are at least 2 MiB long.
 - Register only what is read through the registration: the cost is per registered page,
   whether a copy ever touches it or not, and on every card.
 
@@ -101,6 +146,9 @@ the tables go when the process does.
 | | |
 |---|---|
 | `pt_probe.cpp`, `Makefile` | the probe (`make`; `ROCM=<dir>` for another ROCm) |
+| `run.sh`, `run_huge.sh` | the piece sizes 1 to 16 MiB, in order and shuffled, on 4 KiB and on 2 MiB pages |
+| `results/2026-12-10_*/`, `results/*mb*.txt` | those sweeps on 4 KiB pages, nine times (128 GiB) |
+| `results/2026-12-10_23-02-13-huge/` | the sweep on 2 MiB pages |
 | `results/4k-512.txt`, `results/2m-512.txt` | the two ends at 512 GiB (run with the probe's earlier form: the same two cases, without the last stage) |
 | `results/4k-16.txt`, `results/2m-16.txt` | the two ends at 16 GiB |
 | `results/4k-16-one-die.txt` | 16 GiB, one die used |
