@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "/tmp/claude-1000/s/382441922329/scratchpad/oracle/route/oracle-py-lru.txt", "cache_loads": 800, "cache_period": 8, "cache_window": 256, "cache_min": 2,
+           "cache_wait": true, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 27, "hash": "fnv1a64:9e5d1da757a7a870"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_MODEL": "/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 103, "plain_steps": 17, "accepted": 196, "verified": [28, 18, 14, 15, 4, 24], "draft_ms": 648.1, "verify_ms": 4462.7},
+  "experts": {"gpu_uses": 82497, "cpu_uses": 3183, "dies": [0, 1, 2, 3], "placed": [775, 1765, 1765, 1765],
+               "cache": {"rebalances": 33, "swaps_planned": 508, "loads_started": 508, "loads_published": 508,
+                         "loads_started_by_die": [0, 182, 157, 169]}},
+  "output": {"tokens": 300, "hash": "fnv1a64:ccdf68228376b5ca"},
+  "counters": {"load_s": 39.488, "prompt_s": 0.2727, "prompt_tps": 99.015, "gen_tokens": 300, "gen_s": 5.1478, "gen_tps": 58.277}
+}

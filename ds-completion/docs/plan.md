@@ -190,6 +190,11 @@ tables 0.02-0.05 GB per die, outputs and speed the same. An option (`DS_MODEL`),
 test of step 322 on it; whether it becomes the default, and the reserve then; the pool reserved at boot. With it A
 matters less (41 s where it aimed at ~13) and C1 not at all.
 
+**After step 325:** a bound for the expert cache's start: the 8 held-out prompts from their own rankings (in-sample)
+run at 56.4 t/s against the default's 45.4 (+24%; +3% to +43%), with 2-3.5% of the routed experts on the CPU over the
+whole reply where the default has 20% in its first fifth and 8% in its last. The cache on top of the right start
+loses 3%. Open, not planned: a start a request could have (from the prompt's own tokens, or by kind of prompt).
+
 ## The testing process (2026-11-22)
 
 The current state, test by test, with terms, needs and times: [testing.md](testing.md) (step 184).
@@ -484,6 +489,7 @@ compile-time shapes, the batched indexer (long context), die 0's staleness metri
 - Hysteresis: a newcomer must beat its victim by a margin, so the cache settles in long runs
   instead of churning at the noisy boundary; window length / decayed counts; the default rate
   (100-200 loads/s). Simulate first (`results/cache_sim.py`), then live.
+  Step 325: started from a prompt's own ranking the cache as tuned loses 3% (misses 2% -> 5% over a reply).
 - Place newcomers so each layer stays spread over the dies (today a newcomer takes its victim's
   slot).
 - More slots: compressed caches in fp8/fp4 (part of "Long context") and anything else freed on
