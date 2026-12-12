@@ -44,12 +44,13 @@ cached_gb=$(awk '/^Cached:/ {printf "%d", $2 / 1048576}' /proc/meminfo)
   for c in /sys/class/drm/card[0-9]/device; do
     [ -f "$c/pp_dpm_sclk" ] && echo "# $(basename "$(dirname "$c")"): $(cat "$c/power_dpm_force_performance_level"), sclk $(grep '\*' "$c/pp_dpm_sclk" | tr -d '*')"
   done
-  echo "# page cache: $cached_gb GiB (the model files are 488 GiB)"
+  echo "# page cache: $cached_gb GiB (the model files are 488 GiB); the model: $M ($(stat -f -c %T "$M"))"
   [ -f "$PI_MODELS" ] && { echo "# $PI_MODELS:"; sed 's/^/#   /' "$PI_MODELS"; }
 } > "$DIR/info.txt"
 echo "# logs: $DIR" >&2
 # after a reboot the model is read from the disk as it is used, several times slower (README step 155)
-[ "$cached_gb" -lt 450 ] && echo "# WARNING: the page cache holds $cached_gb GB, less than the model: first read it with  cat ~/llms/UD-Q8_K_XL/*.gguf > /dev/null  (~3 min), or the first requests are slow" >&2
+# (not for a model on huge pages, DS_MODEL: it is not in the page cache at all; step 323)
+[ "$(stat -f -c %T "$M")" != hugetlbfs ] && [ "$cached_gb" -lt 450 ] && echo "# WARNING: the page cache holds $cached_gb GB, less than the model: first read it with  cat ~/llms/UD-Q8_K_XL/*.gguf > /dev/null  (~3 min), or the first requests are slow" >&2
 [ -n "$PI_CTX" ] && [ "$PI_CTX" -gt "$MAX_CTX" ] &&
   echo "# WARNING: contextWindow in $PI_MODELS is $PI_CTX, the engine's --max-ctx $MAX_CTX: pi will not compact in time and a longer prompt is refused. Set contextWindow to $MAX_CTX there, or start with MAX_CTX=$PI_CTX" >&2
 grep -q auto /sys/class/drm/card[0-9]/device/power_dpm_force_performance_level 2>/dev/null &&
