@@ -1,0 +1,6 @@
+# the stderr of the run that scripts/check.py speed (check-speed-wrong-model.txt) was in when it was stopped: the engine on the disk's copy beside the pool; commit ffa2bbc+changes, sclk 6, 2026-12-11 22:32
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: 6075 experts (39.6% of the loaded layers' pairs) on GPUs (0: 780, 1: 1765, 2: 1765, 3: 1765), loaded in 16.8 s

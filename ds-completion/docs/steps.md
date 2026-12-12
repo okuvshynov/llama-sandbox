@@ -12679,3 +12679,104 @@ baseline there is). The output after a stop against a reference.
 - One more reason for the experts on huge pages of the hugetlb pool (plan item 36, C2):
   those pages are not reclaimed, and compaction does not move them.
 - A stop is visible afterwards in `evicted_ms`, at no cost. Not built: the server reporting it.
+
+## Step 323: the model's files on 2 MiB pages of the hugetlb pool
+
+**The question.** Plan item 36, C2: the model in memory of our own on 2 MiB pages. Step 203
+registered 6 GiB of a shard there (a third of the time, page tables of 0-2 MB) and did not try
+the whole model. Steps 320-322 added reasons: the page tables of the page cache's pages take
+0.55 GB of every die, and the page cache's pages can be moved or dropped, which stops every
+die. Pages of the hugetlb pool are not reclaimed and compaction skips them. Does the engine,
+unchanged, run from a copy of all nine shards in a hugetlbfs directory, with the same outputs
+and speed; and what do the load, the registration and the page tables come to?
+
+**Expected.** It runs unchanged: a hugetlbfs file is mapped like any file, `read()` works on
+it (step 203 tried the GGUF reader on shard 1), and its size is the shard's rounded up to
+2 MiB. The registration ~35 s through HIP (step 203: 7.8-8.6 GB/s), the page tables under
+0.1 GB per die, generation the same.
+
+**What was built.** No change to the engine. `scripts/model_hugepages.py`: `plan` (the pages
+needed and the two commands for root), `copy` (the disk read with `O_DIRECT`, so that no second
+copy fills the page cache; written through a mapping, because hugetlbfs has no `write()`),
+`verify` (every byte against the disk), `remove`. `DS_MODEL=<the copy's first shard>` sends the
+scripts to it: `tests/engine.py`, `scripts/model-files.sh` (so `chat.sh` and `serve.sh`),
+`scripts/run_matrix.py` (as the matrices' `$M`), `scripts/ab.py`. `scripts/model_cache.py` has
+nothing to prepare for such a model and says so; `serve.sh` does not warn about its page cache.
+
+**The run** (`results/hugetlb/`; commit ffa2bbc with this step's scripts, the engine of
+2cc224a; sclk 6; booted 21:15). As root, 23 minutes after the boot with 751 GiB free:
+242,417 pages reserved (`nr_hugepages`; all were given) and a directory in `/dev/hugepages`
+owned by the user. Then the copy, the comparison, one start by hand and two checks.
+
+| | on the pool | from the page cache (the step it is from) |
+|---|---|---|
+| the copy | 473.5 GiB in 150 s (3.57 GB/s); all bytes equal the disk's | a sequential read: 188 s (199) |
+| the experts mapped at startup | 0.1 s | 1.1 s |
+| the registration of the 288.8 GB of expert tensors | 28.8 s, 26.8 s | 72-75 s after a sequential read, 285 s after page faults (199, 322) |
+| "loaded in", the fastest settings with `--cache-wait` | 39.0-43.8 s, mean 40.6 (16 starts) | 88 s and more |
+| a die's free memory by the kernel's count (the driver's: 0.75-0.76) | 0.71-0.74 GB | 0.15-0.18 GB (321) |
+| the page cache | 1-12 GiB | 474 GiB |
+| `check.py default` | all passed, 246 s | 339-388 s (320, 321) |
+| `check.py speed` | all passed, 978 s | 2290 s (320) |
+| generation, the 8 held-out prompts | 45.35 t/s | 45.36 (the baseline) |
+| the prompt, 6,106 and 1,989 tokens | 203.73 and 133.41 t/s | 203.07 and 133.02 (the baseline) |
+
+- **The engine runs unchanged**, and every output is the stored one: the logits of three
+  golden sets, 15 replies and a session in `default`, 20 outputs in `speed`.
+- **The speed is the same** (all three within 0.3%; 2% is the check's noise). Step 203 had the
+  CPU's kernel at one speed on both page sizes.
+- **The registration is 2.6 times shorter than the best page cache** and does not depend on
+  how the memory was filled. 10 GB/s; step 203's 6 GiB had given 7.8-8.6.
+- **The page tables are 0.02-0.05 GB per die instead of 0.58-0.60.** The 0.75 GB reserve was
+  mostly theirs (step 201); it was left as it is.
+- **The checks are 1.4 and 2.3 times shorter**, by their starts.
+- 278 GiB of memory are left free beside the pool; the engine and the checks ran in it.
+
+**What went wrong on the way: the disk's copy read beside the pool.** The first
+`check.py speed` took the model's path from its matrix file, not from `DS_MODEL` (which only
+`tests/engine.py` read then), and started the engine on the disk's copy. That copy does not
+fit beside the pool (474 + 473.5 GiB of 755). Its three finished runs loaded in 465, 420 and
+749 s; in the fourth the page cache was at 286 GiB, 2 GiB were free and the queues had been
+stopped for 174 s (`evicted_ms`) after 7.6 minutes, when I stopped it
+(`check-speed-wrong-model.txt`, `wrong-model-sql-report.err.txt`). It is step 322's case that
+was not measured there, by accident: pressure from the page cache, not from anonymous memory,
+stops the dies as well. I saw it only because the check's first lines said "read from
+storage"; nothing failed. Since then `run_matrix.py` takes `DS_MODEL`, and the second run was
+looked at while it ran (the process's command line names the pool).
+
+Two smaller ones: `statvfs` reports 0 free blocks for a hugetlbfs mounted without a size, so
+the script's first check of free room refused a full pool (it reads the pool's own count now);
+and the first `verify` compared two memoryviews, which holds Python's lock: 0.51 GB/s, 991 s.
+It hashes both sides now, not yet timed on the whole model.
+
+**Not measured.**
+
+- The reason step 322 gave for this: memory pressure beside an engine on the pool
+  (`hog.py`, `evicted_ms`). The pages cannot be reclaimed by the kernel's rules; that the
+  dies do not stop was not shown.
+- A run from the page cache in the same boot (it cannot be made: see above). The right-hand
+  column is other days' numbers.
+- The pool reserved late, with memory fragmented: here it was asked for 23 minutes after a
+  boot and given whole.
+- A long run of the server; the exit's time; `verify` with the hashes at full size.
+- A corruption of the copy later on: `verify` compares with the disk through `O_DIRECT`
+  when it is run, and nothing runs it again.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `DS_MODEL=... scripts/check.py default` | all checks passed (246 s), `results/hugetlb/check-default.txt` |
+| `DS_MODEL=... scripts/check.py speed` | all checks passed (978 s): generation 45.35 t/s (baseline 45.36, -0.0%), p20000 203.73 (203.07, +0.3%), p6000 133.41 (133.02, +0.3%), `results/hugetlb/check-speed.txt`. Its 10 rows are in `results/speed/history.tsv`: the same engine as the rows before, the model on the pool |
+| the script on a model of three small files | the copy equal by `cmp`; `verify` passes, and fails on a copy with one byte changed |
+
+The checks from the page cache were not run: no code of the engine changed, and that model
+does not fit beside the pool.
+
+**Decision.** Kept as an option, not the default: the engine and the documents' commands
+still name the disk's copy, and a start without the pool is as before. With the pool
+reserved, nothing may read the disk's copy through the page cache (QUICKSTART). For the
+person to decide: whether the pool becomes the usual way (reserved at boot, `serve.sh` on it),
+and then whether the reserve of 0.75 GB per die goes down. Next for this item: the pressure
+test above.

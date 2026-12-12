@@ -163,7 +163,7 @@ on page-cache pages by their layout, 4.8 on our own 4 KiB pages, 9.7 on 2 MB hug
 | A | The cache's loads from the first token: the copying path for an expert whose memory is not registered yet, the direct path once it is (the loader already knows per piece) | no correctness check waits for the registration: 47 of `complete`'s 63 starts go from 88-298 s to ~13 s | `default`; `speed` before and after with `--cache-wait` kept there; the speed of the first 75 s of a process measured, since the copying path costs the CPU expert kernel (step 30: noticeable at 400 loads/s; a 300-token run starts ~630/s) |
 | B | The upload at the bus rate: two threads per die or direct transfers, and the dense weights to die 0 while experts go to the others | "loaded in" 12.9 -> ~6 s | `default`; the load's phases timed again (`results/register/ts.py`); the bus rate measured again at sclk 6 first |
 | C1 (done, step 204: `scripts/model_cache.py`, by shard, only below 2 GB/s; the engine's own line is not done) | The registration short by the page cache: a script that drops the model's files from the cache and reads them back sequentially (3 min, no root), run by `check.py speed` and `complete` at their start; one line from the engine when it registers below ~2 GB/s | 285 -> 75 s per start whatever filled the cache | one start before and after |
-| C2 | The same by a copy that outlives the process: the experts once per boot in shared memory on huge pages | ~30 s; needs root once per boot (`shmem_enabled`), a second loader path, and the logits checks on it | only if 75 s is still too long after A |
+| C2 | The same by a copy that outlives the process: the experts once per boot in shared memory on huge pages | ~30 s; needs root once per boot (`shmem_enabled`), a second loader path, and the logits checks on it | only if 75 s is still too long after A. Step 323: done as an option, with whole files in the hugetlb pool and no second path: 27-29 s |
 | D | Generating before the upload is over: the placement as the cache's first target, the CPU serving what has not arrived | the first token at ~3 s instead of ~6 | left unless wanted: ~4 s for the most code touched |
 
 **Open questions the hand tests may answer:** whether the page-cache layout explains every
@@ -183,6 +183,12 @@ prompt). If the registration stays: below HIP, for dies 1-3 (~10-31 s instead of
 **After step 322:** registered pages are not pinned. When the kernel migrates or reclaims one, every queue of the
 process stops until all is mapped again: 56 and 51 s under memory pressure, nothing in a normal run. Pages of the
 hugetlb pool are not reclaimed or compacted: one more reason for C2.
+
+**After step 323:** C2 tried whole, without a second loader path: all nine shards in a hugetlbfs directory
+(`scripts/model_hugepages.py`, root once per boot), the engine unchanged. Registration 27-29 s, loaded in 41 s, page
+tables 0.02-0.05 GB per die, outputs and speed the same. An option (`DS_MODEL`), not the default. Open: the pressure
+test of step 322 on it; whether it becomes the default, and the reserve then; the pool reserved at boot. With it A
+matters less (41 s where it aimed at ~13) and C1 not at all.
 
 ## The testing process (2026-11-22)
 

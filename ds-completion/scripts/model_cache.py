@@ -100,6 +100,9 @@ def running():
 def prepare(waits=16, first=MODEL, say=print, status=False):
     """-> the seconds one registration is expected to take now; None if that could not be measured"""
     files = shards(first)
+    if os.statvfs(first).f_bsize == 2 << 20:  # hugetlbfs: no page cache, and its pages register at one rate (step 323)
+        say('the model is on 2 MiB pages of the hugetlb pool: nothing to prepare')
+        return None
     c = cached(files)
     missing = [f for f in files if f not in c or c[f][0] < c[f][1] - (1 << 20)]
     have, size = sum(v[0] for v in c.values()), sum(v[1] for v in c.values())

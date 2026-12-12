@@ -157,6 +157,20 @@ gives the fastest registration (38 s); a second read gives 75-95 s. After a rebo
 text reads its rows from disk and runs ~12% slower once (README step 117; `--record` shows it
 as `read_bytes`).
 
+**The model on huge pages instead** (step 323; an option, root once per boot). The nine shards
+copied into the kernel's pool of 2 MiB pages: the registration takes 27-29 s whatever happened
+before, a start with the cache 41 s, the page tables 0.02-0.05 GB of a die instead of 0.6, and
+the kernel neither drops nor moves those pages. Outputs and speed are the same.
+
+    scripts/model_hugepages.py plan ~/llms/UD-Q8_K_XL/*-00001-of-00009.gguf     # prints the two commands for root: soon after a boot
+    scripts/model_hugepages.py copy ~/llms/UD-Q8_K_XL/*-00001-of-00009.gguf /dev/hugepages/ds    # 2.5 min; `verify`: every byte against the disk
+    export DS_MODEL=/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf    # check.py, serve.sh, chat.sh, run_matrix.py; or -m
+
+The pool takes 473.5 of the 755 GiB until `scripts/model_hugepages.py remove /dev/hugepages/ds`
+and `echo 0` into `nr_hugepages`, or a reboot. While it is there the disk's copy does not fit
+in the page cache: do not start the engine on it and do not `cat` it (a check that did so by
+mistake stopped the GPUs for minutes).
+
 Options:
 
 - `-m FILE`: the model's first GGUF shard. `--rt FILE`: the GPU runtime, with the fp8 file.

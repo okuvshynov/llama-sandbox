@@ -263,7 +263,7 @@ loads still pay.
 **At startup:** before the first load the 289 GB of expert tensors must be registered with HIP,
 ~95-135 s in the background (103 s today; 64 MB pieces so the rest of the process is not
 stalled, README step 43); generation runs meanwhile on the startup placement. `--cache-wait`
-waits for it, for measurements.
+waits for it, for measurements. With the model on 2 MiB pages of the hugetlb pool (step 323, an option): 27-29 s.
 
 Could loads be timed by the experts the next layers will choose? Layer L's router input passed
 through layer L+j's router guesses them well (README step 63), but a load needs ~2.9 ms, so it

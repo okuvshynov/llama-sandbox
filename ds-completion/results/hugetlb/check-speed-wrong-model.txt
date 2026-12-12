@@ -1,0 +1,14 @@
+# scripts/check.py speed; commit ffa2bbc+changes; sclk 6,6,6,6; 2026-12-11 22:04; outputs in data/check/speed-20261211-220428/
+ok    build: make  0.0 s
+ok    build: make HIP=1  0.0 s
+..    the model's files in the page cache (scripts/model_cache.py)
+      | the model is on 2 MiB pages of the hugetlb pool: nothing to prepare
+ok    the model's files in the page cache  0.0 s
+..    speed: the held-out prompts and two long prompts in fresh processes, twice  (22:04; its lines follow, all of its output: data/check/speed-20261211-220428/01-speed.txt)
+      | [1/16] running cleanup tcp-udp 1 ...
+      |     300 tokens, 19.99 t/s, read 100712448 bytes from storage in generation
+      | [2/16] running cleanup py-lru 1 ...
+      |     300 tokens, 38.88 t/s, read 76005376 bytes from storage in generation
+      | [3/16] running cleanup cpp-matrix 1 ...
+      |     300 tokens, 44.96 t/s, read 72421376 bytes from storage in generation
+      | [4/16] running cleanup sql-report 1 ...

@@ -12,7 +12,7 @@ repeats: a difference inside the spread is not one.
 import argparse, hashlib, os, re, statistics as st, subprocess, sys, time
 
 H = os.path.expanduser('~')
-M = H + '/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf'
+M = os.environ.get('DS_MODEL') or H + '/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf'  # DS_MODEL: step 323
 F8 = H + '/llms/ds-1017-fp8/dense-fp8.gguf'
 D = H + '/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf'
 FLAGS = ['--rt', F8, '--placement', 'placements/study30.txt', '--dspark', D, '--spec', '--canon',
