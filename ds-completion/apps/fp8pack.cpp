@@ -18,10 +18,8 @@
 #include "model.h"
 
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <omp.h>
 
 static std::vector<int> parse_list(const char* s) {
   std::vector<int> v;

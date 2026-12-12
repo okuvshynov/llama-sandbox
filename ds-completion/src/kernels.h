@@ -178,7 +178,7 @@ void k_moe_dispatch(const int* ids, const float* w, int k, const int* table, int
 // row(t, 1)) + ... in router-rank order, where row(t, j) is the expert output that where[t][j]'s
 // place computed: place p's rows are compact over the tokens (fp4_moe_canon_rows' layout) at
 // rows + p * cap * len.
-void k_moe_combine(const float* shared, const float* rows, int cap, const MoeList* lists, const int* where, int k, int n_dies,
+void k_moe_combine(const float* shared, const float* rows, int cap, const MoeList* lists, const int* where, int k,
                    int M, float* out, int len, hipStream_t s);
 // y = a + parts[0] + ... + parts[n - 1] in this order (null parts skipped)
 void k_add_parts(const float* a, const float* const* parts, int n, float* y, int len, hipStream_t s);

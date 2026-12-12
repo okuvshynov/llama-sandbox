@@ -1,0 +1,32 @@
+# results/unused/after/includes.txt: results/unused/includes.sh after the removal of step 327
+# the tree of step 327 (the removal; on top of cab063a), 2026-12-12; no GPU run (sclk does not apply)
+
+## 1. clang-include-cleaner: includes of which the file uses no symbol
+src/model.cpp <cinttypes> 11
+src/fp8_gemv.h <hip/hip_runtime.h> 22
+src/fp8_gemv.h <hip/hip_fp16.h> 23
+src/kernels.h <hip/hip_runtime.h> 9
+src/rt.h "engram.h" 16
+src/fp4_moe.hip <hip/hip_fp16.h> 6
+tools/bench_launch.cpp <hip/hip_runtime.h> 5
+tools/bench_loader_exit.cpp <hip/hip_runtime.h> 11
+tools/bench_register.cpp <hip/hip_runtime.h> 21
+tools/ds_inspect.cpp <cinttypes> 14
+tools/bench_row_stride.hip <hip/hip_runtime.h> 7
+tools/bench_wave_slots.hip <hip/hip_runtime.h> 8
+# 12 includes in 11 of 65 files
+# (the other direction, not asked here: 326 symbols' headers that a file uses and does not include itself)
+
+## 2. each compiled without it (a copy of the tree; a header's: every file)
+src/model.cpp:11 <cinttypes>   NEEDED by src/model.cpp
+src/fp8_gemv.h:22 <hip/hip_runtime.h>   NEEDED by src/fp8_gemv.hip
+src/fp8_gemv.h:23 <hip/hip_fp16.h>   NEEDED by src/fp8_gemv.hip
+src/kernels.h:9 <hip/hip_runtime.h>   NEEDED by src/kernels.hip tests/test_topk.cpp tools/bench_slices.cpp
+src/rt.h:16 "engram.h"   NEEDED by src/rt.cpp src/rt_prefill.cpp
+src/fp4_moe.hip:6 <hip/hip_fp16.h>   NEEDED by src/fp4_moe.hip
+tools/bench_launch.cpp:5 <hip/hip_runtime.h>   NEEDED by tools/bench_launch.cpp
+tools/bench_loader_exit.cpp:11 <hip/hip_runtime.h>   NEEDED by tools/bench_loader_exit.cpp
+tools/bench_register.cpp:21 <hip/hip_runtime.h>   NEEDED by tools/bench_register.cpp
+tools/ds_inspect.cpp:14 <cinttypes>   NEEDED by tools/ds_inspect.cpp
+tools/bench_row_stride.hip:7 <hip/hip_runtime.h>   NEEDED by tools/bench_row_stride.hip
+tools/bench_wave_slots.hip:8 <hip/hip_runtime.h>   NEEDED by tools/bench_wave_slots.hip

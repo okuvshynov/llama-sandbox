@@ -195,7 +195,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   dies_gather(M, n_rows, more);
   mark("ffn.add");
   if (opt.canon) {
-    k_moe_combine(ysh, canon_rows, kChunk * KE, d_moe.lists, canon_where, KE, n_dies, M, out, E, s);
+    k_moe_combine(ysh, canon_rows, kChunk * KE, d_moe.lists, canon_where, KE, M, out, E, s);
   } else {
     for (int t = 0; t < M; t++) {  // fixed order: dies, then the CPU (if this token had misses)
       const float* parts[kMoeMaxDies + 1] = {};

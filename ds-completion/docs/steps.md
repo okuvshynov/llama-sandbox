@@ -13018,3 +13018,44 @@ parameters, the two Python imports and the 8 unread values, as one small change 
 stays unless said otherwise: old results name it. Not proposed: `includes.sh` as a gate (12
 wrong of 28) and `-Wunused-parameter` in the build (4 findings once, then nothing new to
 find that review does not see).
+
+## Step 327: what step 326 found, removed
+
+**The change** (the person's word on step 326's question). Out of the tree:
+
+- 17 includes: step 326's 16, and `<cfloat>` in `src/kernels.hip`, which only `block_max`
+  used;
+- two device functions: `block_max`, and `warp_max`, which only `block_max` called (25
+  lines with the include);
+- four parameters of kernels that nothing read: `head_dim` of `attn_partial_kernel`, `dim`
+  of `index_scores_kernel` and `index_scores_m_kernel` (the functions that launch them
+  still take it and check it is 128), `n_dies` of `moe_combine_kernel` and with it of
+  `k_moe_combine` (its one caller passed it for nothing);
+- Python: `Counter` in `scripts/route_stats.py`, the second import of `ds_ref` in
+  `ref/dspark_check.py`, and 8 names of values a test unpacks and does not read
+  (`tests/requests_test.py`: `_` in their place).
+
+Left: `placements/oracle-code-rust.txt` (old results name it), the local `start_pos` in
+`ref/ds_ref.py` (the official reference's code).
+
+**Expected.** The same outputs and the same speed: no statement that runs is changed. The
+kernels with a parameter fewer are compiled again, so `check.py speed` is run as well.
+
+**The removal found two more.** With `block_max` gone, `kernels.sh` and `names.sh` named
+`warp_max`, and with both gone `includes.sh` named `<cfloat>`: step 326 said that a chain
+shows one link at a time. After the removal (`results/unused/after/`): `includes.sh` 0 that
+compile without (the 12 it is wrong about remain), `kernels.sh` 0, `names.sh` 0,
+`warnings.sh` only the false `dalloc`, ruff only `start_pos`.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/check.py unit` | all checks passed (30 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | running |
+| `scripts/check.py speed` | after it |
+
+**Decision.** Merged if the two checks pass with the stored outputs and the speed inside
+the 2%.

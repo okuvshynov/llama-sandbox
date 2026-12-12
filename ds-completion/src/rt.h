@@ -20,7 +20,6 @@
 #include "expert_cache.h"
 #include "expert_loader.h"
 #include "expert_pool.h"
-#include "fp4_moe.h"
 #include "kernels.h"
 #include "model.h"
 

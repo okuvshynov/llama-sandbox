@@ -201,8 +201,8 @@ def main():
             ('a long reply, sampled', S1, prompts['cpp-matrix'][1], render(*prompts['cpp-matrix'][::2]), 'Now the same in C.', 200)]:
         ids1, out1, end1 = request(f'gen n={n1} {how} bytes=BYTES', p1)
         p2 = turn2(p1 + out1.decode('utf-8', errors='ignore'), more)
-        ids2, out2, end2 = request(f'gen n={n2} {how} bytes=BYTES', p2)
-        ids3, out3, end3 = request(f'gen n={n2} {how} keep=0 bytes=BYTES', p2)
+        ids2, _, end2 = request(f'gen n={n2} {how} bytes=BYTES', p2)
+        ids3, _, end3 = request(f'gen n={n2} {how} keep=0 bytes=BYTES', p2)
         in_ctx = int(end1['prompt_tokens']) + len(ids1) - (end1['stop'] == 'length')  # a reply cut by n: its last token was not run
         check(end1['kept'] == '0' and end3['kept'] == '0' and int(end2['kept']) > 0 and ids2 == ids3 and len(ids2) > 0,
               f"{label}: {end2['prompt_tokens']} prompt tokens, kept {end2['kept']} (the context held {in_ctx}), {float(end2['prompt_s']):.2f} s; "
@@ -213,7 +213,7 @@ def main():
               and int(s3['common']) == int(s3['tokens']) < int(s3['ctx']),
               f"{label}: the prompt line says how={s2['how']} ctx={s2['ctx']} common={s2['common']}; with keep=0 how={s3['how']} ctx={s3['ctx']} common={s3['common']}")
     # the same prompt again: nothing to go on from (the context holds it and its reply)
-    ids4, out4, end4 = request(f'gen n={n2} {how} bytes=BYTES', p2)
+    ids4, _, end4 = request(f'gen n={n2} {how} bytes=BYTES', p2)
     check(end4['kept'] == '0' and ids4 == ids2, f'the same request again: kept {end4["kept"]}, the same reply')
     # a prompt cancelled between its chunks, then sent again: it goes on from the chunks that ran
     body = render('chat', 'Summarize: ' + FOX * 300)
@@ -223,7 +223,7 @@ def main():
     t.start()
     ids, out, end = request('gen n=30 bytes=BYTES', body)
     t.join()
-    ids5, out5, end5 = request('gen n=30 bytes=BYTES', body)
+    ids5, _, end5 = request('gen n=30 bytes=BYTES', body)
     check(end['stop'] == 'cancel' and int(end5['kept']) > 0 and int(end5['kept']) % 512 == 0 and ids5 == ref[0],
           f'a prompt cancelled after 1 s and sent again: kept {end5["kept"]} of {end5["prompt_tokens"]} tokens, the reply of the empty context')
     # README step 160: conversations that share their start (a system prompt) but do not go on from
@@ -241,8 +241,8 @@ def main():
         return ids, int(end['kept']), int(end['saved']), float(end['prompt_s']), int(end['prompt_tokens'])
 
     request('gen n=5 bytes=BYTES', render('chat', 'Reply with the single word: yes'))
-    a_ids, a_kept, a_saved, a_s, a_n = ask('Color: name one.')
-    b_ids, b_kept, b_saved, b_s, b_n = ask('Fruit: name one.')
+    _, a_kept, a_saved, a_s, a_n = ask('Color: name one.')
+    b_ids, b_kept, b_saved, b_s, _ = ask('Fruit: name one.')
     check(a_kept == 0 and a_saved == 0 and b_kept == 0 and b_saved > 1000,
           f'two conversations with one system prompt: the first runs whole ({a_n} tokens, {a_s:.1f} s), the second too and saves a point at {b_saved} ({b_s:.1f} s)')
     d = b_saved
@@ -262,8 +262,8 @@ def main():
     # a reply's next turn goes on from the context, not from the point
     ids1, out1, end1 = request('gen n=20 bytes=BYTES', conv('Tree: name one.'))
     p2 = turn2(conv('Tree: name one.') + out1.decode(), 'And another?')
-    ids2, out2, end2 = request('gen n=20 bytes=BYTES', p2)
-    ids3, out3, end3 = request('gen n=20 keep=0 bytes=BYTES', p2)
+    ids2, _, end2 = request('gen n=20 bytes=BYTES', p2)
+    ids3, _, end3 = request('gen n=20 keep=0 bytes=BYTES', p2)
     check(int(end1['kept']) == d and int(end2['kept']) > d and ids2 == ids3, f'the next turn of a conversation: kept {end2["kept"]} (the point is at {d}), the reply of the empty context')
     # a prompt that does not start with the point's tokens ends the point; the next two conversations set it again
     mode, n, text = prompts['tcp-udp']

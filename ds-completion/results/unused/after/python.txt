@@ -1,0 +1,33 @@
+# results/unused/after/python.txt: results/unused/python.sh after the removal of step 327
+# the tree of step 327 (the removal; on top of cab063a), 2026-12-12; no GPU run (sclk does not apply)
+
+## 1. ruff: unused imports (F401), redefined unused names (F811), unused local variables (F841, F842)
+ref/ds_ref.py:245:16: F841 Local variable `start_pos` is assigned to but never used
+Found 1 error.
+1 unsafe fix available with `--fix --unsafe-fixes`.
+
+## 2. vulture --min-confidence 60: names defined and not used in these files. It does not see a use from
+##    outside them: a method the HTTP server calls (do_GET), a field a library reads, the reference's API.
+ref/ds_ref.py:58: unused attribute 'TEXT' (60% confidence)
+ref/ds_ref.py:59: unused attribute 'IMAGE' (60% confidence)
+ref/ds_ref.py:59: unused attribute 'IMAGE_END' (60% confidence)
+ref/ds_ref.py:59: unused attribute 'IMAGE_NEW_LINE' (60% confidence)
+ref/ds_ref.py:59: unused attribute 'IMAGE_START' (60% confidence)
+ref/ds_ref.py:245: unused variable 'start_pos' (60% confidence)
+ref/ds_ref.py:356: unused attribute 'max_batch_size' (60% confidence)
+ref/ds_ref.py:357: unused attribute 'temperature' (60% confidence)
+ref/ds_ref.py:358: unused attribute 'vision_n_layers' (60% confidence)
+ref/ds_ref.py:376: unused attribute 'embed' (60% confidence)
+ref/dspark_check.py:36: unused attribute 'max_batch_size' (60% confidence)
+ref/dspark_check.py:37: unused attribute 'temperature' (60% confidence)
+ref/dspark_check.py:38: unused attribute 'vision_n_layers' (60% confidence)
+ref/dspark_check.py:55: unused attribute 'embed' (60% confidence)
+ref/kernel_cpu.py:93: unused function 'fp8_gemm' (60% confidence)
+ref/kernel_cpu.py:105: unused function 'fp4_gemm' (60% confidence)
+ref/kernel_cpu.py:116: unused function 'sparse_attn' (60% confidence)
+ref/kernel_cpu.py:130: unused function 'hc_split_sinkhorn' (60% confidence)
+server/ds_server.py:463: unused variable 'server_version' (60% confidence)
+server/ds_server.py:466: unused method 'log_message' (60% confidence)
+server/ds_server.py:481: unused method 'do_GET' (60% confidence)
+server/ds_server.py:502: unused method 'do_POST' (60% confidence)
+server/ds_server.py:755: unused attribute 'daemon_threads' (60% confidence)
