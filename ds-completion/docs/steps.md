@@ -12948,3 +12948,73 @@ the right experts from the first step are worth at most a quarter more generatio
 (a tenth or less on Chinese and Japanese), which bounds both a better start and a faster
 cache. And with the right start the cache as tuned is a small loss: one more case for the
 hysteresis of plan "A. Tuning the expert cache".
+
+## Step 326: unused code and unused includes, a report
+
+**The question** (the person's, after a talk about tools for readability: clang-format, more
+static analysis, complexity measures; this one first). What in the tree is not used: includes,
+functions, kernels, fields, files, and the same in the Python? A report only: nothing is
+changed in this step.
+
+**Expected.** Little in the engine: `-Wall -Wextra` builds without a warning and clang-tidy
+is at 0 findings (step 265), so unused locals and static functions are already gone. More
+in the includes, which nothing has checked, and in the tools and the Python.
+
+**The run** (`results/unused/`, `README.txt` there; commit 0c7d2da; no GPU run). Seven
+scripts, each writing its report; the tree's own `bin/` and `bin-hip/` are not touched.
+
+| what | how | found |
+|---|---|---|
+| includes (`includes.sh`) | clang-include-cleaner 17 on the 65 C++ files of `src/`, `apps/`, `tests/`, `tools/`; each include it names then removed in a copy of the tree and compiled (a header's: every file) | 28 named, **16 compile without**, 12 are needed |
+| functions and objects (`functions.sh`) | all 21 programs built with `-ffunction-sections -fdata-sections`, linked with `--gc-sections --print-gc-sections` | 8 of the tree removed from every program; all 8 are called (the copy left after inlining): **0** |
+| kernels and device functions (`kernels.sh`) | the 83 `__global__` and `__device__` functions of `src/*.hip`, by name | **1**: `block_max` (`src/kernels.hip:45`, 17 lines) |
+| functions, methods, fields (`names.sh`) | ctags' 1,108 names, each counted in the tree outside its declarations | the same `block_max`; 0 fields |
+| the compiler (`warnings.sh`) | clang 17 with the unused warnings the build leaves off; clang-tidy `misc-unused-*` | **4 kernel parameters** nothing reads; 1 false (`dalloc`, a template in a header); clang-tidy 0 |
+| files (`files.sh`) | 124 tracked files of the code's directories: named by the build, the code or a current document? | **1**: `placements/oracle-code-rust.txt` (two old results files name it) |
+| Python (`python.sh`) | ruff (unused imports and locals) and vulture on `scripts/`, `tests/`, `server/`, `ref/` | **2 imports, 1 local**; vulture's 33 lines: see below |
+
+- **The 16 includes**: `src/canon_dot.cpp` `<cmath>`, `src/fakequant.cpp` `<cfenv>`,
+  `src/model.cpp` `"ggml-cpu.h"`, `src/rt_prefill_load.cpp` `"rt_internal.h"`, `src/rt.h`
+  `"fp4_moe.h"`, `src/rt_internal.h` `"clock.h"`, `src/kernels.hip` `<hip/hip_fp16.h>`,
+  `apps/ds_completion.cpp` `<map>` and `<set>`, `apps/fp8pack.cpp` `<cmath>` and `<omp.h>`,
+  `tests/ds_test.cpp` `<unistd.h>`, and four in `tools/`. Six looked at by hand: nothing of
+  the header is used (the math in two of them is in comments; `fp8pack`'s OpenMP is pragmas
+  only).
+- **The tool is wrong about 12 of its 28**: `<cinttypes>` where only its macros are used
+  (`PRIu64`), and the HIP headers in files compiled as HIP. Its word alone is not enough;
+  the compile is what decides. The other direction (a file using what it does not include
+  itself: 326 symbols' headers by the tool's count) was not asked and is not looked at.
+- **No function or object of the tree is unused in every program.** What the linker removed
+  are out-of-line copies of functions inlined at their one or two call sites.
+- **The four kernel parameters**: `head_dim` of `attn_partial_kernel` (line 506; the kernel
+  has `D = 512` as a constant), `dim` at lines 796 and 833, `n_dies` of
+  `moe_combine_kernel` (line 1172). The build has `-Wno-unused-parameter`, and with it on
+  these four are all there is.
+- **Python**: `collections.Counter` in `scripts/route_stats.py`; `import ds_ref` in
+  `ref/dspark_check.py` (there for what the import does; the `from ds_ref import` on the
+  next line does the same); a local `start_pos` in `ref/ds_ref.py` (the official reference's
+  code: left as it is). vulture names 33 more, of which 8 are unpacked values a test does not
+  read (`tests/requests_test.py`), 4 are functions of `ref/kernel_cpu.py` that the
+  official `model.py` calls (the file is installed as its module `kernel`), and the rest are fields and methods a library reads
+  (`do_GET`, `daemon_threads`): nothing to act on but the 8.
+
+**Controls.** A planted unused field, inline function and kernel are reported by `names.sh`
+and `kernels.sh`; a planted unused function is removed by the linker under these flags; clang
+and clang-tidy report a planted unused parameter, macro and static function. The first run
+of `warnings.sh` said 0 findings: `-w` was on its command line. Found because 0 was not
+believed.
+
+**Not looked at.** Unused macros and constants by name (clang's `-Wunused-macros` said none
+in the files it compiles). Options of the command line and `DS_*` switches nobody sets.
+The scripts kept with a step's results. Code that is reachable and never runs (it would
+take coverage of `check.py complete`). Overloads: of two functions of one name an unused
+one is not seen by `names.sh`, only by the linker.
+
+**Checks.** None: no code of the engine or its scripts changed; the new scripts only read.
+
+**Decision.** For the person: whether to remove the 16 includes, `block_max`, the four
+parameters, the two Python imports and the 8 unread values, as one small change with
+`check.py default` (the kernels' file changes: `speed` too). `placements/oracle-code-rust.txt`
+stays unless said otherwise: old results name it. Not proposed: `includes.sh` as a gate (12
+wrong of 28) and `-Wunused-parameter` in the build (4 findings once, then nothing new to
+find that review does not see).

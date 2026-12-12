@@ -1,0 +1,14 @@
+# results/unused/functions.txt: results/unused/functions.sh (step 326; report only, nothing changed)
+# commit 0c7d2da, 2026-12-12; no GPU run (sclk does not apply); clang 17.0.0 of ROCm 5.7.1, g++ and hipcc of the Makefile, Universal Ctags
+
+## removed by the linker from every program that had it: 121 sections, 8 of them functions and objects of the tree
+## each with the lines of src/ apps/ tests/ tools/ that name it outside comments, its declaration and definition included:
+## 3 and more (2 for a function with no declaration): it is called, and the linker removed the copy left after inlining at -O3
+   4  ExpertCache::begin_swap(int, int)
+   4  ExpertLoader::work(int)
+   4  pool_slot_bytes(int, int)
+  38  Runtime::block(int, std::map<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, 
+   4  Runtime::load_start(int, int, int, int)
+   3  Runtime::shift_tokens(int)
+   4  Runtime::unit_at(Runtime::PromptUnit const&)
+   3  unregister_expert_tensors()

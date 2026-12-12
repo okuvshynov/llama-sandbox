@@ -1,0 +1,5 @@
+# results/unused/files.txt: results/unused/files.sh (step 326; report only, nothing changed)
+# commit 0c7d2da, 2026-12-12; no GPU run (sclk does not apply); clang 17.0.0 of ROCm 5.7.1, g++ and hipcc of the Makefile, Universal Ctags
+
+placements/oracle-code-rust.txt   build+code 0, current documents 0, notebook lines 0, results files 2
+# 124 files looked at

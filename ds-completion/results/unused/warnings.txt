@@ -1,0 +1,13 @@
+# results/unused/warnings.txt: results/unused/warnings.sh (step 326; report only, nothing changed)
+# commit 0c7d2da, 2026-12-12; no GPU run (sclk does not apply); clang 17.0.0 of ROCm 5.7.1, g++ and hipcc of the Makefile, Universal Ctags
+
+## 1. clang -Wunused -Wunused-parameter -Wunused-macros -Wunused-template -Wunused-member-function -Wunused-exception-parameter -Wunneeded-internal-declaration -Wunneeded-member-function -Wunreachable-code -Wunused-but-set-variable -Wunused-but-set-parameter
+src/kernels.hip:1172:47: warning: unused parameter 'n_dies' [-Wunused-parameter]
+src/kernels.hip:506:80: warning: unused parameter 'head_dim' [-Wunused-parameter]
+src/kernels.hip:796:69: warning: unused parameter 'dim' [-Wunused-parameter]
+src/kernels.hip:833:71: warning: unused parameter 'dim' [-Wunused-parameter]
+src/rt_internal.h:19:11: warning: unused function template 'dalloc' [-Wunused-template]
+# 5 findings: 4 [-Wunused-parameter], 1 [-Wunused-template], 
+
+## 2. clang-tidy misc-unused-parameters, misc-unused-using-decls, misc-unused-alias-decls (not *.hip)
+# 0 findings
