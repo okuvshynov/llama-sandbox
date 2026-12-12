@@ -12780,3 +12780,85 @@ reserved, nothing may read the disk's copy through the page cache (QUICKSTART). 
 person to decide: whether the pool becomes the usual way (reserved at boot, `serve.sh` on it),
 and then whether the reserve of 0.75 GB per die goes down. Next for this item: the pressure
 test above.
+
+## Step 324: what the kernel launches cost in generation, measured again, and what fusing could give
+
+**The question** (the person's). The home die runs hundreds of small kernels per token. What
+do the launches cost today, and would a larger fused kernel for some of them help? Steps 49,
+65, 99, 143 and 144 said no; the last trace is from 2026-11-16.
+
+**Expected.** The same as step 144: launch boundaries under 1% of a token by the trace. Not
+known before the run: what a launch costs on the device when nothing is traced, which step
+144's "gaps under 20 us" does not measure (a kernel that starts the moment the last one ends
+leaves no gap and still pays for being a launch).
+
+**The run** (`results/launches/`, `README.txt` there; commit 848a1de, the engine of 2cc224a;
+sclk 6; the model on the hugetlb pool). Two held-out prompts, 300 tokens each, with
+`scripts/fastest.sh`'s settings and `--cache-wait`: once plain, once under
+`rocprofv3 --kernel-trace`; the output's bytes are the same. `launches.py` reads the trace
+from the first to the last launch of the output head. And two programs without the engine
+and without the profiler: `bin-hip/bench-launch` (step 49's) and `chain.cpp`, K small kernels
+in a row against one kernel that does the same K passes.
+
+| the home die, per token | code (cpp-matrix) | chat (tcp-udp) | step 144 (cpp-matrix) |
+|---|---|---|---|
+| plain: t/s, ms per token | 56.20, 17.8 | 40.02, 25.0 | 55.07 |
+| traced: t/s, ms per token in the window | 51.71, 19.1 | 36.21, 27.4 | 49.35, 20.0 |
+| launches | 436 | 897 | 475 |
+| a kernel running | 10.3 ms (53.7%) | 17.9 ms (65.4%) | 10.8 ms (53.8%) |
+| launches under 10 us of device time | 242, 1.48 ms | 537, 3.23 ms | |
+| idle gaps under 20 us | 18, 0.18 ms | 42, 0.39 ms | 0.17 ms |
+| idle gaps of 100 us and more | 11.4, 8.25 ms | 20.0, 8.28 ms | 8.79 ms |
+| chains of 2 and more short launches in a row | 68, of 269 launches | 130, of 617 launches | |
+| launches fewer if every chain were one kernel | 201 | 487 | |
+
+(A chain: launches of under 20 us each, under 20 us apart. A chat step verifies about 2
+tokens and a code step about 4.5, and a step's launches do not depend much on its tokens:
+hence twice the launches per token on chat.)
+
+What a launch costs when nothing is traced (`bench-launch.txt`, `chain.txt`):
+
+| | us |
+|---|---|
+| an empty or small kernel back to back, start to done | 2.3-2.4 (an empty one 1.5 in one of four readings) |
+| K trivial kernels in a row (4,096 or 20,480 floats, one multiply-add each) | 2.4 per kernel |
+| the same K passes in one kernel | 2.9 for the first, 0.4 for each more |
+| saved per launch removed, a trivial op | 2.0 |
+| saved per launch removed, an op of ~2.3 us of work | 1.0-1.5 |
+| saved per launch removed in step 99's fusion (the hyper-connection kernels, ~17 us each) | 0.25 |
+
+- **Nothing has moved since step 144**: the same launches, the same busy share, the same
+  8 ms per token of long gaps.
+- **A launch is 2.4 us, and a removed one is worth 0.25 to 2 us**: most when the op is
+  trivial, so that the launch is all it costs; least when the kernel works for many
+  microseconds and the host is ahead of the die (steps 65, 99).
+- **Under the profiler a tiny kernel takes 4.8 us** from its start to the next one's (median
+  4.8, 90th percentile 5.0, both prompts): twice the untraced figure. So the trace gives the
+  counts, and the cost per launch is taken from the untraced programs.
+- **All launches gone** (not reachable: the large kernels stay): 436 and 897 times 2.4 us,
+  1.0 and 2.2 ms per token, 6% and 9%.
+- **Every chain of short kernels as one kernel**: 201 and 487 launches fewer at 1-2 us:
+  0.2-0.4 ms per token on code (1.1-2.3%), 0.5-1.0 ms on chat (1.9-3.9%). An estimate, not
+  a measurement: no kernel was fused.
+- **The chains are about a dozen shapes.** The most frequent are pairs (`swiglu > quant_act`,
+  `rms_norm > quant_act`, `rope > kv_finish`, `moe_dispatch > canon_quant`; the three pairs
+  and triples that end in `quant_act` are 29 and 55 launches fewer per token: 0.3-0.4%), then the
+  five hyper-connection kernels (`hc_post > gemv_partial_m > split_sum_m > hc_split >
+  hc_pre`), which step 99 fused for nothing, and longer runs across a sublayer's end.
+- **Where the time is instead**: 8.3 ms per token of gaps of 100 us and more, 43% of the
+  traced code token and 30% of the chat one, mostly the wait for the CPU's experts (step
+  144 named them: 7.2 of its 8.8 ms; not named again here).
+
+**Not measured.** A fused kernel in the engine. The other dies (46 and 83 launches per
+token, 15% and 12% busy). The share of a trivial kernel's 2.4 us that is the host's submit
+and the share that is the die's: the two were not separated, and it decides what a removed
+launch is worth where the host is ahead. `chain.cpp`'s rows of 512 iterations, where the
+fused kernel is slower than the separate ones.
+
+**Checks.** None: no code of the engine or its scripts changed. The traced runs' outputs are
+the plain runs' bytes.
+
+**Decision.** No fused kernel for generation: the whole of it is 1-4% by estimate, in a dozen
+changes that are each under the 2% the speed check resolves, on kernels gated bit for bit.
+Plan item 14 stays where it is. The levers are the ones of step 144: the wait for the CPU's
+experts, and the work inside the large kernels.

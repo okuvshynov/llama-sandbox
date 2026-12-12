@@ -1,0 +1,121 @@
+# results/launches/launches.py <rocprofv3's k_kernel_trace.csv of the traced run of tcp-udp> 300; commit 848a1de (the engine of 2cc224a), sclk 6, 2026-12-11, the model on the hugetlb pool (step 323)
+window 8213.7 ms, 300 tokens: 27.38 ms per token (36.5 t/s traced)
+die 1:   896.8 launches per token, a kernel running  17.90 ms per token (65.4%), sum of durations  18.53
+die 2:    83.2 launches per token, a kernel running   3.11 ms per token (11.4%), sum of durations   3.15
+die 3:    82.9 launches per token, a kernel running   3.39 ms per token (12.4%), sum of durations   3.44
+die 4:    83.1 launches per token, a kernel running   3.30 ms per token (12.1%), sum of durations   3.35
+
+home die, launches by device time (us):   per token   ms per token   share of its kernel time
+       0 to     2        0.0      0.000     0.0%
+       2 to     5      252.5      1.162     6.3%
+       5 to    10      284.2      2.064    11.1%
+      10 to    20      144.4      2.124    11.5%
+      20 to    50      119.1      3.539    19.1%
+      50 to   100       81.5      5.680    30.7%
+     100 to  1000       14.2      2.259    12.2%
+    1000 to  more        0.9      1.699     9.2%
+
+home die by kernel:                               per token   mean us   min us   median us   ms per token
+   void fp8_gemv_kernel<64, 2, 2>                     42.5      35.7     10.9      25.6      1.517
+   attn_partial_kernel                                24.4      58.1     33.8      44.8      1.417
+   canon_gate_up_kernel                               18.1      71.9      4.0      63.4      1.304
+   void gemv_head_m_kernel<5, 2, 8>                    0.4    2129.5   1998.3    2133.3      0.923
+   canon_down_kernel                                  18.1      41.2      4.2      33.8      0.747
+   hc_split_kernel                                    38.8      17.3     15.2      17.1      0.669
+   quant_act_kernel                                  120.4       4.9      2.7       4.8      0.588
+   void fp8_gemv_kernel<64, 1, 1>                     19.2      30.6      7.2      20.6      0.588
+   void fp8_gemv_lds_kernel<8, 2, 2>                   6.9      70.6     62.7      71.2      0.490
+   void gate_up_kernel<32>                             1.2     387.2    373.0     386.9      0.484
+   void fp8_gemv_virt_kernel<32, 1, 3>                14.8      30.5     22.2      28.8      0.451
+   split_sum_m_kernel                                 63.5       6.6      2.2       7.2      0.419
+   void fp8_gemv_virt_kernel<32, 2, 3>                 5.3      77.3     62.6      66.4      0.408
+   void router_kernel<6, 6>                           18.1      21.7     15.4      21.8      0.393
+   hc_pre_kernel                                      43.1       9.0      5.9       9.0      0.390
+   void fp8_gemv_virt_kernel<32, 4, 3>                 4.9      75.6     72.2      75.7      0.373
+   void fp8_gemv_lds_kernel<8, 2, 3>                   4.9      75.2     66.6      75.7      0.371
+   void fp8_gemv_virt_kernel<32, 2, 5>                 3.9      90.0     72.3      94.6      0.349
+   attn_combine_kernel                                24.4      13.3      6.9      11.4      0.325
+   void gemv_head_m_kernel<2, 2, 8>                    0.2    1721.6   1617.1    1741.3      0.298
+   void gemv_partial_kernel<unsigned short, 8>         2.1     132.4    128.3     129.3      0.276
+   rope_kernel                                        52.7       5.0      2.7       4.8      0.263
+   kv_finish_kernel                                   27.3       8.5      5.8       8.6      0.233
+   void fp8_gemv_virt_kernel<32, 1, 4>                 6.8      33.7     24.0      31.5      0.229
+   void down_sum_kernel<16>                            1.2     181.5    173.8     182.1      0.227
+   moe_dispatch_kernel                                18.1      12.4     10.4      12.3      0.225
+   void gemv_partial_m_kernel<float, 4, 2, 1>         23.6       9.5      4.5       7.0      0.225
+   void gemv_head_m_kernel<3, 2, 8>                    0.1    1771.1   1681.9    1787.9      0.218
+   void fp8_gemv_kernel<8, 1, 1>                       3.1      66.7     60.0      66.9      0.205
+   void gemv_partial_m_kernel<float, 4, 3, 1>         16.7      11.8      5.1       8.6      0.197
+   void fp8_gemv_virt_kernel<16, 2, 4>                 2.3      85.9     83.8      85.8      0.195
+   hc_post_kernel                                     38.8       4.9      3.5       4.8      0.189
+   rms_norm_kernel                                    24.6       7.5      3.7       7.2      0.184
+   void fp8_gemv_virt_kernel<32, 1, 5>                 3.8      46.7     33.8      41.4      0.179
+   void fp8_gemv_lds_kernel<8, 2, 4>                   2.3      76.8     69.0      77.1      0.174
+   void fp8_gemv_virt_kernel<16, 4, 4>                 2.3      75.1     71.5      75.0      0.170
+   void fp8_gemv_lds_kernel<16, 2, 2>                  6.9      24.2     21.8      23.4      0.168
+   void fp8_gemv_lds_kernel<8, 2, 5>                   1.9      79.6     72.0      80.3      0.153
+   void fp8_gemv_lds_kernel<16, 2, 3>                  4.9      29.3     26.2      27.8      0.145
+   moe_combine_kernel                                 18.1       7.9      5.9       7.7      0.143
+   void gemv_head_m_kernel<1, 2, 8>                    0.1    1742.7   1627.5    1751.5      0.134
+   void fp8_gemv_kernel<64, 2, 3>                      5.2      24.6     17.9      24.6      0.128
+   copy16_kernel                                      11.9      10.1      5.4       8.5      0.120
+   void gemv_partial_m_kernel<float, 4, 4, 1>          7.3      15.9      5.9       9.8      0.115
+   void fp8_gemv_lds_kernel<16, 2, 5>                  1.9      55.4     31.5      62.4      0.106
+   void gemv_head_m_kernel<4, 2, 8>                    0.1    1842.3   1750.3    1852.5      0.104
+   swiglu_kernel                                      19.4       5.2      2.7       4.8      0.101
+   __amd_rocclr_copyBuffer                            21.2       4.7      2.2       4.6      0.099
+   canon_act_kernel                                   18.1       5.4      3.5       4.8      0.098
+   argmax_kernel                                       2.5      37.1     33.8      36.3      0.094
+   void gemv_partial_m_kernel<float, 4, 1, 1>         11.0       8.5      3.5       6.2      0.093
+   void fp8_gemv_kernel<64, 2, 5>                      3.9      23.6     14.9      17.9      0.092
+   canon_quant_kernel                                 18.1       4.7      2.9       4.5      0.085
+   void fp8_gemv_lds_kernel<16, 2, 4>                  2.3      33.6     29.1      31.0      0.076
+   void gemv_partial_m_kernel<float, 4, 5, 1>          5.9      12.9      6.6      10.7      0.076
+   void fp8_gemv_kernel<16, 1, 1>                      3.1      19.8     17.6      19.5      0.061
+   void fp8_gemv_virt_kernel<16, 1, 6>                 0.8      70.1     41.0      61.1      0.057
+   void fp8_gemv_kernel<64, 2, 4>                      2.4      23.9     18.7      23.8      0.057
+   add_parts_kernel                                    8.3       5.2      3.7       4.8      0.043
+   void fp8_gemv_virt_kernel<32, 2, 4>                 0.2     258.6    172.2     288.6      0.041
+   void fp8_gemv_virt_kernel<32, 2, 6>                 0.3     108.4    106.2     108.3      0.029
+   engram_kernel                                       2.3      10.9     10.1      11.0      0.025
+   void fp8_gemv_lds_kernel<8, 2, 6>                   0.3      82.5     78.7      81.9      0.022
+   void fq4_kernel<32, false>                          2.0      10.9      9.8      10.9      0.021
+   void gemv_partial_m_kernel<float, 4, 6, 1>          0.9      18.8      7.4      11.8      0.016
+   void fq4_kernel<16, true>                           2.0       8.0      6.7       7.8      0.016
+   void gemv_head_m_kernel<6, 2, 8>                    0.0    2321.3   2280.7    2361.9      0.015
+   repeat_kernel                                       3.2       4.6      2.4       4.5      0.015
+   void router_kernel<3, 2>                            1.2      11.2     10.1      11.0      0.014
+   split_sum_kernel                                    2.8       5.0      2.6       4.8      0.014
+   void fp8_gemv_lds_kernel<16, 2, 6>                  0.3      39.4     31.7      33.1      0.011
+   gather_bf16_row_kernel                              2.1       5.0      4.5       4.8      0.010
+   quant_paired_kernel                                 1.2       7.1      4.3       7.2      0.009
+   void fp8_gemv_virt_kernel<32, 1, 6>                 0.3      31.2     30.1      31.2      0.008
+   compress_pool_kernel                                1.5       5.0      3.7       4.8      0.007
+   act_quant_kernel                                    1.2       5.3      4.2       5.0      0.007
+   void fp8_gemv_kernel<64, 2, 6>                      0.3      21.3     18.4      21.3      0.006
+   void gemv_partial_kernel<float, 4>                  0.7       5.0      4.3       4.8      0.003
+
+home die idle in front of a launch (us):   per token   ms per token
+       0 to     2        1.8      0.002
+       2 to     5       14.5      0.060
+       5 to    20       25.6      0.329
+      20 to   100       15.7      0.810
+     100 to  1000       18.6      6.125
+    1000 to  more        1.4      2.150
+
+home die, launches under 5 us of device time: start to next start on the die (us), when the next follows within 20 us
+   250.0 per token; median 4.8, mean 4.9, 90th percentile 5.0; sum 1.230 ms per token
+
+home die, chains of 2 and more short launches: 130.3 per token, 616.8 launches per token in them (mean length 4.7); launches fewer if each chain were one: 486.5 per token; their device time 5.009 ms per token
+     17.1 per token  swiglu > quant_act
+     14.3 per token  attn_combine > rope > quant_act
+      9.6 per token  fp8_gemv > rope > kv_finish
+      9.6 per token  hc_post > gemv_partial_m > split_sum_m > hc_split > hc_pre > gemv_partial_m > split_sum_m
+      9.6 per token  moe_dispatch > canon_quant
+      9.5 per token  rms_norm > quant_act
+      7.0 per token  rope > kv_finish
+      5.0 per token  attn_combine > rope
+      4.5 per token  copy16 > moe_combine > hc_post > gemv_partial_m > split_sum_m > hc_split > hc_pre > quant_act > fp8_gemv > rms_norm > quant_act
+      4.2 per token  copy16 > moe_combine > hc_post > gemv_partial_m > split_sum_m > hc_split > hc_pre > quant_act
+      4.0 per token  hc_post > gemv_partial_m > split_sum_m > hc_split > hc_pre > gemv_partial_m > split_sum_m > router > moe_dispatch > canon_quant
+      3.9 per token  moe_combine > hc_post > gemv_partial_m > split_sum_m > hc_split > hc_pre > quant_act > fp8_gemv > rms_norm > quant_act

@@ -43,7 +43,7 @@ Speed
 | | item | status | one line |
 |---|---|---|---|
 | 13 | Routing statistics (A0) | done | 30 prompts: fixed hot sets transfer poorly (71% at 128 GB), an adaptive LRU cache reaches 95% with ~11 loads per token (README step 13) |
-| 14 | HIP graphs + kernel fusion (D) | started | engram per step + experts mapped at load done (~1%); graphs save little on this ROCm, fusion ~37 -> ~22 launches per layer for ~2-3 ms (README step 12) |
+| 14 | HIP graphs + kernel fusion (D) | started | engram per step + experts mapped at load done (~1%); graphs save little on this ROCm, fusion ~37 -> ~22 launches per layer for ~2-3 ms (README step 12). Step 324, measured again: 436-897 launches per token on the home die at 2.4 us; fusing every chain of short kernels 1-4% by estimate: not planned |
 | 15 | Per-layer expert split, CPU and all dies concurrently (A1/EP) | done | `--placement`: fixed set from the study; 17.7-21.7 t/s (README steps 14-18) |
 | 15a | Expert path fixes: no die waits for the host; faster small-count kernel; 16 threads | done | oracle bound 16 -> ~25 t/s (README steps 15-18) |
 | 16 | Adaptive expert cache (A1 + A2) | done; rate and period tuned (step 50) | `--canon --cache-loads R`: frequency rebalance, held-out `--spec` +28% at sclk 2 (25.6 t/s), 29.1 at sclk 8, outputs identical (README steps 28-33; with steps 50-82 37.16 at sclk 6); tuning: "Further optimization ideas" A |
@@ -512,7 +512,8 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
   against ~580 at one token) need a restructured kernel: more rows per wave without holding M
   decoded inputs (step 75's conclusion).
 - Kernel fusion of the small ops (hc, norms, quantize; item 14): launches are not the limit
-  (step 65: the host is ahead; step 99: the hc kernels fused took the same time).
+  (step 65: the host is ahead; step 99: the hc kernels fused took the same time; step 324: a launch is
+  2.4 us, every chain of short kernels as one kernel would be 1-4% by estimate).
 - Tensor parallelism (items 17, 18, 23): step 76 split attention's output over the pair 0-1 and
   lost to the exchange; not before the kernels above.
 

@@ -65,7 +65,7 @@ part is ~60% of a step, the CPU's misses about a fifth: per layer a CPU miss cos
 (README step 50), so every miss avoided is ~0.27 ms off the step (after steps 80-82 a cold CPU
 call is ~0.24-0.32 ms per expert, README step 82). The attention core runs token
 by token, so it grows fastest with the tokens verified (5.6 -> 17.7 ms from 2 to 6). Kernel
-launches (~3,000-3,900 per step at ~2.4 us) are at most 7-12% (step 49). On the dies an expert
+launches (~3,000-3,900 per step at ~2.4 us) are at most 7-12% (step 49; step 324: 436 per token on a code prompt and 897 on chat on the home die, 6% and 9% if none cost anything, 1-4% for what fusing the small kernels could remove). On the dies an expert
 costs ~30 us per (token, expert) pair, mostly arithmetic rather than weight reads (steps 54-55).
 On the CPU a verify step's expert streamed at ~55-62 GB/s against ~90-105 GB/s for a plain read
 (step 56). That gap is not DRAM: from cache the call is only x1.2 faster (step 77); about half of
