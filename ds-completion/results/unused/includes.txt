@@ -1,0 +1,64 @@
+# results/unused/includes.txt: results/unused/includes.sh (step 326; report only, nothing changed)
+# commit 0c7d2da, 2026-12-12; no GPU run (sclk does not apply); clang 17.0.0 of ROCm 5.7.1, g++ and hipcc of the Makefile, Universal Ctags
+
+## 1. clang-include-cleaner: includes of which the file uses no symbol
+src/canon_dot.cpp <cmath> 10
+src/fakequant.cpp <cfenv> 4
+src/model.cpp "ggml-cpu.h" 3
+src/model.cpp <cinttypes> 12
+src/rt_prefill_load.cpp "rt_internal.h" 11
+src/fp8_gemv.h <hip/hip_runtime.h> 22
+src/fp8_gemv.h <hip/hip_fp16.h> 23
+src/kernels.h <hip/hip_runtime.h> 9
+src/rt.h "engram.h" 16
+src/rt.h "fp4_moe.h" 23
+src/rt_internal.h "clock.h" 4
+src/fp4_moe.hip <hip/hip_fp16.h> 6
+src/kernels.hip <hip/hip_fp16.h> 7
+apps/ds_completion.cpp <map> 49
+apps/ds_completion.cpp <set> 50
+apps/fp8pack.cpp <cmath> 21
+apps/fp8pack.cpp <omp.h> 24
+tests/ds_test.cpp <unistd.h> 33
+tools/bench_expert_load.cpp <cmath> 24
+tools/bench_fp8.cpp "ggml.h" 25
+tools/bench_launch.cpp <hip/hip_runtime.h> 5
+tools/bench_loader_exit.cpp <hip/hip_runtime.h> 11
+tools/bench_register.cpp <hip/hip_runtime.h> 21
+tools/bench_slices.cpp <hip/hip_runtime.h> 10
+tools/ds_inspect.cpp <cinttypes> 14
+tools/ds_inspect.cpp <stdexcept> 18
+tools/bench_row_stride.hip <hip/hip_runtime.h> 7
+tools/bench_wave_slots.hip <hip/hip_runtime.h> 8
+# 28 includes in 22 of 65 files
+# (the other direction, not asked here: 326 symbols' headers that a file uses and does not include itself)
+
+## 2. each compiled without it (a copy of the tree; a header's: every file)
+src/canon_dot.cpp:10 <cmath>   compiles without it (1 files checked)
+src/fakequant.cpp:4 <cfenv>   compiles without it (1 files checked)
+src/model.cpp:3 "ggml-cpu.h"   compiles without it (1 files checked)
+src/model.cpp:12 <cinttypes>   NEEDED by src/model.cpp
+src/rt_prefill_load.cpp:11 "rt_internal.h"   compiles without it (1 files checked)
+src/fp8_gemv.h:22 <hip/hip_runtime.h>   NEEDED by src/fp8_gemv.hip
+src/fp8_gemv.h:23 <hip/hip_fp16.h>   NEEDED by src/fp8_gemv.hip
+src/kernels.h:9 <hip/hip_runtime.h>   NEEDED by src/kernels.hip tests/test_topk.cpp tools/bench_slices.cpp
+src/rt.h:16 "engram.h"   NEEDED by src/rt.cpp src/rt_prefill.cpp
+src/rt.h:23 "fp4_moe.h"   compiles without it (65 files checked)
+src/rt_internal.h:4 "clock.h"   compiles without it (65 files checked)
+src/fp4_moe.hip:6 <hip/hip_fp16.h>   NEEDED by src/fp4_moe.hip
+src/kernels.hip:7 <hip/hip_fp16.h>   compiles without it (1 files checked)
+apps/ds_completion.cpp:49 <map>   compiles without it (1 files checked)
+apps/ds_completion.cpp:50 <set>   compiles without it (1 files checked)
+apps/fp8pack.cpp:21 <cmath>   compiles without it (1 files checked)
+apps/fp8pack.cpp:24 <omp.h>   compiles without it (1 files checked)
+tests/ds_test.cpp:33 <unistd.h>   compiles without it (1 files checked)
+tools/bench_expert_load.cpp:24 <cmath>   compiles without it (1 files checked)
+tools/bench_fp8.cpp:25 "ggml.h"   compiles without it (1 files checked)
+tools/bench_launch.cpp:5 <hip/hip_runtime.h>   NEEDED by tools/bench_launch.cpp
+tools/bench_loader_exit.cpp:11 <hip/hip_runtime.h>   NEEDED by tools/bench_loader_exit.cpp
+tools/bench_register.cpp:21 <hip/hip_runtime.h>   NEEDED by tools/bench_register.cpp
+tools/bench_slices.cpp:10 <hip/hip_runtime.h>   compiles without it (1 files checked)
+tools/ds_inspect.cpp:14 <cinttypes>   NEEDED by tools/ds_inspect.cpp
+tools/ds_inspect.cpp:18 <stdexcept>   compiles without it (1 files checked)
+tools/bench_row_stride.hip:7 <hip/hip_runtime.h>   NEEDED by tools/bench_row_stride.hip
+tools/bench_wave_slots.hip:8 <hip/hip_runtime.h>   NEEDED by tools/bench_wave_slots.hip

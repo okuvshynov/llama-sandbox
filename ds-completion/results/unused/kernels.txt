@@ -1,0 +1,5 @@
+# results/unused/kernels.txt: results/unused/kernels.sh (step 326; report only, nothing changed)
+# commit 0c7d2da, 2026-12-12; no GPU run (sclk does not apply); clang 17.0.0 of ROCm 5.7.1, g++ and hipcc of the Makefile, Universal Ctags
+
+UNUSED            src/kernels.hip block_max uses_in_engine=0 uses_in_tests_and_tools=0
+# 83 kernels and device functions looked at

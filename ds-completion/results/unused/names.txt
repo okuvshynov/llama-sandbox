@@ -1,0 +1,5 @@
+# results/unused/names.txt: results/unused/names.sh (step 326; report only, nothing changed)
+# commit 0c7d2da, 2026-12-12; no GPU run (sclk does not apply); clang 17.0.0 of ROCm 5.7.1, g++ and hipcc of the Makefile, Universal Ctags
+
+function  block_max declared src/kernels.hip:45
+# 1108 names of functions, prototypes and fields looked at

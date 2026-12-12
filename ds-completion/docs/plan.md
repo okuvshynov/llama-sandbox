@@ -195,6 +195,11 @@ run at 56.4 t/s against the default's 45.4 (+24%; +3% to +43%), with 2-3.5% of t
 whole reply where the default has 20% in its first fifth and 8% in its last. The cache on top of the right start
 loses 3%. Open, not planned: a start a request could have (from the prompt's own tokens, or by kind of prompt).
 
+**After step 326:** a report of what is unused (`results/unused/`): 16 includes, one device function, four kernel
+parameters, two Python imports; no unused function, object or field. Open: the removal (the person's word). Talked
+about and not started: complexity through clang-tidy (`readability-function-cognitive-complexity`, `-size`),
+clang-format fitted to the present style, ruff for the Python.
+
 ## The testing process (2026-11-22)
 
 The current state, test by test, with terms, needs and times: [testing.md](testing.md) (step 184).
