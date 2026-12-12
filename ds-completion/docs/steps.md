@@ -12862,3 +12862,89 @@ the plain runs' bytes.
 changes that are each under the 2% the speed check resolves, on kernels gated bit for bit.
 Plan item 14 stays where it is. The levers are the ones of step 144: the wait for the CPU's
 experts, and the work inside the large kernels.
+
+## Step 325: a prompt's own routing as its starting placement, against the default, over a reply
+
+**The question** (the person's). What if a prompt started with its own oracle-like set of
+experts on the dies: how would the misses look as the reply is generated, and what is the
+speed against today's start from `placements/study30.txt` with the adaptive cache? The last
+run with a prompt's own placement is step 26, before the cache and before most of the
+engine's speed.
+
+**Expected.** Nearly all routed experts on the dies from the first step (step 15: 97.3%),
+and a speed above the default's, which spends the start of a reply loading what the prompt
+needs. How far above was not known. The cache on top of the oracle: no gain, perhaps a
+small loss.
+
+**The run** (`results/own-oracle/`, `README.txt` and `run.sh` there; commit d98b987; sclk 6;
+the model on the hugetlb pool). Each of the 8 held-out prompts plain with `--canon` and
+`--log-routing`; `scripts/route_stats.py --prompt --emit-placement` makes its own ranking
+from that log (prompt tokens and generated tokens), of which the engine places the first
+6,070 pairs, as of any ranking. Then four configurations, all with `--dspark --spec --canon
+--prefill-load`: study30 static, study30 with the cache (`--cache-loads 800 --cache-period 8
+--cache-wait`: the default), the own ranking static, the own ranking with the cache. Each
+once plain with `--record` (the speed) and once with `--profile` (the experts on the dies and
+on the CPU of every verify step). All 72 runs exit 0 with the stored output's bytes.
+
+| generation, t/s (`table.txt`) | study30 | study30 + cache (the default) | own ranking | own ranking + cache | own / default |
+|---|---|---|---|---|---|
+| tcp-udp | 30.61 | 39.81 | 47.22 | 46.31 | 1.19 |
+| py-lru | 33.49 | 47.35 | 59.92 | 58.28 | 1.27 |
+| cpp-matrix | 34.73 | 53.41 | 76.17 | 74.82 | 1.43 |
+| sql-report | 31.56 | 48.34 | 64.58 | 58.28 | 1.34 |
+| geometry (345 tokens) | 36.01 | 56.34 | 69.06 | 67.82 | 1.23 |
+| zh-travel | 21.82 | 34.83 | 37.74 | 35.61 | 1.08 |
+| ja-email | 21.64 | 37.60 | 38.91 | 39.16 | 1.03 |
+| summary-json (98 tokens) | 34.04 | 45.64 | 57.91 | 56.41 | 1.27 |
+| **mean** | 30.49 | **45.42** | **56.44** | 54.59 | **1.24** |
+| routed experts on the dies, whole run, mean | 60.2% | 84.5% | 97.7% | 96.9% | |
+| the same, least and most | 45.9-70.0 | 75.2-87.6 | 95.6-99.5 | 92.9-99.5 | |
+
+(300 generated tokens where not said. The profiled runs are a second sample, 7-9% slower:
+28.47, 42.10, 51.64, 49.87, the same order.)
+
+The misses over a reply: routed experts that ran on the CPU, as a share of those of the
+verify steps, by fifths of the steps, mean of the 8 prompts (profiled runs):
+
+| | 1st fifth | 2nd | 3rd | 4th | 5th |
+|---|---|---|---|---|---|
+| study30 | 40.1% | 40.6% | 36.8% | 36.0% | 38.2% |
+| study30 + cache (the default) | 20.3% | 12.6% | 10.6% | 8.8% | 8.1% |
+| own ranking | 2.0% | 1.6% | 1.9% | 2.2% | 3.5% |
+| own ranking + cache | 2.1% | 1.8% | 2.3% | 3.5% | 5.3% |
+
+- **The own ranking is 24% faster than the default** on the mean (56.44 against 45.42 t/s),
+  3% to 43% by prompt: most on code and structured text (cpp-matrix 76.2 t/s, sql-report
+  64.6), least on Chinese and Japanese.
+- **The default starts a reply at 20% misses and is at 8% at its end**; the own ranking is
+  near 2% from the first step. The default's verify step has 10.6-38.0 ms of CPU experts in
+  44-81 ms; the own ranking's 1.0-11.5 in 37-57 (summary-json, 24 steps: 16.6 in 68.9).
+- **Chinese and Japanese gain 3-8% at 99.5% on the dies**: their steps verify under 2
+  tokens (163-204 steps for 300), the CPU's experts were 11-12 ms of a 44-47 ms step with
+  the default, and what is left is the dense part and the draft.
+- **The cache on top of the own ranking loses 3%** on the mean (2 to 10% on seven prompts,
+  +0.6% on ja-email, inside the noise): its misses go from 2% to 5% over the reply. It
+  loads 12-508 experts in a run where the start is right (sql-report: 1,994, 11.7% misses
+  in its fourth fifth, -10%) against 1,839-4,699 from study30: it replaces experts the
+  prompt needs again by ones that were busy lately.
+- **Static study30 does not get better** over a reply (36-41% misses throughout): the 49%
+  from it to the default is the cache's.
+
+**What limits it.** The own ranking is in-sample: counted on the same prompt and the same
+reply, so it is a bound for a static start of this size, not something a request can have.
+One plain run per cell (run to run 1-3%), so the two own-ranking columns are not resolved
+prompt by prompt. Replies of 98 to 345 tokens: on a longer one the default spends more of
+its time near its 8%, and the gap is smaller.
+
+**Not measured.** Longer replies. A start a request could have: a ranking from the prompt's
+tokens alone, or from other prompts of its kind. The default with the registration's wait
+left out. The fast numerics (all runs are `--canon`, which the cache needs).
+
+**Checks.** None: no code of the engine or its scripts changed. Every run's output is the
+stored one.
+
+**Decision.** Nothing changes in the engine. The figure to keep: on replies of this length
+the right experts from the first step are worth at most a quarter more generation speed
+(a tenth or less on Chinese and Japanese), which bounds both a better start and a faster
+cache. And with the right start the cache as tuned is a small loss: one more case for the
+hysteresis of plan "A. Tuning the expert cache".

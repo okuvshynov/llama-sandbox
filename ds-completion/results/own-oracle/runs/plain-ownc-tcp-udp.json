@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "/tmp/claude-1000/s/382441922329/scratchpad/oracle/route/oracle-tcp-udp.txt", "cache_loads": 800, "cache_period": 8, "cache_window": 256, "cache_min": 2,
+           "cache_wait": true, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 20, "hash": "fnv1a64:ca691ad07d0dd8ee"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_MODEL": "/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 146, "plain_steps": 22, "accepted": 153, "verified": [39, 49, 36, 18, 3, 1], "draft_ms": 932.4, "verify_ms": 5499.3},
+  "experts": {"gpu_uses": 83569, "cpu_uses": 2351, "dies": [0, 1, 2, 3], "placed": [775, 1765, 1765, 1765],
+               "cache": {"rebalances": 38, "swaps_planned": 287, "loads_started": 287, "loads_published": 287,
+                         "loads_started_by_die": [0, 96, 91, 100]}},
+  "output": {"tokens": 300, "hash": "fnv1a64:e84010b498310b61"},
+  "counters": {"load_s": 39.126, "prompt_s": 0.2127, "prompt_tps": 94.007, "gen_tokens": 300, "gen_s": 6.4780, "gen_tps": 46.311}
+}

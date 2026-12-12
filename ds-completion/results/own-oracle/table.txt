@@ -1,0 +1,84 @@
+# results/own-oracle/table.txt: results/own-oracle/table.py (reads runs/); step 325
+# commit d98b987, sclk 6, 2026-12-11; the model on the hugetlb pool (DS_MODEL, step 323)
+
+s30: placements/study30.txt, static; s30c: study30 and the adaptive cache (the default);
+own: the prompt's own ranking, static; ownc: the own ranking and the cache
+
+generation, t/s: the plain run (the profiled run)
+                           s30            s30c             own            ownc   tokens
+tcp-udp          30.61 (28.91)   39.81 (36.75)   47.22 (43.57)   46.31 (42.80)   300
+py-lru           33.49 (31.62)   47.35 (43.96)   59.92 (54.09)   58.28 (52.58)   300
+cpp-matrix       34.73 (31.86)   53.41 (51.24)   76.17 (67.42)   74.82 (63.29)   300
+sql-report       31.56 (28.82)   48.34 (44.23)   64.58 (57.52)   58.28 (52.67)   300
+geometry         36.01 (34.51)   56.34 (51.69)   69.06 (62.95)   67.82 (61.76)   345
+zh-travel        21.82 (20.14)   34.83 (32.24)   37.74 (35.52)   35.61 (35.35)   300
+ja-email         21.64 (20.35)   37.60 (34.75)   38.91 (38.94)   39.16 (38.74)   300
+summary-json     34.04 (31.52)   45.64 (41.97)   57.91 (53.12)   56.41 (51.74)   98
+mean             30.49 (28.47)   45.42 (42.10)   56.44 (51.64)   54.59 (49.87)
+mean / s30c              0.671           1.000           1.243           1.202
+
+routed experts on GPUs over the whole run (prompt and generation), %, plain runs
+                           s30            s30c             own            ownc
+tcp-udp                   70.0            87.4            97.9            97.3
+py-lru                    65.3            85.2            97.2            96.3
+cpp-matrix                61.0            85.9            97.6            96.9
+sql-report                57.8            81.7            95.6            92.9
+geometry                  65.8            86.2            97.7            97.0
+zh-travel                 50.3            87.6            99.5            99.4
+ja-email                  45.9            86.9            99.4            99.5
+summary-json              65.3            75.2            96.4            95.9
+mean                      60.2            84.5            97.7            96.9
+
+the cache's loads published in the run, plain runs
+                          s30c            ownc
+tcp-udp                   3194             287
+py-lru                    3758             508
+cpp-matrix                3630             431
+sql-report                4699            1994
+geometry                  3726             488
+zh-travel                 2957              13
+ja-email                  2957              12
+summary-json              1839             195
+
+routed experts on the CPU, % of those of the verify steps, by fifths of the steps (profiled runs)
+mean of the 8 prompts
+  s30       40.1    40.6    36.8    36.0    38.2
+  s30c      20.3    12.6    10.6     8.8     8.1
+  own        2.0     1.6     1.9     2.2     3.5
+  ownc       2.1     1.8     2.3     3.5     5.3
+s30                                           steps   verify ms per step   of it the CPU's experts
+  tcp-udp           33.3    29.3    32.7    21.5    25.3     139          67.5                35.9
+  py-lru            23.4    29.3    32.1    40.9    35.3     104          84.2                50.7
+  cpp-matrix        35.2    41.0    38.4    38.1    41.5      70         126.5                87.6
+  sql-report        51.1    50.6    29.1    29.0    31.7      97          99.8                64.9
+  geometry          32.9    34.5    27.7    29.8    33.6      88         105.5                67.3
+  zh-travel         50.0    49.0    50.0    48.2    48.4     175          78.8                48.7
+  ja-email          53.3    54.8    54.5    53.6    53.4     150          91.2                59.8
+  summary-json      41.2    35.9    29.5    27.0    36.7      28         103.1                66.7
+s30c                                           steps   verify ms per step   of it the CPU's experts
+  tcp-udp           18.2     9.2     8.2     7.1     8.2     140          51.2                15.7
+  py-lru            15.4    15.0    14.3    12.6    10.2      99          61.9                24.5
+  cpp-matrix        19.5    18.6    11.2    10.3     6.4      66          80.4                36.2
+  sql-report        25.6    14.3    10.9    13.2     7.4      76          80.9                38.0
+  geometry          20.4     7.4     9.9     6.1     5.4      84          71.3                25.0
+  zh-travel         18.6    11.8     9.6     5.7     4.8     187          44.3                10.6
+  ja-email          15.3     8.9     8.5     7.7     6.0     163          46.5                11.9
+  summary-json      29.2    15.9    12.1     7.7    16.7      28          75.4                35.8
+own                                           steps   verify ms per step   of it the CPU's experts
+  tcp-udp            1.9     1.5     1.9     2.1     2.3     140          42.4                 3.8
+  py-lru             2.3     2.2     2.0     2.1     3.5     102          47.6                 5.9
+  cpp-matrix         2.5     1.6     1.9     2.2     1.9      70          56.0                 6.9
+  sql-report         4.2     3.5     3.9     4.4     3.9      81          56.8                11.5
+  geometry           1.8     1.3     2.6     1.3     2.1      84          57.3                 6.5
+  zh-travel          0.5     0.3     0.6     0.6     0.6     204          36.8                 1.0
+  ja-email           0.6     0.3     0.6     1.0     0.9     170          39.1                 1.5
+  summary-json       2.6     2.1     1.4     4.1    12.8      24          68.9                16.6
+ownc                                           steps   verify ms per step   of it the CPU's experts
+  tcp-udp            1.9     1.5     2.0     3.2     4.9     141          43.0                 4.7
+  py-lru             2.5     2.3     2.3     2.8     6.0     102          48.9                 7.9
+  cpp-matrix         2.1     1.8     1.6     2.6     3.3      76          54.4                 7.5
+  sql-report         4.6     4.7     5.9    11.7     7.5      81          62.6                19.4
+  geometry           1.8     1.4     3.3     2.3     3.7      84          58.4                 8.5
+  zh-travel          0.5     0.4     0.7     0.7     0.7     204          36.9                 1.1
+  ja-email           0.6     0.4     0.5     0.5     1.1     172          39.0                 1.4
+  summary-json       2.6     2.2     1.8     4.2    15.6      24          70.8                18.6

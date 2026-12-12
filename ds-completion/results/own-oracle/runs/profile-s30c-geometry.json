@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "think", "effort": 75, "n": 500, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "placements/study30.txt", "cache_loads": 800, "cache_period": 8, "cache_window": 256, "cache_min": 2,
+           "cache_wait": true, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "profile": true, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 55, "hash": "fnv1a64:31111264fac1a7a5"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_MODEL": "/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 84, "plain_steps": 0, "accepted": 262, "verified": [0, 8, 11, 14, 11, 40], "draft_ms": 643.4, "verify_ms": 5987.6},
+  "experts": {"gpu_uses": 94258, "cpu_uses": 14942, "dies": [0, 1, 2, 3], "placed": [775, 1765, 1765, 1765],
+               "cache": {"rebalances": 39, "swaps_planned": 8451, "loads_started": 3782, "loads_published": 3729,
+                         "loads_started_by_die": [0, 1262, 1241, 1279]}},
+  "output": {"tokens": 345, "hash": "fnv1a64:39009bbaad3bdfec"},
+  "counters": {"load_s": 40.225, "prompt_s": 1.2651, "prompt_tps": 43.475, "gen_tokens": 345, "gen_s": 6.6741, "gen_tps": 51.693}
+}

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "think", "effort": 75, "n": 500, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "/tmp/claude-1000/s/382441922329/scratchpad/oracle/route/oracle-geometry.txt", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 55, "hash": "fnv1a64:31111264fac1a7a5"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_MODEL": "/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 86, "plain_steps": 2, "accepted": 260, "verified": [4, 6, 11, 15, 10, 40], "draft_ms": 628.2, "verify_ms": 4332.5},
+  "experts": {"gpu_uses": 106463, "cpu_uses": 2497, "dies": [0, 1, 2, 3], "placed": [775, 1765, 1765, 1765],
+               "cache": null},
+  "output": {"tokens": 345, "hash": "fnv1a64:39009bbaad3bdfec"},
+  "counters": {"load_s": 13.216, "prompt_s": 0.3972, "prompt_tps": 138.475, "gen_tokens": 345, "gen_s": 4.9953, "gen_tps": 69.065}
+}
