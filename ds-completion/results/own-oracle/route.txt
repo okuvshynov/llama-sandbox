@@ -1,0 +1,58 @@
+# results/own-oracle/route.txt: step 325, part 1 of results/own-oracle/run.sh <out>: each held-out prompt plain with --canon and --log-routing, and its own ranking
+# commit d98b987, sclk 6, 2026-12-11; the model on the hugetlb pool (DS_MODEL, step 323)
+== tcp-udp
+rc 0
+# routed experts: 72.7% on GPUs (55629 of 76560)
+# prompt: 20 tokens in 0.51 s = 39.28 t/s; generation: 300 tokens in 11.70 s = 25.64 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-tcp-udp.txt: 15360 pairs, 7652 used
+same-output
+== py-lru
+rc 0
+# routed experts: 69.3% on GPUs (54228 of 78240)
+# prompt: 27 tokens in 0.55 s = 48.71 t/s; generation: 300 tokens in 12.21 s = 24.58 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-py-lru.txt: 15360 pairs, 8027 used
+same-output
+== cpp-matrix
+rc 0
+# routed experts: 65.0% on GPUs (50576 of 77760)
+# prompt: 25 tokens in 0.53 s = 46.85 t/s; generation: 300 tokens in 12.80 s = 23.44 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-cpp-matrix.txt: 15360 pairs, 7668 used
+same-output
+== sql-report
+rc 0
+# routed experts: 59.8% on GPUs (49951 of 83520)
+# prompt: 49 tokens in 1.04 s = 47.30 t/s; generation: 300 tokens in 13.46 s = 22.28 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-sql-report.txt: 15360 pairs, 8685 used
+same-output
+== geometry
+rc 0
+# routed experts: 68.8% on GPUs (66020 of 96000)
+# prompt: 55 tokens in 1.13 s = 48.65 t/s; generation: 345 tokens in 13.96 s = 24.71 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-geometry.txt: 15360 pairs, 8021 used
+same-output
+== zh-travel
+rc 0
+# routed experts: 51.6% on GPUs (39120 of 75840)
+# prompt: 17 tokens in 0.56 s = 30.17 t/s; generation: 300 tokens in 14.80 s = 20.28 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-zh-travel.txt: 15360 pairs, 6438 used
+same-output
+== ja-email
+rc 0
+# routed experts: 48.2% on GPUs (38144 of 79200)
+# prompt: 31 tokens in 0.76 s = 40.54 t/s; generation: 300 tokens in 15.28 s = 19.63 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-ja-email.txt: 15360 pairs, 6405 used
+same-output
+== summary-json
+rc 0
+# routed experts: 68.7% on GPUs (31146 of 45360)
+# prompt: 91 tokens in 1.23 s = 73.92 t/s; generation: 98 tokens in 4.04 s = 24.23 t/s
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+wrote <out>/route/oracle-summary-json.txt: 15360 pairs, 6894 used
+same-output

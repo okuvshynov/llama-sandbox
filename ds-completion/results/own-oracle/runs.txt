@@ -1,0 +1,130 @@
+# results/own-oracle/runs.txt: step 325, part 2 of results/own-oracle/run.sh <out>: 4 configurations x 8 prompts, plain then with --profile
+# commit d98b987, sclk 6, 2026-12-11 23:36 to 2026-12-12; the model on the hugetlb pool (DS_MODEL, step 323); "same": stdout equals results/cache-test/plain-canon-static/<prompt>.out
+23:36:56 plain s30 tcp-udp
+   rc 0 generation: 300 tokens in 9.80 s = 30.61 t/s routed experts: 70.0% same
+23:37:20 plain s30c tcp-udp
+   rc 0 generation: 300 tokens in 7.53 s = 39.81 t/s routed experts: 87.4% same
+23:38:12 plain own tcp-udp
+   rc 0 generation: 300 tokens in 6.35 s = 47.22 t/s routed experts: 97.9% same
+23:38:32 plain ownc tcp-udp
+   rc 0 generation: 300 tokens in 6.48 s = 46.31 t/s routed experts: 97.3% same
+23:39:22 plain s30 py-lru
+   rc 0 generation: 300 tokens in 8.96 s = 33.49 t/s routed experts: 65.3% same
+23:39:45 plain s30c py-lru
+   rc 0 generation: 300 tokens in 6.34 s = 47.35 t/s routed experts: 85.2% same
+23:40:36 plain own py-lru
+   rc 0 generation: 300 tokens in 5.01 s = 59.92 t/s routed experts: 97.2% same
+23:40:55 plain ownc py-lru
+   rc 0 generation: 300 tokens in 5.15 s = 58.28 t/s routed experts: 96.3% same
+23:41:43 plain s30 cpp-matrix
+   rc 0 generation: 300 tokens in 8.64 s = 34.73 t/s routed experts: 61.0% same
+23:42:06 plain s30c cpp-matrix
+   rc 0 generation: 300 tokens in 5.62 s = 53.41 t/s routed experts: 85.9% same
+23:42:56 plain own cpp-matrix
+   rc 0 generation: 300 tokens in 3.94 s = 76.17 t/s routed experts: 97.6% same
+23:43:14 plain ownc cpp-matrix
+   rc 0 generation: 300 tokens in 4.01 s = 74.82 t/s routed experts: 96.9% same
+23:44:02 plain s30 sql-report
+   rc 0 generation: 300 tokens in 9.50 s = 31.56 t/s routed experts: 57.8% same
+23:44:26 plain s30c sql-report
+   rc 0 generation: 300 tokens in 6.21 s = 48.34 t/s routed experts: 81.7% same
+23:45:17 plain own sql-report
+   rc 0 generation: 300 tokens in 4.65 s = 64.58 t/s routed experts: 95.6% same
+23:45:36 plain ownc sql-report
+   rc 0 generation: 300 tokens in 5.15 s = 58.28 t/s routed experts: 92.9% same
+23:46:24 plain s30 geometry
+   rc 0 generation: 345 tokens in 9.58 s = 36.01 t/s routed experts: 65.8% same
+23:46:48 plain s30c geometry
+   rc 0 generation: 345 tokens in 6.12 s = 56.34 t/s routed experts: 86.2% same
+23:47:39 plain own geometry
+   rc 0 generation: 345 tokens in 5.00 s = 69.06 t/s routed experts: 97.7% same
+23:47:58 plain ownc geometry
+   rc 0 generation: 345 tokens in 5.09 s = 67.82 t/s routed experts: 97.0% same
+23:48:47 plain s30 zh-travel
+   rc 0 generation: 300 tokens in 13.75 s = 21.82 t/s routed experts: 50.3% same
+23:49:15 plain s30c zh-travel
+   rc 0 generation: 300 tokens in 8.61 s = 34.83 t/s routed experts: 87.6% same
+23:50:08 plain own zh-travel
+   rc 0 generation: 300 tokens in 7.95 s = 37.74 t/s routed experts: 99.5% same
+23:50:29 plain ownc zh-travel
+   rc 0 generation: 300 tokens in 8.42 s = 35.61 t/s routed experts: 99.4% same
+23:51:21 plain s30 ja-email
+   rc 0 generation: 300 tokens in 13.86 s = 21.65 t/s routed experts: 45.9% same
+23:51:49 plain s30c ja-email
+   rc 0 generation: 300 tokens in 7.98 s = 37.60 t/s routed experts: 86.9% same
+23:52:43 plain own ja-email
+   rc 0 generation: 300 tokens in 7.71 s = 38.91 t/s routed experts: 99.4% same
+23:53:04 plain ownc ja-email
+   rc 0 generation: 300 tokens in 7.66 s = 39.16 t/s routed experts: 99.5% same
+23:53:58 plain s30 summary-json
+   rc 0 generation: 98 tokens in 2.88 s = 34.04 t/s routed experts: 65.3% same
+23:54:16 plain s30c summary-json
+   rc 0 generation: 98 tokens in 2.15 s = 45.64 t/s routed experts: 75.2% same
+23:55:03 plain own summary-json
+   rc 0 generation: 98 tokens in 1.69 s = 57.91 t/s routed experts: 96.4% same
+23:55:19 plain ownc summary-json
+   rc 0 generation: 98 tokens in 1.74 s = 56.41 t/s routed experts: 95.9% same
+23:56:04 profile s30 tcp-udp
+   rc 0 generation: 300 tokens in 10.38 s = 28.91 t/s routed experts: 70.1% same
+23:56:28 profile s30c tcp-udp
+   rc 0 generation: 300 tokens in 8.16 s = 36.75 t/s routed experts: 87.6% same
+23:57:20 profile own tcp-udp
+   rc 0 generation: 300 tokens in 6.88 s = 43.57 t/s routed experts: 97.9% same
+23:57:41 profile ownc tcp-udp
+   rc 0 generation: 300 tokens in 7.01 s = 42.80 t/s routed experts: 97.2% same
+23:58:33 profile s30 py-lru
+   rc 0 generation: 300 tokens in 9.49 s = 31.62 t/s routed experts: 65.4% same
+23:58:57 profile s30c py-lru
+   rc 0 generation: 300 tokens in 6.82 s = 43.96 t/s routed experts: 85.2% same
+23:59:49 profile own py-lru
+   rc 0 generation: 300 tokens in 5.55 s = 54.09 t/s routed experts: 97.2% same
+00:00:08 profile ownc py-lru
+   rc 0 generation: 300 tokens in 5.71 s = 52.58 t/s routed experts: 96.3% same
+00:00:59 profile s30 cpp-matrix
+   rc 0 generation: 300 tokens in 9.42 s = 31.86 t/s routed experts: 60.9% same
+00:01:23 profile s30c cpp-matrix
+   rc 0 generation: 300 tokens in 5.85 s = 51.24 t/s routed experts: 85.5% same
+00:02:14 profile own cpp-matrix
+   rc 0 generation: 300 tokens in 4.45 s = 67.42 t/s routed experts: 97.8% same
+00:02:32 profile ownc cpp-matrix
+   rc 0 generation: 300 tokens in 4.74 s = 63.29 t/s routed experts: 97.3% same
+00:03:21 profile s30 sql-report
+   rc 0 generation: 300 tokens in 10.41 s = 28.82 t/s routed experts: 57.5% same
+00:03:46 profile s30c sql-report
+   rc 0 generation: 300 tokens in 6.78 s = 44.22 t/s routed experts: 82.0% same
+00:04:37 profile own sql-report
+   rc 0 generation: 300 tokens in 5.22 s = 57.52 t/s routed experts: 95.7% same
+00:04:56 profile ownc sql-report
+   rc 0 generation: 300 tokens in 5.70 s = 52.67 t/s routed experts: 92.9% same
+00:05:46 profile s30 geometry
+   rc 0 generation: 345 tokens in 10.00 s = 34.51 t/s routed experts: 65.8% same
+00:06:11 profile s30c geometry
+   rc 0 generation: 345 tokens in 6.67 s = 51.69 t/s routed experts: 86.3% same
+00:07:02 profile own geometry
+   rc 0 generation: 345 tokens in 5.48 s = 62.95 t/s routed experts: 97.7% same
+00:07:22 profile ownc geometry
+   rc 0 generation: 345 tokens in 5.59 s = 61.76 t/s routed experts: 97.0% same
+00:08:13 profile s30 zh-travel
+   rc 0 generation: 300 tokens in 14.90 s = 20.14 t/s routed experts: 50.2% same
+00:08:42 profile s30c zh-travel
+   rc 0 generation: 300 tokens in 9.31 s = 32.24 t/s routed experts: 87.7% same
+00:09:35 profile own zh-travel
+   rc 0 generation: 300 tokens in 8.45 s = 35.52 t/s routed experts: 99.4% same
+00:09:57 profile ownc zh-travel
+   rc 0 generation: 300 tokens in 8.49 s = 35.35 t/s routed experts: 99.4% same
+00:10:49 profile s30 ja-email
+   rc 0 generation: 300 tokens in 14.74 s = 20.35 t/s routed experts: 45.9% same
+00:11:18 profile s30c ja-email
+   rc 0 generation: 300 tokens in 8.63 s = 34.75 t/s routed experts: 86.9% same
+00:12:11 profile own ja-email
+   rc 0 generation: 300 tokens in 7.70 s = 38.94 t/s routed experts: 99.3% same
+00:12:32 profile ownc ja-email
+   rc 0 generation: 300 tokens in 7.74 s = 38.74 t/s routed experts: 99.4% same
+00:13:24 profile s30 summary-json
+   rc 0 generation: 98 tokens in 3.11 s = 31.52 t/s routed experts: 65.3% same
+00:13:42 profile s30c summary-json
+   rc 0 generation: 98 tokens in 2.34 s = 41.97 t/s routed experts: 75.3% same
+00:14:30 profile own summary-json
+   rc 0 generation: 98 tokens in 1.84 s = 53.12 t/s routed experts: 96.4% same
+00:14:46 profile ownc summary-json
+   rc 0 generation: 98 tokens in 1.89 s = 51.74 t/s routed experts: 95.9% same

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "/tmp/claude-1000/s/382441922329/scratchpad/oracle/route/oracle-cpp-matrix.txt", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "profile": true, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 25, "hash": "fnv1a64:32138dd9ac19a294"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_MODEL": "/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 70, "plain_steps": 3, "accepted": 229, "verified": [6, 4, 6, 9, 8, 37], "draft_ms": 500.4, "verify_ms": 3918.3},
+  "experts": {"gpu_uses": 83288, "cpu_uses": 1912, "dies": [0, 1, 2, 3], "placed": [775, 1765, 1765, 1765],
+               "cache": null},
+  "output": {"tokens": 300, "hash": "fnv1a64:55214691a828a176"},
+  "counters": {"load_s": 13.021, "prompt_s": 0.2558, "prompt_tps": 97.734, "gen_tokens": 300, "gen_s": 4.4496, "gen_tps": 67.422}
+}
