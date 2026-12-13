@@ -65,7 +65,9 @@ not depend on the tests or the tools.
 
 | question | document |
 |---|---|
-| how to build, every option, the current numbers, the limits | `QUICKSTART.md` |
+| what it needs, how to build, check and start it, the limits | `QUICKSTART.md` |
+| every option, which settings for which job, the model in the page cache or on huge pages | `docs/running.md` |
+| the current numbers | the status in `README.md` |
 | how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
 | what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the plans in progress and the ideas |
 | what was planned and is done, removed or closed | `docs/plan-done.md`: the same item numbers and section names |
