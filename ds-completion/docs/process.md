@@ -72,6 +72,9 @@ Each rule is followed by where it mattered most.
 
 ## 3. Mistakes and how they were caught
 
+The mistakes up to step 332. A later one is an entry in "Mistakes" of the sandbox's
+`CLAUDE.md`, which every working session reads.
+
 - **Wrong checkpoint** (local safetensors vs GGUF): caught by per-layer gates disagreeing,
   confirmed against the official files.
 - **Thread count**: 32 threads looked natural for 32 logical CPUs; the oracle bound falling
