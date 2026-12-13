@@ -73,6 +73,9 @@ Each rule is followed by where it mattered most.
 
 ## 3. Decision log
 
+One row per step up to step 332. Since then a step's question and decision are in its entry
+of [steps.md](steps.md) and its row of [steps-index.md](steps-index.md), and no row is added here.
+
 ### Prerequisites: the machine (2026-10-26, separate repositories)
 
 - **Q:** Do the newly installed Infinity Fabric (XGMI) bridges work under Linux? **Found:**
@@ -543,7 +546,8 @@ Each rule is followed by where it mattered most.
 
 ## 4. Predictions against outcomes
 
-Estimates were made before measuring wherever possible; this is how they fared.
+Estimates were made before measuring wherever possible; this is how they fared. Up to step 332,
+as the decision log.
 
 | step | prediction (or, without one, the question) | outcome | why the difference |
 |---|---|---|---|

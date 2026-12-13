@@ -72,7 +72,7 @@ not depend on the tests or the tools.
 | which places of the code readers found confusing, and which are done | `docs/confusing.md` |
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
-| why something was decided | `docs/process.md` (one row per step) |
+| why something was decided | the step (`docs/steps.md`); `docs/process.md` for the method, the mistakes, and one row per step up to step 332 |
 | which command made a results file | `docs/reproduce.md` |
 | what each check is | `docs/testing.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
@@ -91,7 +91,7 @@ its heading, and read that section. In comments and older documents "README step
 - The order (step 298), so that the review and the check run at the same time:
   1. **The code is ready**: it builds without a warning, `scripts/check.py unit` passes
      (30 s, no GPU), `scripts/tidy.sh` has 0 findings, and the step is written in the
-     documents with what is known so far.
+     documents with what is known so far, if it is a step (below).
   2. **The pull request**: commit, push, `gh pr create`. Its text says which check is
      running. Never merge it: the person does.
   3. **The check**, started right after, its output to a file: `scripts/check.py default`
@@ -107,17 +107,25 @@ its heading, and read that section. In comments and older documents "README step
      answered on the branch (a commit, or a reply when nothing changes), and the watch is
      started again. A question about what the code does is answered in the code; if it
      names a pattern, it gets a line in `docs/confusing.md`.
-  5. **The result**: when the check ends, its lines go into the step (the table of checks),
-     as a commit on the same branch, and its verdict into a comment on the pull request. A
-     check that fails is said there at once, with the line that failed, and fixed on the
-     branch.
-- A step: the question, what is expected, the run, the result, the decision. A result inside
-  the noise (2% in `check.py speed`) is not claimed.
-- The documents move in the same commit: `docs/steps.md` (a new "Step N" at the end),
-  `docs/steps-index.md` (a row at the end), `docs/process.md` (a row), `docs/reproduce.md` (a
-  new script or results file), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md`
-  (an item that is done moves to `docs/plan-done.md`), `docs/timing.md` and the status in
-  `README.md` when what they say changed.
+  5. **The result**: when the check ends, its verdict goes into a comment on the pull
+     request; if the change is a step, its lines also go into the step, as a commit on the
+     same branch. A check that fails is said there at once, with the line that failed, and
+     fixed on the branch.
+- **A step** is written for a change that measured or decided something a later reader
+  needs: the question, what is expected, the run, the result, the decision, as a new
+  "Step N" at the end of `docs/steps.md` and a row at the end of `docs/steps-index.md` (the
+  question and what was found and decided, in a line). A result inside the noise (2% in
+  `check.py speed`) is not claimed.
+- **No step** for a refactor with the same outputs, a cleanup, a removal, a change of
+  documents or of process: the commit message and the pull request say what was done and
+  why. (Since step 332; before it every change was a step.)
+- Either way, in the same commit: `docs/reproduce.md` for a new script or results file, and
+  the documents whose statements the change made wrong (`QUICKSTART.md`, `docs/overview.md`,
+  `docs/plan.md`, `docs/timing.md`, the status in `README.md`).
+- The documents say what holds today. Not in them: a description of a change to a document
+  (the commit message), what a document said before (git, `docs/steps.md`), a current number
+  in a second place (the status in `README.md` has it; link there), a row per step in
+  `docs/process.md`.
 - A new results file starts with a `#` header: the command, the commit, the sclk level, the date.
 - New entries go after the previous step's, in increasing order.
 

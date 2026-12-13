@@ -102,7 +102,7 @@ build, every option, the current results, the limits).
 | [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas |
 | [docs/plan-done.md](docs/plan-done.md) | the plan's items and sections that are done, removed or closed, as written |
 | [docs/confusing.md](docs/confusing.md) | where the code is hard to follow: a list from readers, each item with its status; the queue of the readability work |
-| [docs/process.md](docs/process.md) | how the work was approached: the method, the decision log, predictions against outcomes, mistakes |
+| [docs/process.md](docs/process.md) | how the work was approached: the method, the decision log and predictions against outcomes up to step 332, mistakes |
 | [docs/testing.md](docs/testing.md) | what checks the engine today: the terms (golden set, variant, table, held-out), every test with its target, what it needs and how long it takes |
 | [docs/reproduce.md](docs/reproduce.md) | how to rebuild the setup and which command produced which results file |
 | [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read: what it does, its default, the step it is from |
@@ -120,9 +120,12 @@ directory in capitals, and code comments and results files still name them so: "
 
 ## Docs and commits
 
-Every commit that changes code, scripts or results updates, in the same commit:
-`docs/steps.md` (a step: what was done and measured), `docs/steps-index.md` (its row), `docs/process.md` (the question,
-prediction, result and decision), `docs/reproduce.md` (new scripts and results and what
-produces them), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md` (an item that is done moves to
-`docs/plan-done.md`), `docs/timing.md` and this page's status when what they say changed. New results files start with a `#` header naming the command or script, the commit,
-the clock level and the date. A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)
+A change that measured or decided something a later reader needs is a step: an entry at the
+end of `docs/steps.md` (the question, what was expected, the run, the result, the decision) and
+its row in `docs/steps-index.md`, in the same commit. Any other change (a refactor with the same
+outputs, a cleanup, a change of documents) is its commit message and its pull request, and no
+step. Either kind updates `docs/reproduce.md` for a new script or results file, and the
+documents whose statements it made wrong. The documents say what holds today: what one said
+before is in git and in the steps, and a current number stands in this page's status, with
+links to it from the others. New results files start with a `#` header naming the command or
+script, the commit, the clock level and the date. A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)
