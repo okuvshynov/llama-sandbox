@@ -1,8 +1,8 @@
 # ds-completion quickstart
 
 DeepSeek-V4.1-Flash-1017 text completion on the Mac Pro (4x Vega II, 755 GB RAM), on one
-machine. (Until step 178 the model could also be split over two such machines: +14% on the
-held-out prompts, the same bytes; README steps 110-112 and 178.)
+machine. This page says how things are today; what was measured before, and on programs that
+are gone, is under "Earlier" at the end.
 
 - Dense weights (attention, shared experts, head) run on one GPU through our own HIP kernels,
   in exact fp8.
@@ -60,7 +60,7 @@ the placement. `--canon` makes the output independent of where an expert runs.
   of the model's repository; a few small files, no weights. Another place: `--encoding PATH`.
 - **[llama.cpp](https://github.com/ggml-org/llama.cpp)**, upstream (its `master` branch), pinned to one commit:
   [`59b716523`](https://github.com/ggml-org/llama.cpp/commit/59b716523) (2026-12-03),
-  the one the checks were last run with (step 270; `e626db7ca` from step 175 until then). Used for ggml, GGUF reading and the
+  the one the checks were last run with (step 270). Used for ggml, GGUF reading and the
   tokenizer, as static libraries in `~/projects/llama.cpp/build/` (`make LLAMA_CPP=<dir>` for another
   place; the Python reference reads the same variable from the environment). No fork and no
   pull request is needed. Do not run upstream's *own* programs (`llama-cli`) on these GGUF files:
@@ -107,12 +107,13 @@ fixed list: there is nothing to choose. What each check is: [docs/testing.md](do
 ## Run
 
 Run from this directory (the placement path is relative). Which setting is fastest depends on
-the job (sclk 6; README steps 32, 37-102):
+the job (all at sclk 6):
 
 **Long generation** (reasoning, long answers): speculative decoding + the adaptive expert cache.
 ~45.4 t/s mean on the held-out prompts at sclk 6 (35-57; the speed check's baseline, step 316); a long reasoning run
-gains most (57.0 t/s on the held-out long proof). The cache first registers the experts' memory with the GPUs (~95-135 s in the
-background; generation runs at the static placement's speed meanwhile), so it pays off for runs
+gains most (57.0 t/s on the held-out long proof). The cache first registers the experts' memory with the GPUs (75-285 s in the
+background, by how the model came into the page cache; 27-29 s with the model on huge pages; both
+below; generation runs at the static placement's speed meanwhile), so it pays off for runs
 of a few minutes or more:
 
 ```bash
@@ -125,11 +126,12 @@ bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
 ```
 
 **Short runs and long prompts with short answers:** without the cache (it would not start
-loading before the run ends) and without `--canon` (the prompt runs ~48% faster: 93 t/s vs
-63 at sclk 6, README step 68). A prompt of 700 tokens or more: with `--prefill-load`, and then
-`--canon` costs the prompt nothing (134 t/s at 2,000 tokens, 203 at 6,000). Speculative decoding
-gives the same bytes as plain decoding, +22% on generation on average (more on code and math,
-least on Chinese/Japanese):
+loading before the run ends) and without `--canon` (a prompt in chunks runs ~45% faster: 96-101
+t/s against 68-69 at 2,000 tokens, step 211). A prompt of 700 tokens or more: with
+`--prefill-load`, and then `--canon` costs the prompt nothing (133 t/s at 2,000 tokens, 203 at
+6,000). Speculative decoding gives the same bytes as plain decoding: 30.5 t/s mean on the
+held-out prompts on the static placement (21.6-36.0; step 325) against 22-23 plain (more on
+code and math, least on Chinese/Japanese):
 
 ```bash
 bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
@@ -138,10 +140,11 @@ bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
     -p "Write a haiku about memory bandwidth." --chat -n 64
 ```
 
-Without `--dspark ... --spec`: 17.7-21.7 t/s generation (at sclk 2), and 8.0 GB more GPU 0 memory for
-experts. Without `--placement` every routed expert runs on the CPU (faster start, ~12 t/s).
-A higher GPU clock helps both: held-out with the cache 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8
-when last swept (README step 90; sclk 6 is 45.4 since); the clock is set outside the program (sudo).
+Without `--dspark ... --spec`: 22-23 t/s generation (the speed check's long prompts), and 8.0 GB
+more GPU 0 memory for experts. Without `--placement` every routed expert runs on the CPU (faster
+start; ~12 t/s at sclk 2 when last measured, step 18). A higher GPU clock helps both: held-out
+with the cache 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8 when last swept (step 90; sclk 6 is 45.4
+since); the clock is set outside the program (sudo).
 
 After a memory-heavy job (anything that pushed the 474 GiB model out of the page cache), the
 first run reads it back from disk; `cat ~/llms/UD-Q8_K_XL/*.gguf > /dev/null` first (2-4 min)
@@ -232,13 +235,14 @@ Options:
   per-step data.
 - `--canon` ([docs/numerics.md](docs/numerics.md)): placement-invariant expert numerics: the output no longer depends on where the
   experts run (any placement, any `--moe-dies`, with or without the draft, with or without the
-  cache give the same bytes); generation ~2% slower, the prompt ~32% (93 -> 63 t/s; its CPU expert
-  kernel is slower).
+  cache give the same bytes); generation ~2% slower, a prompt in chunks ~30% (96-101 -> 68-69 t/s
+  at 2,000 tokens, step 211; its CPU expert kernel is slower), a prompt with `--prefill-load` not at all.
 - `--cache-loads R`: the adaptive expert cache (README step 32): the GPUs keep the experts used
   most in the last 256 tokens, loading up to R experts per second in the background (800 with
   `--cache-period 8` is the fastest measured, README step 50; 0 = the static placement). Use with `--canon`, or the output depends on load
-  timing. It starts loading once the model's expert memory is registered with the GPUs (~95-135
-  s in the background, longer if the model must come back from disk; README step 43);
+  timing. It starts loading once the model's expert memory is registered with the GPUs (75-285
+  s in the background from the page cache, longer if the model must come back from disk; 27-29 s
+  on huge pages; steps 43, 199, 323);
   `--cache-wait` waits for that before the prompt. `--cache-period N` (16) and
   `--cache-window N` (256) set how often it rebalances and over how many tokens it counts;
   `--cache-min N` (2) the uses a newcomer needs (1 was ~0.7% slower, README step 59).
@@ -257,9 +261,7 @@ Options:
   ([docs/record.md](docs/record.md), README steps 115-119). One prompt only (not with `-i`); a run that does not
   finish leaves the file empty.
 
-`ds-completion` needs `--rt` (step 173). There is no program for the model on the CPU alone any
-more: `bin/ds-ref` (the first implementation, ggml graphs, 3.5 t/s) was removed in step 193, since
-the runtime is checked against the reference directly. The last commit that builds it: `bb42f51`.
+`ds-completion` needs `--rt`: there is no program for the model on the CPU alone ("Earlier" below).
 
 ## A server
 
@@ -315,52 +317,62 @@ harness with `server/pi-models.json` (the setup: [docs/pi.md](docs/pi.md)).
 
 The engine's side alone, for another front: `--requests`, [docs/requests.md](docs/requests.md).
 
-## Current results (each row from the step it names; read through again 2026-11-23, step 182)
+## Current results
 
-The two top rows were measured with `--cache-wait` (the run starts after the cache's
-registration); without it a short run starts at the static placement's speed. At sclk 6 unless
-a row says otherwise (the clock does not matter to the CPU rows).
+At sclk 6; each row names the step or the check it is from. The numbers that change with the
+code (the first row, the prompt's two with `--prefill-load`) are the baselines of
+`scripts/check.py speed` (`tests/data/speed/`), which every change about speed is run against.
 
-| mode | command | decode | KL vs reference*: median / mean without the near-tie step |
-|---|---|---|---|
-| **speculative decoding + adaptive expert cache** | `... --placement placements/study30.txt --dspark ... --spec --canon --cache-loads 800 --cache-period 8` | **35.0-56.8 t/s, mean 45.4** (300 tokens, held-out prompts; the baseline of `check.py speed`, step 316) | output byte-identical to plain decoding with `--canon` |
-| the same, sampled | `... --temp 1 --top-p 0.95 --seed 1` | mean 43.1 against 44.9 greedy in the same session (README step 151) | the plain loop's output for the same seed |
-| dense on GPU 0, every routed expert on the CPU | `bin-hip/ds-completion --rt ...` without `--placement` | 12.0-12.5 t/s (sclk 2) | 5.9e-6 / 4.8e-3 (earlier run 1.7e-5 / 6.3e-4) |
-| CPU only (removed in step 193) | `bin/ds-ref` at commit `bb42f51` | 3.5 t/s | 1.3e-5 / 3.9e-3 |
-| llama.cpp with the DeepSeek-V4.1 PR (llama-cli, CPU; steps 2-3) | - | 3.5 t/s | 2.1e-5 / 1.3e-3 |
+**Generation**
 
-The steps between these rows (the static placement, speculation without the cache) and their
-numbers: docs/overview.md, section 2.
+| mode | command | t/s |
+|---|---|---|
+| **speculative decoding + adaptive expert cache** | `... --placement placements/study30.txt --dspark ... --spec --canon --cache-loads 800 --cache-period 8` | **35.0-56.8, mean 45.4** (300 tokens, the 8 held-out prompts, after the cache's registration: `--cache-wait`; the baseline of step 316) |
+| the same, sampled | `... --temp 1 --top-p 0.95 --seed 1` | mean 43.1 against 44.9 greedy in the same session (step 151) |
+| speculative decoding, the static placement | `... --placement placements/study30.txt --dspark ... --spec --canon` | 21.6-36.0, mean 30.5 (the same prompts; step 325). A short run with the cache starts at this speed |
+| plain, the static placement | `... --placement placements/study30.txt --canon` | 22-23 (128 tokens after a long prompt; the speed check's runs) |
+| every routed expert on the CPU | without `--placement` | 12.0-12.5 at sclk 2 (step 18; not measured since) |
 
-\* vs the official reference implementation run on the CPU (README "Step 2"): chat prompt
-"Hello, how are you?", 17 steps. Every mode agrees with the reference on the top token at 16
-of 17 steps. The miss is one near-tie (step 12), which dominates any plain mean, so the table
-leaves it out.
-Means over all 17 steps: 1.8e-2 to 2.5e-2 for every mode.
+**The prompt**
 
+| path | t/s |
+|---|---|
+| chunks of 512, the default | 96-101 at 1,989 tokens and 104 at 6,106; with `--canon` 68-69 and 80-81 (step 211) |
+| `--prefill-load` with `--canon` (what `scripts/chat.sh` and `scripts/serve.sh` use; 700 tokens or more) | 133 at 1,989 tokens, 203 at 6,106 (the speed check's baselines), 176 at 30,504 (step 296); with the cache too 162 and 202 (step 233) |
+
+Both give the bytes of token-by-token processing. The CPU's experts set the pace in chunks, die
+0's dense work with the loads ([docs/prefill.md](docs/prefill.md)).
+
+**Accuracy**, against the official reference implementation run on the CPU (README "Step 2"):
+chat prompt "Hello, how are you?", 17 steps.
+
+- The top token is the reference's at 16 of 17 steps. The miss is one near-tie (step 12), which
+  dominates any plain mean: KL over all 17 steps is 1.8e-2 to 2.5e-2; without that step the
+  median / mean are 5.9e-6 / 4.8e-3 (an earlier run 1.7e-5 / 6.3e-4; the runtime with every
+  routed expert on the CPU). The mean varies run to run with fp8 rounding flips (README step
+  10); every exact implementation scatters the same way.
+- With `--canon`, speculative decoding and the cache give the bytes of plain decoding.
 - **The runtime is also gated per layer:** attention and FFN output within ~1e-7 of the fp32 +
   fake-quant reference. It has no inexact op left, and repeated runs are bit-identical.
-- **Prompt processing** (chunks of 512, the CPU's experts overlapped with the GPU's
-  work; README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens; 97 / 73 at 6,106; sclk 6; in step 211's runs 96-101 / 68-69 and 104 / 80),
-  output byte-identical to token-by-token processing; ~7.7 t/s on the CPU alone (`ds-ref`, removed). With
-  `--prefill-load` (steps 215-233): 134 t/s at 1,989 tokens, 203 at 6,106, 176 at 30,504 with `--canon`, the same bytes. The
-  runtime's mean KL varies run to run with fp8 rounding flips (README step 10); every exact mode
-  scatters the same way.
-- **Where a step goes** (`--spec`, cache, sclk 6; the traces of README steps 105 and 155): a 6-token
-  code verify step ~85 ms (medians): die 0's dense part ~48 ms, its wait for the CPU's experts
-  ~27 ms, its wait for the other dies ~5 ms, outside the layers ~5 ms; the draft before it ~8 ms
-  more. The prompt: the CPU's experts and the GPU's work overlap and the slower
-  sets the pace (TIMING.md).
-- **GPU memory:** on die 0 the fp8 weights (6.85 GB), the small weights (1.9 GB) and
-  activations and scratch (0.8 GB); the rest holds experts (and the draft's 8.0 GB with
-  `--dspark`; `results/gpu-memory/`).
+
+**Where a step goes** (`--spec`, the cache; [docs/timing.md](docs/timing.md), from step 325's
+runs): a code prompt yields ~4 tokens per step of 74 ms (draft 7, verify 66), a chat prompt ~2
+per step of 46 ms. A 6-token code verify step, late in a reply: die 0's attention 27 ms, its
+other dense work 22, its wait for the CPU's experts 20, for the other dies 6 (77 ms under
+`--profile`). In a reply's first steps the wait for the CPU's experts is about three times that,
+until the cache has followed the prompt.
+
+**GPU memory:** on die 0 the fp8 weights (6.88 GB), the small weights (1.92), activations and
+scratch (0.99), the sequence's state (0.50), what requests need (0.34) and with `--dspark` the
+draft (0.79, and 384 expert slots: 8.0 GB in all); the rest holds experts, as all of dies 1-3
+does. The engine prints the table at startup.
 
 ## Limits
 
 - `-i` sessions: one line per turn, no system prompt, no tool calls.
 - Context: 65,536 tokens by default (prompt + generation), up to the model's
   1,048,576 with `--max-ctx N` (~6.4 KB of GPU 0 memory per position). A 30k-token prompt takes
-  ~5-8 min at 63-97 t/s, 2.9 min with `--prefill-load` (it took ~30 min token by token). 
+  2.9 min with `--prefill-load` and 5-7.5 min in chunks.
 - The dense part uses one GPU; the others only hold experts with `--placement`.
 - At exit the process sometimes aborts (signal 6, exit code 134) inside the GPU runtime's
   shutdown, after `main` has returned: the output and the timing lines are complete by then
@@ -376,3 +388,27 @@ Means over all 17 steps: 1.8e-2 to 2.5e-2 for every mode.
   shows afterwards how long.
 
 Details: [docs/timing.md](docs/timing.md) (where the time goes, one page), [docs/overview.md](docs/overview.md) (a 20-minute summary), [docs/steps.md](docs/steps.md) (all measurements and checks, step by step), [docs/plan.md](docs/plan.md) (what's next).
+
+## Earlier
+
+Numbers of their time, and of programs that are gone. None of this is needed to run the engine.
+
+| | | generation | KL vs the reference: median / mean without the near-tie step |
+|---|---|---|---|
+| llama.cpp with the DeepSeek-V4.1 PR (llama-cli, CPU; steps 2-3) | - | 3.5 t/s | 2.1e-5 / 1.3e-3 |
+| the model on the CPU alone (the first implementation, ggml graphs; removed in step 193, since the runtime is checked against the reference directly) | `bin/ds-ref` at commit `bb42f51`, the last that builds it | 3.5 t/s; the prompt ~7.7 t/s | 1.3e-5 / 3.9e-3 |
+| the static placement, plain, at sclk 2 (steps 14-18) | `--placement` | 17.7-21.7 t/s | |
+| + speculative decoding, at sclk 2 (step 26) | `--dspark ... --spec` | +22% on average on the held-out prompts | the bytes of plain decoding |
+| + the adaptive cache, at sclk 6, at step 104 | as today | 33.9-55.0 t/s, mean 44.6 (this page's number until step 328) | |
+| the model in two halves on two machines (steps 110-112; removed in step 178) | `--remote`, at commit `efa4e03` | +14% on the held-out prompts (50.9 against 44.6) | the same bytes |
+
+- **The prompt:** token by token ~17 t/s (a 30k-token prompt took ~30 min); in chunks 93 t/s,
+  63 with `--canon`, at 1,989 tokens at step 68 (97 / 73 at 6,106), and 96-101 / 68-69 since
+  step 211's runs.
+- **Where a step went at steps 105 and 155** (the traces): a 6-token code verify step ~85 ms
+  (medians): die 0's dense part ~48 ms, its wait for the CPU's experts ~27 ms, its wait for the
+  other dies ~5 ms, outside the layers ~5 ms; the draft before it ~8 ms more.
+- **llama.cpp:** a pull request's commit until step 167; upstream's `e626db7ca` from step 175
+  to step 270 ([docs/llama-cpp-upstream.md](docs/llama-cpp-upstream.md)).
+- **The cache's registration** was quoted as ~95-135 s until the page cache's part in it was
+  measured (step 199: 75 s after a sequential read, up to 285 s after page faults).
