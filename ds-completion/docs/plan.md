@@ -381,8 +381,8 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 ## Done
 
 The items that are done, removed, merged or not needed, by their numbers. What each found is
-in the steps named ([steps-index.md](steps-index.md)); an item without a step here is of the
-first days (steps 1-18).
+in the steps named ([steps-index.md](steps-index.md)). Where no step is named the item's row
+had none: items 2-12 are of steps 1-18, item 27 of the long context (steps 34-35).
 
 | | item | what became of it |
 |---|---|---|
