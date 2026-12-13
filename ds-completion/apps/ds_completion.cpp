@@ -13,7 +13,7 @@
 // --requests (ds-completion, in place of a prompt): prompts from stdin, each going on from the
 // context the last one left or from a saved point where it can, else on an empty context; the
 // replies' tokens as lines on stdout (docs/requests.md; README steps 152, 158, 160).
-// More options (sampling, speculation, traces): QUICKSTART.md, "Options".
+// More options (sampling, speculation, traces): docs/running.md, "Options".
 // --record FILE: the run as one JSON object (docs/record.md): a few of its arguments, the prompt's
 // token count and hash, the GPU clock setting, the bytes read from storage per phase, the
 // speculative loop's totals, the routed experts' uses, placement and cache totals, and the times
@@ -70,7 +70,7 @@ static std::string piece(const llama_vocab* v, int32_t tok, bool special = false
 
 // The text of tokens [a, b) of v in quotes, on one line (special tokens written out, line ends
 // and quotes escaped): for the --requests note on where a prompt parts from the context.
-[[maybe_unused]] static std::string quoted(const llama_vocab* vocab, const std::vector<int32_t>& v, size_t a, size_t b) {
+static std::string quoted(const llama_vocab* vocab, const std::vector<int32_t>& v, size_t a, size_t b) {
   std::string out = "\"";
   for (size_t i = a; i < b && i < v.size(); i++)
     for (unsigned char c : piece(vocab, v[i], true)) {
@@ -235,13 +235,13 @@ static int parse_args(int argc, char** argv, Args& args) {
     fprintf(stderr, "ds-completion needs --rt <dense-fp8.gguf> (QUICKSTART.md)\n");
     return 2;
   }
-  if (args.interactive && (args.mode == "raw" || args.rt_path.empty())) {
-    fprintf(stderr, "-i needs --chat or --think, and --rt\n");
+  if (args.interactive && args.mode == "raw") {
+    fprintf(stderr, "-i needs --chat or --think\n");
     return 2;
   }
-  if (args.requests && (args.rt_path.empty() || args.mode != "raw" || !args.prompt.empty() || args.interactive ||
+  if (args.requests && (args.mode != "raw" || !args.prompt.empty() || args.interactive ||
                         !args.record_path.empty())) {
-    fprintf(stderr, "--requests needs --rt; not with -p, -f, -i, --chat, --think or --record\n");
+    fprintf(stderr, "--requests: not with -p, -f, -i, --chat, --think or --record\n");
     return 2;
   }
   if (args.model_path.empty() || (args.prompt.empty() && !args.interactive && !args.requests)) {
@@ -254,7 +254,7 @@ static int parse_args(int argc, char** argv, Args& args) {
             "  speculative decoding:  --dspark <draft.gguf> --spec [--spec-n N]\n"
             "  the prompt's path:     --prefill-load [--prefill-load-min N] | --prefill-layers   --prefill-chunk N\n"
             "  looking at a run:      --profile   --trace FILE   --record FILE\n"
-            "what each one does, and the rest: QUICKSTART.md, \"Options\"\n");
+            "what each one does, and the rest: docs/running.md, \"Options\"\n");
     return 2;
   }
   return -1;
@@ -562,7 +562,7 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
 
 // Shadow mode's result: how many of each draft's tokens the main model then generated.
 // -i: the next line of stdin without its line end; empty for an empty line and at the end of input
-[[maybe_unused]] static std::string read_user_line() {
+static std::string read_user_line() {
   char* line = nullptr;
   size_t cap = 0;
   ssize_t len = getline(&line, &cap, stdin);
@@ -574,7 +574,7 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
 
 // --requests: the next line of stdin that is not empty (empty lines may stand between requests),
 // without its line end; empty at the end of input
-[[maybe_unused]] static std::string read_request_line() {
+static std::string read_request_line() {
   std::string head;
   for (int c; (c = getchar()) != EOF;) {
     if (c == '\n') {
@@ -587,7 +587,7 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
 }
 
 // how many of their first tokens two sequences share
-[[maybe_unused]] static size_t common_prefix(const std::vector<int32_t>& a, const std::vector<int32_t>& b) {
+static size_t common_prefix(const std::vector<int32_t>& a, const std::vector<int32_t>& b) {
   size_t i = 0;
   while (i < a.size() && i < b.size() && a[i] == b[i]) i++;
   return i;
@@ -596,7 +596,7 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
 // --requests (README step 164): the prompt and the context have the same first `at` tokens and
 // differ after them. Prints that place on stderr, with the tokens around it as text. Prints
 // nothing when the context has no more than those `at` tokens: the prompt has it as a prefix.
-[[maybe_unused]] static void report_prefix_mismatch(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::vector<int32_t>& toks, size_t at) {
+static void report_prefix_mismatch(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::vector<int32_t>& toks, size_t at) {
   const size_t kShow = 8;  // tokens of text on each side of the place
   if (at >= ctx.size()) return;
   if (at < toks.size())
@@ -647,7 +647,7 @@ static std::string parse_request_head(const std::string& head, RequestHead& rq) 
 //         so the next request follows
 //   End:  the input ended (the run's normal end), or a header was not understood
 enum class Request { Run, Next, End };
-[[maybe_unused]] static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& rq, std::vector<int32_t>& toks) {
+static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& rq, std::vector<int32_t>& toks) {
   const std::string head = read_request_line();
   if (head.empty()) return Request::End;
   std::string err = parse_request_head(head, rq);
@@ -702,7 +702,7 @@ struct RequestStart {
 // stderr, with the tokens around the place where the prompt parts from the context.
 // Reports the choice on stderr, ends the saved point if the prompt does not start with its tokens
 // (`saved`: the tokens before it), and rewinds the runtime to where the prompt starts.
-[[maybe_unused]] static RequestStart start_request(Runtime* rt, const llama_vocab* vocab, const std::vector<int32_t>& toks, bool keep,
+static RequestStart start_request(Runtime* rt, const llama_vocab* vocab, const std::vector<int32_t>& toks, bool keep,
                                                    std::vector<int32_t>& saved) {
   const size_t kMinSaved = 64;  // the fewest tokens worth a saved point
   RequestStart c;
@@ -765,7 +765,7 @@ struct Session {
 // the tokens it printed but did not run), the end of sequence, the new turn's text. Sets
 // args.n_predict for the turn. -> false: the session ends (an empty line, the end of input, or
 // no room left in the context)
-[[maybe_unused]] static bool read_turn(Runtime* rt, Args& args, const llama_vocab* vocab, Session& sess, bool first, std::vector<int32_t>& toks) {
+static bool read_turn(Runtime* rt, Args& args, const llama_vocab* vocab, Session& sess, bool first, std::vector<int32_t>& toks) {
   fprintf(stderr, "\n> ");
   const std::string user = read_user_line();
   if (user.empty()) return false;
@@ -882,10 +882,9 @@ static int run(int argc, char** argv) {
   const std::string text = args.mode == "raw" ? kBos + args.prompt : turn_text(args, args.prompt, true);
   std::vector<int32_t> toks;
   if (!args.prompt.empty()) toks = tokenize(vocab, text);  // -i without a prompt: the first turn is read after the load
-  // the GPU runtime defaults to the model's original training context (YaRN extends it 16x, to
-  // 1M: --max-ctx); ~6.4 KB per position on the home die (compressed caches, index keys). The CPU
-  // path keeps 4096 (it builds dense masks per prompt and stops at 16k: no candidate blocks)
-  if (!args.rt_path.empty() && !args.max_ctx_set) args.opt.max_ctx = 65536;
+  // the default is the model's original training context (YaRN extends it 16x, to 1M: --max-ctx);
+  // ~6.4 KB per position on the home die (compressed caches, index keys)
+  if (!args.max_ctx_set) args.opt.max_ctx = 65536;
 
   if ((int)toks.size() >= args.opt.max_ctx) {
     fprintf(stderr, "prompt is %zu tokens; --max-ctx is %d\n", toks.size(), args.opt.max_ctx);
@@ -909,22 +908,20 @@ static int run(int argc, char** argv) {
     fprintf(stderr, "# mapped %.0f GB of CPU experts in %.1f s\n", n / 1e9, s_since(tm));
   }
   std::unique_ptr<Runtime> rt;
-  if (!args.rt_path.empty()) {  // (always: parse_args requires it)
-    RtOptions ro = args.rt;
-    ro.n_threads = args.opt.n_threads;
-    ro.max_ctx = args.opt.max_ctx;
-    ro.prefill_load = args.prefill_load || env_has("DS_PREFILL_LOAD");
-    // (the variable is for running the checks on this path, whose prompts are short: no least length then)
-    if (args.prefill_load_min >= 0) ro.prefill_load_min = args.prefill_load_min;
-    else if (!args.prefill_load) ro.prefill_load_min = 0;
-    ro.prefill_load_home = !env_has("DS_PREFILL_HOME_EXPERTS");  // (the variable: the home die runs its own experts in the prompt, as in step 216)
-    ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || env_has("DS_PREFILL_LAYERS");  // (the variable: for running the checks on this path)
-    if (args.spec && args.rt.dspark.empty()) { fprintf(stderr, "--spec needs --dspark\n"); return 2; }
-    rt.reset(new Runtime(m, ro, args.rt_path));
-    rt->profile = args.profile;
-    if (!args.trace_path.empty()) rt->set_trace(args.trace_path);
-    if (!args.route_log.empty()) rt->log_routing(args.route_log);
-  }
+  RtOptions ro = args.rt;
+  ro.n_threads = args.opt.n_threads;
+  ro.max_ctx = args.opt.max_ctx;
+  ro.prefill_load = args.prefill_load || env_has("DS_PREFILL_LOAD");
+  // (the variable is for running the checks on this path, whose prompts are short: no least length then)
+  if (args.prefill_load_min >= 0) ro.prefill_load_min = args.prefill_load_min;
+  else if (!args.prefill_load) ro.prefill_load_min = 0;
+  ro.prefill_load_home = !env_has("DS_PREFILL_HOME_EXPERTS");  // (the variable: the home die runs its own experts in the prompt, as in step 216)
+  ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || env_has("DS_PREFILL_LAYERS");  // (the variable: for running the checks on this path)
+  if (args.spec && args.rt.dspark.empty()) { fprintf(stderr, "--spec needs --dspark\n"); return 2; }
+  rt.reset(new Runtime(m, ro, args.rt_path));
+  rt->profile = args.profile;
+  if (!args.trace_path.empty()) rt->set_trace(args.trace_path);
+  if (!args.route_log.empty()) rt->log_routing(args.route_log);
   const double t_load = s_since(t0);
   if (record) rd[1] = io_read_bytes();
   fprintf(stderr, "# loaded in %.1f s; prompt %zu tokens; fake-quant on; %d threads\n", t_load, toks.size(), args.opt.n_threads);
@@ -954,13 +951,13 @@ static int run(int argc, char** argv) {
     printf("ready\n");
     fflush(stdout);
   }
-  [[maybe_unused]] long n_requests = 0;
-  [[maybe_unused]] size_t kept = 0;  // --requests: the prompt's first tokens that the context already held
+  long n_requests = 0;
+  size_t kept = 0;  // --requests: the prompt's first tokens that the context already held
   // --requests (README step 160): the tokens before the runtime's second saved point (empty:
   // there is none), and where this request puts it (0: nowhere)
-  [[maybe_unused]] std::vector<int32_t> saved;
-  [[maybe_unused]] size_t save_at = 0;
-  for ([[maybe_unused]] bool first = true;; first = false) {
+  std::vector<int32_t> saved;
+  size_t save_at = 0;
+  for (bool first = true;; first = false) {
     if (args.requests) {
       RequestHead rq;
       const Request got = read_request(vocab, args.opt.max_ctx, rq, toks);
