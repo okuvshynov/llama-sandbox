@@ -89,10 +89,11 @@ CPU alone was a program of its own, `bin/ds-ref`, until step 193.
 ## The documents
 
 Two in this directory: this page and [QUICKSTART.md](QUICKSTART.md) (what it needs, how to
-build, every option, the current results, the limits).
+build, check and start it, the limits).
 
 | | |
 |---|---|
+| [docs/running.md](docs/running.md) | every option, which settings suit which job, the model in the page cache or on huge pages |
 | [docs/steps.md](docs/steps.md) | the lab notebook: every step in order, what was done, measured and decided. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row: its number, its title and what it found, in a line |
 | [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, what is open, the code map; what it said before in its last section |

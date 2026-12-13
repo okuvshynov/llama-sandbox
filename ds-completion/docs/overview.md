@@ -53,7 +53,7 @@ the bytes of token-by-token processing.
 The start: with the cache, its loads begin after the experts' memory is registered with the
 GPUs, 75-285 s in the background by how the model came into the page cache; with the model's
 files on 2 MiB pages of the hugetlb pool (an option, step 323) 27-29 s, and the engine is
-loaded in 41 s. The fastest settings per job: QUICKSTART.md.
+loaded in 41 s. The fastest settings per job: [running.md](running.md).
 
 Accuracy, against the official implementation run on the CPU in fp32:
 

@@ -1,6 +1,6 @@
 # The engine's command with the fastest single-machine settings: sourced by the scripts that
 # start it (chat.sh, serve.sh), from the ds-completion directory, so that the two cannot differ.
-# What each setting is: QUICKSTART.md, "Options". The speculative draft, the adaptive expert
+# What each setting is: docs/running.md, "Options". The speculative draft, the adaptive expert
 # cache with outputs that do not depend on it (--canon), and a long prompt layer by layer with
 # its experts loaded (--prefill-load, README step 232).
 . scripts/model-files.sh

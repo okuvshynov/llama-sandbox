@@ -1,0 +1,164 @@
+# Running the engine: which settings, every option, the model in memory
+
+The commands to start with are in [QUICKSTART.md](../QUICKSTART.md); this page is the
+reference behind them. Numbers are at sclk 6 (the GPU clock level); the current ones are in
+the status of [README.md](../README.md). `$M` is the model's first GGUF shard, as set in
+QUICKSTART's "Build and prepare".
+
+## Which settings for which job
+
+**Long generation** (reasoning, long answers): speculative decoding + the adaptive expert cache.
+~45.4 t/s mean on the held-out prompts at sclk 6 (35-57; the speed check's baseline, step 316); a long reasoning run
+gains most (57.0 t/s on the held-out long proof). The cache first registers the experts' memory with the GPUs (75-285 s in the
+background, by how the model came into the page cache; 27-29 s with the model on huge pages; both
+below; generation runs at the static placement's speed meanwhile), so it pays off for runs
+of a few minutes or more:
+
+```bash
+cd ~/projects/llama-sandbox/ds-completion
+bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
+    --placement placements/study30.txt \
+    --dspark ~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    --canon --cache-loads 800 --cache-period 8 --prefill-load \
+    -f prompt.txt --think --effort max -n 60000
+```
+
+**Short runs and long prompts with short answers:** without the cache (it would not start
+loading before the run ends) and without `--canon` (a prompt in chunks runs ~45% faster: 96-101
+t/s against 68-69 at 2,000 tokens, step 211). A prompt of 700 tokens or more: with
+`--prefill-load`, and then `--canon` costs the prompt nothing (133 t/s at 2,000 tokens, 203 at
+6,000). Speculative decoding gives the same bytes as plain decoding: 30.5 t/s mean on the
+held-out prompts on the static placement (21.6-36.0; step 325) against 22-23 plain (more on
+code and math, least on Chinese/Japanese):
+
+```bash
+bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
+    --placement placements/study30.txt \
+    --dspark ~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    -p "Write a haiku about memory bandwidth." --chat -n 64
+```
+
+Without `--dspark ... --spec`: 22-23 t/s generation (the speed check's long prompts), and 8.0 GB
+more GPU 0 memory for experts. Without `--placement` every routed expert runs on the CPU (faster
+start; ~12 t/s at sclk 2 when last measured, step 18). A higher GPU clock helps both: held-out
+with the cache 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8 when last swept (step 90; sclk 6 is 45.4
+since); the clock is set outside the program (sudo).
+
+After a memory-heavy job (anything that pushed the 474 GiB model out of the page cache), the
+first run reads it back from disk; `cat ~/llms/UD-Q8_K_XL/*.gguf > /dev/null` first (2-4 min)
+keeps that out of a timed run. It also decides how long every start with the cache registers the
+expert tensors: 75 s when the files came into the cache by this sequential read, up to 285 s when
+the engine's own page faults brought them in (README step 199; then drop them first, a `cat` of
+cached files moves nothing:
+`python3 -c "import os,sys; [os.posix_fadvise(os.open(f,0),0,0,os.POSIX_FADV_DONTNEED) for f in sys.argv[1:]]" ~/llms/UD-Q8_K_XL/*.gguf`).
+`scripts/model_cache.py` does both (README step 204): it reads what is not cached, measures in a
+few seconds how fast the expert tensors would register (`--status`: only that), and reads again
+a shard that registers below 2 GB/s; `scripts/check.py` runs it first. A read right after a boot
+gives the fastest registration (38 s); a second read gives 75-95 s. After a reboot too: until the engram table is cached, each new
+text reads its rows from disk and runs ~12% slower once (README step 117; `--record` shows it
+as `read_bytes`).
+
+**The model on huge pages instead** (step 323; an option, root once per boot). The nine shards
+copied into the kernel's pool of 2 MiB pages: the registration takes 27-29 s whatever happened
+before, a start with the cache 41 s, the page tables 0.02-0.05 GB of a die instead of 0.6, and
+the kernel neither drops nor moves those pages. Outputs and speed are the same.
+
+    scripts/model_hugepages.py plan ~/llms/UD-Q8_K_XL/*-00001-of-00009.gguf     # prints the two commands for root: soon after a boot
+    scripts/model_hugepages.py copy ~/llms/UD-Q8_K_XL/*-00001-of-00009.gguf /dev/hugepages/ds    # 2.5 min; `verify`: every byte against the disk
+    export DS_MODEL=/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf    # check.py, serve.sh, chat.sh, run_matrix.py; or -m
+
+The pool takes 473.5 of the 755 GiB until `scripts/model_hugepages.py remove /dev/hugepages/ds`
+and `echo 0` into `nr_hugepages`, or a reboot. While it is there the disk's copy does not fit
+in the page cache: do not start the engine on it and do not `cat` it (a check that did so by
+mistake stopped the GPUs for minutes).
+
+## Options
+
+Options:
+
+- `-m FILE`: the model's first GGUF shard. `--rt FILE`: the GPU runtime, with the fp8 file.
+- `-p "text"` or `-f prompt.txt`: the prompt, inline or from a file (as is).
+- `--chat`: one user turn, no thinking.
+- `-i` / `--interactive` (with `--chat` or `--think`): an interactive session, one user line per turn on
+  one context; `-p` is then optional (the first turn), `-n` is per reply (reasoning included). An
+  empty line ends it. With `--think`, earlier turns' reasoning is dropped from the context, as the
+  reference does. `scripts/chat.sh [--think [--effort max]]` runs it with the fast configuration
+  and `-n 30000` (README steps 108, 109).
+- `--think`: with thinking. `--effort N`: its reasoning effort, 1-100 (default 75), or `low` /
+  `high` / `max` (50 / 75 / 100), as the official encoding; the model card's benchmarks use 100.
+- `--think-show all|line|none` (with `--think`): where the reasoning goes. `all` (default): on stdout,
+  before the answer. `line`: one moving line on stderr (a token count and its last characters),
+  erased when the answer starts; stdout has the answer alone. `none`: hidden. `scripts/chat.sh`
+  uses `line`. README step 147.
+- `--temp T [--top-p P] [--seed S]`: sample the next token instead of taking the most likely
+  one (the default, `--temp 0`). The model card's settings are `--temp 1 --top-p 0.95`. One seed
+  gives one output, whatever the placement (with `--canon`) and with or without `--spec`. README steps 148-151.
+- neither: the prompt is raw text after BOS.
+- `--requests` (in place of a prompt): prompts from stdin, one after another, each
+  with the reply of an empty context; the reply's tokens as lines on stdout. For a server's front. The
+  protocol: `docs/requests.md`. README steps 152, 158.
+  `python3 server/ds_server.py [--port 8080] -- <this command with --requests>` puts an HTTP server
+  with the Anthropic Messages API in front of it (`docs/server.md`, README step 153).
+- `-n`: max new tokens.
+- `--max-ctx N`: the context's size (default 65,536; QUICKSTART.md, "Limits").
+- `--prefill-chunk N`: prompt tokens per forward (default and most 512, the fastest for
+  long prompts in the fast numerics). The output does not depend on it.
+- `--prefill-layers`: the prompt layer by layer (every token through layer L before layer L + 1) instead of chunk by
+  chunk; the same outputs, 1-3% slower with `--canon` and 4-10% without, and a stopped prompt keeps nothing (README
+  step 215: the order a later layout of the prompt needs; not a gain by itself). `DS_PREFILL_LAYERS=1` in the
+  environment does the same, for running the checks on this path.
+- `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
+  (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
+  experts in the prompt. With `--cache-loads` too (steps 230-231): the cache lends the slots and swaps between the
+  layers; 162-202 t/s, and generation then starts 2-5% slower than after a prompt chunk by chunk. 134-203 t/s (step 228) with `--canon` against 70-84, and 208 at 6,000 tokens without it against 94-104, on prompts of
+  2,000-6,000 tokens, the same `--canon` outputs. 218 GB cross the bus whatever the prompt's length (11 s), so a
+  prompt of fewer than 700 tokens runs chunk by chunk (step 232; `--prefill-load-min N` for another length, 0: every
+  prompt loads). A stopped prompt on this path keeps nothing. `DS_PREFILL_LOAD=1` in the environment does the same
+  without the least length, for running the checks on this path; `DS_PREFILL_HOME_EXPERTS=1` leaves
+  GPU 0's experts on it (as in step 216).
+- `-t`: CPU threads; the default 16 (one per physical core) is best. 32 leaves no
+  CPU for the host thread and the HIP runtime and is much slower (README step 18).
+- `--profile`: a per-step time breakdown, the CPU's misses per layer and what they cost (README
+  step 50).
+- `--trace FILE`: a Chrome trace of every step and every prompt chunk (open in ui.perfetto.dev; README steps 51,
+  212; `scripts/trace_critpath.py` reads a verify step from it, `scripts/trace_prefill.py` a prompt chunk).
+- Time per kernel on the device, HIP call counts, memory copies: AMD's `rocprofv3` in front of the
+  command ([docs/rocprof.md](rocprof.md), README steps 140-141). It slows generation by 21-26%;
+  with hardware counters (`--pmc`) to 4-7 t/s.
+- `--gpu D`: the die for the runtime (default 0).
+- `--placement FILE`: routed experts on GPUs, the file's top-ranked ones that fit (10-30 s upload).
+- `--moe-dies 0,1,2,3`: the dies that hold experts (default all four).
+- `--dspark FILE`: the DSpark draft GGUF (an 8.5 GB file, 8.0 GB on GPU 0). Alone: shadow mode, drafts are
+  measured but not used.
+- `--spec`: speculative decoding (needs `--dspark`); the number of guesses verified per step
+  is chosen from the draft's confidence. `--spec-n N` fixes it; `--spec-log FILE` writes
+  per-step data.
+- `--canon` ([docs/numerics.md](numerics.md)): placement-invariant expert numerics: the output no longer depends on where the
+  experts run (any placement, any `--moe-dies`, with or without the draft, with or without the
+  cache give the same bytes); generation ~2% slower, a prompt in chunks ~30% (96-101 -> 68-69 t/s
+  at 2,000 tokens, step 211; its CPU expert kernel is slower), a prompt with `--prefill-load` not at all.
+- `--cache-loads R`: the adaptive expert cache (README step 32): the GPUs keep the experts used
+  most in the last 256 tokens, loading up to R experts per second in the background (800 with
+  `--cache-period 8` is the fastest measured, README step 50; 0 = the static placement). Use with `--canon`, or the output depends on load
+  timing. It starts loading once the model's expert memory is registered with the GPUs (75-285
+  s in the background from the page cache, longer if the model must come back from disk; 27-29 s
+  on huge pages; steps 43, 199, 323);
+  `--cache-wait` waits for that before the prompt. `--cache-period N` (16) and
+  `--cache-window N` (256) set how often it rebalances and over how many tokens it counts;
+  `--cache-min N` (2) the uses a newcomer needs (1 was ~0.7% slower, README step 59).
+
+- `--log-routing FILE`: the router's choices per token and layer (the routing studies).
+- `--record FILE`: the run as one JSON object: a few of its options, the prompt's token count and
+  hash, the GPU clock setting (each card's level, or `"auto"`), the bytes read from storage during
+  the load, the prompt and the generation (0: nothing waited for the disk), with `--spec` the
+  speculative loop's totals (steps, drafts accepted, steps by drafts verified, draft and verify
+  time), the routed experts' uses on GPUs and on the CPU, the experts placed per die and the
+  cache's totals, a hash of the printed token ids, load time, prompt and generation t/s.
+  `--record-label key=value[,key=value...]` (repeatable): names for the run, written back as
+  `label` and never read by the program. Many runs: `scripts/run_matrix.py MATRIX` starts
+  prompts x configurations x repeats with a record each, `scripts/records.py` reads them
+  (README steps 128-129). A first version, to grow
+  ([docs/record.md](record.md), README steps 115-119). One prompt only (not with `-i`); a run that does not
+  finish leaves the file empty.
+
+`ds-completion` needs `--rt`: there is no program for the model on the CPU alone.
