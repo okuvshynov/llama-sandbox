@@ -4,8 +4,7 @@ How the project was worked on: the rules that held, who did what, what was predi
 what was measured, and the mistakes. It is meant for someone who wants to learn the *approach*
 (how to make a large model fast on odd hardware without losing correctness), not only the
 result. The decisions themselves, step by step, are the steps. Details and every number: [docs/steps.md](steps.md) (the lab
-notebook). Plans and cost models as they evolved: [docs/plan.md](plan.md). How to rerun
-everything: [docs/reproduce.md](reproduce.md). A 20-minute summary: [docs/overview.md](overview.md).
+notebook). Plans and cost models as they evolved: [docs/plan.md](plan.md). A 20-minute summary: [docs/overview.md](overview.md).
 
 Sources: the repository (docs, scripts, results, 100+ commits) and the visible messages of the
 working sessions (a person directing, an AI assistant, Claude, implementing and measuring), from 2026-10-26 on.

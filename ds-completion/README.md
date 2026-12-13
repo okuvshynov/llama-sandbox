@@ -89,7 +89,6 @@ build, check and start it, the limits).
 | [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas, the places of the code readers found hard to follow |
 | [docs/process.md](docs/process.md) | how the work was approached: the method, predictions against outcomes (to step 332), mistakes |
 | [docs/testing.md](docs/testing.md) | what checks the engine today: the terms (golden set, variant, table, held-out), every test with its target, what it needs and how long it takes |
-| [docs/reproduce.md](docs/reproduce.md) | how to rebuild the setup and which command produced which results file |
 | [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read: what it does, its default, the step it is from |
 | [docs/record.md](docs/record.md) | `--record`: a run as one JSON object |
 | [docs/requests.md](docs/requests.md), [docs/server.md](docs/server.md) | `--requests`, the protocol between the engine and a front; the HTTP front |
@@ -101,7 +100,9 @@ build, check and start it, the limits).
 
 Until step 156 the documents of `docs/` with a lower-case name of one word stood in this
 directory in capitals, and code comments and results files still name them so: "PLAN.md" is
-`docs/plan.md`, and the same for OVERVIEW, TIMING, NUMERICS, PROCESS and REPRODUCE.
+`docs/plan.md`, and the same for OVERVIEW, TIMING, NUMERICS and PROCESS. REPRODUCE.md, the table of which
+command produced which results file, is deleted: a results file's `#` header says it, and the
+table is `git show 552950d:ds-completion/docs/reproduce.md`.
 
 ## Docs and commits
 
@@ -109,8 +110,7 @@ A change that measured or decided something a later reader needs is a step: an e
 end of `docs/steps.md` (the question, what was expected, the run, the result, the decision) and
 its row in `docs/steps-index.md`, in the same commit. Any other change (a refactor with the same
 outputs, a cleanup, a change of documents) is its commit message and its pull request, and no
-step. Either kind updates `docs/reproduce.md` for a new script or results file, and the
-documents whose statements it made wrong. The documents say what holds today: what one said
+step. Either kind updates the documents whose statements it made wrong. The documents say what holds today: what one said
 before is in git and in the steps, and a current number stands in this page's status, with
 links to it from the others. New results files start with a `#` header naming the command or
 script, the commit, the clock level and the date. A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)

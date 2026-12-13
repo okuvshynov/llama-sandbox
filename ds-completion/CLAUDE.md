@@ -55,7 +55,7 @@ pipe it through `tail`.
 | `ref/` | the official Python reference and what writes the golden sets |
 | `tools/` | benchmarks and `ds-inspect`; nothing depends on them |
 | `scripts/` | the scripts still in use (`scripts/README.md`); a script of one step lies with its results |
-| `results/` | every measurement's raw output; `docs/reproduce.md` section 6 says what produced each |
+| `results/` | every measurement's raw output; a file's `#` header (or its directory's `README.txt`) says what produced it |
 | `data/` | not in git: golden sets, logs, scratch |
 
 File by file: `docs/overview.md`, "Code map". The product (what `scripts/serve.sh` runs) must
@@ -75,7 +75,7 @@ not depend on the tests or the tools.
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
 | why something was decided | the step (`docs/steps.md`) |
 | how the work is approached, what was predicted against what was measured, the mistakes | `docs/process.md` |
-| which command made a results file | `docs/reproduce.md` |
+| which command made a results file | the file's `#` header: command or script, commit, sclk, date; for a file of the first steps without one, the step |
 | what each check is | `docs/testing.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
 | what a `DS_*` variable does | `docs/switches.md` |
@@ -121,8 +121,7 @@ its heading, and read that section. In comments and older documents "README step
 - **No step** for a refactor with the same outputs, a cleanup, a removal, a change of
   documents or of process: the commit message and the pull request say what was done and
   why. (Since step 332; before it every change was a step.)
-- Either way, in the same commit: `docs/reproduce.md` for a new script or results file, and
-  the documents whose statements the change made wrong (`QUICKSTART.md`, `docs/overview.md`,
+- Either way, in the same commit: the documents whose statements the change made wrong (`QUICKSTART.md`, `docs/overview.md`,
   `docs/plan.md`, `docs/timing.md`, the status in `README.md`).
 - The documents say what holds today. Not in them: a description of a change to a document
   (the commit message), what a document said before (git, `docs/steps.md`), a current number

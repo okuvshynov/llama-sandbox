@@ -15,11 +15,11 @@ change is.
   or of process, a check that passed): no step. The commit message and the pull request say what
   was done and why; a check's result goes into the pull request.
 
-Either kind, in the same commit: `docs/reproduce.md` for any new script or results file and what
-produces it, and the documents whose statements the change made wrong (`QUICKSTART.md`,
+Either kind, in the same commit: the documents whose statements the change made wrong (`QUICKSTART.md`,
 `docs/overview.md`, `docs/plan.md`, `docs/timing.md`, the status in `README.md`: CLI options,
 status, plan items, the current numbers). New results files start with a `#` header: command or
-script, commit, sclk level, date.
+script, commit, sclk level, date; that header is the record of what produced the file, and a new
+script says at its head what it is for.
 
 What does not go into a document:
 
