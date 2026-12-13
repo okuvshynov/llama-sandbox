@@ -13163,3 +13163,43 @@ still give step 105's 85 ms step with 48 / 27 / 5 / 5: each is its own pull requ
 **Checks.** Documents and a script that reads stored files: no check run.
 `results/timing/step.py` run twice gives the same bytes; its mean of the 8 prompts (45.42
 t/s) is `results/own-oracle/table.txt`'s.
+
+## Step 330: `QUICKSTART.md`: today's numbers in their places, what was before under "Earlier"
+
+No code, no run. The second document of step 328's proposal (the person: "go ahead with
+QUICKSTART.md").
+
+**What was not the current state**, and what stands there now:
+
+| place | it said | now |
+|---|---|---|
+| the first paragraph | two machines until step 178, +14% | one sentence on how the page is arranged |
+| "Run", short runs | the prompt without `--canon` 93 t/s against 63 (step 68); speculation "+22% on average" (step 26, sclk 2) | 96-101 against 68-69 (step 211); 30.5 t/s mean on the held-out prompts on the static placement (step 325) against 22-23 plain |
+| "Run", without the draft | 17.7-21.7 t/s at sclk 2 | 22-23 t/s (the speed check's runs) |
+| the cache's registration, twice | ~95-135 s | 75-285 s from the page cache, 27-29 s on huge pages (steps 199, 323); the page said 75-285 itself three paragraphs further down |
+| `--canon` | the prompt ~32% slower (93 -> 63) | a prompt in chunks ~30% (96-101 -> 68-69), with `--prefill-load` not at all |
+| "Current results", the table | five rows with a KL column; two of them programs that are removed (`ds-ref`, llama.cpp with the pull request) | "Generation": five rows of today (the cache, sampled, the static placement with and without the draft, no placement); "The prompt": two rows; "Accuracy" as sentences |
+| the prompt's entry | 93 / 63, 97 / 73, "in step 211's runs 96-101 / 68-69 and 104 / 80", 7.7 on the CPU alone, then `--prefill-load` | one row per path |
+| "Where a step goes" | step 105's trace: an 85 ms code step, 48 / 27 / 5 / 5 | step 329's tables in three sentences |
+| GPU memory | 6.85, 1.9, 0.8 GB; "the draft's 8.0 GB" | today's ledger: 6.88, 1.92, 0.99, 0.50, 0.34; the draft 0.79 and 384 slots |
+| the last paragraph of the options | `ds-ref`, what it was and its last commit | "there is no program for the model on the CPU alone" |
+| "Limits", a 30k-token prompt | ~5-8 min at 63-97 t/s; ~30 min token by token | 2.9 min with the loads, 5-7.5 in chunks |
+
+**"Earlier"**, a section at the end: one table (llama.cpp with the pull request and `ds-ref`
+with their KL, the static placement at sclk 2, speculation's +22%, the mean of step 104, two
+machines) and four entries (the prompt token by token and at step 68, a step at steps 105 and
+155, llama.cpp's earlier commits, the registration as it was quoted). Everything taken out
+above is there.
+
+**One row is old and says so:** every routed expert on the CPU, 12.0-12.5 t/s at sclk 2,
+step 18's. It stays in "Generation" because the mode exists (no `--placement`); nothing has
+measured it since.
+
+**Not touched:** "What it needs", "Build and prepare", "Check", the options' descriptions
+(their step numbers say where an option is from, not what was before it), "A server". 22
+places still say "README step N" for `docs/steps.md`'s step N; the page's own words for a
+step are "step N" from this step on, the old ones are left.
+
+**Checks.** Documents only: no check run. Each new number was read from its file:
+`tests/data/speed/baseline.tsv`, `results/speed/history.tsv`, `results/own-oracle/table.txt`,
+`results/timing/step.txt`, step 325's startup table.
