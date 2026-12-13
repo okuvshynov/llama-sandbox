@@ -3,7 +3,7 @@
 A one-page feel for the numbers: what a millisecond is worth, and what changes if a part gets
 faster or slower. Details and measurements: [docs/steps.md](steps.md) (steps cited), plans:
 [docs/plan.md](plan.md). Generation and prompt numbers are at sclk 6 (the GPU clock level). The clock:
-held-out 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8 when swept (sclk 6 is 44.6 since); at sclk 6 ~35% of a token's time scales with
+held-out 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8 when swept (sclk 6 is 45.4 since); at sclk 6 ~35% of a token's time scales with
 it (README step 90); the rest is the CPU side and HBM-bound GPU work (step 94).
 The prompt with `--prefill-load` (step 233): 170 / 203 / 205 t/s at sclk 2 / 6 / 8 at 6,106 tokens; at 1,989 tokens 145 / 162 / 163 with the cache and 130-134 at any level without it (it waits for its loads).
 Greedy unless a section says sampled. Last brought up to date at step 156 (2026-11-18); read through again at step 182 (2026-11-23).
@@ -25,7 +25,7 @@ typical steps, from the held-out run (README step 57):
 | code (cpp-matrix), mostly 6 tokens verified | 4.48 | 12 ms | ~109 ms | 121 ms | 36.9 |
 | chat (tcp-udp), mostly 2-3 verified | 2.16 | 10 ms | ~65 ms | 75 ms | 28.9 |
 
-Held-out mean today: **44.6 t/s** (34-55; README step 104).
+Held-out mean today: **45.4 t/s** (35-57; the speed check's baseline, step 316; 44.6 at step 104).
 Every change on the way from step 57's 32.0, on one ruler: `results/heldout-history/` (README
 step 72).
 The tables below are from step 57's runs, before steps 66-82. For scale: step 48 measured 28.0 at the same clock before
@@ -151,7 +151,7 @@ The host issues the fronts for 0.74 ms per token and never waits for a GPU. What
 
 **Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, 2.9 min at 176 with `--prefill-load` (it took ~30 min token by token).
 10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min
-at the 44.6 mean).
+at the 45.4 mean).
 
 ## A request through the server
 

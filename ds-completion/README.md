@@ -11,28 +11,30 @@ many users at once.
 
 How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-12-02)
+## Status (2026-12-12, step 327)
 
-- **Speed:** 44.6 t/s mean (34-55) on the 8 held-out prompts with speculative decoding
-  and the adaptive expert cache, every output byte-identical to plain greedy decoding
-  (step 104). On the CPU alone it was 3.5 t/s, as llama.cpp with the DeepSeek-V4.1 PR (the
-  program `ds-ref`, removed in step 193: the last commit with it is `bb42f51`).
-- **One machine only.** The model in two halves on two machines (50.9 t/s on the same
-  prompts, the same outputs; steps 110-112) was measured and then removed (step 178): the
-  machines took turns, and it was a second path through every call of the runtime.
+What the engine does today, at sclk 6 (the GPU clock level). What was built, measured and then
+removed is under "Earlier, and removed" below.
+
+- **Speed:** 45.4 t/s mean (35-57) on the 8 held-out prompts with speculative decoding
+  and the adaptive expert cache, every output byte-identical to plain greedy decoding (the
+  baseline of `scripts/check.py speed`, step 316; 45.40 in step 327's run). Plain generation
+  is 22-23 t/s ([docs/timing.md](docs/timing.md)).
 - **Exact and deterministic:** fp8 and fp4 weights computed exactly on hardware without them;
   with `--canon` the output does not depend on where an expert runs. Gated per layer and end to
   end against the official implementation.
-- **Depends on** llama.cpp for the tokenizer, the GGUF reader and, in the reference path, ggml:
-  upstream, at one commit of its main branch (steps 168, 175); ROCm 6.3.4; Python's standard
-  library for the server.
-- **Prompt processing** in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69 with
-  `--canon` (step 211's runs; steps 37-45, 68, 98); the CPU's experts set the pace. Layer by
-  layer with each layer's experts loaded onto the GPUs first (`--prefill-load`, steps
-  215-233): 134 t/s with `--canon` at 1,989 tokens, 203 at 6,106, 176 at 30,504, the same
+- **Prompt processing:** by default in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69
+  with `--canon` (step 211); the CPU's experts set the pace. Layer by layer with each layer's
+  experts loaded onto the GPUs first (`--prefill-load`, steps 215-233): 133 t/s with `--canon`
+  at 1,989 tokens and 203 at 6,106 (the speed check's baselines), 176 at 30,504, the same
   bytes; with the adaptive cache 162 and 202. Not the engine's default; `scripts/chat.sh` and
   `scripts/serve.sh` use it, and a prompt of fewer than 700 tokens still runs in chunks
-  (step 232). Plain generation is 22 t/s ([docs/prefill.md](docs/prefill.md)).
+  (step 232; [docs/prefill.md](docs/prefill.md)).
+- **The start:** the cache's first loads wait for the experts' memory to be registered with
+  the GPUs: 72-285 s with the model in the page cache, and with `--cache-wait` the engine is
+  loaded in 88 s and more. With the model's files on 2 MiB pages of the hugetlb pool
+  (`DS_MODEL`; an option, not the default) the registration is 27-29 s and the engine is
+  loaded in 41 s (step 323).
 - **Long context:** 65,536 tokens by default, up to 1M; gated against the reference at 20,000
   tokens (steps 34-35, again in 174-175).
 - **Sampling:** temperature and top-p with a seed; one seed gives one output with or without
@@ -47,6 +49,26 @@ How to build and run it: [QUICKSTART.md](QUICKSTART.md).
   saved at the end of the shared system prompt and tools (step 160). A stream carries the
   reasoning and the text as they are generated (step 161). `GET /metrics` has counters and
   gauges in the Prometheus format (step 165).
+- **Checks:** `scripts/check.py` in four sizes: `unit` (30 s, no model), `default` (~5 min),
+  `speed` (21-41 min), `complete` (~72 min) (steps 186-190; [docs/testing.md](docs/testing.md));
+  clang-tidy with 0 findings (step 269).
+- **Depends on** llama.cpp for the tokenizer and the GGUF reader, and in the reference path
+  ggml: upstream, at one commit of its main branch (steps 168, 270); ROCm 6.3.4; Python's
+  standard library for the server.
+- **One machine, one sequence at a time, text only.**
+
+### Earlier, and removed
+
+Each number is of its time, not comparable with the status above without its step.
+
+- **The model on the CPU alone:** 3.5 t/s, as llama.cpp with the DeepSeek-V4.1 PR. It was a
+  program of its own, `ds-ref`, removed in step 193; the last commit with it is `bb42f51`.
+- **The model in two halves on two machines:** 50.9 t/s on the held-out prompts against 44.6
+  on one machine then, the same outputs (steps 110-112). Removed in step 178: the machines
+  took turns, and it was a second path through every call of the runtime.
+- **The held-out mean, step by step:** 44.6 at step 104 (this page's number until step 328),
+  44.88 as the speed check's first baseline, 45.36 after steps 307-309
+  (`results/heldout-history/`, `results/speed/history.tsv`).
 
 ## The product and the tools around it
 

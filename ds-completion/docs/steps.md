@@ -13059,3 +13059,56 @@ compile without (the 12 it is wrong about remain), `kernels.sh` 0, `names.sh` 0,
 
 **Decision.** Kept: the stored outputs, and the speed the same within the 2% (no
 difference claimed).
+
+## Step 328: the status brought to today's numbers; the topline documents read for what is history
+
+No code. The person's question: the status in `README.md` to the current numbers, a review of
+the topline documents, and whether they should be arranged so that history and the current
+state are apart.
+
+**The status.** It was dated 2026-12-02 and gave the held-out mean of step 104 (44.6 t/s).
+Now: 45.4 t/s (35-57), the baseline of `check.py speed` (step 316; 45.40 in step 327's run);
+the prompt with `--prefill-load` by the same check's baselines (133 and 203 t/s); llama.cpp's
+commit by step 270, not 175; two entries that were missing, the start (step 323) and the
+checks (steps 186-190, 269). The two entries that were history (the CPU alone, two machines)
+and the mean's earlier values are a list of their own under it, "Earlier, and removed": the
+status has nothing in the past tense left.
+
+**The same number elsewhere.** The held-out mean was given as today's in nine more places,
+all 44.6: `QUICKSTART.md` (three), `docs/timing.md` (three), `docs/plan.md`'s first
+paragraph, `docs/overview.md`'s table, `docs/testing.md` 3.5. Each is 45.4 with its source
+now. Where 44.6 is one side of a comparison of its time (two machines' 50.9 against 44.6,
+sampling's 43.1 against 44.9 in one session) it stays.
+
+**The review: what in each document is not the current state.**
+
+| document | says it is | history inside it |
+|---|---|---|
+| `README.md` | the front page, the status | before this step: two of nine entries; the note on where the documents stood until step 156 |
+| `QUICKSTART.md` | how to build and run, the current results | the first paragraph (two machines); two of the five rows of "Current results" are of removed programs; the prompt's entry has three generations of numbers in one sentence; "Where a step goes" is step 105's trace |
+| `docs/overview.md` (2026-11-23) | what was built and learned | section 2's table is the path from 3.5 t/s, at sclk 2 and 128 tokens, with one row of today; a paragraph on two machines as long as the one on accuracy; section 6 ends with the first version's numbers; **section 7, "What is next", is of 2026-11-22**: its item 0 (the testing process) is done since step 190, and the load (item 36), the prompt (item 37), the code's hard places (item 38) and steps 307-327 are not in it |
+| `docs/timing.md` | where the time goes, one page (291 lines) | the two tables of "Generation" are step 57's, "kept for the proportions", beside today's breakdown in a sentence; a section on two machines; sentences of the form "X at step 58, Y at step 105, the same at step 155" |
+| `docs/plan.md` | the items and their status | of 41 items in the tables 26 are done, removed, merged or not needed; the seven dated sections are in the order newest first with "today" meaning each one's date; "After step N" paragraphs added to the plan they follow |
+
+Two causes. A number is written where it is used, not where it is kept: the held-out mean
+stood in ten places and one check moves it. And a document that is brought up to date keeps
+what it said before in the same sentence ("93 t/s, 63 with `--canon`; 96-101 and 68-69 in
+step 211's runs; with `--prefill-load` 134"), so a reader cannot tell which number to take.
+
+**Proposed, not done** (the person decides):
+
+1. One place for each current number: a page `docs/status.md` (or the status here), each
+   number with the check or results file it is read from; the other documents link to it
+   and give a number only where it is one side of a comparison. A test could then compare
+   the page with `tests/data/speed/`.
+2. In each topline document the current state first, in the present tense with no step's
+   history, and what was before under one heading at the end ("Earlier", as in the status
+   now): `QUICKSTART.md`'s results, `docs/timing.md`'s tables of step 57 and its two
+   machines, `docs/overview.md`'s section 2.
+3. `docs/plan.md` in two: what is open (15 items, the ideas) and what is done or removed
+   (a table that only grows, beside `docs/steps-index.md`).
+4. `docs/overview.md` section 7 written again from the plan, or replaced by a link to it.
+
+One document per pull request, `docs/timing.md` first: it has the most of both kinds.
+
+**Checks.** Documents only: no check run.
