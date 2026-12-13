@@ -28,8 +28,8 @@ What does not go into a document:
   `docs/steps.md` have the rest. No "Earlier" sections, no "was X until step N".
 - **A current number in a second place.** It stands in the status of `README.md` with its source;
   other documents link there, or give it only as one side of a comparison.
-- **A row per step in `docs/process.md`.** Its decision log and its table of predictions end at
-  step 332; a mistake worth keeping still gets an entry in its section 5.
+- **A row per step in `docs/process.md`.** Its table of predictions ends at step 332; a mistake
+  worth keeping still gets an entry in its section on mistakes.
 
 The goal is unchanged: the work can be published as a tutorial on the process and reproduced by
 someone else. The step log serves that; saying a thing five times does not (ds-completion README

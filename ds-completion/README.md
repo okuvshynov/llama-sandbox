@@ -88,7 +88,7 @@ build, check and start it, the limits).
 | [docs/numerics.md](docs/numerics.md) | operand types, how they map to the GPUs, accumulation |
 | [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas, the places of the code readers found hard to follow |
 | [docs/plan-done.md](docs/plan-done.md) | the plan's items and sections that are done, removed or closed, as written |
-| [docs/process.md](docs/process.md) | how the work was approached: the method, the decision log and predictions against outcomes up to step 332, mistakes |
+| [docs/process.md](docs/process.md) | how the work was approached: the method, predictions against outcomes (to step 332), mistakes |
 | [docs/testing.md](docs/testing.md) | what checks the engine today: the terms (golden set, variant, table, held-out), every test with its target, what it needs and how long it takes |
 | [docs/reproduce.md](docs/reproduce.md) | how to rebuild the setup and which command produced which results file |
 | [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read: what it does, its default, the step it is from |
