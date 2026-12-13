@@ -7,7 +7,6 @@
 #include "env.h"
 #include "kernels.h"
 
-#include <hip/hip_runtime.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

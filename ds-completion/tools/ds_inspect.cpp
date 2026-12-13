@@ -15,7 +15,6 @@
 #include <cstdio>
 #include <cstring>
 #include <omp.h>
-#include <stdexcept>
 
 static std::vector<int> parse_list(const char* s) {
   std::vector<int> v;

@@ -22,7 +22,6 @@
 #include "fp8_gemv.h"
 #include "fakequant.h"
 #include "gguf.h"
-#include "ggml.h"
 
 #include <algorithm>
 #include <array>

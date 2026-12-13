@@ -16,7 +16,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ds_ref  # noqa: E402  (patches model.py on import)
+# importing ds_ref patches model.py
 from ds_ref import GGUF, HF_DIR, GGUFEngramEmbedding, TokenizerAdapter, install_lazy_experts, load_dense, ref  # noqa: E402
 
 ap = argparse.ArgumentParser()

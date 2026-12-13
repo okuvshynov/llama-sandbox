@@ -1,7 +1,6 @@
 #include "fakequant.h"
 
 #include <algorithm>
-#include <cfenv>
 #include <cmath>
 #include <cstring>
 

@@ -4,22 +4,13 @@
 #include <stdexcept>
 #include <string>
 
-#include <hip/hip_fp16.h>
-
 #include <algorithm>
-#include <cfloat>
 
 // ================================================================== helpers
 
 __device__ inline float warp_sum(float v) {
 #pragma unroll
   for (int o = 32; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
-  return v;
-}
-
-__device__ inline float warp_max(float v) {
-#pragma unroll
-  for (int o = 32; o > 0; o >>= 1) v = fmaxf(v, __shfl_xor(v, o, 64));
   return v;
 }
 
@@ -34,24 +25,6 @@ __device__ inline float block_sum(float v) {
   if (threadIdx.x == 0) {
     float t = 0;
     for (int i = 0; i < (int)(blockDim.x >> 6); i++) t += red[i];
-    total = t;
-  }
-  __syncthreads();
-  const float r = total;
-  __syncthreads();
-  return r;
-}
-
-__device__ inline float block_max(float v) {
-  __shared__ float red[16];
-  __shared__ float total;
-  v = warp_max(v);
-  const int w = threadIdx.x >> 6, l = threadIdx.x & 63;
-  if (l == 0) red[w] = v;
-  __syncthreads();
-  if (threadIdx.x == 0) {
-    float t = -FLT_MAX;
-    for (int i = 0; i < (int)(blockDim.x >> 6); i++) t = fmaxf(t, red[i]);
     total = t;
   }
   __syncthreads();
@@ -503,7 +476,7 @@ __device__ inline const float* att_key(int j, const float* ring, int window, int
 // Up to kAttnMaxTok tokens of a chunk in one launch (README steps 68, 227): token blockIdx.z at position pos0 + z,
 // q + z * n_head * D, its own key count and top-k; its blocks are exactly a one-token launch's
 // (the same chunks of 32 keys, the same order), past its last chunk they exit.
-__global__ void __launch_bounds__(256) attn_partial_kernel(const float* q, int head_dim, const float* ring, int window,
+__global__ void __launch_bounds__(256) attn_partial_kernel(const float* q, const float* ring, int window,
                                                            int ring_n, int pos0, const float* comp, AttnToks tk,
                                                            float scale, float* part_o, float* part_ml, int max_chunks) {
   constexpr int D = 512, DC = 64, VB = 8;
@@ -734,7 +707,7 @@ void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const floa
   if (n_head == 64 && M >= 16)
     attn_partial64_kernel<<<dim3(max_chunks, M), 256, 0, s>>>(q, ring, window, ring_n, pos0, comp, tk, scale, part_o, part_ml, max_chunks);
   else
-    attn_partial_kernel<<<dim3(n_head / ATT_HPB, max_chunks, M), 256, 0, s>>>(q, head_dim, ring, window, ring_n, pos0, comp,
+    attn_partial_kernel<<<dim3(n_head / ATT_HPB, max_chunks, M), 256, 0, s>>>(q, ring, window, ring_n, pos0, comp,
                                                                              tk, scale, part_o, part_ml, max_chunks);
   attn_combine_kernel<<<dim3(n_head, M), 256, 0, s>>>(part_o, part_ml, window, tk, max_chunks, n_head, head_dim, sinks, o);
 }
@@ -793,7 +766,7 @@ void k_kv_finish_m(const float* kv, int M, const float* w, int dim, int rope_dim
 // A block scores 64 keys: the tile of keys goes to shared memory (coalesced), q is stored
 // transposed (qT[dim][head]) so that 32 lanes = 32 heads read consecutive words; lane h of a
 // 32-lane group makes head h's dot product for one key, then the group sums relu(.) * w.
-__global__ void index_scores_kernel(const float* q, int n_head, int dim, const float* keys, int n, const float* w,
+__global__ void index_scores_kernel(const float* q, int n_head, const float* keys, int n, const float* w,
                                     float wscale, float* score) {
   constexpr int TILE = 64, DIM = 128, HEADS = 32;
   __shared__ float qT[DIM][HEADS + 1];
@@ -824,13 +797,13 @@ __global__ void index_scores_kernel(const float* q, int n_head, int dim, const f
 void k_index_scores(const float* q, int n_head, int dim, const float* keys, int n, const float* w, float wscale,
                     float* score, hipStream_t s) {
   if (dim != 128 || n_head > 32) abort();  // written for the model's indexer shape
-  index_scores_kernel<<<cdiv(n, 64), 256, 0, s>>>(q, n_head, dim, keys, n, w, wscale, score);
+  index_scores_kernel<<<cdiv(n, 64), 256, 0, s>>>(q, n_head, keys, n, w, wscale, score);
 }
 
 // M queries in one launch (README step 221): block row y is the query at position pos0 + y, which
 // scores its own n = (pos0 + y + 1) / ratio keys into score + y * stride. Each score is
 // index_scores_kernel's, bit for bit (the same tile and the same sums)
-__global__ void index_scores_m_kernel(const float* q, int n_head, int dim, const float* keys, int pos0, int ratio,
+__global__ void index_scores_m_kernel(const float* q, int n_head, const float* keys, int pos0, int ratio,
                                       const float* w, float wscale, float* score, int stride) {
   constexpr int TILE = 64, DIM = 128, HEADS = 32;
   __shared__ float qT[DIM][HEADS + 1];
@@ -868,7 +841,7 @@ void k_index_scores_m(const float* q, int n_head, int dim, const float* keys, in
   if (dim != 128 || n_head > 32) abort();  // written for the model's indexer shape
   const int n_max = (pos0 + M) / ratio;
   if (n_max > stride) abort();
-  index_scores_m_kernel<<<dim3(cdiv(n_max, 64), M), 256, 0, s>>>(q, n_head, dim, keys, pos0, ratio, w, wscale, score, stride);
+  index_scores_m_kernel<<<dim3(cdiv(n_max, 64), M), 256, 0, s>>>(q, n_head, keys, pos0, ratio, w, wscale, score, stride);
 }
 
 // order-preserving key of a float: larger float -> larger unsigned (-inf lowest, +inf highest)
@@ -1169,7 +1142,7 @@ void k_moe_dispatch(const int* ids, const float* w, int k, const int* table, int
 
 // grid: (elements / 256, tokens); every block finds its token's k rows
 __global__ void moe_combine_kernel(const float* shared, const float* rows, int cap, const MoeList* lists, const int* where,
-                                   int k, int n_dies, float* out, int len) {
+                                   int k, float* out, int len) {
   const int t = blockIdx.y;
   __shared__ const float* src[kMoeMaxK];
   if (threadIdx.x < k) {
@@ -1187,9 +1160,9 @@ __global__ void moe_combine_kernel(const float* shared, const float* rows, int c
   }
 }
 
-void k_moe_combine(const float* shared, const float* rows, int cap, const MoeList* lists, const int* where, int k, int n_dies,
+void k_moe_combine(const float* shared, const float* rows, int cap, const MoeList* lists, const int* where, int k,
                    int M, float* out, int len, hipStream_t s) {
-  moe_combine_kernel<<<dim3((len + 255) / 256, M), 256, 0, s>>>(shared, rows, cap, lists, where, k, n_dies, out, len);
+  moe_combine_kernel<<<dim3((len + 255) / 256, M), 256, 0, s>>>(shared, rows, cap, lists, where, k, out, len);
 }
 
 struct Parts { const float* p[kMoeMaxDies + 1]; };

@@ -1,0 +1,4 @@
+# results/unused/after/kernels.txt: results/unused/kernels.sh after the removal of step 327
+# the tree of step 327 (the removal; on top of cab063a), 2026-12-12; no GPU run (sclk does not apply)
+
+# 81 kernels and device functions looked at

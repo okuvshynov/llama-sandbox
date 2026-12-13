@@ -1,0 +1,9 @@
+# results/unused/after/warnings.txt: results/unused/warnings.sh after the removal of step 327
+# the tree of step 327 (the removal; on top of cab063a), 2026-12-12; no GPU run (sclk does not apply)
+
+## 1. clang -Wunused -Wunused-parameter -Wunused-macros -Wunused-template -Wunused-member-function -Wunused-exception-parameter -Wunneeded-internal-declaration -Wunneeded-member-function -Wunreachable-code -Wunused-but-set-variable -Wunused-but-set-parameter
+src/rt_internal.h:17:11: warning: unused function template 'dalloc' [-Wunused-template]
+# 1 findings: 1 [-Wunused-template], 
+
+## 2. clang-tidy misc-unused-parameters, misc-unused-using-decls, misc-unused-alias-decls (not *.hip)
+# 0 findings

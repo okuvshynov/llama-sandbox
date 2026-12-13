@@ -1,6 +1,5 @@
 #include "model.h"
 
-#include "ggml-cpu.h"
 #include "gguf.h"
 
 #include <fcntl.h>

@@ -196,7 +196,7 @@ whole reply where the default has 20% in its first fifth and 8% in its last. The
 loses 3%. Open, not planned: a start a request could have (from the prompt's own tokens, or by kind of prompt).
 
 **After step 326:** a report of what is unused (`results/unused/`): 16 includes, one device function, four kernel
-parameters, two Python imports; no unused function, object or field. Open: the removal (the person's word). Talked
+parameters, two Python imports; no unused function, object or field; removed in step 327. Talked
 about and not started: complexity through clang-tidy (`readability-function-cognitive-complexity`, `-size`),
 clang-format fitted to the present style, ruff for the Python.
 

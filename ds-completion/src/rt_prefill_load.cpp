@@ -8,8 +8,6 @@
 #include <chrono>
 #include <thread>
 
-#include "rt_internal.h"
-
 // README step 216. The slots a prompt borrows: 2 x n_expert of them (a layer misses at most
 // n_expert, and the next layer's loads run while a layer computes), the placement's last pairs
 // on the dies other than the home die (its experts slow its dense work, step 213).
