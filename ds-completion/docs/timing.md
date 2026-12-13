@@ -2,9 +2,8 @@
 
 A one-page feel for the numbers: what a millisecond is worth, and what changes if a part gets
 faster or slower. Each section says what holds today, with the step or the file a number is
-from; what a section said before, and what was measured on code that is gone, is under
-"Earlier" at the end. Details and measurements: [docs/steps.md](steps.md) (steps cited), plans:
-[docs/plan.md](plan.md). Brought to this form at step 329 (2026-12-12).
+from. Details and measurements: [docs/steps.md](steps.md) (steps cited), plans:
+[docs/plan.md](plan.md).
 
 Generation and prompt numbers are at sclk 6 (the GPU clock level), greedy unless a section
 says sampled. The clock: at sclk 6 ~35% of a generated token's time scales with it (step 90);
@@ -182,7 +181,7 @@ span, while the dies' experts finish in 0.1-0.35 ms.
 
 Measuring costs time: `--profile` 5-6% of generation speed, `--trace` 8-10% (step 155's: 38.9 / 54.6 t/s untraced vs 35.05 / 49.28 traced), so a trace's times run a few percent long;
 its proportions hold. `--trace FILE` writes the file for any run; `scripts/trace_compare.py OLD
-NEW` lists two traces' spans side by side (the stored comparisons: "Earlier" below). `scripts/trace_critpath.py TRACE` splits each verify size into
+NEW` lists two traces' spans side by side (stored comparisons: `results/trace/compare-step*.txt`). `scripts/trace_critpath.py TRACE` splits each verify size into
 die 0's front, the handoffs to and from the CPU, the CPU's experts, the tail and the draft
 (`results/trace/critpath.txt`).
 
@@ -249,142 +248,3 @@ take ~5 s of work after ~20-30 s of startup.
 experts once, and the engram table's rows for every new text (1.2 -> 13 ms per verify step,
 10-14% of generation speed, three hours after a restart; README step 155). `cat` of the model
 files (508 GB, ~3 min) before measuring or serving.
-
-## Earlier
-
-What this page said before, and what was measured on code that has been removed. Each part is
-as it was written at its step: "today" and "now" inside it mean that step.
-
-### Generation at steps 57-58 and 105-155 (held-out mean 32.0, then 44.6 t/s)
-
-The way to today's mean: 28.0 t/s at step 48, 32.0 at step 57, 44.6 at step 104, 44.88 as the
-speed check's first baseline, 45.36 after steps 307-309 (`results/heldout-history/`,
-`results/speed/history.tsv`).
-Every change on the way from step 57's 32.0, on one ruler: `results/heldout-history/` (README
-step 72).
-The tables below are from step 57's runs, before steps 66-82. For scale: step 48 measured 28.0 at the same clock before
-the cache tuning and the router and CPU-routine fixes (steps 50, 53, 57).
-
-
-All at sclk 6 with today's settings (`--spec --canon --cache-loads 800 --cache-period 8`; README
-steps 57-58). A step drafts up to 5 tokens, then verifies the anchor and n drafts in one forward:
-
-    step  ~=  draft (~8 ms)  +  verify: ~38 ms for one token, ~+9 ms per token after it
-
-(verify steps of a chat prompt, the traces of README step 105, the same in step 155's, medians: 1 token 38 ms, 2: 47,
-3: 56, 4: 65; a code prompt's 6-token step 85; at step 58 these were 40, 56, 70, 85 and 108). A step yields the accepted drafts plus one token of its own:
-**~2 tokens per step on chat and Chinese/Japanese, 3.3-4.5 on code and structured text**. Two
-typical steps, from the held-out run (README step 57):
-
-| | tokens per step | draft | verify | step | t/s |
-|---|---|---|---|---|---|
-| code (cpp-matrix), mostly 6 tokens verified | 4.48 | 12 ms | ~109 ms | 121 ms | 36.9 |
-| chat (tcp-udp), mostly 2-3 verified | 2.16 | 10 ms | ~65 ms | 75 ms | 28.9 |
-
-**What a millisecond is worth:** on the code step 1 ms is 0.8% (~0.3 t/s), on the chat step 1.3%
-(~0.4 t/s). For the draft (holding draft length and acceptance fixed):
-
-| draft per step | code step | code t/s | chat step | chat t/s |
-|---|---|---|---|---|
-| 1 ms | 110 ms | 40.7 (+10%) | 66 ms | 32.8 (+14%) |
-| **step 57 (12 / 10 ms)** | **121 ms** | **36.9** | **75 ms** | **28.9** |
-| 24 ms | 133 ms | 33.6 (-9%) | 89 ms | 24.3 (-16%) |
-
-(A cheaper draft also gets used more: the rule would draft on more steps and verify more, so the
-gain at 1 ms would be somewhat larger.)
-
-**Where a verify step goes.** Today (README step 105's traces, and step 155's on the current code: no span moved by more than 1.3 ms; a code prompt's 6-token step, 85 ms
-plus the draft's 8): die 0's dense part 48 ms (the shared expert 8, attention's output 8, its core
-6, its query 5, hyper-connections 5), its wait for the CPU's experts 27, for the other dies 5,
-outside the layers 5. The table below is the same breakdown at step 58 (`--profile`, sclk 6,
-medians of the run's second half; profiling adds ~5%), kept for the proportions it started from:
-
-| part | code, 6 tokens | | chat, 2 tokens | |
-|---|---|---|---|---|
-| attention: core, output, q, indexer, compressor, kv | 45.6 ms (core 17.7, out 11.9) | 39% | 21.4 ms (out 7.3, core 5.6) | 33% |
-| other dense: shared expert, hyper-connections, head, router, dispatch, engram, sum | 27.9 ms (shared 10.9) | 24% | 17.8 ms (shared 5.5) | 28% |
-| CPU experts (die 0 waiting for them) | 26.2 ms | 22% | 11.2 ms | 17% |
-| GPU experts (die 0 waiting for the other dies) | 5.9 ms | 5% | 4.1 ms | 6% |
-| draft | 12.2 ms | 10% | 10.0 ms | 16% |
-| **verify + draft** | **~118 ms** | | **~65 ms** | |
-
-(The fp8 projections cost ~2x one token at 6 because each lane group decodes every input again;
-the GPU waits for the host's own work at most 3-5% of the time; README step 65.) So the dense
-part is ~60% of a step, the CPU's misses about a fifth. The attention core runs token
-by token, so it grows fastest with the tokens verified (5.6 -> 17.7 ms from 2 to 6). Kernel launches (~3,000-3,900 per step at ~2.4 us) are at
-most 7-12% (step 49). About half of a warm CPU call was reading activation digits written by
-16 threads (one writer each since step 80).
-
-### Sampling before step 151
-
-- Before step 151 a draw was ~1.0 ms (scalar `exp` 0.63, an unvectorized maximum 0.22) and the
-  six rows were drawn on six threads, which cost ~1.2 ms to start and 1.45 ms per draw:
-  -6.6%.
-
-### The prompt's chunk path at step 58
-
-1,989-token prompt, sclk 6 (wall: README step 53's runs without profiling; parts: `--profile`,
-README step 58, which adds ~5%):
-
-| per prompt token | fast | `--canon` |
-|---|---|---|
-| CPU: routed experts not on a GPU (~40% of expert uses) | 10.4 ms | 15.0 ms |
-| GPU: attention core 4.0, attention output 1.4, indexer 1.0, compressor 0.7, shared expert 0.7, q 0.5, router 0.2, the rest 1.1 | 9.6 ms | ~10.3 ms |
-| **wall** | **12.0 ms (~83 t/s)** | **16.8 ms (~59.5 t/s)** |
-
-(The router was 1.1 ms per token before its top-k went into one launch, README step 53. Since
-step 68 the attention core runs 8 tokens per launch: this prompt at 93 t/s fast, 63 `--canon`.) The two
-sides are close in the fast numerics, the CPU now slightly the slower, so halving the GPU's work
-alone gains nothing (the table after this one is step 58's; step 211's follows it):
-
-| if | wall per token | t/s |
-|---|---|---|
-| step 58's profile (fast; 93 t/s since step 68) | 12.0 ms | 83 |
-| CPU experts 2x faster | ~11.2 (now the GPU sets the pace) | ~89 |
-| GPU work 2x faster | ~12.0 (the CPU sets the pace) | ~83 |
-| both 2x faster | ~6.8 | ~147 |
-
-With `--canon` the CPU is the limit (15.0 vs ~10.3 ms): its exact integer kernel costs ~1.5x the
-fast one per (token, expert) pair, so only the CPU side helps there.
-
-
-### Two machines (the model in two halves): measured, then removed
-
-What a second identical machine gave (README steps 110-112), kept here for what it says about
-one machine: the cost of the CPU's experts. The code was removed in step 178 (the last commit
-with it: `efa4e03`).
-
-Layers 0-19 ran on one machine, layers 20-39 with the head and the draft on a second one; per step
-the stream of the verified tokens went over once (64 KB per token) and a few ids came back
-(README steps 110-112). Held-out mean **50.9 t/s** against 44.6 on one machine.
-
-- **A 6-token code step** (merged trace, medians): the front's layers 36.4 ms, the stream over
-  0.4, the back's layers and head 36.1, the ids back 0.14, the draft 9.35: **82.7 ms** against
-  92.9 on one machine. A 2-token chat step: 21.4 + 22.4 + 8.8 = 53.7.
-- **What it removed:** die 0's wait for the CPU's experts (26.7 ms of a 6-token step on one
-  machine, 0 on both halves there): each machine held ~88% of its half's experts on GPUs (~42% on
-  one machine) and 97-99% of the expert uses.
-- **What it did not change:** the dense work (48 ms of a step on one machine, ~36 + ~36 there,
-  as each half's layers included what used to hide under the CPU's time). So the gain followed
-  the CPU's share: +23-27% where a third of the experts ran on the CPU, +8% on chat, +2.5% on Chinese and
-  Japanese (1-2 tokens per step),
-  0 on a 3,000-token reasoning run whose cache had 97% on GPUs already.
-- **The network** was ~0.5 ms per step. A millisecond of the back's work was a millisecond of the
-  step: the front waited for exactly what the back took (answers arrived ~155 us after it was done).
-- **The machines took turns:** half of the two machines' GPUs was idle at any moment. The draft
-  call waited ~1 ms behind the back's commit.
-
-
-### Traces: the stored comparisons
-
-`scripts/trace_compare.py`'s outputs in `results/trace/`: `results/trace/compare-step58.txt`: the attention
-core 14.8 -> 6.0 ms per code verify step, everything else within ~1 ms; `compare-step69.txt`: the
-handoffs and the engram fetch of steps 71 and 73; `compare-step73.txt`: the indexer skip of step 74;
-`compare-step74.txt`: steps 80-84; `compare-step84.txt`: step 86; `compare-step86.txt`, `-88`, `-98`: steps 88, 98, 104;
-`compare-step104.txt`: the fifty steps to step 155, nothing moved.
-The traces before step 155's: README steps 51, 58, 69, 73, 75, 84, 86, 88, 98, 105. `--trace`
-cost 8-10% then as now (step 86's: 35.28 / 50.08 t/s untraced vs 32.28 / 45.02 traced; README
-steps 58, 69, 73, 75, 84, 86).
-
-`results/trace/two-machines/` holds the merged traces of the two-machine runs (README step 112);
-the script that merged them, now `results/trace/two-machines/trace_merge.py`, was filed there when that code left in step 178.
