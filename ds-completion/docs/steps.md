@@ -13054,8 +13054,8 @@ compile without (the 12 it is wrong about remain), `kernels.sh` 0, `names.sh` 0,
 | `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
 | `scripts/check.py unit` | all checks passed (30 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default` | running |
-| `scripts/check.py speed` | after it |
+| `scripts/check.py default` | all checks passed (433 s; the first run after a boot, the model read from the disk) |
+| `scripts/check.py speed` | all checks passed (1165 s): generation 45.40 t/s (baseline 45.36, +0.1%), p20000 203.50 (203.07, +0.2%), p6000 132.87 (133.02, -0.1%); sclk 6; every output the stored bytes |
 
-**Decision.** Merged if the two checks pass with the stored outputs and the speed inside
-the 2%.
+**Decision.** Kept: the stored outputs, and the speed the same within the 2% (no
+difference claimed).
