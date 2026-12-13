@@ -74,7 +74,8 @@ not depend on the tests or the tools.
 | which places of the code readers found confusing, and which are done | `docs/confusing.md` |
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
-| why something was decided | the step (`docs/steps.md`); `docs/process.md` for the method, the mistakes, and one row per step up to step 332 |
+| why something was decided | the step (`docs/steps.md`) |
+| how the work is approached, what was predicted against what was measured, the mistakes | `docs/process.md` |
 | which command made a results file | `docs/reproduce.md` |
 | what each check is | `docs/testing.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |

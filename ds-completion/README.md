@@ -89,7 +89,7 @@ build, check and start it, the limits).
 | [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas |
 | [docs/plan-done.md](docs/plan-done.md) | the plan's items and sections that are done, removed or closed, as written |
 | [docs/confusing.md](docs/confusing.md) | where the code is hard to follow: a list from readers, each item with its status; the queue of the readability work |
-| [docs/process.md](docs/process.md) | how the work was approached: the method, the decision log and predictions against outcomes up to step 332, mistakes |
+| [docs/process.md](docs/process.md) | how the work was approached: the method, predictions against outcomes (to step 332), mistakes |
 | [docs/testing.md](docs/testing.md) | what checks the engine today: the terms (golden set, variant, table, held-out), every test with its target, what it needs and how long it takes |
 | [docs/reproduce.md](docs/reproduce.md) | how to rebuild the setup and which command produced which results file |
 | [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read: what it does, its default, the step it is from |
