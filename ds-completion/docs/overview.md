@@ -234,8 +234,8 @@ step 331, largest first. Nothing here is decided beyond what the plan says.
    work the limit; what is open is the list at the end of [prefill.md](prefill.md).
 4. **The load** (plan item 36): the model on huge pages is an option (step 323); whether it
    becomes the default, and the pool reserved at boot, is open.
-5. **The code's hard places** (plan item 38, in progress): the queue is
-   [docs/confusing.md](confusing.md). Talked about and not started: complexity through
+5. **The code's hard places** (plan item 38, in progress): the list of places readers found hard to
+   follow is in [docs/plan.md](plan.md), "The code". Talked about and not started: complexity through
    clang-tidy, clang-format fitted to the present style, ruff for the Python (step 326).
 6. **The server** (plan items 29, 33): the last step of its observability; the OpenAI endpoint
    if wanted.

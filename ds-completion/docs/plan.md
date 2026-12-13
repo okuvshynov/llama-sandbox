@@ -49,7 +49,7 @@ Features and limits
 | 34 | The product and the tools | the three small steps done (steps 169-171), `fakequant` in two (172), the CPU path as its own program `ds-ref` (173). Open: where `ds-test` belongs, directory moves, a tokenizer without libllama | say and then make true which code is the product and which checks or measures it: "The product and the tools" below |
 | 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s with `--canon` against 69-84) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
-| 38 | The code's hard places | in progress: the long functions cut in steps 275-300; the list of what readers found confusing is `docs/confusing.md`, tracked since step 301 (26 items since step 317, which read it again; closed: 7, 8, 9, 11, 13) | each item closed when its invariant is a type, an assertion or a comment at the place of use; names and comments first, then small changes with the same bits, then the changes of design one at a time |
+| 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 5 are closed (steps 302-306) and 21 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
 
 What is largest, by measurement (steps 324, 325, 329): the CPU's experts at the start of a reply
 ("The cache's start" below), then die 0's dense work (items 17, 18; "Further optimization
@@ -179,9 +179,44 @@ The cache's tuning for it: "Further optimization ideas" A.
 
 ## The code (items 34, 38)
 
-- **Item 38, in progress:** the queue is [confusing.md](confusing.md). Each item is closed when
-  its invariant is a type, an assertion or a comment at the place of use; names and comments
-  first, then small changes with the same bits, then the changes of design one at a time.
+**Item 38, in progress: the places readers found hard to follow.** A list of places where a
+reader has to reconstruct an invariant that the code neither states nor enforces (pull request
+72; checked against the code in steps 301 and 317). An item is closed when the invariant is
+enforced or stated at the place of use, in this order of preference: a type that cannot hold
+the wrong thing, an assertion, a comment beside the code that depends on it. Tiers, cheapest
+first: **A** names and comments (`check.py default`); **B** small mechanical changes with the
+same bits (`default`, and `speed` in a hot path); **C** changes of design, one at a time, each
+with its own plan. A question in a review of the kind "what does X do?" is answered in the
+code; if it names a pattern and not one line, it gets a row here. A closed item leaves the
+table (7, 8, 9, 11, 13 so far: steps 302-306).
+
+| item | the place | tier, and where it stands |
+|---|---|---|
+| 1 | `Runtime` is one class for every path | C; step 317: which of its parts the product never runs |
+| 2 | the scratch buffers' names | A |
+| 3 | whole-chunk and half-chunk addressing | C |
+| 4 | per-step state is ambient | C |
+| 5 | the destructor mirrors the constructor | C |
+| 6 | the MoE copy protocol | A: the table; B: a function per case |
+| 10 | the short forward's bound | A; since step 302 the uses call `early_rows(M)`, which stands under the reason for 3 |
+| 12 | deferred batched work | C |
+| 14 | what a stopped prompt leaves; the third mark | A |
+| 15 | `LayerCarry`'s pipeline | A; step 314 removed `stage()` and `same_slot`, the rest is as written |
+| 16 | `prefill_layers` as a driver | B |
+| 17 | `load_wait`; the name `ll` | A: the name; C: the wait |
+| 18 | verify / commit as a state machine | C |
+| 19 | the `DS_*` switches | A; for what is left: eight switches, read in three ways (steps 311-315 removed fourteen, every one that chose an older path; step 318 two of the draft's) |
+| 20 | `dalloc`'s synchronize; `CHECK` | C; for `CHECK`; step 320 moved the allocations inside a step to startup (they had run a die out of memory) |
+| 21 | the current device is ambient | C |
+| 22 | a bare `true` / `false` that chooses a mode | A |
+| 23 | `apps/` is not on the list | the two generation loops read in step 317 (two notes), `parse_args` and `run()` not yet |
+| 24 | one name for two things | A; step 317: `mark` |
+| 25 | a step's beginning and end, written three times | B |
+| 26 | what `--profile` prints at the end includes a study's table | A: remove |
+
+The readers' own text of each item, with the lines it names and the notes of steps 301 and
+317: `git show 329ac28:ds-completion/docs/confusing.md`.
+
 - **After step 326:** a report of what is unused (`results/unused/`): 16 includes, one device
   function, four kernel parameters, two Python imports; no unused function, object or field;
   removed in step 327. Talked about and not started: complexity through clang-tidy
