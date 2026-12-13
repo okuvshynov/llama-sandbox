@@ -13203,3 +13203,37 @@ step are "step N" from this step on, the old ones are left.
 **Checks.** Documents only: no check run. Each new number was read from its file:
 `tests/data/speed/baseline.tsv`, `results/speed/history.tsv`, `results/own-oracle/table.txt`,
 `results/timing/step.txt`, step 325's startup table.
+
+## Step 331: `docs/overview.md`: sections 1-9 for today, a section 10 "Earlier"
+
+No code, no run. The third document of step 328's proposal (the person: "go ahead with
+docs/overview.md").
+
+**Section by section.**
+
+| section | it said | now |
+|---|---|---|
+| 1, goal and scope | two machines "from step 111 to step 178" in the second sentence | one machine |
+| 2, results | a table of the way from 3.5 t/s, at sclk 2 and 128 tokens, with one row of today; a paragraph on two machines; the prompt at 93 / 63 t/s; a start of ~15 s and ~95-135 s | a table of today at sclk 6 (the cache 45.4, speculation on the static placement 30.5, plain 22-23, no placement ~12 at sclk 2 and marked old, and step 325's bound 56.4 for scale); the prompt by path; the start by where the model lies |
+| 3, how a token is computed | ~1,500 launches per token; 6,097 experts placed (40%); the draft in ~8 ms; a paragraph on the removed CPU reference path | 436-897 launches per generated token (step 324); 6,070 (39.5%); 3-8 ms per step; the paragraph is in section 10 |
+| 4, correctness | `ds-test` "for the CPU path and the runtime" | for the runtime (the CPU mode went in step 194) |
+| 5, what we learned | 17 entries, the last of step 155 | two more: registered memory is not pinned (step 322), the cache's start costs more than its steady state (step 325) |
+| 6, a token's time | step 105's 85 ms step (48 / 27 / 5 / 5) and the first version's numbers | step 329's: a 6-token code verify step of 77 ms profiled (27 / 22 / 20 / 6), with what the first steps of a reply add |
+| 7, what is next | of 2026-11-22: "optimization is paused", the testing process as item 0 (done since step 190), nothing of the load, the prompt, the code's hard places or steps 307-327 | eight entries from `docs/plan.md` as it is, each with its plan item or step: the CPU's experts at a reply's start, die 0's dense work, the prompt, the load, the hard places, the server, long context, the documents |
+| 9, code map | where directories were until steps 196 and 197, what `ds-completion`'s file built until step 193 | the map of today |
+
+**Section 10, "Earlier"**, as written at each part's step: the table of the way to today's
+speed (with the prompt and the start of then), two machines, the CPU reference path and where
+its code was, a token's time at steps 105-155, and "What was next on 2026-11-22" whole.
+Nothing is dropped; 382 lines are 475.
+
+**Section 7 is the one part written new, not moved or updated from a file.** It repeats
+nothing the plan does not say and claims no order of work: "what is open, largest first" by
+the measured sizes (24% for the experts at a reply's start, two thirds of a verify step for
+die 0's dense work). "Optimization is paused" is not carried over: steps 307-310 were a speed
+round after it.
+
+**Not touched:** section 8 (the open questions), the code map's tables (every file they name
+exists: checked by a loop over the names).
+
+**Checks.** Documents only: no check run.
