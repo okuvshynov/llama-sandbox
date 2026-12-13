@@ -89,6 +89,8 @@ UNIT = [
      'its output names the kernel; src/kernels.hip'),
     ('server: ds_server.py against a fake engine', [sys.executable, 'tests/test_server.py'], [ENCODING],
      'its output names the check; server/ds_server.py'),
+    ('status: the speeds in README.md are the speed check\'s baselines', [sys.executable, 'tests/status_check.py'], [],
+     'its output names the number and both values; the status in README.md is where it is changed'),
 ]
 PY = sys.executable
 FULL = [MODEL, F8, DRAFT]

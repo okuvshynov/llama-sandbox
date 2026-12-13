@@ -13,13 +13,19 @@ How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 
 ## Status (2026-12-12, step 327)
 
+The one place for today's numbers: the other documents link here. `scripts/check.py unit`
+compares the speeds below with the speed check's baselines (`tests/status_check.py`).
+
 What the engine does today, at sclk 6 (the GPU clock level). On the CPU alone the model runs
 at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
 
 - **Speed:** 45.4 t/s mean (35-57) on the 8 held-out prompts with speculative decoding
   and the adaptive expert cache, every output byte-identical to plain greedy decoding (the
-  baseline of `scripts/check.py speed`, step 316; 45.40 in step 327's run). Plain generation
-  is 22-23 t/s ([docs/timing.md](docs/timing.md)).
+  baseline of `scripts/check.py speed`, step 316; 45.40 in step 327's run). On the
+  static placement, without the cache: 30.5 t/s with speculative decoding (21.6-36.0; step 325)
+  and 22-23 plain (128 tokens after a long prompt; the speed check's runs). With every routed
+  expert on the CPU ~12 t/s at sclk 2 (step 18; not measured since). Where a token's time
+  goes: [docs/timing.md](docs/timing.md).
 - **Exact and deterministic:** fp8 and fp4 weights computed exactly on hardware without them;
   with `--canon` the output does not depend on where an expert runs. Gated per layer and end to
   end against the official implementation.
