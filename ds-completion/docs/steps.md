@@ -13112,3 +13112,54 @@ step 211's runs; with `--prefill-load` 134"), so a reader cannot tell which numb
 One document per pull request, `docs/timing.md` first: it has the most of both kinds.
 
 **Checks.** Documents only: no check run.
+
+## Step 329: `docs/timing.md`: what holds today first, what was before under "Earlier"
+
+No code. The first document of step 328's proposal (the person: "go ahead with
+docs/timing.md").
+
+**What was wrong with it.** The page's two main tables of generation were step 57's, "kept
+for the proportions": the code prompt at 36.9 t/s and 121 ms per step, the chat prompt at
+28.9 and 75. Today's breakdown stood beside them in one sentence, from step 105's traces. A
+section of 27 lines was about two machines. The prompt's section began with step 58's tables
+and came to step 211's under "Today".
+
+**Today's tables, from stored runs.** No run was made. Step 325 ran the 8 held-out prompts on
+the default settings (`s30c`: study30 and the cache) with `--record` and with `--profile`;
+`results/timing/step.py` reads those 16 files of `results/own-oracle/runs/` and writes the
+three tables of the page (`results/timing/step.txt`):
+
+| | step 57 (the page until now) | today |
+|---|---|---|
+| code (cpp-matrix): tokens per step, draft, verify, step, t/s | 4.48, 12 ms, ~109 ms, 121 ms, 36.9 | 3.95, 7.4 ms, 66.1 ms, 73.9 ms, 53.4 |
+| chat (tcp-udp) | 2.16, 10 ms, ~65 ms, 75 ms, 28.9 | 1.82, 5.7 ms, 39.7 ms, 45.7 ms, 39.8 |
+| 1 ms of a step, code / chat | 0.8% / 1.3% | 1.4% / 2.2% |
+| a code step of 6 tokens verified (`--profile`): attention, other dense, wait for the CPU, for the dies | 45.6, 27.9, 26.2, 5.9 ms | 27.1, 22.4, 20.0, 5.9 ms (76.6) |
+| a chat step of 2 tokens | 21.4, 17.8, 11.2, 4.1 ms | 16.2, 17.2, 7.6, 2.9 ms (44.2) |
+
+The profiled medians are of the second half of a run, as step 58's were: the cache has
+followed the prompt by then (8% of the pairs on the CPU), and the page now says so beside the
+table, with step 325's 20% in the first fifth of a reply. Read so, die 0's dense work is about
+two thirds of a verify step and its wait for the CPU's experts a sixth to a quarter. The
+formula of a step is `draft (3-8 ms) + verify: ~34 ms for one token, ~+8 ms per token after
+it` (it was 8, 38 and 9).
+
+Two things the new tables are not: a measurement of this step (they are step 325's runs, at
+commit d98b987, with the model on the hugetlb pool), and a comparison with step 57 beyond the
+table above (the tokens per step differ too, and why was not looked at).
+
+**The page's form.** Each section says what holds today, with the step or file of each
+number. Under one heading at the end, "Earlier", as they were written: generation at steps
+57-58 and 105-155 with its tables, the sampler before step 151, the prompt's chunk path at
+step 58, two machines, the list of stored trace comparisons. Nothing was dropped; 291 lines
+are 391 (the new tables and the moved parts' headings; the page is no longer "one page", if
+it ever was). "Memory" is written from today's ledger (88% of the four dies in expert slots,
+775 slots of the model's on die 0; it said 84% and 831, step 60's).
+
+**Not done here.** `QUICKSTART.md` ("Where a step goes") and `docs/overview.md` (section 6)
+still give step 105's 85 ms step with 48 / 27 / 5 / 5: each is its own pull request by step
+328's order.
+
+**Checks.** Documents and a script that reads stored files: no check run.
+`results/timing/step.py` run twice gives the same bytes; its mean of the 8 prompts (45.42
+t/s) is `results/own-oracle/table.txt`'s.
