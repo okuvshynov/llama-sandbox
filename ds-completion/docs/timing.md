@@ -41,6 +41,15 @@ The held-out mean and range: the status in [README.md](../README.md) (the speed 
 So **~4 tokens per step on code and structured text, ~2 on chat, 1-1.4 on Chinese and
 Japanese**.
 
+The table is one run of each prompt, and **the steps of a prompt vary between runs**: the rule
+that chooses how many drafts to verify fits its costs to the times it measures while it runs,
+so the same prompt can go through other steps to the same output. In a second run of the 8
+prompts (`results/timing/step-rerun.txt`) five took the same steps and three did not:
+cpp-matrix 66 steps at 4.55 tokens per step and 55.6 t/s (76, 3.95 and 53.4 above), tcp-udp
+164 steps for 165, sql-report the same 78 with other sizes. The mean moved by 0.15%. Under
+`--profile`, which slows a verify step, cpp-matrix took 66 steps in both runs and tcp-udp 140
+in both.
+
 **What a millisecond is worth:** on the code step 1 ms is 1.4% (0.7 t/s), on the chat step
 2.2% (0.9 t/s). For the draft, holding its length and acceptance fixed:
 

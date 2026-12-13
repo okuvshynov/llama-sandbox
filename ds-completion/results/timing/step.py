@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """results/timing/step.py: the tables of docs/timing.md, "Generation", from stored runs.
 
-Usage: results/timing/step.py [runs dir] > results/timing/step.txt
-       (default: results/own-oracle/runs, step 325's runs of the default settings, "s30c")
+Usage: results/timing/step.py [runs dir [what the runs are, for the header]] > results/timing/step.txt
+       (default: results/own-oracle/runs, step 325's runs of the default settings, "s30c";
+       a directory of results/timing/run.sh otherwise, with its commit, sclk level and date)
 
 Reads plain-s30c-<prompt>.json (records of unprofiled runs: the steps, the draft's and the
 verify's time) and profile-s30c-<prompt>.err.txt (a line per verify step with die 0's spans).
@@ -30,9 +31,13 @@ def steps(p):
 
 
 print('# results/timing/step.py: where a generation step goes today, for docs/timing.md')
-print('# from results/own-oracle/runs (step 325: commit d98b987, sclk 6, 2026-12-11/12, the model on the hugetlb pool),')
+if len(sys.argv) > 2:   # other runs than the stored ones: the caller says which (the commit, the sclk level, the date)
+    print(f'# from {sys.argv[2]}')
+else:
+    print('# from results/own-oracle/runs (step 325: commit d98b987, sclk 6, 2026-12-11/12, the model on the hugetlb pool),')
 print('# configuration s30c: --dspark --spec --canon --placement placements/study30.txt --cache-loads 800 --cache-period 8 --cache-wait')
-print('# no run of its own: computed 2026-12-12 at commit 3dd08eb')
+if len(sys.argv) <= 2:
+    print('# no run of its own: computed 2026-12-12 at commit 3dd08eb')
 print()
 print('1. A step, from the records of the unprofiled runs (300 tokens; ms per step)')
 print()
