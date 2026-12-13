@@ -13283,3 +13283,49 @@ for each current number with a test that compares it with `tests/data/speed/`, i
 the documents now name a source beside each number, and the number still stands in several.
 
 **Checks.** Documents only: no check run.
+
+## Step 333: the steps of a prompt vary between runs
+
+**The question.** `results/timing/run.sh` was run once to see that it works (pull request
+118). Do its runs give the table `docs/timing.md` has, which is of step 325's runs?
+
+**Expected.** The same steps for each prompt, since the outputs are the same bytes and the
+settings are the same; the speeds within the 1-3% of run to run.
+
+**The run.** `results/timing/run.sh` at commit ad6fa78 (the engine's source as of 61f1430,
+which is also what step 325's commit d98b987 ran but for step 327's removals), sclk 6,
+2026-12-12 22:44-22:55, the model in the page cache where step 325 had it on huge pages. 10
+starts, every exit 0, every output the stored one. The table: `results/timing/step-rerun.txt`
+(`results/timing/step.py <the runs> "<what they are>"`); the runs' own files were not kept.
+
+**The result.**
+
+| prompt | step 325: steps, tokens per step, t/s | this run |
+|---|---|---|
+| cpp-matrix | 76, 3.95, 53.41 | 66, 4.55, 55.56 |
+| tcp-udp | 165, 1.82, 39.81 | 164, 1.83, 39.65 |
+| sql-report | 78, 3.85, 48.34 (sizes 2 / 9 / 7 / 11 / 15 / 33) | 78, 3.85, 47.77 (2 / 9 / 8 / 10 / 14 / 34) |
+| geometry, ja-email, py-lru, summary-json, zh-travel | | the same steps, by count and by size; t/s within 0.7% |
+| the mean of the 8 | 45.42 | 45.49 |
+
+The profiled runs, by their count of verify steps: cpp-matrix 66 in step 325's and 66 in
+this one; tcp-udp 140 and 140, where the plain runs took 165 and 164.
+
+So the expectation was wrong for three prompts of eight. The outputs are the same, as they
+must be; the steps to them are not. The rule that chooses how many drafts to verify takes
+the n with the most expected tokens per millisecond, and its costs of a verify step are
+fitted to times measured during the run (steps 25, 48): a run's own timing is an input.
+That is the likely reason and it was not tested (a test: `--spec-n 5`, which fixes n, should
+give the same steps every time). `--profile` slows a verify step by ~5%, and both profiled
+pairs agree with each other and not with their plain runs, which fits it.
+
+What it changes: "tokens per step" and a prompt's speed are one run's values. cpp-matrix
+moved 4% between two runs (53.4 and 55.6 t/s) while the mean of eight moved 0.15%, so the
+mean is the number to compare and the 2% rule of `check.py speed` is per prompt against a
+stored baseline of one run.
+
+**The decision.** A paragraph in `docs/timing.md` under the table. The stored table stays
+step 325's (the check of `tests/status_check.py` holds: 45.42 against the baseline's 45.36).
+Not done: the test with `--spec-n 5`; a second repeat in `results/timing/run.sh`.
+
+**Checks.** `scripts/check.py unit`: all checks passed. No engine code changed.

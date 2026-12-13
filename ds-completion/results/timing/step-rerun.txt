@@ -1,0 +1,48 @@
+# results/timing/step.py: where a generation step goes today, for docs/timing.md
+# from results/timing/run.sh at commit ad6fa78 (the engine's source of 61f1430), sclk 6, 2026-12-12 22:44-22:55, the model in the page cache; the runs' files are not kept
+# configuration s30c: --dspark --spec --canon --placement placements/study30.txt --cache-loads 800 --cache-period 8 --cache-wait
+
+1. A step, from the records of the unprofiled runs (300 tokens; ms per step)
+
+prompt         steps tokens/step  draft  verify   step    t/s   verify steps by tokens verified (1..6)
+cpp-matrix        66        4.55    7.6    73.8   81.8  55.56   [0, 3, 7, 11, 11, 34]
+geometry          86        4.01    7.5    63.6   71.5  56.14   [2, 7, 11, 15, 10, 40]
+ja-email         214        1.40    4.5    32.5   37.2  37.66   [75, 58, 27, 6, 1, 4]
+py-lru           114        2.63    5.9    49.8   56.0  47.03   [23, 22, 18, 11, 6, 21]
+sql-report        78        3.85    7.5    72.6   80.5  47.77   [2, 9, 8, 10, 14, 34]
+summary-json      29        3.38    7.2    66.9   74.5  45.37   [2, 3, 5, 8, 6, 4]
+tcp-udp          164        1.83    5.7    40.1   46.1  39.65   [35, 51, 34, 19, 4, 1]
+zh-travel        279        1.08    3.2    27.5   30.9  34.76   [120, 50, 21, 5, 3, 0]
+mean                                                    45.49
+
+("step" is the generation time over the steps: the draft, the verify and ~0.4 ms outside both.)
+
+2. What a millisecond is worth: the same tokens per step with another draft time
+
+cpp-matrix: 1 ms of a 81.8 ms step is 1.2% (0.68 t/s)
+  draft 1 ms             step   75.2 ms    60.4 t/s  (+9%)
+  today (7.6 ms)         step   81.8 ms    55.6 t/s
+  draft twice as long    step   89.4 ms    50.8 t/s  (-9%)
+tcp-udp: 1 ms of a 46.1 ms step is 2.2% (0.86 t/s)
+  draft 1 ms             step   41.4 ms    44.2 t/s  (+11%)
+  today (5.7 ms)         step   46.1 ms    39.7 t/s
+  draft twice as long    step   51.9 ms    35.3 t/s  (-11%)
+
+3. Where a verify step goes: the profiled runs (--profile adds ~5%), the second half of each
+   run's verify steps, medians by the number of tokens verified; ms
+
+cpp-matrix (33 steps in the second half)
+  tokens steps  verify attention other dense wait CPU wait dies CPU share of pairs
+       4     4    72.2      22.0        19.8     26.9       2.1              13.7%
+       5     5    74.0      24.1        21.0     23.5       3.9               9.2%
+       6    23    76.9      27.2        22.5     21.0       5.6               7.9%
+  the commonest size, 6 tokens, span by span (medians): attn.compressor 2.2, attn.core 7.8, attn.indexer 1.4, attn.kv 1.7, attn.out 8.4, attn.q 5.5, engram 1.2, ffn.add 0.6, ffn.cpu_rows_copy 0.6, ffn.dispatch 1.8, ffn.router 2.4, ffn.shared 8.2, ffn.wait_for_cpu_experts 21.0, ffn.wait_for_gpu_experts 5.6, hc 4.9, head 2.5
+
+tcp-udp (70 steps in the second half)
+  tokens steps  verify attention other dense wait CPU wait dies CPU share of pairs
+       1    20    35.3      13.4        15.1      3.3       2.8               6.4%
+       2    25    44.9      16.2        17.3      7.7       2.9               7.3%
+       3    19    52.4      19.7        19.4      9.6       3.2               7.5%
+       4     5    59.7      21.8        20.1     11.3       5.1               7.5%
+  the commonest size, 2 tokens, span by span (medians): attn.compressor 0.9, attn.core 3.6, attn.indexer 0.5, attn.kv 1.2, attn.out 5.4, attn.q 4.3, engram 0.8, ffn.add 0.6, ffn.cpu_rows_copy 0.3, ffn.dispatch 1.6, ffn.router 2.0, ffn.shared 5.7, ffn.wait_for_cpu_experts 7.7, ffn.wait_for_gpu_experts 2.9, hc 4.4, head 1.8
+
