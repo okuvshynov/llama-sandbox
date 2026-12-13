@@ -273,7 +273,6 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/model.{h,cpp}` | GGUF loading (zero-copy mmap), the model's schema and hyperparameters |
 | `src/engram.{h,cpp}` | `engram_rows`: which rows of the Engram table a position reads (the n-gram hash); `EngramReader`: a token's rows from the table as floats, for a forward and for a prompt's unit (step 287) |
 | `src/taps.h` | `Tap`, `Taps`: a layer's named intermediates as `run_layer` returns them on either path, for `ds-test`; in serving the runtime's pointer to them is null |
-| `src/options.h` | `Options` (threads, context size, the rounding switch): what the command line fills for either path |
 | `src/cpu_moe.{h,cpp}` | the exact AVX-512 routed-expert kernel |
 | `src/mxfp4.h` | MXFP4 as ggml stores it, the routed experts' format in the GGUF: the block of 32 values in 17 bytes, the codes' values, the scale byte (step 297) |
 | `src/canon_dot.{h,cpp}`, `src/canon_math.h` | `--canon`: one specification of an expert's arithmetic that the CPU and the GPU kernels both reproduce bit for bit, so an expert gives the same bits wherever it runs |

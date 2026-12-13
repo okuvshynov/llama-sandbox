@@ -27,7 +27,6 @@
 #include "env.h"
 #include "fatal.h"
 #include "llama.h"
-#include "options.h"
 #include "record.h"
 #include "sampler.h"
 
@@ -141,10 +140,9 @@ struct Args {
   int effort = 75;  // --think's reasoning effort (encoding.py's default)
   SamplerOptions sampler;  // --temp, --top-p, --seed (sampler.h); the default is greedy
   ThinkView::Mode think_show = ThinkView::All;  // --think-show: where the reasoning is printed (think_view.h)
-  Options opt;
   // The runtime's options that an argument sets as it stands (--gpu, --placement, --moe-dies,
-  // --canon, --prefill-chunk, --cache-*, --dspark); their defaults are RtOptions'.
-  // The threads and the context come from `opt`, the prompt's path from the three below (run()).
+  // -t, --max-ctx, --canon, --prefill-chunk, --cache-*, --dspark); their defaults are RtOptions'
+  // (--max-ctx: 65536, set in run()). The prompt's path comes from the three below (run()).
   RtOptions rt;
   bool profile = false;
   std::string trace_path;
@@ -191,7 +189,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--requests") args.requests = true;  // runtime: requests on stdin, replies on stdout (docs/requests.md)
     else if (a == "-i" || a == "--interactive") args.interactive = true;  // runtime, --chat or --think: a session of turns on one context
     else if (a == "-n") args.n_predict = atoi(next());
-    else if (a == "-t") args.opt.n_threads = atoi(next());
+    else if (a == "-t") args.rt.n_threads = atoi(next());
     else if (a == "--gpu") args.rt.gpu = atoi(next());
     else if (a == "--dspark") args.rt.dspark = next();  // the DSpark draft GGUF (alone: shadow mode, drafts measured, not used)
     else if (a == "--spec") args.spec = true;  // with --dspark: speculative decoding (the same output)
@@ -215,7 +213,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--trace") args.trace_path = next();  // runtime: a Chrome trace of every step (ui.perfetto.dev)
     else if (a == "--rt") args.rt_path = next();
     else if (a == "--log-routing") args.route_log = next();  // runtime: every token's experts per layer
-    else if (a == "--max-ctx") args.max_ctx_set = true, args.opt.max_ctx = atoi(next());
+    else if (a == "--max-ctx") args.max_ctx_set = true, args.rt.max_ctx = atoi(next());
     else if (a == "--prefill-chunk") args.rt.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
     else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README steps 216, 230)
     else if (a == "--prefill-load-min") args.prefill_load_min = atoi(next());  // runtime: with --prefill-load, shorter prompts run chunk by chunk (README step 232; default 700)
@@ -282,7 +280,7 @@ static bool write_record(FILE* record, const Args& args, const RecordRun& r, con
                   "           \"placement\": %s, \"cache_loads\": %g, \"cache_period\": %d, \"cache_window\": %d, \"cache_min\": %d,\n"
                   "           \"cache_wait\": %s, \"spec_n\": %d, \"temp\": %g, \"top_p\": %g, \"seed\": %llu,\n"
                   "           \"profile\": %s, \"trace\": %s, \"spec_log\": %s, \"log_routing\": %s},\n",
-          json_string(args.mode).c_str(), args.effort, args.n_predict, args.opt.n_threads, args.rt_path.empty() ? "false" : "true", args.rt.canon ? "true" : "false",
+          json_string(args.mode).c_str(), args.effort, args.n_predict, args.rt.n_threads, args.rt_path.empty() ? "false" : "true", args.rt.canon ? "true" : "false",
           args.spec ? "true" : "false", json_string(args.rt.placement).c_str(), args.rt.cache_loads, args.rt.cache_period, args.rt.cache_window, args.rt.cache_min,
           args.rt.cache_wait ? "true" : "false", args.spec_n, args.sampler.temp, args.sampler.top_p, (unsigned long long)args.sampler.seed,  // as they took effect: an option not given has its default
           // the options that add work to a run (a record with one of them on is not a clean timing): on or off
@@ -457,7 +455,7 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
       }
       std::vector<int32_t> chunk(d.ids.begin(), d.ids.end());  // [anchor, drafts]
       if ((int)chunk.size() > n_verify + 1) chunk.resize(n_verify + 1);  // verify only the first n drafts
-      const int room = args.opt.max_ctx - rt->n_past();
+      const int room = args.rt.max_ctx - rt->n_past();
       if ((int)chunk.size() > room) chunk.resize(std::max(room, 1));
       auto tv = Clock::now();
       if (have_t_emit) rt->trace_host("after commit: emit the tokens", t_emit, td_start, 3);  // README step 86
@@ -780,8 +778,8 @@ static bool read_turn(Runtime* rt, Args& args, const llama_vocab* vocab, Session
   if (!first) toks.push_back(sess.eos);
   const std::vector<int32_t> turn = tokenize(vocab, turn_text(args, user, first));
   toks.insert(toks.end(), turn.begin(), turn.end());
-  const int room = args.opt.max_ctx - rt->n_past() - (int)toks.size();
-  if (room < 1) { fprintf(stderr, "# the context is full (--max-ctx %d)\n", args.opt.max_ctx); return false; }
+  const int room = args.rt.max_ctx - rt->n_past() - (int)toks.size();
+  if (room < 1) { fprintf(stderr, "# the context is full (--max-ctx %d)\n", args.rt.max_ctx); return false; }
   args.n_predict = std::min(sess.n_predict, room);
   return true;
 }
@@ -884,15 +882,15 @@ static int run(int argc, char** argv) {
   if (!args.prompt.empty()) toks = tokenize(vocab, text);  // -i without a prompt: the first turn is read after the load
   // the default is the model's original training context (YaRN extends it 16x, to 1M: --max-ctx);
   // ~6.4 KB per position on the home die (compressed caches, index keys)
-  if (!args.max_ctx_set) args.opt.max_ctx = 65536;
+  if (!args.max_ctx_set) args.rt.max_ctx = 65536;
 
-  if ((int)toks.size() >= args.opt.max_ctx) {
-    fprintf(stderr, "prompt is %zu tokens; --max-ctx is %d\n", toks.size(), args.opt.max_ctx);
+  if ((int)toks.size() >= args.rt.max_ctx) {
+    fprintf(stderr, "prompt is %zu tokens; --max-ctx is %d\n", toks.size(), args.rt.max_ctx);
     return 1;
   }
-  if ((int)toks.size() + args.n_predict > args.opt.max_ctx) {
-    args.n_predict = args.opt.max_ctx - (int)toks.size();
-    fprintf(stderr, "# generation capped at %d tokens by --max-ctx %d\n", args.n_predict, args.opt.max_ctx);
+  if ((int)toks.size() + args.n_predict > args.rt.max_ctx) {
+    args.n_predict = args.rt.max_ctx - (int)toks.size();
+    fprintf(stderr, "# generation capped at %d tokens by --max-ctx %d\n", args.n_predict, args.rt.max_ctx);
   }
   Model m;
   auto t0 = Clock::now();
@@ -904,13 +902,11 @@ static int run(int argc, char** argv) {
   }
   {  // the experts that may run on the CPU: page tables now, not inside decode steps
     auto tm = Clock::now();
-    const size_t n = m.map_experts(args.opt.n_threads);
+    const size_t n = m.map_experts(args.rt.n_threads);
     fprintf(stderr, "# mapped %.0f GB of CPU experts in %.1f s\n", n / 1e9, s_since(tm));
   }
   std::unique_ptr<Runtime> rt;
   RtOptions ro = args.rt;
-  ro.n_threads = args.opt.n_threads;
-  ro.max_ctx = args.opt.max_ctx;
   ro.prefill_load = args.prefill_load || env_has("DS_PREFILL_LOAD");
   // (the variable is for running the checks on this path, whose prompts are short: no least length then)
   if (args.prefill_load_min >= 0) ro.prefill_load_min = args.prefill_load_min;
@@ -924,7 +920,7 @@ static int run(int argc, char** argv) {
   if (!args.route_log.empty()) rt->log_routing(args.route_log);
   const double t_load = s_since(t0);
   if (record) rd[1] = io_read_bytes();
-  fprintf(stderr, "# loaded in %.1f s; prompt %zu tokens; fake-quant on; %d threads\n", t_load, toks.size(), args.opt.n_threads);
+  fprintf(stderr, "# loaded in %.1f s; prompt %zu tokens; fake-quant on; %d threads\n", t_load, toks.size(), args.rt.n_threads);
 
   // One turn, or with -i a session: every turn's tokens are appended to the same context, as
   // encoding.py renders a chat: the reply's end of sequence, then <｜User｜>line<｜Assistant｜></think>.
@@ -960,7 +956,7 @@ static int run(int argc, char** argv) {
   for (bool first = true;; first = false) {
     if (args.requests) {
       RequestHead rq;
-      const Request got = read_request(vocab, args.opt.max_ctx, rq, toks);
+      const Request got = read_request(vocab, args.rt.max_ctx, rq, toks);
       if (got == Request::End) break;
       if (got == Request::Next) continue;
       const long n = rq.n, keep = rq.keep;
@@ -972,7 +968,7 @@ static int run(int argc, char** argv) {
       save_at = st.save_at;
       pending.clear();
       args.sampler = so;
-      args.n_predict = (int)std::min<long>(n, args.opt.max_ctx - (long)toks.size());
+      args.n_predict = (int)std::min<long>(n, args.rt.max_ctx - (long)toks.size());
       printf("prompt tokens=%zu n=%d kept=%zu ctx=%zu common=%zu how=%s\n", toks.size(), args.n_predict, kept, st.n_ctx, st.with_ctx, st.how);
       fflush(stdout);
     }
