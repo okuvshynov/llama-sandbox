@@ -8,7 +8,7 @@ from. Details and measurements: [docs/steps.md](steps.md) (steps cited), plans:
 Generation and prompt numbers are at sclk 6 (the GPU clock level), greedy unless a section
 says sampled. The clock: at sclk 6 ~35% of a generated token's time scales with it (step 90);
 the rest is the CPU side and HBM-bound GPU work (step 94). Held-out 36.8 / 41.1 / 42.1 t/s at
-sclk 2 / 6 / 8 when last swept (step 90; sclk 6 is 45.4 since). The prompt with
+sclk 2 / 6 / 8 when last swept (step 90; the mean at sclk 6 has risen since). The prompt with
 `--prefill-load` (step 233): 170 / 203 / 205 t/s at sclk 2 / 6 / 8 at 6,106 tokens; at 1,989
 tokens 145 / 162 / 163 with the cache and 130-134 at any level without it (it waits for its
 loads).
@@ -21,7 +21,7 @@ one forward, and yields the accepted drafts plus one token of its own. The numbe
 section are step 325's runs of these settings (300 tokens per prompt, after the cache's
 registration), put in tables by `results/timing/step.py` (`results/timing/step.txt`).
 
-Held-out mean: **45.4 t/s** (35-57; the speed check's baseline, step 316).
+The held-out mean and range: the status in [README.md](../README.md) (the speed check's baseline).
 
     step  ~=  draft (3-8 ms)  +  verify: ~34 ms for one token, ~+8 ms per token after it
 
@@ -139,7 +139,7 @@ The host issues the fronts for 0.74 ms per token and never waits for a GPU. What
 
 **Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, 2.9 min at 176 with `--prefill-load` (it took ~30 min token by token).
 10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min
-at the 45.4 mean).
+at the held-out mean).
 
 ## A request through the server
 
@@ -215,9 +215,9 @@ points of experts on GPUs and lost ~0.7% (README step 59). The tuned rate and th
 loads still pay.
 
 **At startup:** before the first load the 289 GB of expert tensors must be registered with HIP,
-~95-135 s in the background (103 s today; 64 MB pieces so the rest of the process is not
-stalled, README step 43); generation runs meanwhile on the startup placement. `--cache-wait`
-waits for it, for measurements. With the model on 2 MiB pages of the hugetlb pool (step 323, an option): 27-29 s.
+in the background (in 64 MB pieces so the rest of the process is not stalled, README step 43);
+generation runs meanwhile on the startup placement. `--cache-wait` waits for it, for
+measurements. How long it takes, from the page cache and from huge pages: the status in [README.md](../README.md).
 
 Could loads be timed by the experts the next layers will choose? Layer L's router input passed
 through layer L+j's router guesses them well (README step 63), but a load needs ~2.9 ms, so it
@@ -239,9 +239,8 @@ startup, with each die's free memory by the kernel's count (step 321).
 ## Fixed costs
 
 Model load ~9-20 s (from the page cache; minutes if it must come back from disk), expert upload
-for a placement 5-30 s, the cache's expert registration ~100 s in the background (its loads
-start only after it; 27-29 s with the model on the hugetlb pool, where the fastest settings with
-`--cache-wait` are loaded in 41 s, step 323). For short runs these dominate: a 20-token prompt and 100 tokens of answer
+for a placement 5-30 s, the cache's expert registration in the background (its loads
+start only after it; how long: the status in [README.md](../README.md)). For short runs these dominate: a 20-token prompt and 100 tokens of answer
 take ~5 s of work after ~20-30 s of startup.
 
 **After a reboot** the page cache is empty, and a run reads what it touches from disk: the

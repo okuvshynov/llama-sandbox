@@ -1,18 +1,18 @@
 # Running the engine: which settings, every option, the model in memory
 
 The commands to start with are in [QUICKSTART.md](../QUICKSTART.md); this page is the
-reference behind them. Numbers are at sclk 6 (the GPU clock level); the current ones are in
-the status of [README.md](../README.md). `$M` is the model's first GGUF shard, as set in
+reference behind them. Today's speeds and start times are in the status of
+[README.md](../README.md) and not repeated here; a number on this page is one side of a
+comparison, at sclk 6 (the GPU clock level). `$M` is the model's first GGUF shard, as set in
 QUICKSTART's "Build and prepare".
 
 ## Which settings for which job
 
 **Long generation** (reasoning, long answers): speculative decoding + the adaptive expert cache.
-~45.4 t/s mean on the held-out prompts at sclk 6 (35-57; the speed check's baseline, step 316); a long reasoning run
-gains most (57.0 t/s on the held-out long proof). The cache first registers the experts' memory with the GPUs (75-285 s in the
-background, by how the model came into the page cache; 27-29 s with the model on huge pages; both
-below; generation runs at the static placement's speed meanwhile), so it pays off for runs
-of a few minutes or more:
+The fastest setting; a long reasoning run gains most (57.0 t/s on the held-out long proof). The
+cache first registers the experts' memory with the GPUs, in the background (a minute to five
+from the page cache, half a minute from huge pages: both below; generation runs at the static
+placement's speed meanwhile), so it pays off for runs of a few minutes or more:
 
 ```bash
 cd ~/projects/llama-sandbox/ds-completion
@@ -24,12 +24,9 @@ bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
 ```
 
 **Short runs and long prompts with short answers:** without the cache (it would not start
-loading before the run ends) and without `--canon` (a prompt in chunks runs ~45% faster: 96-101
-t/s against 68-69 at 2,000 tokens, step 211). A prompt of 700 tokens or more: with
-`--prefill-load`, and then `--canon` costs the prompt nothing (133 t/s at 2,000 tokens, 203 at
-6,000). Speculative decoding gives the same bytes as plain decoding: 30.5 t/s mean on the
-held-out prompts on the static placement (21.6-36.0; step 325) against 22-23 plain (more on
-code and math, least on Chinese/Japanese):
+loading before the run ends) and without `--canon` (a prompt in chunks runs ~45% faster, step 211). A prompt of 700 tokens or more: with
+`--prefill-load`, and then `--canon` costs the prompt nothing. Speculative decoding gives the
+same bytes as plain decoding, faster (most on code and math, least on Chinese/Japanese):
 
 ```bash
 bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
@@ -38,11 +35,10 @@ bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
     -p "Write a haiku about memory bandwidth." --chat -n 64
 ```
 
-Without `--dspark ... --spec`: 22-23 t/s generation (the speed check's long prompts), and 8.0 GB
-more GPU 0 memory for experts. Without `--placement` every routed expert runs on the CPU (faster
-start; ~12 t/s at sclk 2 when last measured, step 18). A higher GPU clock helps both: held-out
-with the cache 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8 when last swept (step 90; sclk 6 is 45.4
-since); the clock is set outside the program (sudo).
+Without `--dspark ... --spec`: plain generation, and 8.0 GB more GPU 0 memory for experts.
+Without `--placement` every routed expert runs on the CPU (a faster start, and the slowest
+generation). A higher GPU clock helps both: held-out with the cache 36.8 / 41.1 / 42.1 t/s at
+sclk 2 / 6 / 8 when last swept (step 90); the clock is set outside the program (sudo).
 
 After a memory-heavy job (anything that pushed the 474 GiB model out of the page cache), the
 first run reads it back from disk; `cat ~/llms/UD-Q8_K_XL/*.gguf > /dev/null` first (2-4 min)
@@ -59,8 +55,8 @@ text reads its rows from disk and runs ~12% slower once (README step 117; `--rec
 as `read_bytes`).
 
 **The model on huge pages instead** (step 323; an option, root once per boot). The nine shards
-copied into the kernel's pool of 2 MiB pages: the registration takes 27-29 s whatever happened
-before, a start with the cache 41 s, the page tables 0.02-0.05 GB of a die instead of 0.6, and
+copied into the kernel's pool of 2 MiB pages: the registration takes half a minute whatever happened
+before (the times: README's status), the page tables 0.02-0.05 GB of a die instead of 0.6, and
 the kernel neither drops nor moves those pages. Outputs and speed are the same.
 
     scripts/model_hugepages.py plan ~/llms/UD-Q8_K_XL/*-00001-of-00009.gguf     # prints the two commands for root: soon after a boot
@@ -140,9 +136,8 @@ Options:
 - `--cache-loads R`: the adaptive expert cache (README step 32): the GPUs keep the experts used
   most in the last 256 tokens, loading up to R experts per second in the background (800 with
   `--cache-period 8` is the fastest measured, README step 50; 0 = the static placement). Use with `--canon`, or the output depends on load
-  timing. It starts loading once the model's expert memory is registered with the GPUs (75-285
-  s in the background from the page cache, longer if the model must come back from disk; 27-29 s
-  on huge pages; steps 43, 199, 323);
+  timing. It starts loading once the model's expert memory is registered with the GPUs (in the
+  background; "Which settings for which job" above);
   `--cache-wait` waits for that before the prompt. `--cache-period N` (16) and
   `--cache-window N` (256) set how often it rebalances and over how many tokens it counts;
   `--cache-min N` (2) the uses a newcomer needs (1 was ~0.7% slower, README step 59).

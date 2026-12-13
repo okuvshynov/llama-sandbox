@@ -26,17 +26,11 @@ allows, with **outputs that match the official reference implementation**. One m
 
 ## 2. Results
 
-Generation (16 CPU threads, sclk 6; 300 tokens on the 8 held-out prompts unless a row says otherwise):
-
-| mode | t/s |
-|---|---|
-| **speculative decoding with the model's DSpark draft and the adaptive expert cache** (`--dspark ... --spec --canon --cache-loads 800 --cache-period 8`) | **mean 45.4 (35.0-56.8)**: the baseline of `scripts/check.py speed` (step 316) |
-| speculative decoding on the static placement (`--placement`, the most-used experts of a 30-prompt study on the 4 GPUs) | mean 30.5 (step 325) |
-| plain decoding on the static placement | 22-23 (128 tokens after a long prompt; the speed check's runs) |
-| the dense part on GPU 0, every routed expert on the CPU | ~12 at sclk 2 (step 18; not measured since) |
-| for scale: each prompt started from its own routing (in-sample: a bound, not a start a request can have) | mean 56.4 (step 325) |
-
-The same model on the CPU alone ran at 3.5 t/s (llama.cpp with the model's pull request, and our first implementation; steps 2-3).
+Speed: the status in [README.md](../README.md) has today's numbers: generation with the cache, on the static placement and
+plain, the prompt on both of its paths, the start. For scale, the model on the CPU alone runs at
+3.5 t/s (llama.cpp with the model's pull request, and our first implementation; steps 2-3), and
+a prompt started from its own routing, a bound no request can have, 24% above the status's
+mean (step 325).
 
 Sampled (temperature 1, top-p 0.95; README steps 149-151): 43.1 t/s mean on the same prompts
 against 44.9 greedy in the same session. The loss is the draws (~0.5 ms each on the host), not
@@ -45,15 +39,7 @@ acceptance: as many drafts are accepted as with greedy decoding.
 Through the server (README step 153): one request of the benchmark it was written for, 1,305
 prompt tokens and 42,960 tokens of reasoning ending in a tool call, at 38.5 t/s: 19 minutes.
 
-The prompt: in chunks of 512 (the default) 96-101 t/s at 1,989 tokens, 68-69 with `--canon`
-(step 211); layer by layer with each layer's experts loaded first (`--prefill-load`) 133 t/s
-with `--canon` at 1,989 tokens, 203 at 6,106, 176 at 30,504 ([prefill.md](prefill.md)). Both give
-the bytes of token-by-token processing.
-
-The start: with the cache, its loads begin after the experts' memory is registered with the
-GPUs, 75-285 s in the background by how the model came into the page cache; with the model's
-files on 2 MiB pages of the hugetlb pool (an option, step 323) 27-29 s, and the engine is
-loaded in 41 s. The fastest settings per job: [running.md](running.md).
+The fastest settings per job: [running.md](running.md).
 
 Accuracy, against the official implementation run on the CPU in fp32:
 
@@ -197,26 +183,13 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 
 ## 6. Where a token's time goes
 
-At sclk 6 with speculation and the cache (the page for this, with its sources:
-[docs/timing.md](timing.md); the numbers are step 325's runs):
-
-    step  ~=  draft (3-8 ms)  +  verify: ~34 ms for one token, ~+8 ms per token after it
-
-A step yields ~4 tokens on code and structured text (a step of 71-80 ms), ~2 on chat (46 ms)
-and 1-1.4 on Chinese and Japanese (31-37 ms). A code prompt's 6-token verify step late in a
-reply, 77 ms under `--profile`:
-
-| part | ms |
-|---|---|
-| die 0's attention (output 8.4, core 7.9, query 5.5, the rest) | 27 |
-| die 0's other dense work (shared expert 8.2, hyper-connections 4.9, router, head, the rest) | 22 |
-| die 0 waiting for the CPU's experts | 20 |
-| die 0 waiting for the other dies' experts | 6 |
-
-So the dense part on one die is about two thirds of a verify step and the CPU's misses a
-quarter; in a reply's first steps, before the cache has followed the prompt, the wait for
-the CPU's experts is about three times that. Sampling adds ~0.5 ms per draw, one per accepted
-draft and one more.
+[docs/timing.md](timing.md) has the numbers and their sources. In short, with speculation and
+the cache: a step is a draft and a verify, and yields about four tokens on code and structured
+text, two on chat and little more than one on Chinese and Japanese. Die 0's dense work
+(attention, the shared expert, hyper-connections) is about two thirds of a verify step and
+its wait for the CPU's experts a quarter; in a reply's first steps, before the cache has
+followed the prompt, that wait is about three times as long. Sampling adds one draw per
+accepted draft and one more.
 
 ## 7. What is next
 
@@ -230,8 +203,8 @@ step 331, largest first. Nothing here is decided beyond what the plan says.
 2. **Die 0's dense work**, two thirds of a verify step: the dense GEMVs split over dies (plan
    items 17, 18: planned; step 76's first try gave +0.6%). Fusing the small kernels is not
    planned (step 324: 1-4% by estimate).
-3. **The prompt** (plan item 37, in progress): 133-203 t/s with `--prefill-load`, die 0's dense
-   work the limit; what is open is the list at the end of [prefill.md](prefill.md).
+3. **The prompt** (plan item 37, in progress): with `--prefill-load` die 0's dense work is the
+   limit; what is open is the list at the end of [prefill.md](prefill.md).
 4. **The load** (plan item 36): the model on huge pages is an option (step 323); whether it
    becomes the default, and the pool reserved at boot, is open.
 5. **The code's hard places** (plan item 38, in progress): the list of places readers found hard to
