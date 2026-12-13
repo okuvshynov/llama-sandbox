@@ -220,7 +220,7 @@ def main():
         want.update(stored)
         with open(EXPECTED, 'w') as f:
             f.write('# The sha256 of what each check of scripts/check.py writes: ds-test --e2e logits, [steps][n_vocab] f32,\n'
-                    '# 16 threads, this toolchain (ROCm 6.3.4, the compilers of docs/reproduce.md). Written by check.py --store.\n')
+                    '# 16 threads, this toolchain (ROCm 6.3.4, the compilers of QUICKSTART.md). Written by check.py --store.\n')
             for k in sorted(want):
                 f.write(f'{k} {want[k]}\n')
         print(f'      {EXPECTED} written: {len(want)} entries')

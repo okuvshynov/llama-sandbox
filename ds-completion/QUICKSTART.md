@@ -17,7 +17,7 @@ the placement. `--canon` makes the output independent of where an expert runs.
   [t2linux](https://wiki.t2linux.org/); the packages:
   [T2-Debian-and-Ubuntu-Kernel](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel)), booted with
   `pcie_ports=native intel_iommu=on iommu=pt pm_async=off pci=realloc pci-stub.ids=106b:2005`;
-  ROCm 6.3.4 in `/opt/rocm-6.3.4` (AMD's packages: [repo.radeon.com/rocm/apt/6.3.4](https://repo.radeon.com/rocm/apt/6.3.4/)); the user in the `video` and `render` groups. (The cards' XGMI
+  ROCm 6.3.4 in `/opt/rocm-6.3.4` (AMD's packages: [repo.radeon.com/rocm/apt/6.3.4](https://repo.radeon.com/rocm/apt/6.3.4/)); the compilers g++ 11.4.0 and ROCm's hipcc (AMD clang 18); the user in the `video` and `render` groups. (The cards' XGMI
   bridges are not needed: the runtime never copies between dies directly.)
 - **The GPU clock level** is set outside the program, as root, and again after a reboot; it
   changes the speed only, never the output. The numbers below are at sclk 6 unless marked:

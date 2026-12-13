@@ -54,7 +54,7 @@ echo "# logs: $DIR" >&2
 [ -n "$PI_CTX" ] && [ "$PI_CTX" -gt "$MAX_CTX" ] &&
   echo "# WARNING: contextWindow in $PI_MODELS is $PI_CTX, the engine's --max-ctx $MAX_CTX: pi will not compact in time and a longer prompt is refused. Set contextWindow to $MAX_CTX there, or start with MAX_CTX=$PI_CTX" >&2
 grep -q auto /sys/class/drm/card[0-9]/device/power_dpm_force_performance_level 2>/dev/null &&
-  echo "# WARNING: a GPU's clock is on auto (after a reboot): the speeds will not be the documented ones (docs/reproduce.md, 'GPU clock')" >&2
+  echo "# WARNING: a GPU's clock is on auto (after a reboot): the speeds will not be the documented ones (QUICKSTART.md, 'What it needs')" >&2
 
 # /metrics every 60 s, the file replaced whole: what is left after a stop is at most a minute old
 (while kill -0 $$ 2>/dev/null && sleep 60; do

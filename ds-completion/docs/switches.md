@@ -61,7 +61,7 @@ not for timings.
 
 ## Names in the documents that the tree no longer reads
 
-`docs/reproduce.md` names these in the commands of old steps. A grep through the code finds
+Old steps and old results files' headers name these in their commands. A grep through the code finds
 nothing: each was removed, or existed only with a patch from `results/` applied or in a build
 that was not kept.
 
