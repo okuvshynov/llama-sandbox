@@ -2,7 +2,7 @@
 
 A ~20-minute read: what was built, how it works, what we measured, what we learned, and what
 is next. Sections 1-9 say what holds today; what they said before, and what was built and removed, is section 10, "Earlier". First written 2026-10-28; brought up to date at step 156, read through at step 182, put in this form at step 331. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
-[docs/steps.md](steps.md). Plan and cost model: [docs/plan.md](plan.md). Operand types and accumulation:
+[docs/steps.md](steps.md). What is open: [docs/plan.md](plan.md); what was planned and is done: [docs/plan-done.md](plan-done.md). Operand types and accumulation:
 [docs/numerics.md](numerics.md).
 
 ## 1. Goal and scope
@@ -242,7 +242,8 @@ step 331, largest first. Nothing here is decided beyond what the plan says.
 7. **Long context** (steps 34-35): runs to 1M with `--max-ctx`, gated against the reference at
    20k tokens. Left: compressed caches in fp8/fp4 (far beyond 64k).
 8. **The documents:** this page, `docs/timing.md` and `QUICKSTART.md` are in the form "today,
-   then earlier" (steps 329-331); `docs/plan.md` is left (step 328).
+   then earlier" (steps 329-331), and the plan is in two, open and done (step 332). Left of step
+   328's proposal: one place for each current number, with a test that compares.
 
 Explored, not planned: an MI210 for the dense part (~33 t/s estimated),
 more hardware for the experts, and a hypothetical V4.1-Pro (engram on SSD is easy; experts

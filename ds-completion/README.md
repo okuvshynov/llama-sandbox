@@ -99,7 +99,8 @@ build, every option, the current results, the limits).
 | [docs/timing.md](docs/timing.md) | where the time goes: what holds today, section by section, and what it said before under "Earlier" |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed today: chunk by chunk, layer by layer, with the experts loaded |
 | [docs/numerics.md](docs/numerics.md) | operand types, how they map to the GPUs, accumulation |
-| [docs/plan.md](docs/plan.md) | the items and their status, the plans and cost models |
+| [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas |
+| [docs/plan-done.md](docs/plan-done.md) | the plan's items and sections that are done, removed or closed, as written |
 | [docs/confusing.md](docs/confusing.md) | where the code is hard to follow: a list from readers, each item with its status; the queue of the readability work |
 | [docs/process.md](docs/process.md) | how the work was approached: the method, the decision log, predictions against outcomes, mistakes |
 | [docs/testing.md](docs/testing.md) | what checks the engine today: the terms (golden set, variant, table, held-out), every test with its target, what it needs and how long it takes |
@@ -122,6 +123,6 @@ directory in capitals, and code comments and results files still name them so: "
 Every commit that changes code, scripts or results updates, in the same commit:
 `docs/steps.md` (a step: what was done and measured), `docs/steps-index.md` (its row), `docs/process.md` (the question,
 prediction, result and decision), `docs/reproduce.md` (new scripts and results and what
-produces them), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md`, `docs/timing.md` and
-this page's status when what they say changed. New results files start with a `#` header naming the command or script, the commit,
+produces them), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md` (an item that is done moves to
+`docs/plan-done.md`), `docs/timing.md` and this page's status when what they say changed. New results files start with a `#` header naming the command or script, the commit,
 the clock level and the date. A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)
