@@ -1,30 +1,26 @@
 # ds-completion plan
 
-What is open: the items that are not done, the plans in progress and the ideas. What is done,
-removed or closed is in [plan-done.md](plan-done.md), under the same item numbers and section
-names. Until step 332 both were this file.
+What is open: the items that are not done, the plans in progress and the ideas. An item that
+is done leaves the tables and gets a row in "Done" at the end: its number, its name, its steps.
 
 - The numbers of today are not repeated here: the status in [README.md](../README.md), where a
   token's time goes in [timing.md](timing.md).
 - What each step found, in a line: [steps-index.md](steps-index.md).
 - Status words: **next** (agreed, in order), **planned** (agreed, later), **in progress** or
   **started**, **idea** (not decided).
-- A dated section is of its date: "today" inside it means that day. Steps and code comments
-  cite this file as PLAN.md, by item ("item 36") or by section; where each section is now:
-
-| section | where |
-|---|---|
-| "Overview": the items | here the 15 open ones, the 26 done in plan-done.md |
-| "Prompt processing, again" (item 37), "The load" (item 36), "Further optimization ideas" A-F (item 32) | here |
-| "The testing process" (item 35), "The product and the tools" (item 34), "Observability of the server" (item 33) | plan-done.md, as written; what is left of each: "The checks", "The code", "The server" below |
-| "Two machines" (item 31) | plan-done.md |
-| "Further optimization ideas": the profile of step 49, the triage of 2026-11-07, what was done up to step 310 | plan-done.md |
-| the plans carried out before step 156 (the cost model, batched verification, expert placement, the adaptive cache, long context, the first brainstorm) | `git show 64f5e05:ds-completion/PLAN.md` |
+- A dated section is of its date: "today" inside it means that day.
+- Steps and code comments cite this file as PLAN.md, by item ("item 30") or by section. A
+  section that is not here was a plan that is carried out; the steps it names have what it
+  said, and its text is in git: "The testing process", "The product and the tools",
+  "Observability of the server", "Two machines" and the first part of "Further optimization
+  ideas" in `git show 2adac25:ds-completion/docs/plan-done.md` (`plan-done.md` held them from step 332 until it was
+  deleted); the cost model, batched verification, expert placement, the adaptive cache, long
+  context and the first brainstorm in `git show 64f5e05:ds-completion/PLAN.md`.
 
 ## Overview
 
 The open items. Their numbers are those they always had; the 26 that are missing are done,
-removed, merged or not needed ([plan-done.md](plan-done.md)).
+removed, merged or not needed ("Done" at the end).
 
 Speed
 
@@ -225,13 +221,13 @@ The readers' own text of each item, with the lines it names and the notes of ste
 - **Item 34, what is open:** where `ds-test` belongs; directory moves (they break paths the
   documents and the results' headers name: the moment is a move to a repository of its own, if
   that comes); a tokenizer without `libllama.a`, which brings ggml into the product's link.
-  How the rest was done: plan-done.md, "The product and the tools".
+  The rest was done in steps 169-173 and 192-194.
 
 ## The checks: what is left (item 35)
 
 The four runs of `scripts/check.py` exist (steps 186-190) and [testing.md](testing.md) says
-what each is. How they were arrived at: plan-done.md, "The testing process". Open from its
-second round (the person, 2026-11-25):
+what each is. Open from the second round of that work (the person, 2026-11-25; its first two
+entries are steps 204-210):
 
 | | step | state |
 |---|---|---|
@@ -245,8 +241,8 @@ findings of step 182's review.
 
 ## The server: what is left (items 29, 33)
 
-Item 33's steps 1-3 are done (steps 164-166: plan-done.md, "Observability of the server"). Its
-step 4:
+Item 33's steps 1-3 are done (steps 164-166: the engine's choice of context reported, `GET
+/metrics`, a log of requests as JSON lines). Its step 4:
 
 4. **More of the engine in the `end` line**, for a second set of metrics: the speculative
    loop's steps and accepted drafts, the routed experts on GPUs and on the CPU, bytes read from
@@ -267,9 +263,8 @@ Item 29: the person's samples; the OpenAI endpoint if wanted.
 
 ## Further optimization ideas (2026-10-29)
 
-Brief; each needs its own measurement first. The profile these came from (step 49), the triage
-of 2026-11-07 and what was done or closed up to step 310: plan-done.md, the section of the same
-name. Inside A-F, "Done" and "Tried, not kept" lines are left where they give an idea its
+Brief; each needs its own measurement first. They came from step 49's profile; what of the list was
+done or closed since is in steps 50-105 and 307-310. Inside A-F, "Done" and "Tried, not kept" lines are left where they give an idea its
 reason.
 
 Backlog (less likely): cache policy tweaks (59 lost; 63-64 2.5% simulated), an LLC prefetch (77:
@@ -382,3 +377,38 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
   prompt.
 - Measure first: decode t/s against position (step 34's 0.3k / 7.4k / 29.6k points) and the
   indexer's share of a verify step there.
+
+## Done
+
+The items that are done, removed, merged or not needed, by their numbers. What each found is
+in the steps named ([steps-index.md](steps-index.md)); an item without a step here is of the
+first days (steps 1-18).
+
+| | item | what became of it |
+|---|---|---|
+| 1 | CPU reference forward (ggml Engine) | done (steps 1-3) |
+| 2 | Exact fake quantization | done |
+| 3 | ggml GPU path | done, removed (steps 4, 11) |
+| 4 | fp8 repack of dense weights (B0) | done |
+| 5 | Exact fp8 GEMV (B1) | done |
+| 6 | Own HIP decode runtime (D3) | done |
+| 7 | Exact CPU expert kernel (A3) | done (steps 77-82) |
+| 8 | Exact GPU expert kernel | done (step 17) |
+| 9 | Whole expert layers on GPUs | done, replaced |
+| 10 | Prompt through the runtime | done |
+| 11 | Remove ggml's GPU path | done |
+| 12 | GPU clock sweep | done |
+| 12a | 16 CPU threads, not 32 | done (step 18) |
+| 13 | Routing statistics (A0) | done (step 13) |
+| 15 | Per-layer expert split, CPU and all dies concurrently (A1/EP) | done (steps 14-18) |
+| 15a | Expert path fixes: no die waits for the host; faster small-count kernel; 16 threads | done (steps 15-18) |
+| 16 | Adaptive expert cache (A1 + A2) | done (steps 28-33; its rate and period tuned in step 50) |
+| 19 | DSpark speculative decoding (E1) | done (steps 19-26) |
+| 20 | Batched prompt processing (F) | done (steps 37-46, 68) |
+| 30 | Expert registration stalls the GPU | done (step 43) |
+| 21 | Dynamic expert cache (A2) | merged into 16 |
+| 31 | Two machines, the model in two halves | done (steps 110-112), then removed (steps 178-179) |
+| 26 | Context above 4096 with the runtime | done (steps 34-35) |
+| 27 | Candidate-block selection (>16k tokens) | done |
+| 28 | Full 1017 checkpoint | not needed |
+| 35 | The testing process: the same guarantees in less time | done as a split (steps 186-190) |
