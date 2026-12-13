@@ -23,7 +23,6 @@
 // src/forward.cpp) when --runtime was not given, with --no-quant and --determinism for it.
 
 #include "model.h"
-#include "options.h"
 #include "rt.h"
 #include "taps.h"
 
@@ -102,11 +101,10 @@ static std::vector<int> parse_list(const char* s) {
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
   std::string model_path, gdir, e2e, rt_path;
-  bool max_ctx_set = false;
   FILE* topk_dump = nullptr;  // our indexer picks where the golden kept its own (ref/check_topk_ties.py)
   bool per_token = false;
   std::vector<int> layers;
-  Options opt;
+  int n_threads = 16, max_ctx = 65536;  // max_ctx: as ds-completion
   int gpu = 0;
   std::string placement;
   std::vector<int> moe_dies = {0, 1, 2, 3};
@@ -117,7 +115,7 @@ int main(int argc, char** argv) {
     if (a == "-m") model_path = next();
     else if (a == "-g") gdir = next();
     else if (a == "--layers") layers = parse_list(next());
-    else if (a == "-t") opt.n_threads = atoi(next());
+    else if (a == "-t") n_threads = atoi(next());
     else if (a == "--gpu") gpu = atoi(next());
     else if (a == "--dspark") dspark_path = next();  // the DSpark draft GGUF
     else if (a == "--dspark-out") dspark_out = next();  // with --e2e: every step's draft, for ref/compare_dspark.py
@@ -128,7 +126,7 @@ int main(int argc, char** argv) {
     }
     else if (a == "--e2e") e2e = next();
     else if (a == "--runtime") rt_path = next();
-    else if (a == "--max-ctx") max_ctx_set = true, opt.max_ctx = atoi(next());
+    else if (a == "--max-ctx") max_ctx = atoi(next());
     else if (a == "--dump-topk") topk_dump = fopen(next(), "wb");
     else if (a == "--per-token") per_token = true;  // also a row per prompt token and layer
     else { fprintf(stderr, "unknown argument %s\n", a.c_str()); return 2; }
@@ -140,7 +138,6 @@ int main(int argc, char** argv) {
   }
   Golden G;
   G.open(gdir);
-  if (!max_ctx_set) opt.max_ctx = 65536;  // as ds-completion
   Model m;
   const int L_max = layers.empty() ? 39 : *std::max_element(layers.begin(), layers.end());
   std::vector<int> load;
@@ -150,8 +147,8 @@ int main(int argc, char** argv) {
   std::set<int> report(layers.begin(), layers.end());
   RtOptions ro;
   ro.gpu = gpu;
-  ro.n_threads = opt.n_threads;
-  ro.max_ctx = opt.max_ctx;
+  ro.n_threads = n_threads;
+  ro.max_ctx = max_ctx;
   ro.placement = placement;
   ro.moe_dies = moe_dies;
   ro.dspark = dspark_path;
