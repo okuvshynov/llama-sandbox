@@ -1,17 +1,39 @@
 # CLAUDE.md
 
-## ds-completion: docs move with every commit
+## ds-completion: what a commit writes down
 
-Before proposing or making a commit that touches `ds-completion/`, check every doc against the
-change and update in the same commit: `docs/steps.md` (a step: what was done and measured; the
-lab notebook, which was `README.md` until step 156, so "README step N" anywhere means its "Step N"),
-`docs/steps-index.md` (the step's row, at the end: its number, its title, what it found in a line),
-`docs/process.md` (the question, the prediction, the result and the decision), `docs/reproduce.md` (any new
-script or results file and what produces it), and `QUICKSTART.md` / `docs/overview.md` / `docs/plan.md` (an item that is done moves to `docs/plan-done.md`) /
-`docs/timing.md` / the status in `README.md` (now the front page) when what they say changed (CLI options, status, plan items, the current numbers). New results files start with a `#`
-header: command or script, commit, sclk level, date. The goal is that the work can be published
-as a tutorial on the process and reproduced by someone else (ds-completion README "Docs and
-commits").
+Before proposing or making a commit that touches `ds-completion/`, decide which of two kinds the
+change is.
+
+- **It measured or decided something a later reader needs** (a number, an experiment kept or not
+  kept, a choice between options, a finding about the machine or the model): it is a step. Add
+  `docs/steps.md` (a "Step N" at the end: the question, what was expected, the run, the result,
+  the decision; the lab notebook, which was `README.md` until step 156, so "README step N"
+  anywhere means its "Step N") and `docs/steps-index.md` (its row at the end: the number, the
+  title, the question and what was found and decided, in a line).
+- **It did not** (a refactor with the same outputs, a cleanup, a removal, a change of documents
+  or of process, a check that passed): no step. The commit message and the pull request say what
+  was done and why; a check's result goes into the pull request.
+
+Either kind, in the same commit: `docs/reproduce.md` for any new script or results file and what
+produces it, and the documents whose statements the change made wrong (`QUICKSTART.md`,
+`docs/overview.md`, `docs/plan.md`, `docs/timing.md`, the status in `README.md`: CLI options,
+status, plan items, the current numbers). New results files start with a `#` header: command or
+script, commit, sclk level, date.
+
+What does not go into a document:
+
+- **A description of a change to a document.** That is the commit message.
+- **What a document said before.** The topline documents say what holds today; git and
+  `docs/steps.md` have the rest. No "Earlier" sections, no "was X until step N".
+- **A current number in a second place.** It stands in the status of `README.md` with its source;
+  other documents link there, or give it only as one side of a comparison.
+- **A row per step in `docs/process.md`.** Its decision log and its table of predictions end at
+  step 332; a mistake worth keeping still gets an entry in its section 5.
+
+The goal is unchanged: the work can be published as a tutorial on the process and reproduced by
+someone else. The step log serves that; saying a thing five times does not (ds-completion README
+"Docs and commits").
 
 ## Mistakes
 

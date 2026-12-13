@@ -4,7 +4,9 @@ Every step of [steps.md](steps.md) by number: its title there and what it found,
 or a few. To read a step: `grep -n '^## Step 123:' docs/steps.md`, then read
 from that line. To find a step by a word: `grep -n -i 'word' docs/steps-index.md`.
 
-A new step adds a row at the end, in the same commit.
+A new step adds a row at the end, in the same commit: the question, and what was found and
+decided. Up to step 332 every change was a step; since then only a change that measured or
+decided something (a refactor, a cleanup or a change of documents is its commit message).
 
 - Most rows from step 53 to 272 have the line the step added to `docs/plan.md` when it was
   made, moved here unchanged in step 273 (so a row may say "next:" about what was next then,
