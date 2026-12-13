@@ -2,7 +2,7 @@
 
 Status: **done**, **next** (agreed, in order), **planned** (agreed, later), **idea** (not
 decided). Today (sclk 6, 16 CPU threads): `--spec` with the adaptive cache (`--canon
---cache-loads 800 --cache-period 8`) 44.57 t/s mean on the 8 held-out prompts (33.9-55.0; README
+--cache-loads 800 --cache-period 8`) 45.36 t/s mean on the 8 held-out prompts (35.0-56.8; the speed check's baseline, step 316; 44.57 at
 step 104; every decode change on the same ruler: `results/heldout-history/`). Prompt processing
 93 t/s (63 `--canon`; 1,989 tokens, README step 68; 96-101 and 68-69 at step 211). Where a token's time goes today: docs/timing.md.
 
