@@ -80,7 +80,7 @@ not depend on the tests or the tools.
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
 | what a `DS_*` variable does | `docs/switches.md` |
 
-`docs/steps.md` is 640 KB: never read it whole. Find the step in `docs/steps-index.md`, then
+`docs/steps.md` is over 800 KB: never read it whole. Find the step in `docs/steps-index.md`, then
 its heading, and read that section. In comments and older documents "README step N" means its "Step N", and "PLAN.md",
 "PROCESS.md" and the like are `docs/plan.md`, `docs/process.md`.
 
@@ -111,24 +111,48 @@ its heading, and read that section. In comments and older documents "README step
      names a pattern, it gets a row in `docs/plan.md`, "The code".
   5. **The result**: when the check ends, its verdict goes into a comment on the pull
      request; if the change is a step, its lines also go into the step, as a commit on the
-     same branch. A check that fails is said there at once, with the line that failed, and
+     same branch, and with them the rows `speed` appended to `results/speed/history.tsv`. A check that fails is said there at once, with the line that failed, and
      fixed on the branch.
-- **A step** is written for a change that measured or decided something a later reader
-  needs: the question, what is expected, the run, the result, the decision, as a new
-  "Step N" at the end of `docs/steps.md` and a row at the end of `docs/steps-index.md` (the
-  question and what was found and decided, in a line). A result inside the noise (2% in
-  `check.py speed`) is not claimed.
-- **No step** for a refactor with the same outputs, a cleanup, a removal, a change of
-  documents or of process: the commit message and the pull request say what was done and
-  why. (Since step 332; before it every change was a step.)
-- Either way, in the same commit: the documents whose statements the change made wrong (`QUICKSTART.md`, `docs/overview.md`,
-  `docs/plan.md`, `docs/timing.md`, the status in `README.md`).
-- The documents say what holds today. Not in them: a description of a change to a document
-  (the commit message), what a document said before (git, `docs/steps.md`), a current number
-  in a second place (the status in `README.md` has it; link there), a row per step in
-  `docs/process.md`.
-- A new results file starts with a `#` header: the command, the commit, the sclk level, the date.
-- New entries go after the previous step's, in increasing order.
+- **Which kind of change it is decides where each part of it goes.** This section is the one
+  place the rule is written; the sandbox's `CLAUDE.md` and `README.md` point here.
+
+  | | a refactor, a cleanup, a removal (the same outputs); documents; the process | an optimization, or any change of what the engine computes or how fast | a measurement; an experiment that is not kept |
+  |---|---|---|---|
+  | a step: "Step N" at the end of `docs/steps.md`, its row at the end of `docs/steps-index.md` | no | yes | yes |
+  | what was done and why | the commit message and the pull request | the step; the commit message in short | the step |
+  | the check | `default`, and `speed` in a hot path; none for documents or scripts alone | `default` and `speed` | none, unless code changed |
+  | the check's result | a comment on the pull request | a comment on the pull request, and the step's table of checks | the step |
+  | results files | the rows `speed` appended to `results/speed/history.tsv`, if it ran | `results/<topic>/`, and the rows of `history.tsv` | `results/<topic>/`, with the script that made them |
+  | the code of what was not kept | | | a patch in `results/<topic>/`, named in the step |
+  | the status in `README.md` | no | when a baseline moves, below | when it changes a number of the status |
+  | `docs/plan.md` | a place of "The code" that is closed leaves its table | the item's status; an item that is done becomes a row of "Done" | what it opens or closes |
+
+- **A step** says the question, what is expected, the run, the result, the decision; its
+  index row the question and what was found and decided, in a line. A choice about the
+  engine made without a run is a step too; a choice about the documents or the process is
+  not (this section is its record). A result inside the noise (2% in `check.py speed`) is
+  not claimed. New entries go after the previous step's, in increasing order. (Up to step
+  332 every change was a step.)
+- **A results file** starts with a `#` header: the command or script, the commit, the sclk
+  level, the date. That header is the record of what produced it; a directory of raw outputs
+  has a `README.txt` instead, and a new script says at its head what it is for.
+- **When a speed baseline moves** (`scripts/check.py speed --store`, only for a change meant
+  to move it): the status in `README.md` gets the new numbers, `results/timing/run.sh` and
+  `results/timing/step.py` make `results/timing/step.txt` again, and the three tables of
+  `docs/timing.md`, "Generation", are brought to it. `scripts/check.py unit` fails until
+  the status equals the baselines and the tables equal `step.txt`
+  (`tests/status_check.py`).
+- **Every change, in the same commit:** the documents whose statements it made wrong.
+  Options: `docs/running.md`. A check: `docs/testing.md`. A `DS_*` variable:
+  `docs/switches.md`. The prompt's path: `docs/prefill.md`. How a token is computed, or
+  where a file is: `docs/overview.md` and "Where things are" above. What it needs or how it
+  is built: `QUICKSTART.md`. The server: `docs/server.md`, `docs/requests.md`.
+- **Not in a document:** a description of a change to a document (the commit message); what
+  a document said before (git and `docs/steps.md`: no "Earlier" sections, no "was X until
+  step N"); a current number in a second place (the status in `README.md` has it: link
+  there, or give it only as one side of a comparison); a row per step in a second document.
+- **A mistake worth keeping** is an entry in "Mistakes" of the sandbox's `CLAUDE.md`, which
+  every session reads. The list in `docs/process.md` is of the mistakes up to step 332.
 
 ## Traps of this project
 

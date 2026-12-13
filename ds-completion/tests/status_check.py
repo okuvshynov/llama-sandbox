@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""tests/status_check.py: the speeds in README.md's status are the speed check's baselines.
+"""tests/status_check.py: the documents' speeds are the stored ones.
 
-The status is the one place the documents give today's speeds (the others link to it); the
-baselines are what `scripts/check.py speed` compares a run with. This check fails when the two
-differ, so `speed --store` cannot move a baseline and leave the status behind.
+1. The speeds in README.md's status are the speed check's baselines. The status is the one
+   place the documents give today's speeds (the others link to it); the baselines are what
+   `scripts/check.py speed` compares a run with.
+2. docs/timing.md's table of a step, prompt by prompt, is results/timing/step.txt's, and the
+   runs behind step.txt are within 2% of the baseline on the mean.
+
+So `speed --store` cannot move a baseline and leave the status or the timing page behind.
 
 Usage: tests/status_check.py        (from ds-completion/; no model, no GPU)
 """
@@ -42,7 +46,32 @@ def main():
             print(f'ok: {what}: {" / ".join(expected)} ({source})')
     if failed:
         print('The status in README.md is the one place for these numbers: change it there.')
-    return 1 if failed else 0
+
+    # docs/timing.md's tables of a step are results/timing/step.txt's, and those runs are of today's speed
+    names = list(gen)
+    step = {}
+    for l in open(os.path.join(ROOT, 'results/timing/step.txt')):
+        w = l.split()
+        if len(w) >= 7 and w[0] in names and w[0] not in step:
+            step[w[0]] = (w[2], w[3], w[4], w[5], f'{float(w[6]):.1f}')  # tokens per step, draft, verify, step, t/s
+    timing = open(os.path.join(ROOT, 'docs/timing.md')).read()
+    stale = 0
+    for name in names:
+        m = re.search(r'^\|[^|\n]*\(' + re.escape(name) + r'\)[^|\n]*\| ([0-9.]+) \| ([0-9.]+) \| ([0-9.]+) \| ([0-9.]+) \| ([0-9.]+) \|$', timing, re.M)
+        if name not in step or not m or m.groups() != step[name]:
+            print(f'FAILED: docs/timing.md\'s row of {name} is {" / ".join(m.groups()) if m else "missing"}, results/timing/step.txt gives {" / ".join(step.get(name, ("nothing",)))}')
+            stale += 1
+    if not stale:
+        print('ok: docs/timing.md\'s table of a step, prompt by prompt, is results/timing/step.txt\'s')
+    if len(step) == len(names):
+        runs = sum(float(v[4]) for v in step.values()) / len(step)
+        if abs(runs / mean - 1) > 0.02:
+            print(f'FAILED: the runs behind docs/timing.md gave {runs:.1f} t/s on the mean, the baseline is {mean:.1f}: more than 2% apart. '
+                  'Run results/timing/run.sh and results/timing/step.py again and bring docs/timing.md\'s tables to step.txt')
+            stale += 1
+        else:
+            print(f'ok: the runs behind docs/timing.md ({runs:.1f} t/s on the mean) are within 2% of the baseline ({mean:.1f})')
+    return 1 if failed or stale else 0
 
 
 if __name__ == '__main__':

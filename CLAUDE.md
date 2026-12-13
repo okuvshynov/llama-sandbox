@@ -2,38 +2,13 @@
 
 ## ds-completion: what a commit writes down
 
-Before proposing or making a commit that touches `ds-completion/`, decide which of two kinds the
-change is.
-
-- **It measured or decided something a later reader needs** (a number, an experiment kept or not
-  kept, a choice between options, a finding about the machine or the model): it is a step. Add
-  `docs/steps.md` (a "Step N" at the end: the question, what was expected, the run, the result,
-  the decision; the lab notebook, which was `README.md` until step 156, so "README step N"
-  anywhere means its "Step N") and `docs/steps-index.md` (its row at the end: the number, the
-  title, the question and what was found and decided, in a line).
-- **It did not** (a refactor with the same outputs, a cleanup, a removal, a change of documents
-  or of process, a check that passed): no step. The commit message and the pull request say what
-  was done and why; a check's result goes into the pull request.
-
-Either kind, in the same commit: the documents whose statements the change made wrong (`QUICKSTART.md`,
-`docs/overview.md`, `docs/plan.md`, `docs/timing.md`, the status in `README.md`: CLI options,
-status, plan items, the current numbers). New results files start with a `#` header: command or
-script, commit, sclk level, date; that header is the record of what produced the file, and a new
-script says at its head what it is for.
-
-What does not go into a document:
-
-- **A description of a change to a document.** That is the commit message.
-- **What a document said before.** The topline documents say what holds today; git and
-  `docs/steps.md` have the rest. No "Earlier" sections, no "was X until step N".
-- **A current number in a second place.** It stands in the status of `README.md` with its source;
-  other documents link there, or give it only as one side of a comparison.
-- **A row per step in a second document.** `docs/process.md` has the method and the mistakes, and
-  no log of steps; a mistake worth keeping gets an entry in its section on mistakes.
-
-The goal is unchanged: the work can be published as a tutorial on the process and reproduced by
-someone else. The step log serves that; saying a thing five times does not (ds-completion README
-"Docs and commits").
+Before proposing or making a commit that touches `ds-completion/`, read
+`ds-completion/CLAUDE.md`, "How a change is made": it is the one place this rule is written.
+In short: a change that measured or decided something about the engine is a step
+(`docs/steps.md` and its row in `docs/steps-index.md`); any other change is its commit message
+and its pull request; the documents say what holds today, and a current number stands only in
+the status of `ds-completion/README.md`. A mistake worth keeping from that project goes into
+"Mistakes" below.
 
 ## Mistakes
 

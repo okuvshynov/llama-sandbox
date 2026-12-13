@@ -112,11 +112,8 @@ table is `git show 552950d:ds-completion/docs/reproduce.md`.
 
 ## Docs and commits
 
-A change that measured or decided something a later reader needs is a step: an entry at the
-end of `docs/steps.md` (the question, what was expected, the run, the result, the decision) and
-its row in `docs/steps-index.md`, in the same commit. Any other change (a refactor with the same
-outputs, a cleanup, a change of documents) is its commit message and its pull request, and no
-step. Either kind updates the documents whose statements it made wrong. The documents say what holds today: what one said
-before is in git and in the steps, and a current number stands in this page's status, with
-links to it from the others. New results files start with a `#` header naming the command or
-script, the commit, the clock level and the date. A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)
+A change that measured or decided something about the engine is a step: an entry at the end
+of `docs/steps.md` and its row in `docs/steps-index.md`. Any other change is its commit
+message and its pull request. The documents say what holds today, and a current number stands
+in this page's status alone. The rule in full, with where each part of a change goes:
+[CLAUDE.md](CLAUDE.md), "How a change is made". A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)
