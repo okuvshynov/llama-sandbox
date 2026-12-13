@@ -71,7 +71,7 @@ not depend on the tests or the tools.
 | how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
 | what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the plans in progress and the ideas |
 | what was planned and is done, removed or closed | `docs/plan-done.md`: the same item numbers and section names |
-| which places of the code readers found confusing, and which are done | `docs/confusing.md` |
+| which places of the code readers found confusing, and which are open | `docs/plan.md`, "The code" |
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
 | why something was decided | the step (`docs/steps.md`); `docs/process.md` for the method, the mistakes, and one row per step up to step 332 |
@@ -108,7 +108,7 @@ its heading, and read that section. In comments and older documents "README step
      the pull request has a new comment or review or is merged or closed. A comment is
      answered on the branch (a commit, or a reply when nothing changes), and the watch is
      started again. A question about what the code does is answered in the code; if it
-     names a pattern, it gets a line in `docs/confusing.md`.
+     names a pattern, it gets a row in `docs/plan.md`, "The code".
   5. **The result**: when the check ends, its verdict goes into a comment on the pull
      request; if the change is a step, its lines also go into the step, as a commit on the
      same branch. A check that fails is said there at once, with the line that failed, and
