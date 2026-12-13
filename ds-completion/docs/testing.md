@@ -5,8 +5,8 @@ section 7. Sections 1 to 6 describe the tests themselves and the practice before
 
 What checks this engine today: the terms, every test with what it tests, what it is compared
 against, what it needs and how long it takes. This page describes; it changes nothing. The plan
-to make the process shorter is [plan.md](plan.md), "The testing process" (item 35), and it
-starts from this page.
+to make the process shorter was [plan-done.md](plan-done.md), "The testing process" (item 35), and it
+started from this page; what is left of it: [plan.md](plan.md), "The checks: what is left".
 
 Times are from this machine at sclk 6 with the model in the page cache. "Measured at step N"
 names the results file's step; times without a step were measured for this page
@@ -304,7 +304,7 @@ Stated as facts about the current state; what to do about them is the plan's sub
 
 ## 7. The runs (from step 186)
 
-Decided after this page was written (plan.md, "The testing process"): no choosing of tests per
+Decided after this page was written (plan-done.md, "The testing process"): no choosing of tests per
 change. A few fixed runs, each one command with one verdict and an exit code:
 
 | run | command | when | contents | time |
@@ -351,7 +351,7 @@ prompts sampled, step 205) and 27 from the two 3-prompt sampling matrices, on fi
 prompt is a stored conversation and whose reply's bytes must be a stored session's reply (step
 208); 13 min 7 s for all 57. `--only KEY-PREFIX` runs a part of the table. What stays outside
 it: the request test (the protocol itself), the six sessions (`-i`),
-the speed check and the runs kept as processes for the command line (plan.md, "The testing
+the speed check and the runs kept as processes for the command line (plan-done.md, "The testing
 process", the second round).
 
 `check.py` builds first (`make`, `make HIP=1`: a stale program is a wrong verdict), prints a

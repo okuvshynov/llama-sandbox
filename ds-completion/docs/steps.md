@@ -13237,3 +13237,49 @@ round after it.
 exists: checked by a loop over the names).
 
 **Checks.** Documents only: no check run.
+
+## Step 332: the plan in two: `docs/plan.md` for what is open, `docs/plan-done.md` for what is done
+
+No code, no run. The last document of step 328's proposal (the person: "go ahead with
+docs/plan.md").
+
+**What it was.** 596 lines: 41 items in three tables, 26 of them done, removed, merged or
+not needed; seven dated sections, newest first, three of them plans that are carried out
+with one or two open ends each; "After step N" paragraphs added where the last one stood
+(the notes of steps 325 and 326, on the cache's start and on unused code, were under "The
+load"); a first paragraph with the speed of the day.
+
+**The split**, by a script that cuts the old file at its headings and at the tables' rows
+(not kept: it ran once):
+
+| | `docs/plan.md` (348 lines) | `docs/plan-done.md` (356 lines) |
+|---|---|---|
+| the items | the 15 open ones: 14, 17, 18, 22, 22a, 23, 24, 25, 32; 29, 33, 34, 36, 37, 38 | the 26 others, their rows as they stood |
+| sections moved whole | "Prompt processing, again" (item 37), "The load" (item 36), "Further optimization ideas" A-F and its backlog | "The testing process", "The product and the tools", "Observability of the server", "Two machines", the head of "Further optimization ideas" (step 49's profile, the triage of 2026-11-07, what was done up to step 310), the paragraph on the plans removed in step 156 |
+| written new | a table of where each section is; "The cache's start" (step 325's note); "The code" (items 34 and 38, step 326's note); "The checks: what is left" (three rows of the second round); "The server: what is left" (item 33's step 4 and its undecided list) | a first paragraph; a line under each moved plan saying where its open end is |
+
+The item numbers and the section names are unchanged, since 75 places of the step log and
+the decision log and 18 places in the code cite them; the table at the head of `docs/plan.md`
+says which file a section is in. The first paragraph's numbers are gone: the plan points to
+the status in `README.md`.
+
+**Nothing lost:** of the old file's non-empty lines, every one is in one of the two files
+but the nine of its first two paragraphs (written again) and the first line of step 325's
+note (reworded as a section's first sentence). Checked by the script.
+
+**What the new sections do not claim.** "The checks: what is left" says of three entries of
+2026-11-23 that they were "not looked at again since steps 204-210 changed the checks": I
+did not check whether `complete`'s repeated runs are still there. "The code" lists item
+34's open ends from its row; one of the deferred questions as written ("where `ds-test`
+belongs: it gates both paths") names a path that is gone, and is left in the done file as
+written.
+
+**The documents that cite the plan:** `docs/testing.md` (three places: "The testing
+process" is in `plan-done.md`), `CLAUDE.md` and `README.md` (a row for the new file),
+`docs/overview.md` (its first paragraph and the last entry of "What is next").
+
+**Step 328's proposal, where it stands:** items 2-4 done (steps 329-332). Item 1, one place
+for each current number with a test that compares it with `tests/data/speed/`, is not done:
+the documents now name a source beside each number, and the number still stands in several.
+
+**Checks.** Documents only: no check run.

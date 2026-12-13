@@ -7,7 +7,7 @@ change and update in the same commit: `docs/steps.md` (a step: what was done and
 lab notebook, which was `README.md` until step 156, so "README step N" anywhere means its "Step N"),
 `docs/steps-index.md` (the step's row, at the end: its number, its title, what it found in a line),
 `docs/process.md` (the question, the prediction, the result and the decision), `docs/reproduce.md` (any new
-script or results file and what produces it), and `QUICKSTART.md` / `docs/overview.md` / `docs/plan.md` /
+script or results file and what produces it), and `QUICKSTART.md` / `docs/overview.md` / `docs/plan.md` (an item that is done moves to `docs/plan-done.md`) /
 `docs/timing.md` / the status in `README.md` (now the front page) when what they say changed (CLI options, status, plan items, the current numbers). New results files start with a `#`
 header: command or script, commit, sclk level, date. The goal is that the work can be published
 as a tutorial on the process and reproduced by someone else (ds-completion README "Docs and

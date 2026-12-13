@@ -67,7 +67,8 @@ not depend on the tests or the tools.
 |---|---|
 | how to build, every option, the current numbers, the limits | `QUICKSTART.md` |
 | how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
-| what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the dated plans |
+| what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the plans in progress and the ideas |
+| what was planned and is done, removed or closed | `docs/plan-done.md`: the same item numbers and section names |
 | which places of the code readers found confusing, and which are done | `docs/confusing.md` |
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
@@ -114,8 +115,9 @@ its heading, and read that section. In comments and older documents "README step
   the noise (2% in `check.py speed`) is not claimed.
 - The documents move in the same commit: `docs/steps.md` (a new "Step N" at the end),
   `docs/steps-index.md` (a row at the end), `docs/process.md` (a row), `docs/reproduce.md` (a
-  new script or results file), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md`,
-  `docs/timing.md` and the status in `README.md` when what they say changed.
+  new script or results file), and `QUICKSTART.md`, `docs/overview.md`, `docs/plan.md`
+  (an item that is done moves to `docs/plan-done.md`), `docs/timing.md` and the status in
+  `README.md` when what they say changed.
 - A new results file starts with a `#` header: the command, the commit, the sclk level, the date.
 - New entries go after the previous step's, in increasing order.
 
