@@ -93,7 +93,7 @@ build, check and start it, the limits).
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed today: chunk by chunk, layer by layer, with the experts loaded |
 | [docs/numerics.md](docs/numerics.md) | operand types, how they map to the GPUs, accumulation |
 | [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas, the places of the code readers found hard to follow |
-| [docs/process.md](docs/process.md) | how the work was approached: the method, predictions against outcomes (to step 332), mistakes |
+| [docs/process.md](docs/process.md) | how the work was approached: the method in ten rules, who did what, the mistakes and how they were caught |
 | [docs/testing.md](docs/testing.md) | what checks the engine today: the terms (golden set, variant, table, held-out), every test with its target, what it needs and how long it takes |
 | [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read: what it does, its default, the step it is from |
 | [docs/record.md](docs/record.md) | `--record`: a run as one JSON object |
