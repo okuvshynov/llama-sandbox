@@ -13,8 +13,8 @@ How to build and run it: [QUICKSTART.md](QUICKSTART.md).
 
 ## Status (2026-12-12, step 327)
 
-What the engine does today, at sclk 6 (the GPU clock level). What was built, measured and then
-removed is under "Earlier, and removed" below.
+What the engine does today, at sclk 6 (the GPU clock level). On the CPU alone the model runs
+at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
 
 - **Speed:** 45.4 t/s mean (35-57) on the 8 held-out prompts with speculative decoding
   and the adaptive expert cache, every output byte-identical to plain greedy decoding (the
@@ -57,19 +57,6 @@ removed is under "Earlier, and removed" below.
   standard library for the server.
 - **One machine, one sequence at a time, text only.**
 
-### Earlier, and removed
-
-Each number is of its time, not comparable with the status above without its step.
-
-- **The model on the CPU alone:** 3.5 t/s, as llama.cpp with the DeepSeek-V4.1 PR. It was a
-  program of its own, `ds-ref`, removed in step 193; the last commit with it is `bb42f51`.
-- **The model in two halves on two machines:** 50.9 t/s on the held-out prompts against 44.6
-  on one machine then, the same outputs (steps 110-112). Removed in step 178: the machines
-  took turns, and it was a second path through every call of the runtime.
-- **The held-out mean, step by step:** 44.6 at step 104 (this page's number until step 328),
-  44.88 as the speed check's first baseline, 45.36 after steps 307-309
-  (`results/heldout-history/`, `results/speed/history.tsv`).
-
 ## The product and the tools around it
 
 Three kinds of code live here, and the directories alone do not say which is which
@@ -78,13 +65,12 @@ Three kinds of code live here, and the directories alone do not say which is whi
 | | what | where |
 |---|---|---|
 | **The product** | the engine with the GPU runtime (`bin-hip/ds-completion --rt ...`), the HTTP server in front of it, and `fp8pack`, which makes one of its files | `apps/ds_completion.cpp`, `apps/fp8pack.cpp`, `src/`, `server/ds_server.py`, `scripts/serve.sh`, `scripts/chat.sh`, `placements/` |
-| **What checks it** | the test programs, the fixed runs of `scripts/check.py`, the official Python reference and the golden data it writes (a second implementation of the model on the CPU was removed in steps 192-194) | `tests/`, `scripts/check.py`, `ref/` |
+| **What checks it** | the test programs, the fixed runs of `scripts/check.py`, the official Python reference and the golden data it writes | `tests/`, `scripts/check.py`, `ref/` |
 | **Tools** | benchmarks, the runner of measurements and the readers of records and traces, the inspector, every measurement's raw output | `tools/`, `scripts/` (the rest), `results/` |
 
 `make product`, `make tests` and `make tools` build one kind each (`make`: all three).
 The second and third may depend on the product; the product does not depend on them
-(steps 169-173): `ds-completion` has no CPU path and includes nothing of it. The model on the
-CPU alone was a program of its own, `bin/ds-ref`, until step 193.
+(steps 169-173): `ds-completion` has no CPU path.
 
 ## The documents
 
@@ -96,8 +82,8 @@ build, check and start it, the limits).
 | [docs/running.md](docs/running.md) | every option, which settings suit which job, the model in the page cache or on huge pages |
 | [docs/steps.md](docs/steps.md) | the lab notebook: every step in order, what was done, measured and decided. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row: its number, its title and what it found, in a line |
-| [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, what is open, the code map; what it said before in its last section |
-| [docs/timing.md](docs/timing.md) | where the time goes: what holds today, section by section, and what it said before under "Earlier" |
+| [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, what is open, the code map |
+| [docs/timing.md](docs/timing.md) | where the time goes in generation, in the prompt, in a request and at the start |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed today: chunk by chunk, layer by layer, with the experts loaded |
 | [docs/numerics.md](docs/numerics.md) | operand types, how they map to the GPUs, accumulation |
 | [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas |

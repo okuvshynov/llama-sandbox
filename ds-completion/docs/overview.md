@@ -1,7 +1,7 @@
 # ds-completion: overview (2026-12-12)
 
 A ~20-minute read: what was built, how it works, what we measured, what we learned, and what
-is next. Sections 1-9 say what holds today; what they said before, and what was built and removed, is section 10, "Earlier". First written 2026-10-28; brought up to date at step 156, read through at step 182, put in this form at step 331. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
+is next, as things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
 [docs/steps.md](steps.md). What is open: [docs/plan.md](plan.md); what was planned and is done: [docs/plan-done.md](plan-done.md). Operand types and accumulation:
 [docs/numerics.md](numerics.md).
 
@@ -36,7 +36,7 @@ Generation (16 CPU threads, sclk 6; 300 tokens on the 8 held-out prompts unless 
 | the dense part on GPU 0, every routed expert on the CPU | ~12 at sclk 2 (step 18; not measured since) |
 | for scale: each prompt started from its own routing (in-sample: a bound, not a start a request can have) | mean 56.4 (step 325) |
 
-How these were reached, from 3.5 t/s on the CPU: section 10.
+The same model on the CPU alone ran at 3.5 t/s (llama.cpp with the model's pull request, and our first implementation; steps 2-3).
 
 Sampled (temperature 1, top-p 0.95; README steps 149-151): 43.1 t/s mean on the same prompts
 against 44.9 greedy in the same session. The loss is the draws (~0.5 ms each on the host), not
@@ -241,10 +241,6 @@ step 331, largest first. Nothing here is decided beyond what the plan says.
    if wanted.
 7. **Long context** (steps 34-35): runs to 1M with `--max-ctx`, gated against the reference at
    20k tokens. Left: compressed caches in fp8/fp4 (far beyond 64k).
-8. **The documents:** this page, `docs/timing.md` and `QUICKSTART.md` are in the form "today,
-   then earlier" (steps 329-331), and the plan is in two, open and done (step 332). Left of step
-   328's proposal: one place for each current number, with a test that compares.
-
 Explored, not planned: an MI210 for the dense part (~33 t/s estimated),
 more hardware for the experts, and a hypothetical V4.1-Pro (engram on SSD is easy; experts
 barely fit in two machines' RAM).
@@ -359,118 +355,3 @@ Also the product's: `scripts/serve.sh` and `scripts/chat.sh` (the two ways to st
 | `docs/testing.md` | the tests as they are: terms, each test's target, needs and time (step 184) |
 | `docs/rocprof.md` | the GPU side under AMD's `rocprofv3`: how to run it, its files, how to read them (README step 140) |
 | `results/` | raw outputs of every measurement quoted in the steps ([docs/reproduce.md](reproduce.md): which command produced which) |
-
-## 10. Earlier
-
-What this page said before, and what was built and then removed. Each part is as it was
-written at its step: "today" and "now" inside it mean that step.
-
-### The way to today's speed
-
-Decode speed (16 CPU threads; sclk level 2 and 128 generated tokens unless a row says otherwise):
-
-| mode | decode |
-|---|---|
-| llama.cpp with the DeepSeek-V4.1 PR (llama-cli, CPU) | 3.5 t/s |
-| ours, CPU only (`ds-ref`, removed in step 193) | 3.5 t/s |
-| ours, own GPU runtime, routed experts on the CPU | ~12 t/s |
-| ours, + most-used experts placed on the 4 GPUs (`--placement`) | 17.7-21.7 t/s |
-| ours, + speculative decoding with the model's DSpark draft (`--dspark ... --spec`) | 16-24 t/s; +22% (geometric mean) on 8 held-out prompts, +7% to +33% |
-| **ours, + adaptive expert cache (`--canon --cache-loads 800 --cache-period 8`)** | **mean 44.6 t/s with `--spec` on the 8 held-out prompts at sclk 6 (README steps 50, 53, 57, 62, 68, 71, 73, 74, 80, 82, 84, 86, 88, 97, 98, 101, 102, 104); at 200 loads/s 25.6 at sclk 2 (+28% over the line above), 28.0 at sclk 6; 20.4 plain at 100 loads/s** |
-| for scale, at sclk 2 and before steps 50-104: placement from the prompt's own routing (perfect knowledge) | ~25 t/s plain; 29-41 t/s with `--spec` |
-
-(The speculative and cache numbers are 300-token runs on held-out prompts; README steps 26, 32.)
-
-The static placement's row is 30.5 t/s with `--spec` at sclk 6 today, and the cache's 45.4
-(section 2). The prompt then:
-
-Prompt processing (chunks of 512, README steps 37-45, 68): 93 t/s, 63 with `--canon` (1,989 tokens, sclk 6; 96-101 and 68-69 in step 211's runs; with `--prefill-load` 134 `--canon`, 203 at 6,106 tokens: [prefill.md](prefill.md)),
-output byte-identical to token by token (which ran at ~17 t/s). Startup: ~15 s, plus 10-30 s to upload
-experts with a placement; with the cache, its loads start after the experts' memory is registered
-(~95-135 s in the background; README step 43). The fastest settings per job: QUICKSTART.md.
-
-### Two machines: measured, then removed
-
-Two machines (README steps 110-112; sclk 6, the same prompts; measured, then removed in step 178,
-the last commit with the code is `efa4e03`): **mean 50.9 t/s** against 44.6
-(+14%; +12% to +27% on code, math, SQL and JSON, +8% on chat, +2.5% on Chinese and Japanese,
-nothing on a long reasoning run whose cache had adapted), every output byte-identical. Layers 0-19 run on the first machine,
-layers 20-39 with the head and the draft on the second; once per step the residual stream (64 KB
-per token) crossed 10 GbE. Each machine then held ~88% of its half's experts on GPUs instead of
-~42%: the gain was the CPU's experts, and the network cost ~0.5 ms of an ~83 ms step. Why it
-went: the machines took turns (no parallelism), a long run whose cache had adapted gained
-nothing, and nothing built after it (sampling with `--spec`, the server, records) ran on it.
-
-### The CPU reference path
-
-- (Until step 194 there was a second implementation, the **CPU reference path**: the whole
-  model as ggml CPU graphs, module by module like the official `model.py`, 3.5 t/s. It was the
-  first thing built and what the runtime was first checked against. The runtime is compared
-  with the official reference's golden sets directly, so it was removed: steps 192-194; the
-  last commit with it is `bb42f51`.)
-
-The code map's part of it: `ds-completion`'s file also built `ds-ref` until step 193; the
-path's sources (`src/forward.*`, `src/fakequant_graph.*`) and `ds-test`'s CPU mode went in step
-194. Until step 196 the engine was in two directories by compiler (`src/` for what builds
-without ROCm, `hip/` for the GPU runtime), and `tools/` was `bench/` until step 197.
-
-### A token's time at steps 105-155 (held-out mean 44.6 t/s)
-
-Today, at sclk 6 with speculation and the cache (the page for this: [docs/timing.md](timing.md)):
-
-    step  ~=  draft (~8 ms)  +  verify: ~38 ms for one token, ~+9 ms per token after it
-
-A step yields ~2 tokens on chat and Chinese/Japanese and 3.3-4.5 on code and structured text.
-A code prompt's 6-token verify step, 85 ms (the traces of README steps 105 and 155):
-
-| part | ms |
-|---|---|
-| die 0's dense part (shared expert 8, attention's output 8, its core 6, its query 5, hyper-connections 5, the rest) | 48 |
-| die 0 waiting for the CPU's experts | 27 |
-| die 0 waiting for the other dies' experts | 5 |
-| outside the layers (embedding, head, ids to the host, the cache's step) | 5 |
-
-So the dense part on one die is over half of a step and the CPU's misses a third; on two
-machines (step 111, since removed) the CPU's part was gone and each half's layers took ~36 ms. Sampling adds ~0.5 ms per
-draw, one per accepted draft and one more.
-
-When this page was first written (sclk 2, before the cache) a plain step was 87 ms with every
-expert on the CPU, 51 with the static placement, and ~43 with perfect knowledge of the
-experts: the CPU's experts were the cost then, and the cache and steps 50-104 moved it to the
-dense part.
-
-### What was next on 2026-11-22
-
-Optimization is paused (the person, 2026-11-16); the work since is the engine as something
-other programs can use, and then (steps 168-181) a clean-up: upstream llama.cpp alone, the
-product apart from what checks it, one machine only.
-
-0. **The testing process** (the person, 2026-11-22; PLAN item 35). A full pass of the gates is
-   ~3.5 h, about two thirds of it loads of the model, with runs that repeat each other and
-   comparisons written by hand per step. The same guarantees in less time: tiers by what
-   changed, the outputs in one load through `--requests`, one stored manifest.
-
-1. **How the programs are organized.** One prompt, chat and the server are modes of one loop in
-   `apps/ds_completion.cpp`, and the chat template exists twice (in C++ for `-i`, in the
-   model's `encoding.py` for the server). Proposed, not decided: the request protocol as the
-   one way to talk to the engine, chat as a client of it like the server, and for that a
-   context kept between requests where their prompts share a prefix.
-2. **The server:** working with the pi coding harness over the Anthropic endpoint (tool
-   results in a conversation are read and pi runs small coding tasks since step 157; a request
-   that goes on from the last one runs only its new tokens since step 158, which took those
-   tasks from 118 to 63 seconds, and a new conversation starts from a point saved at the end
-   of the shared system prompt and tools since step 160), the OpenAI endpoint the benchmark's other script needs
-   (a reply is streamed as it is generated since step
-   161).
-3. **Where the time is, when optimization resumes** (the list: [docs/plan.md](plan.md)):
-   - **die 0's dense part** (~48 ms of a code step): attention over the XGMI pair 0-1 with
-     the core split by heads (step 76 split only the output projections: +0.6%, not kept);
-     the fp8 GEMV at 2-8 inputs needs a new work split (steps 65, 75);
-   - **the CPU's experts** (27 ms of that step): steps 77-82 took a CPU call apart (+3.4%); a
-     CPU weight layout was tried and not kept (steps 83, 91); with twice the GPU memory
-     they are nearly gone (what the two-machine run of step 111 showed);
-   - **the draft:** a block of 5 tokens; on code the rule verifies all 5 on about half of
-     the steps (step 146 estimated what a perfect draft-length rule would give).
-4. **Long context** (steps 34-35): runs to 1M with `--max-ctx`, gated against the reference at
-   20k tokens. Left: compressed caches in fp8/fp4 (far beyond 64k), the indexer batched over a
-   verify step past 512 keys.
