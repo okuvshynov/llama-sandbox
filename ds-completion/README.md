@@ -96,7 +96,7 @@ build, every option, the current results, the limits).
 | [docs/steps.md](docs/steps.md) | the lab notebook: every step in order, what was done, measured and decided. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row: its number, its title and what it found, in a line |
 | [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, the code map |
-| [docs/timing.md](docs/timing.md) | where the time goes, on one page |
+| [docs/timing.md](docs/timing.md) | where the time goes: what holds today, section by section, and what it said before under "Earlier" |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed today: chunk by chunk, layer by layer, with the experts loaded |
 | [docs/numerics.md](docs/numerics.md) | operand types, how they map to the GPUs, accumulation |
 | [docs/plan.md](docs/plan.md) | the items and their status, the plans and cost models |
