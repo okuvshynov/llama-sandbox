@@ -16,10 +16,12 @@ HOME = os.path.expanduser('~')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the model's three files: the Python checks and scripts take the paths from here (scripts/check.py,
 # scripts/model_cache.py too); the shell scripts from scripts/model-files.sh
+# DS_RELEASE: the files of another release of the model (the date in its name, as 1214): all three
 # DS_MODEL: the first shard somewhere else, such as the copy on huge pages (scripts/model_hugepages.py, step 323)
-M = os.environ.get('DS_MODEL') or HOME + '/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf'
-F8 = HOME + '/llms/ds-1017-fp8/dense-fp8.gguf'
-D = HOME + '/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf'
+RELEASE = os.environ.get('DS_RELEASE') or '1017'
+M = os.environ.get('DS_MODEL') or HOME + f'/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-{RELEASE}-UD-Q8_K_XL-00001-of-00009.gguf'
+F8 = HOME + f'/llms/ds-{RELEASE}-fp8/dense-fp8.gguf'
+D = HOME + f'/llms/dspark/dspark-DeepSeek-V4.1-Flash-{RELEASE}-BF16.gguf'
 BOS, EOS = '<｜begin▁of▁sentence｜>', '<｜end▁of▁sentence｜>'
 
 BASE = ['bin-hip/ds-completion', '-m', M, '--rt', F8, '--canon']

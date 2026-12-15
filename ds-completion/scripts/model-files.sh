@@ -1,8 +1,10 @@
 # The model's three files, for the shell scripts that start the engine (sourced; the Python
 # checks have the same paths in tests/engine.py). How each is made or fetched: QUICKSTART.md,
 # "What it needs".
+# DS_RELEASE: the files of another release of the model (the date in its name, as 1214): all three
+R=${DS_RELEASE:-1017}
 # the model, 9 shards (-m); DS_MODEL: the first shard somewhere else, such as the copy on huge
 # pages (scripts/model_hugepages.py, step 323)
-M=${DS_MODEL:-~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf}
-F8=~/llms/ds-1017-fp8/dense-fp8.gguf                                          # its dense weights in fp8 (--rt)
-D=~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf                     # the draft for speculation (--dspark)
+M=${DS_MODEL:-~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-$R-UD-Q8_K_XL-00001-of-00009.gguf}
+F8=~/llms/ds-$R-fp8/dense-fp8.gguf                                            # its dense weights in fp8 (--rt)
+D=~/llms/dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf                       # the draft for speculation (--dspark)
