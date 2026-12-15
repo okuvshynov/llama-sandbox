@@ -2,10 +2,11 @@
 # NOT hashed on this machine: these are the sha256 the Hub records for each file (the LFS oid), read from
 #   https://huggingface.co/api/models/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/tree/main?recursive=true
 # on 2026-12-14, the repository at d84dcdef7b153330554f89c54070152486b12b8f. (For 1017 the Hub's values are the ones
-# sha256sum gave here: DS-V4.1-Flash-1017.sha256.) ds-completion's fp8 repack (ds-1214-fp8/dense-fp8.gguf) is not in the
-# list yet: it is made from these files. Paths relative to the model directory:
-#   cd ~/llms && grep -v '^#' <this file> | sha256sum -c
+# sha256sum gave here: DS-V4.1-Flash-1017.sha256.) ds-completion's fp8 repack (ds-1214-fp8/dense-fp8.gguf, regenerable) is
+# bin/fp8pack's of 2026-12-15 on tomb, hashed there. Paths relative to the model directory:
+#   cd ~/llms/DeepSeek-V4.1-Flash-1214 && grep -v '^#' <this file> | sha256sum -c
 # After a download or a copy, check again after a reboot: a check right after it may only read the page cache.
+4a5525df3b7bdea0f1f4949b8c19be9d4407fead9e2329c7acbe8e83c9c11dcc  ds-1214-fp8/dense-fp8.gguf
 3087e3ebd6f397495317ce5e948cf0c3da11171d1ad93bbb42d782d8b2dbc85f  dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf
 e2fde950acb6b31e84794cb4430c167704cd87d0205842b1820b52ac3e6026db  UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
 db76c0559ffb64e00f85c29dac0000fca0e62283665d94b6b4eeff35b8b63c46  UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00002-of-00009.gguf
