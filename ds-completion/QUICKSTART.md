@@ -31,7 +31,7 @@ the placement. `--canon` makes the output independent of where an expert runs.
   Set it right after a boot, before any GPU program runs (`scripts/set_vega_freq.sh` is this
   loop): once, set after a program had run, the level was in effect but the starred line read 1
   whenever the GPUs idled, and the records labelled the runs wrongly (README steps 178-179).
-- **Model files** (of [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017); in `~/llms/`; 488 GiB = 524 GB, run from the page cache, so the RAM must hold them):
+- **Model files** (of [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017); in `~/llms/DeepSeek-V4.1-Flash-1017/`, a directory per release; 488 GiB = 524 GB, run from the page cache, so the RAM must hold them):
   - `UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-0000{1..9}-of-00009.gguf` (474 GiB = 508 GB; Unsloth's
     [DeepSeek-V4.1-Flash-1017-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF),
     its directory [`UD-Q8_K_XL`](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/UD-Q8_K_XL));
@@ -41,7 +41,7 @@ the placement. `--canon` makes the output independent of where an expert runs.
   - `ds-1017-fp8/dense-fp8.gguf` (6.8 GB): made from the model by `bin/fp8pack` (below).
 
   Copies of files this size have come out silently corrupted on this hardware before, so check
-  them: `cd ~/llms && grep -v '^#' ~/projects/llama-sandbox/checksums/DS-V4.1-Flash-1017.sha256 | sha256sum -c`
+  them: `cd ~/llms/DeepSeek-V4.1-Flash-1017 && grep -v '^#' ~/projects/llama-sandbox/checksums/DS-V4.1-Flash-1017.sha256 | sha256sum -c`
   (paths relative to the model directory; `dense-fp8.gguf` after making it). After a copy, check
   again after a reboot: a check right after it may only read the page cache.
 - **The model's chat format**, for the server and its test only (a single prompt and `-i` do
@@ -69,8 +69,8 @@ cmake --build build -j 32
 
 cd ~/projects/llama-sandbox/ds-completion
 make && make HIP=1                     # -> bin/ (CPU: fp8pack, tests) and bin-hip/ (GPU: ds-completion); LLAMA_CPP=<dir> for a llama.cpp checkout elsewhere
-M=~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
-bin/fp8pack -m $M -o ~/llms/ds-1017-fp8/dense-fp8.gguf   # lossless fp8 repack, 6.8 GB, ~20 s
+M=~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
+bin/fp8pack -m $M -o ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf   # lossless fp8 repack, 6.8 GB, ~20 s
 ```
 
 `make` builds every program: the tests and the benchmarks too. To serve or to chat, the product
@@ -106,9 +106,9 @@ One prompt, with the same settings (speculative decoding, the adaptive expert ca
 prompt's experts loaded onto the GPUs):
 
 ```bash
-bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
+bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
     --placement placements/study30.txt \
-    --dspark ~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
     --canon --cache-loads 800 --cache-period 8 --prefill-load \
     -f prompt.txt --think --effort max -n 60000
 ```
@@ -126,9 +126,9 @@ and serves the Anthropic Messages API. Everything after `--` is the engine's com
 ```bash
 cd ~/projects/llama-sandbox/ds-completion
 python3 server/ds_server.py --port 8080 -- \
-    bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
+    bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
     --placement placements/study30.txt \
-    --dspark ~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
     --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 ```
 

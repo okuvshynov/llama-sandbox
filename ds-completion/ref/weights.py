@@ -2,7 +2,7 @@
 
   HF    ~/llms/ds-flash               original safetensors (fp8 e4m3 + 32x32 e8m0 scales,
                                       fp4 e2m1 packed in int8 + per-32 e8m0 scales, bf16, f32)
-  GGUF  ~/llms/UD-Q8_K_XL/*.gguf      what ds-completion loads (bf16, f32, mxfp4, mxfp8)
+  GGUF  ~/llms/DeepSeek-V4.1-Flash-<release>/UD-Q8_K_XL/*.gguf what ds-completion loads (bf16, f32, mxfp4, mxfp8)
 
 The two decoders are written independently on purpose: the HF side follows the reference
 (inference/convert.py FP4_TABLE, model.py e8m0 = 2^(e-127)), the GGUF side follows ggml's own
@@ -22,10 +22,10 @@ from safetensors import safe_open
 
 HOME = Path.home()
 HF_DIR = HOME / "llms/ds-flash"
-# the release of the model (the date in its name); DS_RELEASE: another one, in a directory of its own,
-# as in tests/engine.py
+# the release of the model (the date in its name), its files in a directory of its own; DS_RELEASE:
+# another one, as in tests/engine.py
 RELEASE = os.environ.get("DS_RELEASE") or "1017"
-GGUF_DIR = HOME / "llms" / ("" if RELEASE == "1017" else f"DeepSeek-V4.1-Flash-{RELEASE}") / "UD-Q8_K_XL"
+GGUF_DIR = HOME / "llms" / f"DeepSeek-V4.1-Flash-{RELEASE}" / "UD-Q8_K_XL"
 # gguf-py of the llama.cpp checkout the programs are built with (the Makefile's LLAMA_CPP)
 sys.path.insert(0, str(Path(os.environ.get("LLAMA_CPP", HOME / "projects/llama.cpp")) / "gguf-py"))
 import gguf  # noqa: E402

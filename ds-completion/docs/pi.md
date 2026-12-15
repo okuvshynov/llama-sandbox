@@ -24,7 +24,7 @@ Three parts, which need not be on one machine:
    (its directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main/encoding)). Another place: `--encoding PATH`.
 3. After a reboot, read the model files once, or the first minutes are several times slower:
 
-       cat ~/llms/UD-Q8_K_XL/*.gguf > /dev/null        # 508 GB, ~3 min
+       cat ~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*.gguf > /dev/null        # 508 GB, ~3 min
 
 4. Start the server. The short way (step 167), with the fastest settings,
    a context of 262,144 tokens and every log kept in a new directory under
@@ -36,11 +36,11 @@ Three parts, which need not be on one machine:
    the engine's command.
 
        cd ~/projects/llama-sandbox/ds-completion
-       M=~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
+       M=~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
        python3 server/ds_server.py --port 8080 -- \
-           bin-hip/ds-completion -m $M --rt ~/llms/ds-1017-fp8/dense-fp8.gguf \
+           bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
            --placement placements/study30.txt \
-           --dspark ~/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+           --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
            --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 
    It prints `listening 8080` after about two minutes. Its log (stderr) has one line per
