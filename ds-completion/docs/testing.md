@@ -237,9 +237,9 @@ What this shows about the current practice:
 
 | needed | what it is | in git | who needs it |
 |---|---|---|---|
-| the model (M), 474 GiB in the page cache | `~/llms/UD-Q8_K_XL/*.gguf` | no | everything in 3.2 to 3.5 |
+| the model (M), 474 GiB in the page cache | `~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*.gguf` | no | everything in 3.2 to 3.5 |
 | `dense-fp8.gguf` (F8) | made once by `bin/fp8pack` | no | every run of the runtime |
-| the draft (D) | `~/llms/dspark/*.gguf` | no | speculation: held-out, sessions, sampling with `--spec`, the request test |
+| the draft (D) | `~/llms/DeepSeek-V4.1-Flash-1017/dspark/*.gguf` | no | speculation: held-out, sessions, sampling with `--spec`, the request test |
 | the GPUs, ROCm 6.3.4, the clock set (sclk 6, by hand with sudo after a boot) | | | everything on `bin-hip/`; the clock matters for speed only |
 | golden sets (G) | `data/golden/`, 73 GB; `data/ref/*.pt` behind them | **no** (`data/` is ignored) | `ds-test` |
 | stored logits and dumps | `data/ds/*.f32`, `readme20k-topk.bin` | **no** | the byte-for-byte end-to-end checks |
