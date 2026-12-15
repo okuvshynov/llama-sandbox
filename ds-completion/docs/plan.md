@@ -46,6 +46,7 @@ Features and limits
 | 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s with `--canon` against 69-84) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
 | 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 5 are closed (steps 302-306) and 21 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
+| 39 | The move to DeepSeek-V4.1-Flash-1214 | started: the files, the weights and the runtime against the official code are checked (step 334); the default is still 1017 | the stored outputs, the speed, the placement, the chat format: "The move to 1214" below |
 
 What is largest, by measurement (steps 324, 325, 329): the CPU's experts at the start of a reply
 ("The cache's start" below), then die 0's dense work (items 17, 18; "Further optimization
@@ -260,6 +261,36 @@ Item 33's steps 1-3 are done (steps 164-166: the engine's choice of context repo
 - Setting up a collector (Prometheus) and what to draw: the person's, after step 2.
 
 Item 29: the person's samples; the OpenAI endpoint if wanted.
+
+## The move to 1214 (item 39)
+
+DeepSeek-V4.1-Flash-1214 has 1017's architecture and other weights; step 334 showed that the
+engine runs it unchanged and agrees with the official code on it as on 1017. `DS_RELEASE=1214`
+runs any script or check on its files; the default is 1017 until the stored outputs are
+1214's. Left, in this order:
+
+1. **The stored outputs.** With `DS_RELEASE=1214`: `scripts/check.py default --store` (the
+   logits' hashes, `tests/data/cases/expected.json`), the cut golden sets of
+   `tests/data/e2e/` from `data/golden-1214/` (`ref/trim_golden.py`), the long prompt's and
+   the sessions' expectations, then `complete`. The default release becomes 1214 in the same
+   change (`tests/engine.py`, `scripts/model-files.sh`, `ref/weights.py`).
+2. **The speed.** The held-out prompts and the prompt's two long ones on 1214 beside 1017's
+   baselines, then `speed --store`, the status in `README.md` and the timing tables. Plain
+   decoding should not move (the same kernels on the same shapes); speculation and the cache
+   can, with the draft's acceptance and the routing.
+3. **The placement.** `placements/study30.txt` ranks the experts by 1017's routing over 30
+   prompts. The study again on 1214, and how much of the old ranking holds.
+4. **The chat format.** 1214's `encoding.py` (in `~/llms/ds-flash/encoding/` it is still
+   1017's): parallel tool calls, the default effort, and `tokenize_prompt`, which gives ids
+   only to the template's special tokens and reads the same spellings in a user's text or a
+   tool's result as text. The server sends rendered text and the engine tokenizes all of it
+   with `parse_special`, so matching it needs the boundaries, or the ids, in the request
+   protocol.
+5. **The names**: `QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the server's model name,
+   the documents' first lines; then the 1017 files and `data/golden/` can go.
+
+Open beside it (seen in step 334): the draft's comparison with the official `forward_spec`
+gives 5 of 12 steps on 1017 where step 19 had agreement to ~8e-8.
 
 ## Further optimization ideas (2026-10-29)
 

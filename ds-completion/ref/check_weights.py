@@ -26,7 +26,7 @@ import time
 
 import torch
 
-from weights import EXPS, GGUF, HF, HF_DIR, LAYER_MAP, HFRemote, fp4_rows, fp8_rows, hf_value
+from weights import EXPS, GGUF, GGUF_DIR, HF, HF_DIR, HF_URL, LAYER_MAP, RELEASE, HFRemote, fp4_rows, fp8_rows, hf_value
 
 print = functools.partial(print, flush=True)
 failures = []
@@ -234,12 +234,19 @@ def main():
     ap.add_argument("--hf", default="remote", choices=["remote", "local"],
                     help="remote: the 1017 checkpoint the GGUF came from, fetched by HTTP range (default); "
                          "local: ~/llms/ds-flash, the base release (expected to differ slightly)")
+    ap.add_argument("--hf-release", default=RELEASE,
+                    help="with --hf remote: the release on Hugging Face to compare with (default: the GGUF's; "
+                         "another one must fail, which shows that the check tells two releases apart)")
     a = ap.parse_args()
     torch.set_num_threads(16)
     rng = random.Random(0)
     t0 = time.time()
     G = GGUF()
-    H = HFRemote() if a.hf == "remote" else HF()
+    url = HF_URL.replace(RELEASE, a.hf_release)
+    H = HFRemote(url) if a.hf == "remote" else HF()
+    # the two sides by name: a check of one release against itself, or of the wrong files, looks the same below
+    print(f"# GGUF: {G.field('general.name')} in {GGUF_DIR}")
+    print(f"# HF:   {url if a.hf == 'remote' else HF_DIR}")
     print(f"# {len(G.tensors)} GGUF tensors in {len(G.shards)} shards, {len(H.map)} HF tensors")
     check_hparams(G)
     if not a.skip_constants:
