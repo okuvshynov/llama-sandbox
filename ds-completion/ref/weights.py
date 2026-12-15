@@ -22,9 +22,10 @@ from safetensors import safe_open
 
 HOME = Path.home()
 HF_DIR = HOME / "llms/ds-flash"
-GGUF_DIR = HOME / "llms/UD-Q8_K_XL"
-# the release of the model (the date in its name); DS_RELEASE: another one, as in tests/engine.py
+# the release of the model (the date in its name); DS_RELEASE: another one, in a directory of its own,
+# as in tests/engine.py
 RELEASE = os.environ.get("DS_RELEASE") or "1017"
+GGUF_DIR = HOME / "llms" / ("" if RELEASE == "1017" else f"DeepSeek-V4.1-Flash-{RELEASE}") / "UD-Q8_K_XL"
 # gguf-py of the llama.cpp checkout the programs are built with (the Makefile's LLAMA_CPP)
 sys.path.insert(0, str(Path(os.environ.get("LLAMA_CPP", HOME / "projects/llama.cpp")) / "gguf-py"))
 import gguf  # noqa: E402
