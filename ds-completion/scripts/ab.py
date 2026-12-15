@@ -11,10 +11,8 @@ repeats: a difference inside the spread is not one.
 """
 import argparse, hashlib, os, re, statistics as st, subprocess, sys, time
 
-H = os.path.expanduser('~')
-M = os.environ.get('DS_MODEL') or H + '/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf'  # DS_MODEL: step 323
-F8 = H + '/llms/ds-1017-fp8/dense-fp8.gguf'
-D = H + '/llms/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf'
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tests'))
+from engine import D, F8, M  # noqa: E402  (the model's files: tests/engine.py has their paths)
 FLAGS = ['--rt', F8, '--placement', 'placements/study30.txt', '--dspark', D, '--spec', '--canon',
          '--cache-loads', '800', '--cache-period', '8', '--cache-wait']
 

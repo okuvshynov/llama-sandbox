@@ -70,10 +70,13 @@ def main():
     ap.add_argument('--dry-run', action='store_true', help='print the commands, run nothing')
     ap.add_argument('--resume', action='store_true')
     a = ap.parse_args()
-    # DS_MODEL (the model somewhere else, as in tests/engine.py and scripts/model-files.sh; step 323)
-    # is the matrices' $M: without this a matrix's own `set M` would send the runs to the disk's copy
-    if os.environ.get('DS_MODEL'):
-        os.environ['M'] = os.environ['DS_MODEL']
+    # DS_MODEL (the model somewhere else; step 323) and DS_RELEASE (another release's files), as in
+    # tests/engine.py and scripts/model-files.sh, are the matrices' $M, $F8 and $D: without this a
+    # matrix's own `set M` would send the runs to the disk's copy, or to the other release
+    if os.environ.get('DS_MODEL') or os.environ.get('DS_RELEASE'):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tests'))
+        import engine
+        os.environ['M'], os.environ['F8'], os.environ['D'] = engine.M, engine.F8, engine.D
 
     sets = {}
     m = {'bin': 'bin-hip/ds-completion', 'prompts': None, 'out': None, 'reps': 1, 'base': [], 'configs': []}

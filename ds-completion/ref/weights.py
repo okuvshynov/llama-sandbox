@@ -22,7 +22,10 @@ from safetensors import safe_open
 
 HOME = Path.home()
 HF_DIR = HOME / "llms/ds-flash"
-GGUF_DIR = HOME / "llms/UD-Q8_K_XL"
+# the release of the model (the date in its name); DS_RELEASE: another one, in a directory of its own,
+# as in tests/engine.py
+RELEASE = os.environ.get("DS_RELEASE") or "1017"
+GGUF_DIR = HOME / "llms" / ("" if RELEASE == "1017" else f"DeepSeek-V4.1-Flash-{RELEASE}") / "UD-Q8_K_XL"
 # gguf-py of the llama.cpp checkout the programs are built with (the Makefile's LLAMA_CPP)
 sys.path.insert(0, str(Path(os.environ.get("LLAMA_CPP", HOME / "projects/llama.cpp")) / "gguf-py"))
 import gguf  # noqa: E402
@@ -85,13 +88,13 @@ class HF:
         return w.float()
 
 
-HF_1017 = "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/resolve/main/"
+HF_URL = f"https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-{RELEASE}/resolve/main/"
 ST_DTYPES = {"F8_E4M3": torch.float8_e4m3fn, "F8_E8M0": torch.uint8, "I8": torch.int8,
              "BF16": torch.bfloat16, "F32": torch.float32, "U8": torch.uint8}
 
 
 class HFRemote(HF):
-    """The 1017 checkpoint read over HTTP range requests: only the bytes of the tensors asked for.
+    """The release's checkpoint (1017, or DS_RELEASE) read over HTTP range requests: only the bytes of the tensors asked for.
 
     The local ~/llms/ds-flash is the *base* V4.1-Flash release; the GGUF was converted from the 1017
     revision (same config, code, tokenizer and tensor names; different weight values). Downloading all
@@ -99,7 +102,7 @@ class HFRemote(HF):
     JSON header with byte offsets, then raw data.
     """
 
-    def __init__(self, url: str = HF_1017, index: Path | None = None, threads: int = 16):
+    def __init__(self, url: str = HF_URL, index: Path | None = None, threads: int = 16):
         import urllib.request
         self.url, self._ur = url, urllib.request
         import threading
@@ -198,7 +201,9 @@ class GGUF:
     """All shards of the split GGUF, tensors addressable by name, data as zero-copy memmaps."""
 
     def __init__(self, d: Path = GGUF_DIR):
-        self.shards = [gguf.GGUFReader(p) for p in sorted(d.glob("*.gguf"))]
+        # by the release in the name: the shards of two releases can lie in one directory
+        self.shards = [gguf.GGUFReader(p) for p in sorted(d.glob(f"*-{RELEASE}-*.gguf"))]
+        assert self.shards, f"no *-{RELEASE}-*.gguf in {d}"
         self.tensors = {t.name: t for r in self.shards for t in r.tensors}
         self.shard_of = {t.name: r for r in self.shards for t in r.tensors}
         self.kv = self.shards[0].fields
