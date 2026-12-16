@@ -16,32 +16,35 @@ Three parts, which need not be on one machine:
 ## 1. The engine and the server
 
 1. Build the engine and check that a single prompt runs, as [QUICKSTART.md](../QUICKSTART.md)
-   says (`make && make HIP=1`, the model files under `~/llms`). The checkout must be at step
+   says (`make && make HIP=1`, the model files under `~/llms`). Two releases of the model run,
+   1214 (the default) and 1017; the commands below are for the default, and a script serves
+   the other with `DS_RELEASE=1017` before it (QUICKSTART, "The two releases"). The checkout must be at step
    158 or later: `git log --oneline -1` in `ds-completion` shows `bec889e` or a later commit
    (step 160 for the saved point, 161 for the stream, under "What to expect").
 2. The server also reads the model's own chat format, which is not in the GGUF files:
    `~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/encoding.py`, from the release's Hugging Face repository
-   (its directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding)). Another place: `--encoding PATH`.
-   The model's name in a reply is the release's (`deepseek-v4.1-flash-1214`); the name a client sends is not read.
+   (its directory `encoding`; [1214's](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding)). Another place: `--encoding PATH`.
 3. After a reboot, read the model files once, or the first minutes are several times slower:
 
-       cat ~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*.gguf > /dev/null        # 508 GB, ~3 min
+       cat ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/*.gguf > /dev/null        # 508 GB, ~3 min
 
 4. Start the server. The short way (step 167), with the fastest settings,
    a context of 262,144 tokens and every log kept in a new directory under
    `~/ds-serve-logs/`:
 
-       ~/projects/llama-sandbox/ds-completion/scripts/serve.sh
+       ~/projects/llama-sandbox/ds-completion/scripts/serve.sh                      # the 1214 release
+       DS_RELEASE=1017 ~/projects/llama-sandbox/ds-completion/scripts/serve.sh      # or the 1017 release
 
    What it starts, written out: the server starts the engine itself; everything after `--` is
    the engine's command.
 
        cd ~/projects/llama-sandbox/ds-completion
-       M=~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
-       python3 server/ds_server.py --port 8080 -- \
-           bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
+       R=1214; L=~/llms/DeepSeek-V4.1-Flash-$R
+       M=$L/UD-Q8_K_XL/DeepSeek-V4.1-Flash-$R-UD-Q8_K_XL-00001-of-00009.gguf
+       DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
+           bin-hip/ds-completion -m $M --rt $L/ds-$R-fp8/dense-fp8.gguf \
            --placement placements/study30.txt \
-           --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+           --dspark $L/dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf --spec \
            --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 
    It prints `listening 8080` after about two minutes. Its log (stderr) has one line per
@@ -123,7 +126,13 @@ Check that pi sees it:
 
     ~/projects/pi/pi-test.sh --offline --list-models ds
 
-prints one line: `ds  deepseek-v4.1-flash-1017  65.5K  16.4K  yes  no`.
+prints a line per model: `ds  deepseek-v4.1-flash-1214  65.5K  16.4K  yes  no` and the same for
+`deepseek-v4.1-flash-1017`.
+
+**The two names are pi's labels.** The file lists both releases, but the server serves the
+one it was started with and does not read the name a request carries: choose in pi the name
+of the release that is being served. Which one that is: the server's first log line, `GET
+/v1/models`, and the `model` field of every reply.
 
 ## 4. Running it
 
@@ -131,17 +140,17 @@ In the directory pi should work in (it reads and writes files there and runs she
 without asking):
 
     cd <a project>
-    ~/projects/pi/pi-test.sh --offline --model ds/deepseek-v4.1-flash-1017 --thinking medium
+    ~/projects/pi/pi-test.sh --offline --model ds/deepseek-v4.1-flash-1214 --thinking medium
 
 `--offline` skips pi's own network calls at start (updates, model catalogs). `--thinking`:
 `off` (the model's chat mode, no reasoning), `minimal`/`low`, `medium`, `high`, `xhigh`, `max`.
 To make these the defaults, in `~/.pi/agent/settings.json`:
 
-    { "defaultProvider": "ds", "defaultModel": "deepseek-v4.1-flash-1017", "defaultThinkingLevel": "medium" }
+    { "defaultProvider": "ds", "defaultModel": "deepseek-v4.1-flash-1214", "defaultThinkingLevel": "medium" }
 
 One task without the interface (this is what was tested):
 
-    ~/projects/pi/pi-test.sh --offline --no-session --model ds/deepseek-v4.1-flash-1017 --thinking medium \
+    ~/projects/pi/pi-test.sh --offline --no-session --model ds/deepseek-v4.1-flash-1214 --thinking medium \
         -p "What does notes.txt say?" < /dev/null
 
 **The `< /dev/null` matters:** with `-p`, pi waits for its standard input to end before it
@@ -150,7 +159,7 @@ sends anything. In a terminal that looks like a hang with no request in the serv
 A first check, the one in `results/server/pi.txt`:
 
     mkdir /tmp/pi-check && cd /tmp/pi-check && echo "The answer is 42." > notes.txt
-    ~/projects/pi/pi-test.sh --offline --no-session --model ds/deepseek-v4.1-flash-1017 --thinking medium \
+    ~/projects/pi/pi-test.sh --offline --no-session --model ds/deepseek-v4.1-flash-1214 --thinking medium \
         -p "What does notes.txt say?" < /dev/null
 
 About half a minute, two lines in the server's log (a tool call, then the answer), and the

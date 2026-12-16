@@ -3,8 +3,9 @@
 The commands to start with are in [QUICKSTART.md](../QUICKSTART.md); this page is the
 reference behind them. Today's speeds and start times are in the status of
 [README.md](../README.md) and not repeated here; a number on this page is one side of a
-comparison, at sclk 6 (the GPU clock level). `$M` is the model's first GGUF shard, as set in
-QUICKSTART's "Build and prepare".
+comparison, at sclk 6 (the GPU clock level). `$R` is the release (1214 or 1017), `$L` its directory, `$M` the model's first GGUF shard, `$F8` its
+dense weights in fp8 and `$D` the draft, as set in QUICKSTART's "Build and prepare"; what
+differs between the two releases is in its "The two releases".
 
 ## Which settings for which job
 
@@ -16,9 +17,9 @@ placement's speed meanwhile), so it pays off for runs of a few minutes or more:
 
 ```bash
 cd ~/projects/llama-sandbox/ds-completion
-bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
+bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
-    --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    --dspark $D --spec \
     --canon --cache-loads 800 --cache-period 8 --prefill-load \
     -f prompt.txt --think --effort max -n 60000
 ```
@@ -29,9 +30,9 @@ loading before the run ends) and without `--canon` (a prompt in chunks runs ~45%
 same bytes as plain decoding, faster (most on code and math, least on Chinese/Japanese):
 
 ```bash
-bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
+bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
-    --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    --dspark $D --spec \
     -p "Write a haiku about memory bandwidth." --chat -n 64
 ```
 
@@ -41,12 +42,12 @@ generation). A higher GPU clock helps both: held-out with the cache 36.8 / 41.1 
 sclk 2 / 6 / 8 when last swept (step 90); the clock is set outside the program (sudo).
 
 After a memory-heavy job (anything that pushed the 474 GiB model out of the page cache), the
-first run reads it back from disk; `cat ~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*.gguf > /dev/null` first (2-4 min)
+first run reads it back from disk; `cat $L/UD-Q8_K_XL/*.gguf > /dev/null` first (2-4 min)
 keeps that out of a timed run. It also decides how long every start with the cache registers the
 expert tensors: 75 s when the files came into the cache by this sequential read, up to 285 s when
 the engine's own page faults brought them in (README step 199; then drop them first, a `cat` of
 cached files moves nothing:
-`python3 -c "import os,sys; [os.posix_fadvise(os.open(f,0),0,0,os.POSIX_FADV_DONTNEED) for f in sys.argv[1:]]" ~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*.gguf`).
+`python3 -c "import os,sys; [os.posix_fadvise(os.open(f,0),0,0,os.POSIX_FADV_DONTNEED) for f in sys.argv[1:]]" $L/UD-Q8_K_XL/*.gguf`).
 `scripts/model_cache.py` does both (README step 204): it reads what is not cached, measures in a
 few seconds how fast the expert tensors would register (`--status`: only that), and reads again
 a shard that registers below 2 GB/s; `scripts/check.py` runs it first. A read right after a boot
@@ -59,9 +60,10 @@ copied into the kernel's pool of 2 MiB pages: the registration takes half a minu
 before (the times: README's status), the page tables 0.02-0.05 GB of a die instead of 0.6, and
 the kernel neither drops nor moves those pages. Outputs and speed are the same.
 
-    scripts/model_hugepages.py plan ~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*-00001-of-00009.gguf     # prints the two commands for root: soon after a boot
-    scripts/model_hugepages.py copy ~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*-00001-of-00009.gguf /dev/hugepages/ds    # 2.5 min; `verify`: every byte against the disk
-    export DS_MODEL=/dev/hugepages/ds/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf    # check.py, serve.sh, chat.sh, run_matrix.py; or -m
+    scripts/model_hugepages.py plan $M     # prints the two commands for root: soon after a boot
+    scripts/model_hugepages.py copy $M /dev/hugepages/ds    # 2.5 min; `verify`: every byte against the disk
+    export DS_MODEL=/dev/hugepages/ds/$(basename $M)    # check.py, serve.sh, chat.sh, run_matrix.py; or -m
+                                                         # (for the 1017 release with DS_RELEASE=1017 beside it: the other two files are found by the release)
 
 The pool takes 473.5 of the 755 GiB until `scripts/model_hugepages.py remove /dev/hugepages/ds`
 and `echo 0` into `nr_hugepages`, or a reboot. While it is there the disk's copy does not fit
