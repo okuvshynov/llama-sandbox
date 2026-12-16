@@ -6,8 +6,19 @@
       "apiKey": "none",
       "models": [
         {
+          "id": "deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (ds-completion)",
+          "reasoning": true,
+          "thinkingLevelMap": { "minimal": "low", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max" },
+          "input": ["text"],
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+          "contextWindow": 65536,
+          "maxTokens": 16384,
+          "compat": { "forceAdaptiveThinking": true }
+        },
+        {
           "id": "deepseek-v4.1-flash-1017",
-          "name": "DeepSeek V4.1 Flash (ds-completion)",
+          "name": "DeepSeek V4.1 Flash 1017 (ds-completion)",
           "reasoning": true,
           "thinkingLevelMap": { "minimal": "low", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max" },
           "input": ["text"],

@@ -46,7 +46,6 @@ Features and limits
 | 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s with `--canon` against 69-84) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
 | 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 5 are closed (steps 302-306) and 21 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
-| 39 | The move to DeepSeek-V4.1-Flash-1214 | started: the files, the weights and the runtime against the official code are checked (step 334); the checks' stored outputs are 1214's and it is the default release (step 335); the speed baselines too: 46.7 t/s against 1017's 45.4 (step 336); the placement stays 1017's, as good as one made on 1214 (step 337) | the documents' names; both releases stay: "The move to 1214" below |
 
 What is largest, by measurement (steps 324, 325, 329): the CPU's experts at the start of a reply
 ("The cache's start" below), then die 0's dense work (items 17, 18; "Further optimization
@@ -262,26 +261,19 @@ Item 33's steps 1-3 are done (steps 164-166: the engine's choice of context repo
 
 Item 29: the person's samples; the OpenAI endpoint if wanted.
 
-## The move to 1214 (item 39)
+## Two releases of the model (after item 39)
 
-DeepSeek-V4.1-Flash-1214 has 1017's architecture and other weights; step 334 showed that the
-engine runs it unchanged and agrees with the official code on it as on 1017. Since step 335 it is the default
-release and the checks' stored outputs are its own (`results/1214/ref/`); `DS_RELEASE=1017`
-still names 1017's files for a script. The speed baselines are 1214's since step 336, and
-`placements/study30.txt` stays: the routing barely moved (step 337). Left, in this order:
+DeepSeek-V4.1-Flash-1214 is the default release since step 335 and 1017 stays beside it (the
+person, 2026-12-15: a quality benchmark is to run on both); `DS_RELEASE` chooses, and
+`QUICKSTART.md`, "The two releases", has what differs. Open:
 
-1. **The chat format.** 1214's `encoding.py` renders the same text as 1017's and adds which
-   parts of it are the template's special tokens; their spellings elsewhere are text. Done
-   in the engine (step 338) and in the server (step 339), which serves either release by
-   `DS_RELEASE`, each read as its own code reads it; and in `--chat`, `--think` and `-i`
-   (step 340), where the user's text is text for any release. Nothing is left of it.
-2. **Both releases stay** (the person, 2026-12-15: a quality benchmark is to run on both).
-   So the 1017 files are kept, and the documents' names become the default release's where
-   they are one release's (`QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the first
-   lines), with `DS_RELEASE` for the other.
-
-Open beside it (seen in step 334): the draft's comparison with the official `forward_spec`
-gives 5 of 12 steps on 1017 where step 19 had agreement to ~8e-8.
+- The checks' stored outputs are 1214's alone, so `scripts/check.py` beyond `unit` passes on
+  the default release only. A second set for 1017 if a change has to be checked on it.
+- The server answers whatever model a request names with the release it was started with.
+  A benchmark of the two has to look at the `model` field of the replies, or the server
+  could refuse the other release's name.
+- Seen in step 334: the draft's comparison with the official `forward_spec` gives 5 of 12
+  steps on 1017 where step 19 had agreement to ~8e-8.
 
 ## Further optimization ideas (2026-10-29)
 
@@ -434,3 +426,4 @@ had none: items 2-12 are of steps 1-18, item 27 of the long context (steps 34-35
 | 27 | Candidate-block selection (>16k tokens) | done |
 | 28 | Full 1017 checkpoint | not needed |
 | 35 | The testing process: the same guarantees in less time | done as a split (steps 186-190) |
+| 39 | The move to DeepSeek-V4.1-Flash-1214 | done (steps 334-340): the engine runs it unchanged; the stored outputs, the speed baselines and the default release are 1214's; the placement stays; a special token's spelling in a text is text (the request's spans, the server by release, `-i`). 1017 stays beside it: "Two releases of the model" |

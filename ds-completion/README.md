@@ -1,7 +1,7 @@
 # ds-completion: DeepSeek-V4.1-Flash inference for the Mac Pro (755 GB RAM, 4x Vega II)
 
-An inference engine for one model, DeepSeek-V4.1-Flash-1017, written from scratch for one
-machine: a Mac Pro 2019 with two Radeon Pro Vega II Duo cards.
+An inference engine for one model, DeepSeek-V4.1-Flash (its releases 1214, the default, and
+1017), written from scratch for one machine: a Mac Pro 2019 with two Radeon Pro Vega II Duo cards.
 
     bin-hip/ds-completion -m <model.gguf> --rt <dense-fp8.gguf> -p "prompt"
 

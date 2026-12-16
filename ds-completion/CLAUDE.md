@@ -6,7 +6,8 @@ rule in full and the list of past mistakes (most of them from other projects in 
 
 ## What this is
 
-An inference engine for one model (DeepSeek-V4.1-Flash-1017) on one machine (a Mac Pro 2019,
+An inference engine for one model (DeepSeek-V4.1-Flash: its releases 1214, the default, and
+1017, chosen by `DS_RELEASE`; the checks' stored outputs are 1214's) on one machine (a Mac Pro 2019,
 755 GB RAM, four Vega II GPU dies, ROCm 6.3.4, Linux). Priorities, in order: correctness
 (outputs that match the official reference), clarity, performance. Other models, other
 hardware and many users at once are not goals.
@@ -159,7 +160,8 @@ its heading, and read that section. In comments and older documents "README step
 
 - Do not run llama.cpp's own programs (`llama-cli`) on these GGUF files: they misread the
   Engram table and give garbage without an error (`docs/llama-cpp-upstream.md`).
-- The local safetensors download and the GGUF are different checkpoints (the GGUF is 1017);
+- A safetensors download and a GGUF can be different checkpoints (once: the base release against
+  the GGUF of 1017);
   check which one before comparing weights.
 - Against the official reference with fp8 rounding, compare variant against matching variant
   (`docs/testing.md`): one rounding flips a whole fp8 step, so a mismatch of variants looks
