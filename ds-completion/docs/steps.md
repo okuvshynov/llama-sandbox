@@ -13943,4 +13943,5 @@ every time; it has no context to keep.
 | `tests/tokenize_check.py` | all passed |
 | `tests/requests_test.py` | all passed (75 checks) |
 | `scripts/check.py unit`, `scripts/tidy.sh` | all passed; 0 findings |
-| `scripts/check.py default`, `tests/requests_test.py --no-spec` | in the pull request |
+| `scripts/check.py default` | all passed (280 s) |
+| `tests/requests_test.py --no-spec` | all passed (75 checks) |
