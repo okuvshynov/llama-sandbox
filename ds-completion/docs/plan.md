@@ -46,7 +46,7 @@ Features and limits
 | 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s with `--canon` against 69-84) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
 | 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 5 are closed (steps 302-306) and 21 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
-| 39 | The move to DeepSeek-V4.1-Flash-1214 | started: the files, the weights and the runtime against the official code are checked (step 334); the checks' stored outputs are 1214's and it is the default release (step 335); the speed baselines too: 46.7 t/s against 1017's 45.4 (step 336); the placement stays 1017's, as good as one made on 1214 (step 337) | the chat format, the names: "The move to 1214" below |
+| 39 | The move to DeepSeek-V4.1-Flash-1214 | started: the files, the weights and the runtime against the official code are checked (step 334); the checks' stored outputs are 1214's and it is the default release (step 335); the speed baselines too: 46.7 t/s against 1017's 45.4 (step 336); the placement stays 1017's, as good as one made on 1214 (step 337) | `-i` with the user's line as text, the documents' names; both releases stay: "The move to 1214" below |
 
 What is largest, by measurement (steps 324, 325, 329): the CPU's experts at the start of a reply
 ("The cache's start" below), then die 0's dense work (items 17, 18; "Further optimization
@@ -270,15 +270,15 @@ release and the checks' stored outputs are its own (`results/1214/ref/`); `DS_RE
 still names 1017's files for a script. The speed baselines are 1214's since step 336, and
 `placements/study30.txt` stays: the routing barely moved (step 337). Left, in this order:
 
-1. **The chat format.** 1214's `encoding.py` renders the same text as 1017's; what it adds is
-   `tokenize_prompt`: only the template's own special tokens get their ids, and the same
-   spellings in a user's text or a tool's result are text. Done in the engine (step 338): a
-   request can name the spans that are special tokens. Left: the server sends them when the
-   release's `encoding.py` gives them (1214's does, 1017's does not, and each release is then
-   driven as its own code drives it), with the `encoding.py` and the model's name chosen by
-   release; and `-i` / `--chat`, where the user's line is still read with special tokens.
-2. **The names**: `QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the server's model name,
-   the documents' first lines; then the 1017 files and `data/golden/` can go.
+1. **The chat format.** 1214's `encoding.py` renders the same text as 1017's and adds which
+   parts of it are the template's special tokens; their spellings elsewhere are text. Done
+   in the engine (step 338) and in the server (step 339), which serves either release by
+   `DS_RELEASE`, each read as its own code reads it. Left: `-i` / `--chat`, where the user's
+   line is still read with special tokens.
+2. **Both releases stay** (the person, 2026-12-15: a quality benchmark is to run on both).
+   So the 1017 files are kept, and the documents' names become the default release's where
+   they are one release's (`QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the first
+   lines), with `DS_RELEASE` for the other.
 
 Open beside it (seen in step 334): the draft's comparison with the official `forward_spec`
 gives 5 of 12 steps on 1017 where step 19 had agreement to ~8e-8.

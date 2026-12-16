@@ -45,9 +45,11 @@ the placement. `--canon` makes the output independent of where an expert runs.
   (paths relative to the model directory; `dense-fp8.gguf` after making it). After a copy, check
   again after a reboot: a check right after it may only read the page cache.
 - **The model's chat format**, for the server and its test only (a single prompt and `-i` do
-  not need it): `~/llms/ds-flash/encoding/encoding.py`, which is not in the GGUF files. It is
-  the directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main/encoding)
-  of the model's repository; a few small files, no weights. Another place: `--encoding PATH`.
+  not need it): `official/encoding/encoding.py` in the release's directory
+  (`~/llms/DeepSeek-V4.1-Flash-1214/official/encoding/`), which is not in the GGUF files. It is
+  the directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding)
+  of the release's repository; a few small files, no weights. Each release has its own
+  (`docs/server.md`, "Two releases"). Another place: `--encoding PATH`.
 - **[llama.cpp](https://github.com/ggml-org/llama.cpp)**, upstream (its `master` branch), pinned to one commit:
   [`59b716523`](https://github.com/ggml-org/llama.cpp/commit/59b716523) (2026-12-03),
   the one the checks were last run with (step 270). Used for ggml, GGUF reading and the

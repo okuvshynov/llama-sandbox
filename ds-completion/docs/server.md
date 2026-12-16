@@ -19,9 +19,22 @@ A client: `ANTHROPIC_BASE_URL=http://127.0.0.1:8080` (or the SDK's `base_url`), 
 ## The format is the model's own
 
 The prompt is rendered and the reply is parsed by the model's `encoding.py`
-(`--encoding`, default `~/llms/ds-flash/encoding/encoding.py`): the system block, the tools'
-schemas, the reasoning effort, the tool-call tags. The server only converts between the API's
-JSON and that module's messages.
+(`--encoding`): the system block, the tools' schemas, the reasoning effort, the tool-call
+tags. The server only converts between the API's JSON and that module's messages.
+
+**Two releases** (step 339). The release is `DS_RELEASE`, 1214 unless set, the same variable
+that chooses the model's files for `scripts/serve.sh`: `DS_RELEASE=1017 scripts/serve.sh`
+serves the 1017 release. It gives the two defaults that differ: `--encoding`,
+`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/encoding.py`, and `--model-name`,
+`deepseek-v4.1-flash-<release>`. One server serves one release.
+
+The two `encoding.py` render the same text and differ in what they say about it. 1214's
+marks which parts of a prompt are the template's special tokens, and the server sends
+those to the engine as the request's spans (`docs/requests.md`): `</think>` or `<｜User｜>` in
+a system prompt, a user's text or a tool's result is then tokenized as text and cannot act
+as a control token. 1017's marks nothing, the request carries no spans, and every spelling
+of a special token is that token, which is how that release's own code reads a prompt. The
+server's first log line says which of the two holds.
 
 ## `POST /v1/messages`
 
@@ -50,7 +63,7 @@ The reply is a message with, in this order, a `thinking` block (the reasoning; `
 the fixed word `ds-completion`: nothing is signed, but a client may send a block without a
 signature back as text, and pi does), a `text` block, `tool_use` blocks (`input` as an object). `stop_reason`: `tool_use`,
 `end_turn`, or `max_tokens`. `usage` has the prompt's and the reply's tokens (reasoning
-included). `model` is `--model-name`.
+included). `model` is `--model-name`; the request's own `model` is not read.
 
 - A reply cut by `max_tokens` is returned as far as it got: reasoning, and text if the
   reasoning had ended. A tool call cut in the middle is returned as text.
@@ -166,7 +179,7 @@ A request refused by the server has only the first rows, `total_s` and `client_l
 cancelled has its tokens and seconds but no stop reason. To read it: `jq -c
 '[.request, .outcome, .how, .kept, .prompt_s]' FILE`.
 
-**`--dump DIR`** writes each request, its prompt, the raw reply and the message to
+**`--dump DIR`** writes each request, its prompt (and `spans`, the list sent with it, or null), the raw reply and the message to
 `DIR/<message id>.json`, with its `outcome` and `error`: also for a cancelled request (the
 prompt and the reply so far), a failed and a refused one (the request; a body that is not
 JSON as text in `body`).

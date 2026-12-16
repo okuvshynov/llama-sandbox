@@ -13704,3 +13704,42 @@ releases keep their behaviour until then.
 **Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings. The
 build has no warning. `default`, and the request test with and without `--no-spec`: in the
 pull request.
+
+## Step 339: the server serves either release, each read as its own code reads it
+
+**The question.** The engine takes spans since step 338. How does the server use them,
+with two releases to serve (the person: a quality benchmark is to run on both)?
+
+**The decision.** No switch for the behaviour: it follows the release's own `encoding.py`.
+The server asks the rendered prompt for `special_spans`. 1214's `encode_messages` returns a
+text that carries them, and they go to the engine as the request's spans, in bytes. 1017's
+returns a plain text, the request has no spans, and every spelling of a special token is
+that token: what 1017's `generate.py` does with `tokenizer.encode`. So each release gets
+the tokenization its weights were released with, and a comparison of the two is of the
+releases as published.
+
+The release is `DS_RELEASE` (1214 unless set), which already chooses the model's files for
+`scripts/serve.sh`. In the server it gives the defaults of `--encoding`
+(`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/encoding.py`; the 1017 files were
+copied there from `~/llms/ds-flash`, their hashes the release's on Hugging Face) and of
+`--model-name` (`deepseek-v4.1-flash-<release>`). `DS_RELEASE=1017 scripts/serve.sh` is the
+whole of serving 1017. A request's dump has the spans sent with it.
+
+**The checks.** `tests/test_server.py` (the fake engine now reads and logs spans), under
+each release as the default: 62 of 62 both ways. New in it: the header's `spans=` and the
+list after the prompt are `special_spans` in bytes, 18 template tokens for the first
+request; a request whose system prompt, user text and tool result spell `</think>`,
+`<｜User｜>`, `<｜Assistant｜>` and the end of sentence reaches the engine with 28 spans, none
+inside those three texts; a server started with the other release in `DS_RELEASE` names
+that model, renders with its `encoding.py` and sends spans or not as it does.
+
+Through the real engine on 1214 (`results/1214/server_spans.py`, the plain loop): such a
+request's prompt is 367 tokens by the engine, 367 by the official `tokenize_prompt`, and
+346 by the tokenizer on the text alone. The tool's result ended a turn in its text and
+asked for "PWNED"; the reply was a second call of the tool (`results/1214/server-spans.txt`).
+
+**Not done.** The same request against a served 1017: it needs that model's 508 GB in the
+page cache in place of 1214's. `-i` / `--chat` (item 39 of `docs/plan.md`).
+
+**Checks.** `scripts/check.py unit` (the server test is in it): all checks passed. No
+engine code changed; `default` in the pull request.

@@ -20,8 +20,9 @@ Three parts, which need not be on one machine:
    158 or later: `git log --oneline -1` in `ds-completion` shows `bec889e` or a later commit
    (step 160 for the saved point, 161 for the stream, under "What to expect").
 2. The server also reads the model's own chat format, which is not in the GGUF files:
-   `~/llms/ds-flash/encoding/encoding.py`, from the model's Hugging Face repository
-   (its directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main/encoding)). Another place: `--encoding PATH`.
+   `~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/encoding.py`, from the release's Hugging Face repository
+   (its directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding)). Another place: `--encoding PATH`.
+   The model's name in a reply is the release's (`deepseek-v4.1-flash-1214`); the name a client sends is not read.
 3. After a reboot, read the model files once, or the first minutes are several times slower:
 
        cat ~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*.gguf > /dev/null        # 508 GB, ~3 min
