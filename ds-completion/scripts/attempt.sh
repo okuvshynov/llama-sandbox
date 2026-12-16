@@ -20,6 +20,8 @@
 #   session/        pi's own session file
 #   diff.patch      what the model changed, against the task's commit (committed or not)
 #   metrics-{before,after}.prom    the server's counters
+#   requests.jsonl  each request's own numbers, from those counters read twice a second while pi
+#                   works (attempt_metrics.py); scripts/attempt_times.py makes the table of turns
 #   work/           the copy, as the model left it
 #
 # The sandbox (bwrap): the disk read-only; the home directory empty but for pi, node, the
@@ -76,7 +78,7 @@ proxy() {
   SOCK=$SOCKDIR/s
   python3 "$HERE/attempt_proxy.py" serve "$SOCK" "${SERVER%:*}" "${SERVER#*:}" > /dev/null &
   PROXY=$!
-  trap 'kill $PROXY 2>/dev/null; rm -rf "$SOCKDIR"' EXIT
+  trap 'kill $PROXY ${POLL:-} 2>/dev/null; rm -rf "$SOCKDIR"' EXIT
   local i=0
   until [ -S "$SOCK" ]; do i=$((i + 1)); [ $i -gt 50 ] && die "the proxy did not start"; sleep 0.1; done
 }
@@ -151,12 +153,18 @@ else
   CMD=(pi --offline -p --mode json --model "ds/$MODEL" --thinking medium --session-dir "$HOME/session")
   echo "command: ${CMD[*]} <task.md>, at most ${MINUTES:-45} minutes" >> "$DIR/info.txt"
   curl -sf --max-time 10 "http://$SERVER/metrics" > "$DIR/metrics-before.prom"
+  python3 "$HERE/attempt_metrics.py" "$SERVER" "$DIR/requests.jsonl" &
+  POLL=$!
+  sleep 1  # (its first read is before pi's first request)
   echo "# pi is working (events.jsonl); at most ${MINUTES:-45} minutes" >&2
   t0=$(date +%s)
   sandbox "$DIR" timeout "$(( ${MINUTES:-45} * 60 ))" "${CMD[@]}" "$(cat "$DIR/task.md")" < /dev/null > "$DIR/events.jsonl" 2> "$DIR/pi.err"
   rc=$?
+  t1=$(date +%s)
+  sleep 1.5  # (the last request's line)
+  kill $POLL 2>/dev/null
   curl -sf --max-time 10 "http://$SERVER/metrics" > "$DIR/metrics-after.prom"
-  echo "pi ended with $rc after $(( $(date +%s) - t0 )) s$([ $rc = 124 ] && echo ' (the time limit)')" >> "$DIR/info.txt"
+  echo "pi ended with $rc after $(( t1 - t0 )) s$([ $rc = 124 ] && echo ' (the time limit)')" >> "$DIR/info.txt"
 fi
 # what it changed, committed or not; the build's files are ignored by .gitignore
 git -C "$DIR/work" add -A -N . 2>/dev/null
