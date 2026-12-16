@@ -1,10 +1,10 @@
-# tests/speed_check.py --store: the second repeat's generation speed (t/s) per held-out prompt; commit 4791b03; 2026-12-08
+# tests/speed_check.py --store: the second repeat's generation speed (t/s) per held-out prompt; commit 39db1aa; 2026-12-15
 # sclk [6, 6, 6, 6]
-cpp-matrix 53.278
-geometry 56.778
-ja-email 37.588
-py-lru 47.367
-sql-report 48.244
-summary-json 44.425
-tcp-udp 40.223
-zh-travel 34.976
+cpp-matrix 54.512
+geometry 54.995
+ja-email 32.513
+py-lru 51.579
+sql-report 48.781
+summary-json 52.494
+tcp-udp 43.284
+zh-travel 35.282

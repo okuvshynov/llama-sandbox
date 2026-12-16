@@ -13511,3 +13511,66 @@ lines in `results/speed/history.tsv` not kept); the placement; the chat format o
 
 **Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings.
 `default --store` and `complete` as above. No engine code changed.
+
+## Step 336: the speed baselines on 1214
+
+**The question.** How fast is the engine on the 1214 release against 1017's baselines, on the
+same settings, and where does a difference come from?
+
+**Expected.** From step 335's unstored run: the held-out mean about 2% up, single prompts
+from -13% to +17%, the prompt's speed and plain decoding the same. The kernels and the
+shapes are the same, so a difference is the draft's acceptance and the routing on other
+replies.
+
+**The run** (2026-12-15, sclk 6, commit 39db1aa, the model in the page cache, as 1017's
+baseline of 2026-12-08 was; no huge pages: the pool is empty since the day's boot).
+`scripts/check.py speed --store`: 16 held-out starts and 4 of the long prompts, every
+output the stored bytes (`results/1214/ref/`), 4,211 s. Then `results/timing/run.sh` (10
+starts, every output the stored bytes) and `results/timing/step.py` for
+`results/timing/step.txt`.
+
+**The result.** Second repeat, t/s:
+
+| | cpp-matrix | geometry | ja-email | py-lru | sql-report | summary-json | tcp-udp | zh-travel | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| 1017's baseline | 53.28 | 56.78 | 37.59 | 47.37 | 48.24 | 44.42 | 40.22 | 34.98 | 45.36 |
+| 1214, step 335's run | 54.10 | 53.96 | 32.57 | 51.15 | 48.48 | 52.12 | 43.21 | 35.20 | 46.35 |
+| 1214, this run (stored) | 54.51 | 54.99 | 32.51 | 51.58 | 48.78 | 52.49 | 43.28 | 35.28 | 46.68 |
+
+The prompt with `--prefill-load`: 137.68 t/s at 1,989 tokens (133.02; 136.53 in step 335's
+run) and 203.41 at 6,106 (203.07). Generation in the plain loop after them: 21.6 and 22.5.
+
+The mean is 2.9% above 1017's, and the two runs on 1214 are 0.7% apart. Where the prompts
+differ, the draft does (tokens per step, from the timing runs and from 1017's records of step
+325; one run each, and a prompt's steps vary between runs, step 333):
+
+| | tokens per step, 1017 | 1214 | t/s against 1017 |
+|---|---|---|---|
+| ja-email | 1.75 | 1.28 | -13.5% |
+| geometry | 4.06 | 3.89 | -3.1% |
+| sql-report | 3.90 | 3.95 | +1.1% |
+| zh-travel | 1.51 | 1.58 | +0.9% |
+| cpp-matrix | 4.00 | 4.48 | +2.3% |
+| tcp-udp | 2.08 | 2.46 | +7.6% |
+| py-lru | 2.97 | 3.80 | +8.9% |
+| summary-json | 3.50 | 3.81 | +18.2% |
+
+Seven of eight go the way of the tokens per step. summary-json gains more than its steps
+say: its reply is 103 tokens, and the 1,989-token prompt is 3.5% faster too, where no draft
+runs; neither was followed further.
+
+**A mistake found in `results/timing/step.py`.** It counted a prompt's steps as `steps +
+plain_steps`, and the record's `plain_steps` (the steps without a draft) are among its
+`steps`. So the table of `docs/timing.md` had too many steps, and too few tokens and
+milliseconds per step, for every prompt with plain steps: on 1017 ja-email was shown at 214
+steps and 1.40 tokens per step where it took 171 and 1.75, zh-travel at 279 and 1.08 for
+199 and 1.51. The t/s column and the profiled table were right. It showed on 1214 as 0.81
+tokens per step for ja-email, which no step can have. Fixed; the 1017 column above is
+computed the right way.
+
+**The decision.** The baselines are 1214's (`tests/data/speed/`), the status in `README.md`
+and the three tables of `docs/timing.md` with them. The other numbers of `docs/timing.md`
+and of the status that this run did not measure are 1017's.
+
+**Checks.** `scripts/check.py speed --store`: all checks passed. `scripts/check.py unit`
+(with `tests/status_check.py`): all checks passed. No engine code changed.
