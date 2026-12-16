@@ -75,6 +75,10 @@ Options:
 - `-m FILE`: the model's first GGUF shard. `--rt FILE`: the GPU runtime, with the fp8 file.
 - `-p "text"` or `-f prompt.txt`: the prompt, inline or from a file (as is).
 - `--chat`: one user turn, no thinking.
+  With `--chat` or `--think` the prompt (`-p`, or a line of `-i`) is a user's text inside the model's
+  template, and it is text whatever it spells: `</think>` or `<｜User｜>` in it are those characters, not the
+  control tokens (step 340). A raw prompt (`-p` or `-f` without them) is the model's own text, special tokens
+  written out where it has them.
 - `-i` / `--interactive` (with `--chat` or `--think`): an interactive session, one user line per turn on
   one context; `-p` is then optional (the first turn), `-n` is per reply (reasoning included). An
   empty line ends it. With `--think`, earlier turns' reasoning is dropped from the context, as the

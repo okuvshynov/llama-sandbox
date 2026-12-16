@@ -742,13 +742,33 @@ static RequestStart start_request(Runtime* rt, const llama_vocab* vocab, const s
 
 static const std::string kBos = "<｜begin▁of▁sentence｜>";
 
-// a user turn as encoding.py renders it; the first one carries BOS and, with --think, the effort
-static std::string turn_text(const Args& args, const std::string& user, bool first) {
-  std::string t = first ? kBos : "";
-  if (first && args.mode == "think")
-    t += "<｜System｜>Reasoning Effort: " + std::to_string(args.effort) +
-         " (range 1-100, the higher the value, the more thorough the reasoning)\n\n";
-  return t + "<｜User｜>" + user + "<｜Assistant｜>" + (args.mode == "think" ? "<think>" : "</think>");
+// A user turn as encoding.py renders it, in tokens; the first one carries BOS and, with --think,
+// the effort. The template's special tokens are tokens; the user's text is text, whatever it
+// spells: a line with "</think>" or "<｜User｜>" in it is those characters (step 340; as the 1214
+// release's tokenize_prompt reads a prompt, here for any model).
+static std::vector<int32_t> turn_tokens(const llama_vocab* vocab, const Args& args, const std::string& user, bool first) {
+  std::string text;
+  Spans spans;
+  const auto special = [&](const std::string& token) {
+    spans.emplace_back((long)text.size(), (long)(text.size() + token.size()));
+    text += token;
+  };
+  if (first) special(kBos);
+  if (first && args.mode == "think") {
+    special("<｜System｜>");
+    text += "Reasoning Effort: " + std::to_string(args.effort) + " (range 1-100, the higher the value, the more thorough the reasoning)\n\n";
+  }
+  special("<｜User｜>");
+  text += user;
+  special("<｜Assistant｜>");
+  special(args.mode == "think" ? "<think>" : "</think>");
+  std::vector<int32_t> toks;
+  const std::string err = tokenize_spans(vocab, text, spans, toks);
+  if (!err.empty()) {  // (a template token that this vocabulary does not have: not this model's file)
+    fprintf(stderr, "the chat template: %s\n", err.c_str());
+    exit(1);
+  }
+  return toks;
 }
 
 // -i: what one turn leaves for the next (run() says how a session's turns follow each other)
@@ -778,7 +798,7 @@ static bool read_turn(Runtime* rt, Args& args, const llama_vocab* vocab, Session
   }
   sess.pending.clear();
   if (!first) toks.push_back(sess.eos);
-  const std::vector<int32_t> turn = tokenize_text(vocab, turn_text(args, user, first));
+  const std::vector<int32_t> turn = turn_tokens(vocab, args, user, first);
   toks.insert(toks.end(), turn.begin(), turn.end());
   const int room = args.rt.max_ctx - rt->n_past() - (int)toks.size();
   if (room < 1) { fprintf(stderr, "# the context is full (--max-ctx %d)\n", args.rt.max_ctx); return false; }
@@ -879,9 +899,11 @@ static int run(int argc, char** argv) {
   if (!tok_model) { fprintf(stderr, "cannot load the tokenizer from %s\n", args.model_path.c_str()); return 1; }
   const llama_vocab* vocab = llama_model_get_vocab(tok_model);
 
-  const std::string text = args.mode == "raw" ? kBos + args.prompt : turn_text(args, args.prompt, true);
+  // A raw prompt (-p, -f) is the model's text as it is, special tokens written out where it has
+  // them; with --chat or --think it is a user's text inside the template (turn_tokens).
   std::vector<int32_t> toks;
-  if (!args.prompt.empty()) toks = tokenize_text(vocab, text);  // -i without a prompt: the first turn is read after the load
+  if (!args.prompt.empty())  // -i without a prompt: the first turn is read after the load
+    toks = args.mode == "raw" ? tokenize_text(vocab, kBos + args.prompt) : turn_tokens(vocab, args, args.prompt, true);
   // the default is the model's original training context (YaRN extends it 16x, to 1M: --max-ctx);
   // ~6.4 KB per position on the home die (compressed caches, index keys)
   if (!args.max_ctx_set) args.rt.max_ctx = 65536;
