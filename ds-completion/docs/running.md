@@ -70,6 +70,31 @@ and `echo 0 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages`, 
 in the page cache: do not start the engine on it and do not `cat` it (a check that did so by
 mistake stopped the GPUs for minutes).
 
+**At every boot, by the boot itself** (an option; `scripts/boot`). The fans, the GPU clock and
+the model on huge pages without a command typed after a reboot:
+
+    DESTDIR=/tmp/ds-boot scripts/boot/install.sh    # only writes the files there, to look first
+    sudo scripts/boot/install.sh                    # installs; in effect from the next boot
+    sudo scripts/boot/install.sh --remove
+
+`--fans P` (a percentage, 100 unless given), `--sclk L` (6), `--release R` or `--model FILE`,
+and `--no-fans`, `--no-clock`, `--no-model` for a part left out. What it installs:
+
+| | how | where its values are |
+|---|---|---|
+| the fans | `ds-fans.service`, as root | `FANS` in `/etc/default/ds-boot` |
+| the GPU clock | a udev rule starts `ds-gpu-clock@cardN.service` for every card of the amdgpu driver when the card appears, so before any GPU program | `SCLK` in `/etc/default/ds-boot` |
+| the pool | `/etc/sysctl.d/90-ds-hugepages.conf`: `vm.nr_hugepages`, the model's pages, set in the first seconds, while the memory is contiguous | that file |
+| the copy | `ds-model-hugepages.service`, as the user, once the model's disk is mounted: `model_hugepages.py copy` to `/dev/hugepages/ds` | the unit |
+
+`systemctl status ds-fans 'ds-gpu-clock@*' ds-model-hugepages` shows each one's result. The
+copy runs in the first minutes after a boot: `systemctl is-active ds-model-hugepages` says
+`active` when it is there, and the engine is started after that. `DS_MODEL` is still set by
+whoever starts the engine, and not for the whole machine: with another `DS_RELEASE` it would
+give that release's other two files this release's model. The pool is taken at every boot
+whether the model is used or not; `--no-model` installs the rest. `tests/boot_test.py` checks
+the scripts and the installer; that the units start at a boot is seen on the machine.
+
 ## Options
 
 Options:

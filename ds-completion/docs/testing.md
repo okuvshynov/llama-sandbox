@@ -108,6 +108,7 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 | `ref/check_topk.py` (runs `bin-hip/test-topk`) | the indexer's selection kernels: top-k, candidate blocks | torch's `topk` and the reference's `select_candidate_blocks` on 46 cases | GPU, py | 3 s | auto |
 | `bin-hip/bench-kernels --bitwise` | the batched (M-token) kernels | the one-token kernels: bit-identical | GPU | 1 s | auto |
 | `python3 tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed, streams, refusals, cancels, metrics, logs | canned replies from `tests/fake_engine.py` | both releases' `encoding.py` (`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/`) | 9 s | auto |
+| `python3 tests/boot_test.py` | `scripts/boot`: the fans' and the clock's scripts of root, and `install.sh` (its eight files, the pool's size from the model, `--remove`). Not checked: that the units start at a boot, which is seen on a machine with them installed | the values expected in a tree of files that stands for `/sys`, and in a directory that stands for `/` | no root, no model | 0.3 s | auto |
 
 ### 3.2 Against the reference, on golden sets
 

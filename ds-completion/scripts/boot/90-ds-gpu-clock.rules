@@ -1,0 +1,4 @@
+# Every card of the amdgpu driver starts ds-gpu-clock@<card>.service when it appears: the
+# clock's files exist only once the driver has the card. Connectors (card0-DP-1) are of
+# another DEVTYPE.
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ENV{DEVTYPE}=="drm_minor", DRIVERS=="amdgpu", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ds-gpu-clock@%k.service"

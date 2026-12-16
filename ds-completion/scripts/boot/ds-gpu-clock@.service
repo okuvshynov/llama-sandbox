@@ -1,0 +1,10 @@
+# One GPU's clock at a fixed level; the instance is the card (card0). Started by udev when the
+# card appears (90-ds-gpu-clock.rules), so it has no [Install]. SCLK is in /etc/default/ds-boot.
+[Unit]
+Description=ds-completion: the GPU clock of %I at a fixed level
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=-/etc/default/ds-boot
+ExecStart=/usr/local/lib/ds-boot/gpu-clock.sh %I ${SCLK}
