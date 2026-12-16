@@ -49,11 +49,12 @@ pipe it through `tail`.
 | `src/cpu_moe.cpp`, `src/canon_dot.cpp` | the routed experts on the CPU (AVX-512), the placement-invariant sums; `src/mxfp4.h`: their weights' layout in the GGUF |
 | `src/expert_pool.*`, `src/expert_loader.*`, `src/expert_cache.*` | experts on the dies: memory, loads, the adaptive cache |
 | `src/dspark.*` | the draft for speculative decoding |
+| `src/prompt_tokens.*` | a prompt's text to token ids, with or without the spans that are special tokens |
 | `src/model.*`, `src/engram.*` | the GGUF loader (mmap), the Engram table's rows |
 | `server/ds_server.py` | the HTTP server (Anthropic Messages API) in front of `--requests` |
 | `tests/`, `scripts/check.py` | the checks; `tests/data/` has what is expected |
 | `ref/` | the official Python reference and what writes the golden sets |
-| `tools/` | benchmarks and `ds-inspect`; nothing depends on them |
+| `tools/` | benchmarks, `ds-inspect`, `ds-tokenize` (a prompt's ids, for `tests/tokenize_check.py`); the product does not depend on them |
 | `scripts/` | the scripts still in use (`scripts/README.md`); a script of one step lies with its results |
 | `results/` | every measurement's raw output; a file's `#` header (or its directory's `README.txt`) says what produced it |
 | `data/` | not in git: golden sets, logs, scratch |

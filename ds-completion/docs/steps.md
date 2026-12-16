@@ -13641,3 +13641,66 @@ followed.
 
 **Checks.** `scripts/check.py unit`: all checks passed. No engine code changed and no
 default moved, so no other check.
+
+## Step 338: a request names the spans that are special tokens
+
+**The question.** What changed in the chat format between the 1017 and the 1214 release,
+and what does the engine need for it?
+
+**What changed.** Not the text. The two `encoding.py` differ in 293 lines of diff and none
+is a template: the release's five example prompts are the same bytes. What 1214 adds is
+which parts of a prompt are the template's special tokens (`special_spans` of the rendered
+prompt) and `tokenize_prompt`, which gives ids to those parts and reads everything else as
+text, with a tokenizer that has every added token removed. So `</think>` or `<｜User｜>`
+typed by a user, or returned by a tool, is the characters and not the control token. Its
+`generate.py` tokenizes that way; 1017's calls `tokenizer.encode` on the text, where every
+spelling is its token, as the engine does (`parse_special`). (`chat_template.jinja` changed
+too, in effort names and content blocks; neither the server nor the engine uses it. Step
+334's note of parallel tool calls and another default effort was of that file.)
+
+**In llama.cpp's tokenizer.** With `parse_special` off it leaves the 1,278 added tokens of
+type "control" alone, but not the 5 of type "user-defined": `<think>`, `</think>`, `｜DSML｜`,
+`<dsml:` and `</dsml:` are matched in any text. Those are the ones a reply's structure is
+made of.
+
+**The change.** `src/prompt_tokens.cpp`: `tokenize_spans(text, spans)`. A span must be one
+special token. The text between spans is tokenized with `parse_special` off, and cut inside
+every spelling of the five, after its leading punctuation (`</` | `think>`), so that no
+piece holds one whole. The cut falls where the tokenizer's own split into words falls, or
+inside a word (`<think`, `<dsml`) whose tokens are `<` and the rest anyway. A request
+carries the spans as `spans=K` and `K` bytes after the prompt, byte ranges
+(`docs/requests.md`); without it nothing changes.
+
+**The check** (`tests/tokenize_check.py`, in `default`; 1 s, the vocabulary alone).
+The release's `encoding/` directory is in `~/llms/DeepSeek-V4.1-Flash-1214/official/`
+(from Hugging Face, with `chat_template.jinja` and `inference/generate.py`).
+`ref/tokenize_cases.py` renders 2,076 prompts with 1214's `encoding.py` and stores for each
+the ids of the official `tokenize_prompt` and of the tokenizer on the text alone: the
+release's five examples; each of the five spellings in a user's text between 36 x 9
+surroundings (letters, digits, punctuation, spaces, line ends, CJK, parts of the spellings
+themselves); the five and 14 control tokens in a system prompt, a tool's result, a tool
+call's arguments, an earlier reply and its reasoning; 200 conversations of random pieces.
+`bin/ds-tokenize` gives the engine's ids by the same functions.
+
+| | the reference's ids |
+|---|---|
+| with the spans | 2,076 of 2,076 |
+| without spans | 2,076 of 2,076 |
+| control: with the spans, the cuts switched off | 109 of 2,076 |
+
+The two readings differ on 2,067 of the 2,076 prompts, so the cases tell them apart. The
+second row is also the first check of llama.cpp's tokenizer against the model's own on
+this vocabulary.
+
+Through the engine (`tests/requests_test.py`, five checks): a held-out prompt with the
+spans of its template tokens gives the reply's first ids; a user text with `</think>` is 2
+tokens longer with spans than without; a span that is no special token, a list out of
+order and a span past the text are answered with an error.
+
+**Not done.** The server does not send spans yet, and `-i` / `--chat` still read the
+user's line with special tokens: the next two changes (item 39 of `docs/plan.md`). Both
+releases keep their behaviour until then.
+
+**Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings. The
+build has no warning. `default`, and the request test with and without `--no-spec`: in the
+pull request.

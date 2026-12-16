@@ -106,12 +106,14 @@ def cases(run):
 
 SESSION = ('session: one interactive session in a fresh process', [PY, 'tests/outputs_check.py'], FULL,
            'its output says where what the session printed is, and the command')
-DEFAULT = UNIT + LOGITS + [cases('default'), SESSION]
+TOKENS = ('tokens: a prompt\'s ids against the reference tokenizer\'s, with and without spans', [PY, 'tests/tokenize_check.py'], [MODEL],
+          'its output shows the prompt and where the ids part; src/prompt_tokens.cpp')
+DEFAULT = UNIT + [TOKENS] + LOGITS + [cases('default'), SESSION]
 SPEED = [('speed: the held-out prompts and two long prompts in fresh processes, twice', [PY, 'tests/speed_check.py'], FULL,
           'its output has each prompt against its baseline and says how to look further')]
 PROD = ['bin-hip/ds-completion', '-m', MODEL, '--rt', F8, '--placement', 'placements/study30.txt', '--canon']
 CACHE = ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']
-COMPLETE = UNIT + LOGITS + [cases('complete'), SESSION] + [
+COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), SESSION] + [
     logits('readme20k-s'),
     ('requests: the protocol on one engine, with speculation', [PY, 'tests/requests_test.py'], FULL, 'its output names the check; docs/requests.md'),
     ('requests: the same in the plain loop', [PY, 'tests/requests_test.py', '--no-spec'], [MODEL, F8], 'its output names the check'),

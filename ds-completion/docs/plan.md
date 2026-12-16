@@ -270,12 +270,13 @@ release and the checks' stored outputs are its own (`results/1214/ref/`); `DS_RE
 still names 1017's files for a script. The speed baselines are 1214's since step 336, and
 `placements/study30.txt` stays: the routing barely moved (step 337). Left, in this order:
 
-1. **The chat format.** 1214's `encoding.py` (in `~/llms/ds-flash/encoding/` it is still
-   1017's): parallel tool calls, the default effort, and `tokenize_prompt`, which gives ids
-   only to the template's special tokens and reads the same spellings in a user's text or a
-   tool's result as text. The server sends rendered text and the engine tokenizes all of it
-   with `parse_special`, so matching it needs the boundaries, or the ids, in the request
-   protocol.
+1. **The chat format.** 1214's `encoding.py` renders the same text as 1017's; what it adds is
+   `tokenize_prompt`: only the template's own special tokens get their ids, and the same
+   spellings in a user's text or a tool's result are text. Done in the engine (step 338): a
+   request can name the spans that are special tokens. Left: the server sends them when the
+   release's `encoding.py` gives them (1214's does, 1017's does not, and each release is then
+   driven as its own code drives it), with the `encoding.py` and the model's name chosen by
+   release; and `-i` / `--chat`, where the user's line is still read with special tokens.
 2. **The names**: `QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the server's model name,
    the documents' first lines; then the 1017 files and `data/golden/` can go.
 

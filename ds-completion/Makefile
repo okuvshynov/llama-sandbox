@@ -51,7 +51,7 @@ endif
 # With HIP=1 each is the bin-hip/ build of the same group (and the programs only it has).
 PRODUCT = $(BIN)/fp8pack
 TESTS   = $(BIN)/test-fakequant $(BIN)/test-sampler
-TOOLS   = $(BIN)/ds-inspect $(BIN)/bench-cpu-moe $(BIN)/bench-fp4-decode
+TOOLS   = $(BIN)/ds-inspect $(BIN)/bench-cpu-moe $(BIN)/bench-fp4-decode $(BIN)/ds-tokenize
 ifeq ($(HIP),1)
 PRODUCT += $(BIN)/ds-completion
 TESTS  += $(BIN)/ds-test $(BIN)/test-topk
@@ -75,12 +75,12 @@ $(BIN)/bench-fp8: tools/bench_fp8.cpp src/fp8_gemv.hip src/fp8_gemv.h src/env.h 
 
 # the CLI, the product: the GPU runtime, no CPU path (README step 173). libllama only for the
 # tokenizer (vocab-only load). Without HIP=1 there is no such program.
-$(BIN)/ds-completion: apps/ds_completion.cpp apps/record.h apps/think_view.h $(CORE) $(CORE_H) $(RT_OBJ)
+$(BIN)/ds-completion: apps/ds_completion.cpp apps/record.h apps/think_view.h src/prompt_tokens.cpp src/prompt_tokens.h $(CORE) $(CORE_H) $(RT_OBJ)
 ifneq ($(HIP),1)
 	$(error ds-completion is the GPU runtime's program: make HIP=1)
 endif
 	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -o $@ apps/ds_completion.cpp $(CORE) $(RT_LIBS) $(LLAMA_LIB) $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -o $@ apps/ds_completion.cpp src/prompt_tokens.cpp $(CORE) $(RT_LIBS) $(LLAMA_LIB) $(LDLIBS)
 
 # the runtime against the golden sets (HIP=1 only; its CPU mode went with the reference path, README step 194)
 $(BIN)/ds-test: tests/ds_test.cpp $(CORE) $(CORE_H) $(RT_OBJ)
@@ -187,6 +187,10 @@ $(BIN)/obj/dspark.o: src/dspark.cpp src/rt.h src/dspark.h src/kernels.h src/fp8_
 $(BIN)/ds-inspect: tools/ds_inspect.cpp src/model.cpp src/model.h
 	@mkdir -p $(BIN)
 	$(CXX) $(CXXFLAGS) -o $@ tools/ds_inspect.cpp src/model.cpp $(LDLIBS)
+
+$(BIN)/ds-tokenize: tools/ds_tokenize.cpp src/prompt_tokens.cpp src/prompt_tokens.h
+	@mkdir -p $(BIN)
+	$(CXX) $(CXXFLAGS) -o $@ tools/ds_tokenize.cpp src/prompt_tokens.cpp $(LLAMA_LIB) $(LDLIBS)
 
 $(BIN)/fp8pack: apps/fp8pack.cpp src/model.cpp src/model.h src/fakequant.cpp src/fakequant.h
 	@mkdir -p $(BIN)

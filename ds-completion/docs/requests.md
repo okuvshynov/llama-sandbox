@@ -19,8 +19,8 @@ after the load (about two minutes).
 
 ## A request
 
-    gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B
-    <B bytes>
+    gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B [spans=K]
+    <B bytes><K bytes>
 
 - The header is one line. The `B` bytes after its line end are the whole prompt as UTF-8 text
   with the special tokens written out, the first one (`<｜begin▁of▁sentence｜>`) included: what
@@ -28,6 +28,14 @@ after the load (about two minutes).
 - `n`: the most tokens to generate (capped by the room left under `--max-ctx`).
 - `temp`, `top_p`, `seed`: as `--temp`, `--top-p`, `--seed`; the defaults are 0, 1, 0 for
   every request (greedy), not the command line's values.
+- `spans=K` (step 338): after the prompt come `K` more bytes, a list of the byte ranges of the
+  prompt that are special tokens: `0-21 21-31 68-83`, start and end (exclusive), ascending,
+  apart. Each range must be the spelling of one special token. Everything outside them is
+  text: a special token's spelling there (`</think>` or `<｜User｜>` in a user's message or a
+  tool's result) is tokenized as the characters it is written with. This is what the 1214
+  release's `encoding.py` does (`tokenize_prompt`), and the ranges are its `special_spans` in
+  bytes. Without `spans=` every special token's spelling in the prompt is that token, as the
+  1017 release's own code reads a prompt. `spans=0`: no special token at all.
 - `keep=0`: run on an empty context even if the prompt goes on from the last one (a control
   for tests; the reply is the same).
 - Empty lines between requests are skipped. The next header starts right after the `B` bytes.

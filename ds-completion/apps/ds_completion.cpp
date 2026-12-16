@@ -27,6 +27,7 @@
 #include "env.h"
 #include "fatal.h"
 #include "llama.h"
+#include "prompt_tokens.h"
 #include "record.h"
 #include "sampler.h"
 
@@ -47,18 +48,6 @@
 #include <cstring>
 #include <memory>
 #include <string>
-
-static std::vector<int32_t> tokenize(const llama_vocab* v, const std::string& text) {
-  std::vector<llama_token> t(text.size() + 16);
-  int n = llama_tokenize(v, text.c_str(), (int32_t)text.size(), t.data(), (int32_t)t.size(),
-                         /*add_special*/ false, /*parse_special*/ true);
-  if (n < 0) {
-    t.resize(-n);
-    n = llama_tokenize(v, text.c_str(), (int32_t)text.size(), t.data(), (int32_t)t.size(), false, true);
-  }
-  t.resize(n);
-  return std::vector<int32_t>(t.begin(), t.end());
-}
 
 // special: the text of a special token too (false: it prints as nothing)
 static std::string piece(const llama_vocab* v, int32_t tok, bool special = false) {
@@ -611,6 +600,7 @@ static void report_prefix_mismatch(const llama_vocab* vocab, const std::vector<i
 // it has read the prompt's bytes.
 struct RequestHead {
   long n = -1, bytes = -1, keep = 1;
+  long spans = -1;  // the bytes of the spans' list after the prompt; -1: none, every special token's spelling is that token
   SamplerOptions sampler;
 };
 
@@ -620,13 +610,14 @@ static std::string parse_request_head(const std::string& head, RequestHead& rq) 
   std::istringstream in(head);
   std::string w;
   in >> w;
-  if (w != "gen") return "unknown request (expected: gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B)";
+  if (w != "gen") return "unknown request (expected: gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B [spans=K])";
   while (in >> w) {
     const size_t eq = w.find('=');
     const std::string k = w.substr(0, eq), v = eq == std::string::npos ? "" : w.substr(eq + 1);
     char* end = nullptr;
     if (k == "n") rq.n = strtol(v.c_str(), &end, 10);
     else if (k == "bytes") rq.bytes = strtol(v.c_str(), &end, 10);
+    else if (k == "spans") rq.spans = strtol(v.c_str(), &end, 10);
     else if (k == "keep") rq.keep = strtol(v.c_str(), &end, 10);
     else if (k == "temp") rq.sampler.temp = strtof(v.c_str(), &end);
     else if (k == "top_p") rq.sampler.top_p = strtof(v.c_str(), &end);
@@ -634,11 +625,14 @@ static std::string parse_request_head(const std::string& head, RequestHead& rq) 
     if (!end || end == v.c_str() || *end) return "bad field " + w;
   }
   if (rq.bytes < 0) return "no bytes= in the request";
+  if (head.find(" spans=") != std::string::npos && rq.spans < 0) return "bad field spans";
   return "";
 }
 
-// --requests: one request from stdin, "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B"
-// and then B bytes: the whole prompt as text, special tokens written out, the first one included.
+// --requests: one request from stdin, "gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B [spans=K]"
+// and then B bytes: the whole prompt as text, special tokens written out, the first one included;
+// with spans=K, K more bytes: which byte ranges of the text are special tokens ("0-21 40-52"),
+// everything else being text (src/prompt_tokens.h).
 // A mistake is answered on stdout here.
 //   Run:  rq has the request's values and toks its prompt
 //   Next: a value out of range, or the prompt (empty, too long): answered; its bytes were read,
@@ -662,12 +656,20 @@ static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& 
   }
   std::string text(bytes, '\0');
   if (fread(text.data(), 1, bytes, stdin) != (size_t)bytes) return Request::End;  // the input ended inside a prompt
+  std::string span_list(rq.spans > 0 ? rq.spans : 0, '\0');
+  if (fread(span_list.data(), 1, span_list.size(), stdin) != span_list.size()) return Request::End;
   if (n < 1) err = "n: 1 or more";
   if (err.empty() && (so.temp < 0 || !(so.top_p > 0 && so.top_p <= 1))) err = "temp: 0 or more; top_p: above 0, up to 1";
   if (err.empty()) {
-    toks = tokenize(vocab, text);
-    if (toks.empty()) err = "an empty prompt";
-    else if ((int)toks.size() >= max_ctx) err = "the prompt is " + std::to_string(toks.size()) + " tokens; --max-ctx is " + std::to_string(max_ctx);
+    if (rq.spans < 0) {
+      toks = tokenize_text(vocab, text);
+    } else {
+      Spans spans;
+      err = parse_spans(span_list, bytes, spans);
+      if (err.empty()) err = tokenize_spans(vocab, text, spans, toks);
+    }
+    if (err.empty() && toks.empty()) err = "an empty prompt";
+    if (err.empty() && (int)toks.size() >= max_ctx) err = "the prompt is " + std::to_string(toks.size()) + " tokens; --max-ctx is " + std::to_string(max_ctx);
   }
   if (!err.empty()) {
     printf("error %s\n", err.c_str());
@@ -776,7 +778,7 @@ static bool read_turn(Runtime* rt, Args& args, const llama_vocab* vocab, Session
   }
   sess.pending.clear();
   if (!first) toks.push_back(sess.eos);
-  const std::vector<int32_t> turn = tokenize(vocab, turn_text(args, user, first));
+  const std::vector<int32_t> turn = tokenize_text(vocab, turn_text(args, user, first));
   toks.insert(toks.end(), turn.begin(), turn.end());
   const int room = args.rt.max_ctx - rt->n_past() - (int)toks.size();
   if (room < 1) { fprintf(stderr, "# the context is full (--max-ctx %d)\n", args.rt.max_ctx); return false; }
@@ -879,7 +881,7 @@ static int run(int argc, char** argv) {
 
   const std::string text = args.mode == "raw" ? kBos + args.prompt : turn_text(args, args.prompt, true);
   std::vector<int32_t> toks;
-  if (!args.prompt.empty()) toks = tokenize(vocab, text);  // -i without a prompt: the first turn is read after the load
+  if (!args.prompt.empty()) toks = tokenize_text(vocab, text);  // -i without a prompt: the first turn is read after the load
   // the default is the model's original training context (YaRN extends it 16x, to 1M: --max-ctx);
   // ~6.4 KB per position on the home die (compressed caches, index keys)
   if (!args.max_ctx_set) args.rt.max_ctx = 65536;
@@ -929,7 +931,7 @@ static int run(int argc, char** argv) {
   // <｜Assistant｜></think>answer. So each turn marks the context after its <｜Assistant｜>, and the
   // next one rewinds there and runs </think>, the answer's tokens, then its own (the answer runs
   // again: its states depended on the reasoning).
-  const std::vector<int32_t> think_end_toks = tokenize(vocab, "</think>");
+  const std::vector<int32_t> think_end_toks = tokenize_text(vocab, "</think>");
   if (think_end_toks.size() != 1) { fprintf(stderr, "</think> is not one token in this vocabulary\n"); return 1; }
   const int32_t think_end = think_end_toks[0];
   ThinkView view;
