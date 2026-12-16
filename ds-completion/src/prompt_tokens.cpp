@@ -86,6 +86,33 @@ std::string tokenize_spans(const llama_vocab* vocab, const std::string& text, co
   return "";
 }
 
+bool tokenize_after(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans, std::vector<int32_t>& out) {
+  size_t pos = 0, si = 0;  // the bytes of the text that ctx has covered; the first span that ends after them
+  char buf[256];
+  for (int32_t id : ctx) {
+    const int len = llama_token_to_piece(vocab, id, buf, sizeof(buf), 0, /*special*/ true);
+    if (len <= 0 || pos + len > text.size() || memcmp(text.data() + pos, buf, len) != 0) return false;
+    while (si < spans.size() && (size_t)spans[si].second <= pos) si++;
+    const bool special = llama_vocab_get_attr(vocab, id) & (LLAMA_TOKEN_ATTR_CONTROL | LLAMA_TOKEN_ATTR_USER_DEFINED | LLAMA_TOKEN_ATTR_UNKNOWN);
+    const bool at_span = si < spans.size() && (size_t)spans[si].first == pos && (size_t)spans[si].second == pos + len;
+    const bool clear = si == spans.size() || (size_t)spans[si].first >= pos + len;  // no span reaches into these bytes
+    if (special ? !at_span : !clear) return false;
+    pos += len;
+  }
+  if (pos == text.size()) return false;  // nothing after the context
+  while (si < spans.size() && (size_t)spans[si].second <= pos) si++;
+  Spans rest;
+  for (; si < spans.size(); si++) {
+    if ((size_t)spans[si].first < pos) return false;  // (a span cut by the context's end: cannot be, after the checks above)
+    rest.emplace_back(spans[si].first - (long)pos, spans[si].second - (long)pos);
+  }
+  std::vector<int32_t> more;
+  if (!tokenize_spans(vocab, text.substr(pos), rest, more).empty()) return false;
+  out = ctx;
+  out.insert(out.end(), more.begin(), more.end());
+  return true;
+}
+
 std::string parse_spans(const std::string& list, long text_bytes, Spans& spans) {
   spans.clear();
   const char* p = list.c_str();

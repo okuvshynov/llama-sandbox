@@ -13883,3 +13883,65 @@ a user's text, the reasoning (twice), the text, a tool's argument and a tool's r
 codebase ended on the server and not on the task, both times because a conversation about
 special tokens has their spellings in it. The official code was not written for that; a
 session about anything else would not have met either.
+
+## Step 343: a prompt whose text goes on from the context's text goes on from the context's tokens
+
+**How it was found.** The third attempt of the served model at a task here
+(`scripts/attempt.sh chat-literal`) ran out of its hour. The server's counters, read per
+request, had one request of 111,479 prompt tokens and 1,252.8 s in it: a third of the hour.
+The server's log for it: `held 115000 tokens, the prompt (127233 tokens) starts with 112866
+of them: it returns to the saved point (15754 kept)`.
+
+**The cause.** `they part at token 112866: the context has 77 "k", the prompt 103298 "kB"`.
+The place is inside the model's own previous reply, in ordinary text ("Potential issue
+`` `kBos` `` is std::string"). The reply as generated and as it came back in the next prompt
+are the same text, all 30,366 characters. The model had written `k` `Bos`; the tokenizer
+reads the same characters as `kB` `os`. A model is free to do that, and the engine compared
+tokens: a prompt that does not start with all of the context's tokens returns to the saved
+point or starts empty, since the runtime cannot rewind to a place in between.
+
+**How often.** In the logs of that day, once in 88 turns that went on with a conversation.
+The cost grows with the conversation: 21 minutes at 115,000 tokens.
+
+**The decision.** The context's tokens are what the model wrote and what it then saw, so
+they stay. Before the choice of step 158, for a request with spans, the engine compares the
+text (`keep_own_tokens` in `apps/ds_completion.cpp`, `tokenize_after` in
+`src/prompt_tokens.cpp`): if the context's tokens spell the prompt's start, a special token
+exactly where a span is and text everywhere else, the prompt's tokens become the context's
+and then the tokenizer's reading of the text after them. The request then goes on as any
+other (`how=continue`). A line on stderr says where the two readings part. Without spans
+nothing says which spelling is a token, and the comparison stays by tokens.
+
+**What it changes in the outputs.** Nothing for a prompt whose tokens already go on from the
+context, which is every stored output. In the case above the reply is computed from the
+model's own tokens where it would have been computed from the tokenizer's: the one case in
+which a request and the same request with `keep=0` are different tokens for the same text,
+and may differ in their reply. The official code reads a conversation by the tokenizer
+every time; it has no context to keep.
+
+**The checks.**
+- `tests/tokenize_check.py` (`bin/ds-tokenize`, a new `after=`): each of the 2,076 prompts
+  cut at three places outside its spans; the context is the reading of the part before the
+  cut, the answer has to be those tokens and then the reading of the part after it.
+  Controls: a context whose last token is a special one where the text has no span, and a
+  context of all the text.
+- `tests/requests_test.py`: the engine, with a context that ends in `k` before `Bos`
+  (a prompt that ends there, `n=1`), then the whole text.
+- The request of the log, replayed through `bin/ds-tokenize` with a context built as the
+  engine held it (`results/context-text/replay.txt`).
+
+| | |
+|---|---|
+| prompts after a context that holds their start: the context's tokens, then the rest's | 6,228 of 6,228; 421 of the contexts are not how the tokenizer starts the whole text |
+| contexts that are not the text's start, or are all of it: refused | 4,464 of 4,464 |
+| the engine: `how`, `kept` of the context's 8 tokens | `continue`, 8; the same without spans: `empty`, 7 of 8 in common |
+| the replay: the context built, where it parts from the tokenizer's reading | 115,000 tokens, at token 112,866: both the log's numbers |
+| the replay: tokens left to run | 12,233, where 111,479 ran |
+
+| check | result |
+|---|---|
+| `tests/tokenize_check.py` | all passed |
+| `tests/requests_test.py` | all passed (75 checks) |
+| `scripts/check.py unit`, `scripts/tidy.sh` | all passed; 0 findings |
+| `scripts/check.py default` | all passed (280 s) |
+| `tests/requests_test.py --no-spec` | all passed (75 checks) |

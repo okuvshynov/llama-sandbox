@@ -308,6 +308,27 @@ def main():
     j0 = ask('City: name one.', keep='keep=0', system=SYS2)
     check(h[1] == 0 and 64 <= h[2] < d and i_[1] == h[2] and j[1] == h[2] and j[0] == j0[0] and len(j[0]) > 0,
           f'a system prompt that shares half: kept {h[1]} and a point at {h[2]} (what it shares with the last context); the next two keep {i_[1]}, {j[1]} of {j[4]}; the reply is the empty context\'s')
+    # step 343: a prompt whose text goes on from the context's text in other tokens. The context is given a
+    # reading the tokenizer does not make of the whole text: a prompt that ends inside a word, "...issue: `k",
+    # with n=1 (the reply's one token is not run). The whole text then has "kB" "os" where the context has "k":
+    # the place where a conversation of 115,000 tokens was lost. (After a space the two readings are the same.)
+    p, sp = chat_spans('A potential issue: `kBos` is a std::string, and so is `kEos`. Say in one short line what each may hold.')
+    cut = p.index('kBos') + 1
+    a = request('gen n=1 bytes=BYTES spans=SPANS', p[:cut], ' '.join(sp.split()[:2]))
+    b = request('gen n=12 bytes=BYTES spans=SPANS', p, sp)
+    c = request('gen n=12 keep=0 bytes=BYTES spans=SPANS', p, sp)
+    ok = all(x[0] not in ('error', 'closed') for x in (a, b, c))
+    sb = seen[-2] if ok else {}
+    check(ok and sb['how'] == 'continue' and sb['kept'] == a[2]['prompt_tokens'] == sb['ctx'] == sb['common'] and len(b[0]) > 0,
+          'a prompt whose text goes on from the context\'s text, which the tokenizer splits otherwise: it goes on from the context'
+          + (f" (how={sb['how']}, kept {sb['kept']} of the context's {a[2]['prompt_tokens']}; the prompt is {b[2]['prompt_tokens']} tokens, "
+             f"{c[2]['prompt_tokens']} by the tokenizer alone; the two replies {'are equal' if b[0] == c[0] else 'differ'})" if ok else f': {a[:2]} {b[:2]}'))
+    n_own = 1 if ok else 0
+    # the same without spans is not taken that way: nothing says there which spelling is a token
+    a = request('gen n=1 bytes=BYTES', p[:cut])
+    b = request('gen n=12 bytes=BYTES', p)
+    ok = all(x[0] not in ('error', 'closed') for x in (a, b))
+    check(ok and seen[-1]['how'] != 'continue', 'the same without spans: it does not go on' + (f" (how={seen[-1]['how']}, common {seen[-1]['common']} of {seen[-1]['ctx']})" if ok else ''))
     r = request('generate n=10', '')
     check(r[0] == 'error' and 'closing' in r[1], f'an unknown request line: {r[0]} {r[1]}')
     eng.stdin.close()
@@ -326,7 +347,9 @@ def main():
     check(all(words[f['how']] in l for f, l in zip(seen, first)), 'stderr: every line says what its prompt line says')
     print('# the engine\'s lines for the second and third conversations with one system prompt (the saved point set, then used):')
     k = next(i for i, f in enumerate(seen) if f['how'] == 'saved')
-    pos = [i for i, l in enumerate(lines) if not l.startswith('# context: they part') and not l.startswith('# context: the prompt ends')]
+    own = [l for l in lines if l.startswith("# context: the prompt's text goes on from the context's text")]
+    check(len(own) == n_own, f'stderr: {len(own)} line for the prompt that went on from the context\'s own tokens: {own[0][11:150] if own else None}')
+    pos = [i for i, l in enumerate(lines) if l.startswith('# context: held ') or l.startswith('# context: empty')]
     for l in lines[pos[k - 1]:pos[k + 1]]:
         print('#   ' + l)
     headers(check)
