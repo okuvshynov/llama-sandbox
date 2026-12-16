@@ -177,8 +177,9 @@ def main():
     p, sp = chat_spans('What does </think> mean in a transcript?')
     a, b = request('gen n=1 keep=0 bytes=BYTES', p), request('gen n=1 keep=0 bytes=BYTES spans=SPANS', p, sp)
     ok = a[0] not in ('error', 'closed') and b[0] not in ('error', 'closed')
-    check(ok and int(b[2]['prompt_tokens']) == int(a[2]['prompt_tokens']) + 2,
-          'a user text with "</think>": with spans it is text, 3 tokens for the 1 without spans' + (f' (prompt {a[2]["prompt_tokens"]} and {b[2]["prompt_tokens"]} tokens)' if ok else f': {a[:2]} {b[:2]}'))
+    # (the reference's counts for this prompt: 13 and 14. Without spans " " and the token; with them " </", "think", ">")
+    check(ok and (int(a[2]['prompt_tokens']), int(b[2]['prompt_tokens'])) == (13, 14),
+          'a user text with "</think>": with spans it is text, 14 tokens for the 13 without spans' + (f' (prompt {a[2]["prompt_tokens"]} and {b[2]["prompt_tokens"]} tokens)' if ok else f': {a[:2]} {b[:2]}'))
     for what, spans in [('a span that is not a special token', '0-5'), ('a list that is not ascending', sp.split()[1] + ' ' + sp.split()[0]), ('a span out of the text', '0-99999')]:
         r = request('gen n=1 bytes=BYTES spans=SPANS', p, spans)
         check(r[0] == 'error', f'{what} ("{spans}"): {r[0]} {r[1] if r[0] == "error" else ""}')
