@@ -30,8 +30,9 @@ ENC = os.path.expanduser(f'~/llms/DeepSeek-V4.1-Flash-{RELEASE}/official/encodin
 enc = ds_server.load_encoding(ENC)
 SPANS = hasattr(enc, 'tokenize_prompt')  # this release's encoding.py marks the template's special tokens (1214 on)
 
-# the spellings a span may hold: the tokenizer's added tokens
-SPECIAL = {t['content'] for t in json.load(open(os.path.expanduser('~/llms/ds-flash/tokenizer.json'), encoding='utf-8'))['added_tokens']}
+# the spellings a span may hold: the tokenizer's added tokens (the `content` of every entry of
+# `added_tokens` in the model's tokenizer.json, the same file in both releases)
+SPECIAL = set(json.load(open(os.path.join(HERE, 'data', 'server', 'special-tokens.json'), encoding='utf-8')))
 
 TOOL = {'name': 'make_guesses', 'description': 'Submit guesses.', 'strict': True,
         'input_schema': {'type': 'object', 'properties': {'guesses': {'type': 'array', 'items': {

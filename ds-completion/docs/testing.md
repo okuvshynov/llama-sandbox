@@ -398,5 +398,7 @@ settings, because generation after `--prefill-load` with the adaptive cache is 2
 What `unit` needs outside the repository: ROCm and the GPUs (two checks run kernels),
 `~/venvs/ds-ref` (torch, for the reference's own top-k), both releases' `encoding.py` in
 `~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/` (the chat format the server test
-renders with) and `~/llms/ds-flash/tokenizer.json` (the special tokens' spellings). No weights.
+renders with). No weights. The special tokens' spellings the server test compares with are in
+the repository: `tests/data/server/special-tokens.json`, the `content` of every entry of
+`added_tokens` in the model's `tokenizer.json`.
 
