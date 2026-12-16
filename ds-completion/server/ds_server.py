@@ -627,7 +627,8 @@ class Handler(BaseHTTPRequestHandler):
         number = next(s.counter)  # every request to this path has one, the refused ones too (step 166)
         mid = f'msg_{s.started:x}{number:06d}'
         rec = dict.fromkeys(RECORD)
-        rec.update(time=datetime.datetime.fromtimestamp(t0).astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, client_left=False)
+        # (the time of day, for a person: every duration below is by the monotonic clock, t0)
+        rec.update(time=datetime.datetime.now().astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, client_left=False)
         kept_dump = {'request': None, 'prompt': None, 'reply': None, 'message': None, 'note': ''}
 
         def done(outcome, error=None):
