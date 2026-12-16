@@ -59,7 +59,7 @@ not for timings.
 | `DS_BIN` | a path | the request test's header cases against another `ds-completion` (default `bin-hip/ds-completion`) | 183 | `tests/requests_test.py` |
 | `DS_LOGS` | a path | where `scripts/serve.sh` makes its directory of logs per start (default `~/ds-serve-logs`) | 167 | `scripts/serve.sh` |
 | `DS_MODEL` | a path | the model's first shard somewhere else, such as the copy on huge pages (default: the one in `~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/`) | 323 | `tests/engine.py`, `scripts/model-files.sh`, `scripts/run_matrix.py` |
-| `DS_RELEASE` | a text (default `1214`) | the files of another release of the model, by the date in its name (`~/llms/DeepSeek-V4.1-Flash-<release>/`): the model, `dense-fp8.gguf`, the draft, and for `ref/` the checkpoint on Hugging Face. The stored outputs of the checks are the default release's | | the same, and `ref/weights.py` |
+| `DS_RELEASE` | a text (default `1214`) | the files of another release of the model, by the date in its name (`~/llms/DeepSeek-V4.1-Flash-<release>/`): the model, `dense-fp8.gguf`, the draft, for the server its `encoding.py` and the model's name (`docs/server.md`, "Two releases"), and for `ref/` the checkpoint on Hugging Face. The stored outputs of the checks are the default release's | | the same, `server/ds_server.py` and `ref/weights.py` |
 
 ## Names in the documents that the tree no longer reads
 

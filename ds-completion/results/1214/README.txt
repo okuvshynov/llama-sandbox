@@ -54,3 +54,8 @@ placement_compare.py         two rankings against routing logs; placement-compar
                              ... results/1214/placement_compare.py placements/study30.txt results/1214/study30-1214.txt data/routing/study-1214/*.bin
                              (data/routing/study/*.bin: 1017's logs of step 13)
 placement.matrix             the two rankings on the held-out prompts, static; placement-ab.txt: its records in a table
+
+Step 339: the server sends spans. 2026-12-15, tomb, sclk 6.
+
+server_spans.py              the server on the real engine (the plain loop), one request whose texts spell special
+                             tokens: the engine's prompt tokens against the reference's; server-spans.txt: its output

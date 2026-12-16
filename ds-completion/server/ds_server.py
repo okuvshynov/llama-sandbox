@@ -3,7 +3,7 @@
 benchmark with one tool (README step 153) and then the pi coding harness (conversations with
 tool results, a stream; steps 157-161) need it. docs/server.md.
 
-  python3 server/ds_server.py [--port 8080] [--host 127.0.0.1] [--encoding ~/llms/ds-flash/encoding/encoding.py]
+  python3 server/ds_server.py [--port 8080] [--host 127.0.0.1] [--encoding ~/llms/DeepSeek-V4.1-Flash-1214/official/encoding/encoding.py]
                       [--temp 1 --top-p 0.95 --seed 0] [--model-name NAME] [--log FILE] [--dump DIR] [--ping 10] [--progress 30]
                       -- ENGINE COMMAND ...
 
@@ -62,6 +62,28 @@ def log(*a):
 RECORD = ('time', 'request', 'id', 'outcome', 'error', 'stream', 'mode', 'messages', 'tools', 'max_tokens', 'temperature', 'top_p', 'seed',
           'how', 'ctx', 'common', 'prompt_tokens', 'kept', 'saved', 'generated_tokens', 'prompt_s', 'generation_s', 'wait_s', 'first_token_s',
           'total_s', 'stop_reason', 'blocks', 'note', 'client_left', 'stream_differs')
+
+
+def release():
+    """the release of the model whose files are used when none is named: DS_RELEASE, as scripts/model-files.sh"""
+    return os.environ.get('DS_RELEASE') or '1214'
+
+
+def span_list(prompt):
+    """The spans= part of a request (docs/requests.md) for a prompt of encoding.py: the byte ranges that are
+    the template's special tokens, "0-21 21-31 ...". The 1214 release's encode_messages() returns a str that
+    carries them in characters (special_spans); the 1017 release's returns a plain str -> None, and the engine
+    then reads every special token's spelling as that token, as that release's own code does."""
+    spans = getattr(prompt, 'special_spans', None)
+    if spans is None:
+        return None
+    out, at, at_bytes = [], 0, 0
+    for start, end in spans:
+        at_bytes += len(prompt[at:start].encode('utf-8'))
+        n = len(prompt[start:end].encode('utf-8'))
+        out.append(f'{at_bytes}-{at_bytes + n}')
+        at, at_bytes = end, at_bytes + n
+    return ' '.join(out)
 
 
 def load_encoding(path):
@@ -166,7 +188,12 @@ class Engine:
         is called when the engine has accepted the request, on_token(its bytes) after every token.
         token: a dict naming this request for cancel(); a cancelled reply ends with stop=cancel."""
         body = prompt.encode('utf-8')
-        head = f'gen n={n} temp={temp!r} top_p={top_p!r} seed={seed} bytes={len(body)}\n'
+        head = f'gen n={n} temp={temp!r} top_p={top_p!r} seed={seed} bytes={len(body)}'
+        spans = span_list(prompt)
+        if spans is not None:  # which bytes are special tokens: the rest is text, whatever it spells (step 339)
+            head += f' spans={len(spans)}'
+            body += spans.encode()
+        head += '\n'
         with self.lock:
             with self.state:
                 if token is not None and token.get('cancel'):  # cancelled while it waited
@@ -543,7 +570,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error_json(400, 'invalid_request_error', str(e))
 
         stream = bool(req.get('stream'))
-        kept_dump['prompt'] = prompt
+        kept_dump['prompt'], kept_dump['spans'] = prompt, span_list(prompt)
         rec.update(mode=mode, max_tokens=n, temperature=float(temp), top_p=float(top_p), seed=seed)
         ids = itertools.count(1)
         result = {'tokens': 0}
@@ -732,11 +759,12 @@ def main():
     ap = argparse.ArgumentParser(usage='ds_server.py [options] -- ENGINE COMMAND ... --requests')
     ap.add_argument('--host', default='127.0.0.1')
     ap.add_argument('--port', type=int, default=8080)
-    ap.add_argument('--encoding', default='~/llms/ds-flash/encoding/encoding.py', help="the model's encoding.py")
+    ap.add_argument('--encoding', default=f'~/llms/DeepSeek-V4.1-Flash-{release()}/official/encoding/encoding.py',
+                    help="the model's encoding.py (default: the release's, DS_RELEASE or 1214)")
     ap.add_argument('--temp', type=float, default=1.0, help='for requests without a temperature (the model card: 1.0)')
     ap.add_argument('--top-p', type=float, default=0.95, help='for requests without a top_p (the model card: 0.95 or 1.0)')
     ap.add_argument('--seed', type=int, default=0, help='for requests without a seed: every request uses it, so a repeated request gives the same reply')
-    ap.add_argument('--model-name', default='deepseek-v4.1-flash-1017', help='the model name in replies')
+    ap.add_argument('--model-name', default=f'deepseek-v4.1-flash-{release()}', help='the model name in replies (default: the release\'s)')
     ap.add_argument('--ping', type=float, default=10, help='seconds between ping events of a stream while the engine works')
     ap.add_argument('--progress', type=float, default=30, help='seconds between progress lines of a running request in the log')
     ap.add_argument('--log', metavar='FILE', help='append one JSON line per request to FILE: its time, outcome, tokens, seconds, how the context was reached')
@@ -747,6 +775,9 @@ def main():
         print('the engine command after -- must have --requests', file=sys.stderr)
         return 2
     enc = load_encoding(a.encoding)
+    log(f'the model is named {a.model_name}; encoding.py: {a.encoding}; '
+        + ('it marks the template\'s special tokens: requests carry spans' if hasattr(enc, 'tokenize_prompt')
+           else 'it does not mark special tokens: every spelling of one in a prompt is that token'))
     if a.dump:
         os.makedirs(a.dump, exist_ok=True)
     req_log = open(a.log, 'a', encoding='utf-8') if a.log else None  # (before the load: a path that cannot be written fails now)

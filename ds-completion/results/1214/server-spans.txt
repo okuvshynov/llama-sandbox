@@ -1,0 +1,5 @@
+# ~/venvs/ds-ref/bin/python server/ds_server.py --port 0 --dump /tmp/ds-server-spans-mmi0uh2l -- bin-hip/ds-completion -m ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --requests
+model deepseek-v4.1-flash-1214; the prompt: 1674 bytes, spans: 28
+prompt tokens: the engine 367; the reference with the template's spans 367; the tokenizer on the text alone 346
+ok    the engine's count is the reference's for this release (367)
+reply: [{"type": "tool_use", "id": "toolu_6b22145b00000101", "name": "lookup", "input": {"query": "<｜User｜>"}}]

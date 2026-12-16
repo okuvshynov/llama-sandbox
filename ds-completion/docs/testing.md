@@ -107,7 +107,7 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 | `bin/test-sampler` | `src/sampler.*`: temperature, top-p, one seed gives one draw sequence, distributions (chi-square) | its own specification | nothing | 19 s (80 s until step 186: the comparison sorted the whole vocabulary for every draw) | auto |
 | `ref/check_topk.py` (runs `bin-hip/test-topk`) | the indexer's selection kernels: top-k, candidate blocks | torch's `topk` and the reference's `select_candidate_blocks` on 46 cases | GPU, py | 3 s | auto |
 | `bin-hip/bench-kernels --bitwise` | the batched (M-token) kernels | the one-token kernels: bit-identical | GPU | 1 s | auto |
-| `python3 tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed, streams, refusals, cancels, metrics, logs | canned replies from `tests/fake_engine.py` | the model's `encoding.py` (`~/llms/ds-flash/encoding/`) | 8 s | auto |
+| `python3 tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed, streams, refusals, cancels, metrics, logs | canned replies from `tests/fake_engine.py` | both releases' `encoding.py` (`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/`) | 9 s | auto |
 
 ### 3.2 Against the reference, on golden sets
 
@@ -249,7 +249,8 @@ What this shows about the current practice:
 | stored tables | `results/test-*.txt`, `results/rt-readme20k.txt` | yes | `ds-test` gates |
 | stored outputs, hashes and records | `results/1214/ref/` (the 1214 release's, step 335: `heldout-output.tsv` and `heldout/`, `sampler/`, `chat/`, `prefill/`); the questions of the sessions in `results/chat/`; 1017's in `results/cache-test/plain-canon-static/`, `results/record/reference/`, `results/sampler/`, `results/chat/` | yes | 3.3, 3.4 |
 | `~/venvs/ds-ref` (torch, numpy) | the reference's environment | no (`ref/requirements.txt`) | making golden sets, `compare_logits.py`, `check_topk.py`, `check_weights.py`, the draft's comparison |
-| the official code and `encoding.py` | `~/llms/ds-flash/` | no | making golden sets; `tests/test_server.py` and the server (`encoding.py`) |
+| the official code | `~/llms/ds-flash/` (the model's code and `tokenizer.json`, the same in both releases) | no | making golden sets, `ref/tokenize_cases.py` |
+| a release's chat format | `~/llms/DeepSeek-V4.1-Flash-<release>/official/` (`encoding/`, from the release's repository) | no | the server, `tests/test_server.py` (both releases'), `ref/tokenize_cases.py` (1214's) |
 | the network | Hugging Face | | `ref/check_weights.py` only |
 | the previous build's programs | built in a second checkout or copied before a change | | every "against the previous build" comparison |
 
@@ -394,6 +395,7 @@ settings, because generation after `--prefill-load` with the adaptive cache is 2
 (`results/heldout-history/`, step 72).
 
 What `unit` needs outside the repository: ROCm and the GPUs (two checks run kernels),
-`~/venvs/ds-ref` (torch, for the reference's own top-k) and the model's `encoding.py` in
-`~/llms/ds-flash/encoding/` (the chat format the server test renders with). No weights.
+`~/venvs/ds-ref` (torch, for the reference's own top-k), both releases' `encoding.py` in
+`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/` (the chat format the server test
+renders with) and `~/llms/ds-flash/tokenizer.json` (the special tokens' spellings). No weights.
 
