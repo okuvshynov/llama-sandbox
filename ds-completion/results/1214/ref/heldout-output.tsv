@@ -1,0 +1,13 @@
+# Reference values on DeepSeek-V4.1-Flash-1214 (step 335): the held-out prompts' output under --canon, as --record writes it.
+# From scripts/run_matrix.py results/1214/heldout-plain.matrix --keep-out (plain greedy decoding on the static placement, no draft, no cache,
+# every prompt twice: both runs gave these), commit d999206 + the default release 1214, sclk 6, 2026-12-15. The bytes: heldout/<prompt>.out.
+# 1017's values: results/record/reference/heldout-output.tsv. The prompt hashes are the same: the tokenizer did not change.
+prompt	prompt_tokens	prompt_hash	output_tokens	output_hash
+tcp-udp	20	fnv1a64:ca691ad07d0dd8ee	300	fnv1a64:f95499dcab321a01
+py-lru	27	fnv1a64:9e5d1da757a7a870	300	fnv1a64:de1f46b9984a6355
+cpp-matrix	25	fnv1a64:32138dd9ac19a294	300	fnv1a64:caf5d10138549c20
+sql-report	49	fnv1a64:3cef864372fb529c	300	fnv1a64:31c68a329beb8093
+geometry	55	fnv1a64:31111264fac1a7a5	350	fnv1a64:86202b032baa41c5
+zh-travel	17	fnv1a64:5b47625f5035c82d	300	fnv1a64:9888b34afafd5d70
+ja-email	31	fnv1a64:5955aaff776b79ee	206	fnv1a64:f909174d51a48881
+summary-json	91	fnv1a64:63baccd01e4f4dcf	103	fnv1a64:87d6c304bac48d95

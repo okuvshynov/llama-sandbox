@@ -1,0 +1,11 @@
+# The held-out prompts sampled with one seed on the fastest settings, on 1214: the single runs that
+# the cases full/s1/<prompt> must equal (as results/sampler/spec-heldout.matrix's s1 was for 1017).
+#   scripts/run_matrix.py results/1214/sampler-heldout.matrix
+set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
+set D  ~/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf
+prompts results/spec-heldout/prompts.txt
+out data/1214/sampler-heldout
+base --rt $F8 --placement placements/study30.txt --dspark $D --spec --canon
+base --cache-loads 800 --cache-period 8 --cache-wait
+config s1      --temp 1 --top-p 0.95 --seed 1

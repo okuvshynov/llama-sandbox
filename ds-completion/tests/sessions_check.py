@@ -7,7 +7,8 @@
 Six sessions of three turns through scripts/chat.sh (the fastest settings; --cache-wait, so the
 cache loads during them): a chat at -n 200 and -n 12, and with thinking at -n 600, 20 and 45 and
 with --effort max -n 2500 (replies of over a thousand tokens: rewinds longer than the window).
-Each session's stdout must be the stored replies (results/chat/*.out, results/chat/think/*.out).
+Each session's stdout must be the stored replies (results/1214/ref/chat/*.out; the questions of
+the four with thinking: results/chat/think/*.q).
 --think-show all: the stored files hold the reasoning. Six starts.
 
 Until step 208 ten single runs followed (`ds-completion -f` on the conversation before a reply:
@@ -22,16 +23,17 @@ import time
 HOME = os.path.expanduser('~')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T = 'results/chat/think'
+R = 'results/1214/ref/chat'  # engine.REF + '/chat'
 CHAT_Q = 'Name three prime numbers above 100.\nNow multiply the first two of them.\nWrite a C function that checks whether a number is prime.\n'
 THINK = ['--think', '--think-show', 'all']
 # (tag, the stored replies, the questions (a file, or None: CHAT_Q), chat.sh's arguments)
 SESSIONS = [
-    ('chat200', 'results/chat/session.out', None, ['-n', '200']),
-    ('chat12', 'results/chat/session-n12.out', None, ['-n', '12']),
-    ('th', f'{T}/th.out', f'{T}/th.q', THINK + ['--effort', '75', '-n', '600']),
-    ('th20', f'{T}/th20.out', f'{T}/th20.q', THINK + ['--effort', '75', '-n', '20']),
-    ('th45', f'{T}/th45.out', f'{T}/th45.q', THINK + ['--effort', '75', '-n', '45']),
-    ('long', f'{T}/long.out', f'{T}/long.q', THINK + ['--effort', 'max', '-n', '2500']),
+    ('chat200', f'{R}/chat200.out', None, ['-n', '200']),
+    ('chat12', f'{R}/chat12.out', None, ['-n', '12']),
+    ('th', f'{R}/th.out', f'{T}/th.q', THINK + ['--effort', '75', '-n', '600']),
+    ('th20', f'{R}/th20.out', f'{T}/th20.q', THINK + ['--effort', '75', '-n', '20']),
+    ('th45', f'{R}/th45.out', f'{T}/th45.q', THINK + ['--effort', '75', '-n', '45']),
+    ('long', f'{R}/long.out', f'{T}/long.q', THINK + ['--effort', 'max', '-n', '2500']),
 ]
 
 def is_session(new, stored):

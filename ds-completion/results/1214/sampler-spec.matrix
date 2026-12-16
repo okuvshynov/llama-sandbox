@@ -1,0 +1,13 @@
+# Sampling with speculation on 1214: the single runs behind the cases full/s2, full/s1-p1 and
+# spec-n5/s1 (as results/sampler/step151/spec.matrix was for 1017, without its logs and its greedy runs).
+#   scripts/run_matrix.py results/1214/sampler-spec.matrix --prompts tcp-udp,cpp-matrix,geometry
+set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
+set D  ~/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf
+prompts results/spec-heldout/prompts.txt
+out data/1214/sampler-spec
+base --rt $F8 --placement placements/study30.txt --dspark $D --spec --canon
+base --cache-loads 800 --cache-period 8 --cache-wait
+config s1-n5   --temp 1 --top-p 0.95 --seed 1 --spec-n 5
+config s2      --temp 1 --top-p 0.95 --seed 2
+config s1-p1   --temp 1 --seed 1

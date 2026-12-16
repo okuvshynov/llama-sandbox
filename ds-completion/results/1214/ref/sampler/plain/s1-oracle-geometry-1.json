@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "label": {"config": "s1-oracle", "prompt": "geometry", "rep": "1"},
+  "args": {"mode": "think", "effort": 75, "n": 500, "threads": 16, "runtime": true, "canon": true, "spec": false,
+           "placement": "placements/oracle-concurrency.txt", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 0, "temp": 1, "top_p": 0.95, "seed": 1,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 55, "hash": "fnv1a64:31111264fac1a7a5"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": null,
+  "experts": {"gpu_uses": 40585, "cpu_uses": 49655, "dies": [0, 1, 2, 3], "placed": [1206, 1765, 1765, 1765],
+               "cache": null},
+  "output": {"tokens": 321, "hash": "fnv1a64:42a6491755547967"},
+  "counters": {"load_s": 11.547, "prompt_s": 0.9455, "prompt_tps": 58.170, "gen_tokens": 321, "gen_s": 17.3130, "gen_tps": 18.541}
+}

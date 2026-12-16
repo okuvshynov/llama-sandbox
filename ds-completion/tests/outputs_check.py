@@ -8,7 +8,7 @@ Until step 206 this file also started the engine with --requests and sent it the
 prompts; those requests are now cases of tests/cases_check.py (its `default` run), on the engine
 that check starts anyway. What stays here is what a request cannot be: the command line and the
 -i loop. One process, a session (-i) with thinking and three questions, with the placement and
-speculation but without the expert cache: the session's bytes against results/chat/think/th20.out.
+speculation but without the expert cache: the session's bytes against results/1214/ref/chat/th20.out.
 Without the cache because its start is what takes long: the model loads in ~13 s, and registering
 the 289 GB of expert tensors for the cache's loads takes 40 s and more, which --cache-wait waits
 for at the start and any run with --cache-loads at its exit.
@@ -21,7 +21,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import D, F8, HOME, M, ROOT  # noqa: E402
 
-SESSION_Q, SESSION_OUT = 'results/chat/think/th20.q', 'results/chat/think/th20.out'
+SESSION_Q, SESSION_OUT = 'results/chat/think/th20.q', 'results/1214/ref/chat/th20.out'
 
 
 def main():

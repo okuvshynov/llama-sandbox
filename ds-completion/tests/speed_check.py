@@ -7,7 +7,7 @@
 Two measurements, each prompt in a fresh process, twice. The first repeat is a warm-up (after a
 boot prompts read from storage while generating, README step 178); the second is the measurement.
 - Generation, the measurement the documents quote, unchanged: the eight held-out prompts with
-  the fastest settings (results/cleanup/heldout.matrix: placement, adaptive cache with
+  the fastest settings (tests/data/speed/heldout.matrix: placement, adaptive cache with
   --cache-wait, the draft and speculation, --canon). ~41 minutes, most of it the 16 starts
   (README step 189).
 - Prompt processing (step 225): two long prompts, 1,989 and 6,106 tokens, on the fastest prompt
@@ -24,8 +24,8 @@ lengths have different limits, so no mean; run to run a prompt moves 0.2%).
 Not a measurement, and so a failure whatever the numbers: a GPU clock level other than the
 baseline's, or a second-repeat held-out run that read more than 8 MB from storage while
 generating (a cold first pass reads 17-77 MB per prompt; a warm one 0 to ~1 MB).
-Every output must also be the stored bytes (results/cache-test/plain-canon-static/,
-results/prefill/1201/runs/plain-canon-1-<prompt>.out): a faster wrong answer is not a result.
+Every output must also be the stored bytes (results/1214/ref/heldout/,
+results/1214/ref/prefill/plain-canon-1-<prompt>.out): a faster wrong answer is not a result.
 
 The table: a run that is a measurement (the outputs, the clock and the reads right; slower or
 faster) appends the second repeat of every prompt to results/speed/history.tsv, one line per
@@ -42,8 +42,8 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MATRIX, STORED_OUT, BASELINE = 'results/cleanup/heldout.matrix', 'results/cache-test/plain-canon-static', 'tests/data/speed/baseline.tsv'
-PRE_MATRIX, PRE_STORED_OUT, PRE_BASELINE = 'tests/data/speed/prefill.matrix', 'results/prefill/1201/runs/plain-canon-1-', 'tests/data/speed/prefill.tsv'
+MATRIX, STORED_OUT, BASELINE = 'tests/data/speed/heldout.matrix', 'results/1214/ref/heldout', 'tests/data/speed/baseline.tsv'
+PRE_MATRIX, PRE_STORED_OUT, PRE_BASELINE = 'tests/data/speed/prefill.matrix', 'results/1214/ref/prefill/plain-canon-1-', 'tests/data/speed/prefill.tsv'
 HISTORY = 'results/speed/history.tsv'
 ENGINE = ['src', 'apps', 'tools', 'Makefile', 'placements']  # what a binary and its runs are made of: a difference here is a "+" after the commit
 TOL, TOL_PROMPT, READ_MAX = 0.02, 0.05, 8 << 20

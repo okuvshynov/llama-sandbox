@@ -24,7 +24,7 @@ HOME = Path.home()
 HF_DIR = HOME / "llms/ds-flash"
 # the release of the model (the date in its name), its files in a directory of its own; DS_RELEASE:
 # another one, as in tests/engine.py
-RELEASE = os.environ.get("DS_RELEASE") or "1017"
+RELEASE = os.environ.get("DS_RELEASE") or "1214"
 GGUF_DIR = HOME / "llms" / f"DeepSeek-V4.1-Flash-{RELEASE}" / "UD-Q8_K_XL"
 # gguf-py of the llama.cpp checkout the programs are built with (the Makefile's LLAMA_CPP)
 sys.path.insert(0, str(Path(os.environ.get("LLAMA_CPP", HOME / "projects/llama.cpp")) / "gguf-py"))

@@ -19,3 +19,26 @@ compare-dspark.txt           bin-hip/ds-test -m M -g data/golden-1214/hello-fp32
                              --dspark D --dspark-out OURS, then ref/compare_dspark.py data/ref-1214/hello-fp32-dspark.pt OURS
 rt-1017-<set>.txt, compare-1017-<set>.txt, compare-1017-dspark.txt
                              the same on 1017
+
+Step 335: the checks' stored outputs on 1214, and 1214 as the default release. 2026-12-15, tomb,
+sclk 6, the engine's source of 31fe99a, the scripts of d999206 plus this step's changes.
+
+ref/                         what the checks compare with (tests/engine.py, REF):
+  heldout-output.tsv, heldout/<prompt>.out
+                             plain greedy decoding with --canon on the static placement, every prompt twice:
+                             scripts/run_matrix.py results/1214/heldout-plain.matrix --keep-out
+  sampler/spec-heldout/, sampler/spec/, sampler/plain/
+                             the records of single sampled runs: scripts/run_matrix.py on sampler-heldout.matrix,
+                             and on sampler-spec.matrix and sampler-plain.matrix with --prompts tcp-udp,cpp-matrix,geometry
+                             (sampler.txt: the three runs' output)
+  chat/<tag>.out, <tag>-ref<k>.txt
+                             the six sessions' replies and the conversations before a reply as one prompt:
+                             sessions.sh (sessions.txt), then sessions.py; sessions.py --control gives 1017's stored prompts
+  prefill/plain-canon-1-p<bytes>.out, .json
+                             the two long prompts in the plain loop: prefill.sh (prefill.txt)
+check-complete-store.txt     scripts/check.py complete --store: the cases and the sessions pass and are stored; six checks
+                             fail on expectations that were 1017's and are in this change (tests/requests_test.py's
+                             two tokens after "Hello", three hashes in scripts/check.py, the speed check's matrix)
+check-complete.txt           scripts/check.py complete after that: 18 of 19; the one, the logits of readme20k-s, printed the
+                             hash of the --store run (b44dd42d...), which that run could not write as it failed elsewhere;
+                             it is in tests/data/e2e/expected.txt by hand. Its last check is the speed on 1214 beside 1017's baselines.

@@ -13420,3 +13420,94 @@ do while it sends rendered text that the engine tokenizes whole.
 
 **Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings. No
 engine code changed.
+
+## Step 335: the checks' stored outputs are 1214's, and 1214 is the default release
+
+**The question.** Step 334 left every stored output of the checks as 1017's. What are they on
+1214, each with the tie to an independent run that 1017's had, and do `default` and
+`complete` pass on them? And, since they are run on the way: do speculation and the expert
+cache behave on 1214 as on 1017?
+
+**Expected.** Other replies everywhere (other weights), the same properties: with `--canon` a
+reply does not depend on the placement, the cache, speculation or the draft's lengths; one
+seed gives one reply in every loop; a session's reply is the reply to the conversation before
+it as one prompt. The speed: plain decoding the same, speculation and the cache within a few
+percent either way.
+
+**The references** (2026-12-15, sclk 6, the engine's source of 31fe99a; `results/1214/ref/`,
+the scripts and their outputs beside it, `results/1214/README.txt`). Each is a run in a fresh
+process, as 1017's were:
+
+- *Greedy:* the eight held-out prompts in the plain loop with `--canon` on the static
+  placement, no draft, no cache, twice: 16 runs, both repeats of a prompt the same bytes
+  (`heldout-output.tsv`, `heldout/`). The prompts' hashes are 1017's; every output differs
+  from 1017's.
+- *Sampled:* 32 single runs: seed 1 on the eight prompts with the fastest settings; on three
+  prompts seed 1 in the plain loop, with the cache, on another placement, with speculation
+  at fixed draft lengths, and seed 2 and top-p 1 in both loops. 0 failed; one seed and one
+  top-p gave one reply in every configuration that had them (5 runs of seed 1 per prompt,
+  2 of seed 2, 2 of top-p 1).
+- *Sessions:* the six of `tests/sessions_check.py`, each also with its first question and
+  its first two: 18 starts, and each shorter session's output is the start of the longer
+  one's, which splits a session into its replies. The conversations before replies 2 and 3
+  as single prompts: `results/1214/sessions.py`, by the `encoding.py` of 1017, which the
+  engine's own rendering follows (its control writes 1017's ten stored prompts again: all
+  ten the same bytes). The long session's replies have 1,193, 1,397 and 237 tokens, so it
+  still rewinds further than the window.
+- *The long prompts* of step 211, plain loop, `--canon`, twice: the same bytes both times.
+  The prompt's loader brings 10,833 experts for the 1,989-token prompt, 1017's count.
+
+**The checks.** `scripts/check.py default --store`: all passed, 622 s; the replies of the
+long engines are the references' (`--store` refuses others: the first attempt, before the
+references were 1214's, failed on exactly that). `complete --store`: the cases and the six
+sessions passed and were stored; six checks failed, each on an expectation of its own that
+was still 1017's:
+
+| check | what was 1017's | now |
+|---|---|---|
+| the two request tests, two cases each | after a wrong value the next request, "Hello" with `n=2`, gives 2 tokens; 1214 ends the reply at its second (a line end, then the end token) | 1 or 2 tokens |
+| three runs from the command line | their hashes in `scripts/check.py` | 1214's; the two sampled ones are the references' hashes for the same prompt and seed, the long prompt's has no second source |
+| the speed check | `results/cleanup/heldout.matrix` names the 1017 files where they were before pull request 124, so every start failed (broken on `main` since then; `default` does not run it) | `tests/data/speed/heldout.matrix` |
+
+Then `complete` without `--store`: 18 of 19 in 9,227 s. The one: the 20,000-token logits,
+whose hash was the `--store` run's (b44dd42d…) but had not been written, as `--store` writes
+the logits' file only when the whole run passes. It is written by hand, on those two runs.
+
+**Speculation and the cache on 1214.** The eight sampled held-out runs against 1017's stored
+records of the same matrix (step 151; the counts compare, the speeds do not, the engine
+was slower then):
+
+| mean of 8 | tokens per step | drafts accepted per step | expert uses on the CPU | cache loads per run |
+|---|---|---|---|---|
+| 1017 | 2.99 | 2.00 | 15.4% | 3,399 |
+| 1214 | 3.07 | 2.08 | 15.8% | 3,408 |
+
+The speed check, 1214's second repeat against 1017's baseline of 2026-12-08, t/s:
+
+| | cpp-matrix | geometry | ja-email | py-lru | sql-report | summary-json | tcp-udp | zh-travel | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| 1214 | 54.10 | 53.96 | 32.57 | 51.15 | 48.48 | 52.12 | 43.21 | 35.20 | 46.35 |
+| 1017 | 53.28 | 56.78 | 37.59 | 47.37 | 48.24 | 44.42 | 40.22 | 34.98 | 45.36 |
+
+The prompt with `--prefill-load`: 136.5 t/s at 1,989 tokens (133.0) and 203.8 at 6,106
+(203.1); generation in the plain loop 21.6 to 23.3 t/s.
+
+**The result.** As expected. The mean is 2.2% up with prompts 13% down (ja-email) to 17% up
+(summary-json): the replies are other texts, and the draft is accepted more on some and less
+on others (ja-email 0.67 to 0.32 drafts per step in the sampled runs). The share of expert
+uses that miss the GPUs is 0.4 points up on a placement ranked by 1017's routing, so that
+ranking still holds most of what it held. Not stored as baselines here: that, with the
+README's status, is the next part of item 39.
+
+**The decision.** The default release is 1214 (`tests/engine.py`, `scripts/model-files.sh`,
+`ref/weights.py`); `DS_RELEASE=1017` still names 1017's files for a script, but the checks'
+stored outputs are one release's, 1214's (`tests/engine.py`, `REF`), and the cut golden sets
+of `tests/data/e2e/` are made from `data/golden-1214/`. 1017's references stay where their
+steps wrote them, no check reads them.
+
+**Not done.** The speed baselines and the status (the speed check above was not stored, its
+lines in `results/speed/history.tsv` not kept); the placement; the chat format of 1214's
+`encoding.py`; the names (the server still answers as `deepseek-v4.1-flash-1017`).
+
+**Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings.
+`default --store` and `complete` as above. No engine code changed.
