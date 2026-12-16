@@ -346,10 +346,25 @@ def build_prompt(enc, req):
     effort = (req.get('output_config') or {}).get('effort', 'high')
     if effort not in EFFORT:
         raise BadRequest(f'output_config.effort {effort!r}: one of {", ".join(EFFORT)}')
+    # The image placeholder's spelling in a text (step 342). encoding.py refuses a message that has
+    # it, since in its own use the placeholder stands for an image. With spans a text is text, and
+    # a conversation about these tokens has the spelling: in a file the model read, in its own
+    # reasoning sent back. So for a release whose encoding.py marks spans, the spelling is hidden
+    # from that check by a mark and the mark is taken out of the rendered prompt. A release
+    # without spans reads the spelling as the token, and there the refusal stands.
+    image = getattr(enc, 'IMAGE_PLACEHOLDER', None) if hasattr(enc, 'tokenize_prompt') else None
+    hidden = image[0] + TEXT_MARK + image[1:] if image else None
+    if image:
+        out = replace_text(out, image, hidden)
     try:
-        return enc.encode_messages(out, thinking_mode=mode, reasoning_effort=EFFORT[effort]), mode
+        prompt = enc.encode_messages(out, thinking_mode=mode, reasoning_effort=EFFORT[effort])
     except (AssertionError, NotImplementedError, ValueError, KeyError, TypeError) as e:
         raise BadRequest(f'the request could not be rendered: {e}')
+    if image and hidden in prompt:  # the marks out again, and the spans after each one a character earlier
+        cuts = [i + len(image[0]) for i in range(len(prompt)) if prompt.startswith(hidden, i)]
+        spans = tuple((a - sum(c <= a for c in cuts), b - sum(c < b for c in cuts)) for a, b in prompt.special_spans)
+        prompt = type(prompt)(prompt.replace(hidden, image), spans)
+    return prompt, mode
 
 
 def generation_settings(req, temp, top_p, seed):
@@ -429,6 +444,17 @@ def unmark(x):
         return [unmark(v) for v in x]
     if isinstance(x, dict):
         return {unmark(k): unmark(v) for k, v in x.items()}
+    return x
+
+
+def replace_text(x, old, new):
+    """old -> new in every string of a JSON value"""
+    if isinstance(x, str):
+        return x.replace(old, new)
+    if isinstance(x, list):
+        return [replace_text(v, old, new) for v in x]
+    if isinstance(x, dict):
+        return {k: replace_text(v, old, new) for k, v in x.items()}
     return x
 
 

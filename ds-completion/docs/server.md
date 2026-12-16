@@ -59,6 +59,13 @@ output), a last message from the assistant, an unknown effort, an unknown `think
 `name` or `input_schema` (server tools), a `temperature`, `top_p` or `seed` that is not a number. Other fields (`model`, `betas`,
 `metadata`, ...) are ignored.
 
+The image placeholder's spelling, `<｜deepseek_image｜>`, in any text of a request (step 342):
+`encoding.py` refuses a message that has it, since in its own use it stands for an image.
+For a release with spans (1214) the server lets it through as the text it is, hidden from
+that check by a mark that is taken out of the rendered prompt; the engine reads it as text,
+7 tokens. For a release without spans (1017) the request is refused with 400, as that
+release's code does: there the spelling would be read as the image token.
+
 The reply is a message with, in this order, a `thinking` block (the reasoning; `signature` is
 the fixed word `ds-completion`: nothing is signed, but a client may send a block without a
 signature back as text, and pi does), a `text` block, `tool_use` blocks (`input` as an object). `stop_reason`: `tool_use`,
