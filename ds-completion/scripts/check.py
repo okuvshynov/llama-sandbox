@@ -61,7 +61,8 @@ import model_cache
 HOME = os.path.expanduser('~')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY_REF = HOME + '/venvs/ds-ref/bin/python'               # torch: the reference's own top-k (ref/check_topk.py)
-ENCODING = HOME + '/llms/ds-flash/encoding/encoding.py'  # the model's chat format, which the server test renders with
+# the model's chat format, which the server test renders with: each release's own
+ENCODING = [HOME + f'/llms/DeepSeek-V4.1-Flash-{r}/official/encoding/encoding.py' for r in ('1214', '1017')]
 
 sys.path.insert(0, os.path.join(ROOT, 'tests'))
 from engine import D as DRAFT, F8, M as MODEL  # noqa: E402  (the model's files: tests/engine.py has their paths)
@@ -87,7 +88,7 @@ UNIT = [
      'its output names the case; src/kernels.hip (k_topk, k_candidate_blocks)'),
     ('kernels: M tokens per launch against one, bit for bit', ['bin-hip/bench-kernels', '--bitwise'], [],
      'its output names the kernel; src/kernels.hip'),
-    ('server: ds_server.py against a fake engine', [sys.executable, 'tests/test_server.py'], [ENCODING],
+    ('server: ds_server.py against a fake engine', [sys.executable, 'tests/test_server.py'], ENCODING,
      'its output names the check; server/ds_server.py'),
     ('boot: the scripts and the installer of scripts/boot, against a stand-in for /sys', [sys.executable, 'tests/boot_test.py'], [],
      'its output names the check; scripts/boot'),
