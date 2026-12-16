@@ -133,11 +133,12 @@ The golden sets (all in `data/golden/`, 73 GB together, not in git):
 | `... -g readme20k-s --runtime F8 --e2e FILE`, `compare_logits.py` | the runtime end to end at 20,000 tokens | `data/ds/readme20k-rt.f32` byte for byte; the reference: argmax 9 of 9 | as above, py | 9 min (step 181) | by hand |
 | `ref/check_topk_ties.py` | whether selection differences at 20,000 tokens are near-ties | the reference's scores in the golden set | G, the dump, py | not timed here | by hand |
 | `ds-test --e2e ... --dspark D --dspark-out`, `ref/compare_dspark.py` | the draft's guesses | the reference's `forward_spec` (`hello-fp32-dspark`) | M, F8, D, GPU, G, py | not timed here; last run at step 19, as far as the steps record | by hand |
-| `ref/check_weights.py` | the GGUF is the checkpoint; the Engram table | the release on Hugging Face by HTTP ranges | M, py, network | 7 min for `--layers 0 --experts 0` (2.9 GB fetched, step 176); the 9-layer check ~6 GB | auto |
+| `ref/check_weights.py` | the GGUF is the checkpoint; the Engram table | the release on Hugging Face by HTTP ranges | M, py, network | 7 min for `--layers 0 --experts 0` (2.9 GB fetched, step 176); the 9-layer check ~6 GB, 12 min (step 334). It prints both sides first; `--hf-release` compares with another release, which must fail | auto |
 
 Making a golden set (`ref/ds_ref.py`, then `ref/export_golden.py`): minutes for the short
 ones; ~42 min and ~500 GB of RAM for `readme20k-s`. Needed only for a new prompt, a new
-checkpoint or a change in the reference.
+checkpoint or a change in the reference. For a new checkpoint every set in use again:
+`results/1214/golden.sh` (step 334).
 
 ### 3.3 The product's outputs against stored outputs
 

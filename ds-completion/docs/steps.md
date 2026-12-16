@@ -13329,3 +13329,94 @@ step 325's (the check of `tests/status_check.py` holds: 45.42 against the baseli
 Not done: the test with `--spec-n 5`; a second repeat in `results/timing/run.sh`.
 
 **Checks.** `scripts/check.py unit`: all checks passed. No engine code changed.
+
+## Step 334: DeepSeek-V4.1-Flash-1214, the same engine with other weights
+
+**The question.** DeepSeek released DeepSeek-V4.1-Flash-1214 and Unsloth its GGUF files, on
+2026-12-12 and 2026-12-14. Can the engine run it as it is: are the files what our loader
+reads, are they the release's weights, and does the runtime agree with the official code on
+them as it does on 1017?
+
+**Expected.** Yes to all three, from what a few small downloads showed before the 517 GB one:
+the release's `config.json`, `inference/model.py`, `kernel.py`, `engram.py` and
+`tokenizer.json` have the hashes of 1017's; the GGUF's first shard has the same 95 fields
+with other values in five (the name, the version, the base model's name and address, the
+chat template) and declares 1,043 tensors; shards 2 to 9 have 1017's sizes to the byte, the
+Engram shard's 202,758,032,592 among them, so the table is still MXFP8. What did change in
+the release: `encoding/encoding.py`, `chat_template.jinja`, `inference/generate.py`
+(below, "Not done").
+
+**The files.** Unsloth's `UD-Q8_K_XL` (9 shards) and `dspark/…-1214-BF16.gguf`, in
+`~/llms/DeepSeek-V4.1-Flash-1214/` (every release has a directory of its own since pull
+request 124; `DS_RELEASE=1214` names them, pull request 122). All ten against the sha256 the
+Hub records, read from the disk with the page cache dropped first: 10 of 10
+(`checksums/DS-V4.1-Flash-1214.sha256`). `bin/fp8pack` on them: 330 tensors, every value
+exact, 24 s, a file of 1017's size and another hash.
+
+**The runs** (2026-12-15, sclk 6, the engine's source of 31fe99a; every output and its
+command: `results/1214/`, `README.txt` there).
+
+1. *The GGUF is the release.* `ref/check_weights.py` with `DS_RELEASE=1214`: the
+   hyper-parameters, the Engram constants, the global tensors, the Engram table and nine
+   layers against the release on Hugging Face by HTTP ranges: 314 comparisons, 0 differ
+   (6.25 GB fetched, 741 s). The control, the same files against the 1017 release
+   (`--hf-release 1017`, new): 29 of 81 differ, every global tensor and both Engram tables
+   among them. So the check tells the releases apart, and the weights changed wherever it
+   looked.
+2. *The official code on these weights.* `results/1214/golden.sh`: `ref/ds_ref.py` over the
+   token ids, variants and step counts of the six 1017 golden sets in use
+   (`data/golden-1214/`, 71 GB; the 20,000-token set 45 min).
+3. *The runtime against them*, and against 1017 where the same command was run the same day
+   or is stored:
+
+| | 1214 | 1017 |
+|---|---|---|
+| `hello-fp32` per layer: the layer's input; the worst `attn_out`, `ffn_out` | 2.0e-7; 2.1e-2, 3.0e-2 | 1.7e-7; 1.6e-2, 2.7e-2 (`results/rt-prefill-hello-fp32.txt`) |
+| `hello-fp32` end to end: the reference's token, mean KL | 5 of 5, 2.8e-3 | |
+| `hello` (the real variant) end to end | 16 of 17, 7.2e-3 | 16 of 17, 1.8e-2 to 2.5e-2 (step 2 and after) |
+| `readme200` per layer: the worst `ffn_out`; rows with another expert | 3.3e-1; 67 of 360 | 2.4e-1; 58 of 360 |
+| `readme200` end to end | 9 of 9, 3.3e-3 | 9 of 9, 1.7e-6 |
+| `readme1100` per layer: the worst `ffn_out`; expert rows; indexer rows | 3.1e-1; 36; 40 of 200 | 3.1e-1; 38; 40 of 200 |
+| `readme1100` end to end | 5 of 5, 1.1e-2 | 5 of 5, 1.3e-2 |
+| `readme20k-s` per layer: the worst `attn_out`, `ffn_out`; expert rows; the selections' overlap in step 0 | 1.2e-1, 3.4e-1; 62 of 360; 0.87 to 0.94 | 1.4e-1, 4.6e-1; 56 of 360; 0.86 to 0.94 (`results/rt-readme20k.txt`, sclk 2) |
+| `readme20k-s` end to end | 8 of 9, 1.8e-2 (max 6.8e-2) | 9 of 9, 2.2e-2 (max 7.8e-2) |
+| the draft: the same five guesses as the official `forward_spec` | 9 of 12 steps | 5 of 12 steps |
+
+**The result.** The engine runs 1214 unchanged: the loader's schema takes all 1,043 tensors,
+the files are the release's weights, and every comparison with the official code has the
+shape it has on 1017. The sets other than `hello-fp32` are of the real variant, where one
+rounding moves a value by an fp8 step, so their per-layer numbers are compared with 1017's
+and not with zero (docs/testing.md, "A variant").
+
+Two numbers that look worse and are one step each. `readme200`, mean KL 3.3e-3 against
+1.7e-6: eight of nine steps are at 2.4e-5 or less on both releases, and step 7 alone is
+3.0e-2 on 1214. `readme20k-s`, 8 of 9: at step 4 the reference's first token has 20.7% and
+its second 15.2%, and we choose the second; that step's KL, 6.8e-2, is under 1017's worst
+(7.8e-2), where the choices happened to agree.
+
+A first run of the product, every routed expert on the CPU: "The three largest cities in
+Ukraine are" goes on with "Kyiv, Kharkiv, and Odesa. Kyiv is the capital and largest
+city, …", 48 tokens at 10.9 t/s (`results/1214/smoke.txt`).
+
+**A mistake on the way.** The first run of `ref/check_weights.py` was started on a branch
+without `DS_RELEASE` in `ref/weights.py`: it compared 1017 with 1017 and printed "ok" lines
+like any other. It was seen before it ended (the branch, not the output, gave it away) and
+run again. `check_weights.py` now prints the GGUF's `general.name` with its directory and
+the address of the release before anything else, and has the control as an option.
+
+**Seen, not followed.** The draft's comparison on 1017 gives 5 of 12 steps with the same
+guesses and logits apart by ~1e-1, where step 19 recorded agreement to ~8e-8 wherever no
+rounding flips. `docs/testing.md` has it as last run at step 19. The draft changes the
+speed and never the output; whether the test or the draft moved since is open.
+
+**The decision.** 1214 can replace 1017; nothing in `src/` changes for it. The default
+stays 1017 until the stored outputs are 1214's. What is left is item 39 of `docs/plan.md`.
+
+**Not done.** The stored outputs of the checks and the speed baselines (they are 1017's);
+the placement (`placements/study30.txt` ranks the experts by 1017's routing); the chat
+format: 1214's `encoding.py` keeps the special tokens of the template apart from the same
+spellings in a user's text or a tool's result (`tokenize_prompt`), which our server cannot
+do while it sends rendered text that the engine tokenizes whole.
+
+**Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings. No
+engine code changed.

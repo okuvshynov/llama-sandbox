@@ -1,0 +1,14 @@
+12 reference drafts, 12 ours; block 5
+step  1: ids same  ref [3, 342, 4571, 2155, 3, 342]  ours [np.int32(3), np.int32(342), np.int32(4571), np.int32(2155), np.int32(3), np.int32(342)]  logits relerr max 8.0e-02  conf |diff| max 3.0e-01
+step  2: ids same  ref [342, 4571, 4843, 1585, 3, 1730]  ours [np.int32(342), np.int32(4571), np.int32(4843), np.int32(1585), np.int32(3), np.int32(1730)]  logits relerr max 1.6e-01  conf |diff| max 2.5e-01
+step  3: ids same  ref [4571, 4843, 1585, 3, 342, 4571]  ours [np.int32(4571), np.int32(4843), np.int32(1585), np.int32(3), np.int32(342), np.int32(4571)]  logits relerr max 7.1e-02  conf |diff| max 2.6e-01
+step  4: ids same  ref [4843, 2405, 3, 342, 4571, 18459]  ours [np.int32(4843), np.int32(2405), np.int32(3), np.int32(342), np.int32(4571), np.int32(18459)]  logits relerr max 1.6e-01  conf |diff| max 1.4e-01
+step  5: ids same  ref [1585, 14, 305, 342, 4571, 18459]  ours [np.int32(1585), np.int32(14), np.int32(305), np.int32(342), np.int32(4571), np.int32(18459)]  logits relerr max 1.9e-01  conf |diff| max 3.0e-01
+step  6: ids same  ref [14, 11390, 440, 3, 342, 4571]  ours [np.int32(14), np.int32(11390), np.int32(440), np.int32(3), np.int32(342), np.int32(4571)]  logits relerr max 1.4e-01  conf |diff| max 8.4e-01
+step  7: ids same  ref [11390, 440, 362, 782, 1694, 16]  ours [np.int32(11390), np.int32(440), np.int32(362), np.int32(782), np.int32(1694), np.int32(16)]  logits relerr max 9.2e-02  conf |diff| max 1.9e-01
+step  8: ids DIFFER  ref [440, 362, 1192, 588, 342, 4571]  ours [np.int32(440), np.int32(362), np.int32(782), np.int32(19805), np.int32(3), np.int32(1730)]  logits relerr max 6.3e-01  conf |diff| max 9.3e-01
+step  9: ids DIFFER  ref [362, 13070, 3, 342, 4571, 260]  ours [np.int32(362), np.int32(13070), np.int32(678), np.int32(16), np.int32(1730), np.int32(588)]  logits relerr max 1.3e+00  conf |diff| max 8.4e-01
+step 10: ids same  ref [13070, 16, 1730, 588, 440, 588]  ours [np.int32(13070), np.int32(16), np.int32(1730), np.int32(588), np.int32(440), np.int32(588)]  logits relerr max 7.7e-02  conf |diff| max 1.6e-01
+step 11: ids DIFFER  ref [16, 342, 4571, 2155, 344, 4843]  ours [np.int32(16), np.int32(1730), np.int32(588), np.int32(440), np.int32(1694), np.int32(440)]  logits relerr max 7.6e-01  conf |diff| max 6.1e-01
+step 12: ids same  ref [342, 4571, 411, 7703, 12619, 305]  ours [np.int32(342), np.int32(4571), np.int32(411), np.int32(7703), np.int32(12619), np.int32(305)]  logits relerr max 7.2e-02  conf |diff| max 1.8e-01
+# drafts identical at 9 of 12 steps
