@@ -276,9 +276,9 @@ still names 1017's files for a script. The speed baselines are 1214's since step
    `DS_RELEASE`, each read as its own code reads it; and in `--chat`, `--think` and `-i`
    (step 340), where the user's text is text for any release. Nothing is left of it.
 2. **Both releases stay** (the person, 2026-12-15: a quality benchmark is to run on both).
-   So the 1017 files are kept, and the documents' names become the default release's where
-   they are one release's (`QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the first
-   lines), with `DS_RELEASE` for the other.
+   So the 1017 files are kept. `QUICKSTART.md` names the release once (`R`) and has what
+   differs between the two in "The two releases". Left: the same for the commands of
+   `docs/running.md` and `docs/pi.md`, and the first lines of `README.md` and `CLAUDE.md`.
 
 Open beside it (seen in step 334): the draft's comparison with the official `forward_spec`
 gives 5 of 12 steps on 1017 where step 19 had agreement to ~8e-8.

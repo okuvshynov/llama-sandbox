@@ -1,7 +1,9 @@
 # ds-completion quickstart
 
-DeepSeek-V4.1-Flash-1017 text completion on one Mac Pro 2019 (4x Vega II, 755 GB RAM): what it
-needs, how to build it, how to check it, and the commands to run it. What it does and how fast:
+DeepSeek-V4.1-Flash text completion on one Mac Pro 2019 (4x Vega II, 755 GB RAM): what it
+needs, how to build it, how to check it, and the commands to run it. Two releases of the model
+run, 1214 (the default) and 1017, with the same commands: what differs between them is in
+"The two releases" below, and every command here names the release once, as `R`. What it does and how fast:
 the status in [README.md](README.md). Every option and which settings suit which job:
 [docs/running.md](docs/running.md).
 
@@ -31,25 +33,25 @@ the placement. `--canon` makes the output independent of where an expert runs.
   Set it right after a boot, before any GPU program runs (`scripts/set_vega_freq.sh` is this
   loop): once, set after a program had run, the level was in effect but the starred line read 1
   whenever the GPUs idled, and the records labelled the runs wrongly (README steps 178-179).
-- **Model files** (of [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017); in `~/llms/DeepSeek-V4.1-Flash-1017/`, a directory per release; 488 GiB = 524 GB, run from the page cache, so the RAM must hold them):
-  - `UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-0000{1..9}-of-00009.gguf` (474 GiB = 508 GB; Unsloth's
+- **Model files** of a release `R` (1214 or 1017: [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214), [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)), in `~/llms/DeepSeek-V4.1-Flash-$R/`, a directory per release; 488 GiB = 524 GB each, run from the page cache, so the RAM must hold them (one release at a time: two do not fit):
+  - `UD-Q8_K_XL/DeepSeek-V4.1-Flash-$R-UD-Q8_K_XL-0000{1..9}-of-00009.gguf` (474 GiB = 508 GB; Unsloth's
+    [DeepSeek-V4.1-Flash-1214-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF) or
     [DeepSeek-V4.1-Flash-1017-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF),
-    its directory [`UD-Q8_K_XL`](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/UD-Q8_K_XL));
-  - `dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf` (8.5 GB): the DSpark draft for `--spec`
-    (the same repository, its directory
-    [`dspark`](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/dspark));
-  - `ds-1017-fp8/dense-fp8.gguf` (6.8 GB): made from the model by `bin/fp8pack` (below).
+    the directory `UD-Q8_K_XL`);
+  - `dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf` (8.5 GB): the DSpark draft for `--spec`
+    (the same repository, its directory `dspark`);
+  - `ds-$R-fp8/dense-fp8.gguf` (6.8 GB): made from the model by `bin/fp8pack` (below).
 
   Copies of files this size have come out silently corrupted on this hardware before, so check
-  them: `cd ~/llms/DeepSeek-V4.1-Flash-1017 && grep -v '^#' ~/projects/llama-sandbox/checksums/DS-V4.1-Flash-1017.sha256 | sha256sum -c`
+  them: `cd ~/llms/DeepSeek-V4.1-Flash-$R && grep -v '^#' ~/projects/llama-sandbox/checksums/DS-V4.1-Flash-$R.sha256 | sha256sum -c`
   (paths relative to the model directory; `dense-fp8.gguf` after making it). After a copy, check
   again after a reboot: a check right after it may only read the page cache.
 - **The model's chat format**, for the server and its test only (a single prompt and `-i` do
-  not need it): `official/encoding/encoding.py` in the release's directory
-  (`~/llms/DeepSeek-V4.1-Flash-1214/official/encoding/`), which is not in the GGUF files. It is
-  the directory [`encoding`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding)
-  of the release's repository; a few small files, no weights. Each release has its own
-  (`docs/server.md`, "Two releases"). Another place: `--encoding PATH`.
+  not need it): `~/llms/DeepSeek-V4.1-Flash-$R/official/encoding/encoding.py`, which is not in
+  the GGUF files. It is the directory `encoding` of the release's repository on Hugging Face
+  ([1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding),
+  [1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main/encoding)); a few
+  small files, no weights. Each release has its own. Another place: `--encoding PATH`.
 - **[llama.cpp](https://github.com/ggml-org/llama.cpp)**, upstream (its `master` branch), pinned to one commit:
   [`59b716523`](https://github.com/ggml-org/llama.cpp/commit/59b716523) (2026-12-03),
   the one the checks were last run with (step 270). Used for ggml, GGUF reading and the
@@ -71,12 +73,19 @@ cmake --build build -j 32
 
 cd ~/projects/llama-sandbox/ds-completion
 make && make HIP=1                     # -> bin/ (CPU: fp8pack, tests) and bin-hip/ (GPU: ds-completion); LLAMA_CPP=<dir> for a llama.cpp checkout elsewhere
-M=~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
-bin/fp8pack -m $M -o ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf   # lossless fp8 repack, 6.8 GB, ~20 s
+R=1214                                 # the release: 1214 or 1017. The commands below use it through these three:
+L=~/llms/DeepSeek-V4.1-Flash-$R
+M=$L/UD-Q8_K_XL/DeepSeek-V4.1-Flash-$R-UD-Q8_K_XL-00001-of-00009.gguf      # the model (its first file)
+F8=$L/ds-$R-fp8/dense-fp8.gguf                                             # its dense weights in fp8
+D=$L/dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf                        # the draft
+mkdir -p $L/ds-$R-fp8 && bin/fp8pack -m $M -o $F8                          # lossless fp8 repack, 6.8 GB, ~20 s; once per release
 ```
 
+The scripts (`scripts/chat.sh`, `scripts/serve.sh`, `scripts/check.py`) find the same files by
+themselves: the default release, or the one in the environment, `DS_RELEASE=1017 scripts/chat.sh`.
+
 `make` builds every program: the tests and the benchmarks too. To serve or to chat, the product
-alone is enough and about three times faster to build: `make HIP=1 product && bin-hip/fp8pack -m $M -o ...`
+alone is enough and about three times faster to build: `make HIP=1 product && bin-hip/fp8pack -m $M -o $F8`
 (`ds-completion` and `fp8pack`; `make tests` and `make tools` are the other two groups, README
 "The product and the tools around it").
 
@@ -92,6 +101,9 @@ so it doubles as a check of the build and the model files.
                                # prompts, the prompt on two long ones); adds the run to results/speed/history.tsv
     scripts/check.py complete  # 72 min right after a boot (step 210): default, long context, sessions, sampling, the request test, speed
 
+The checks are of the default release, 1214: the stored outputs they compare with are its own
+("The two releases").
+
 `default` after every change: it ends with "all checks passed" or names what failed and what
 to run next. `speed` for a change about speed; `complete` before anything is called done. Each run is a
 fixed list: there is nothing to choose. What each check is: [docs/testing.md](docs/testing.md).
@@ -103,14 +115,15 @@ From this directory (the placement path is relative). Two scripts start the fast
 
     scripts/chat.sh [--think [--effort max]]     # an interactive session, one line per turn
     scripts/serve.sh                             # the HTTP server, below
+    DS_RELEASE=1017 scripts/serve.sh             # the same for the other release
 
 One prompt, with the same settings (speculative decoding, the adaptive expert cache, the
 prompt's experts loaded onto the GPUs):
 
 ```bash
-bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
+bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
-    --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    --dspark $D --spec \
     --canon --cache-loads 800 --cache-period 8 --prefill-load \
     -f prompt.txt --think --effort max -n 60000
 ```
@@ -127,20 +140,43 @@ and serves the Anthropic Messages API. Everything after `--` is the engine's com
 
 ```bash
 cd ~/projects/llama-sandbox/ds-completion
-python3 server/ds_server.py --port 8080 -- \
-    bin-hip/ds-completion -m $M --rt ~/llms/DeepSeek-V4.1-Flash-1017/ds-1017-fp8/dense-fp8.gguf \
+DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
+    bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
-    --dspark ~/llms/DeepSeek-V4.1-Flash-1017/dspark/dspark-DeepSeek-V4.1-Flash-1017-BF16.gguf --spec \
+    --dspark $D --spec \
     --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 ```
 
-`scripts/serve.sh` is this command with every log kept in a new directory under
+`DS_RELEASE` gives the server the release's `encoding.py` and the model's name in replies
+(`--encoding`, `--model-name` to say them outright). `scripts/serve.sh` is this command with every log kept in a new directory under
 `~/ds-serve-logs/` per start, and `--max-ctx 262144`. It prints `listening 8080` when the model
 is loaded (~2.5 min). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
 any API key, or the [pi](https://github.com/earendil-works/pi) coding harness
 ([docs/pi.md](docs/pi.md)). One request at a time; no authentication, so a private network
 only. What it reads of a request, what it refuses, the logs and the metrics:
 [docs/server.md](docs/server.md).
+
+## The two releases
+
+DeepSeek-V4.1-Flash-1214 and -1017 are one architecture with different weights, and the
+engine runs both unchanged (step 334). The commands are the same; the release is `R` above
+for a command written out and `DS_RELEASE` for a script (1214 when it is not set).
+
+| | 1214 (the default) | 1017 |
+|---|---|---|
+| the files | `~/llms/DeepSeek-V4.1-Flash-1214/` | `~/llms/DeepSeek-V4.1-Flash-1017/`: the same names with 1017, the same sizes |
+| their checksums | `checksums/DS-V4.1-Flash-1214.sha256` | `checksums/DS-V4.1-Flash-1017.sha256` |
+| a script | `scripts/serve.sh` | `DS_RELEASE=1017 scripts/serve.sh` |
+| the server: a special token's spelling (`</think>`, `<｜User｜>`) in a system prompt, a user's text or a tool's result | text: the release's `encoding.py` marks the template's own tokens (step 339) | that token: the release's `encoding.py` marks nothing, and its own code reads a prompt so |
+| the same in `scripts/chat.sh` and `--chat` / `--think` | text | text (step 340) |
+| the model's name in the server's replies | `deepseek-v4.1-flash-1214` | `deepseek-v4.1-flash-1017` |
+| `scripts/check.py` | passes: the stored outputs and the speed baselines are this release's (steps 335, 336) | `unit` passes; the checks with the model fail on every stored reply, as the weights are others. Its stored outputs of before are in `results/` (`results/record/reference/`, `results/sampler/`, `results/chat/`) |
+| the speed | the status in `README.md` | 3% less on the mean of the held-out prompts, single prompts from 16% more to 15% less (step 336) |
+| the placement | `placements/study30.txt` | the same file: the routing barely differs (step 337) |
+
+Only one release is in memory at a time: the first run of the other reads its 508 GB from
+the disk (2-4 min with `cat` first, `docs/running.md`) and pushes the first out of the page
+cache.
 
 ## Limits
 
