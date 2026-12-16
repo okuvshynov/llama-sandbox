@@ -60,7 +60,7 @@ def run(jobs, work):
     total = sum(j[-1] for j in jobs)
     for j in jobs:
         q.put(j)
-    done, errors, lock, t0 = [0], [], threading.Lock(), time.time()
+    done, errors, lock, t0 = [0], [], threading.Lock(), time.monotonic()
 
     def loop():
         buf = mmap.mmap(-1, CHUNK)
@@ -81,11 +81,11 @@ def run(jobs, work):
         t.start()
     while any(t.is_alive() for t in ts):
         time.sleep(10 if total > 20 * CHUNK else 0.05)
-        s = time.time() - t0
+        s = time.monotonic() - t0
         say("  %6.1f of %.1f GiB, %5.0f s, %.2f GB/s" % (done[0] / 2**30, total / 2**30, s, done[0] / 1e9 / max(s, 1e-9)))
     if errors:
         sys.exit("FAILED: " + errors[0])
-    return time.time() - t0
+    return time.monotonic() - t0
 
 
 def pread_full(fd, mv, off, direct):
