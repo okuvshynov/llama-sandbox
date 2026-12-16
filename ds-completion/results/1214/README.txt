@@ -42,3 +42,15 @@ check-complete-store.txt     scripts/check.py complete --store: the cases and th
 check-complete.txt           scripts/check.py complete after that: 18 of 19; the one, the logits of readme20k-s, printed the
                              hash of the --store run (b44dd42d...), which that run could not write as it failed elsewhere;
                              it is in tests/data/e2e/expected.txt by hand. Its last check is the speed on 1214 beside 1017's baselines.
+
+Step 337: the placement on 1214. 2026-12-15, tomb, sclk 6, commit 213ffb9.
+
+routing-study.sh             step 13's study on 1214: the 30 prompts of prompts/routing-study.tsv with --log-routing
+                             (data/routing/study-1214/, not in git); routing-study.txt: its output
+routing-study-stats.txt      ~/venvs/ds-ref/bin/python scripts/route_stats.py data/routing/study-1214/*.bin --cross prompts/routing-study.tsv
+study30-1214.txt             the ranking from those logs: ... scripts/route_stats.py data/routing/study-1214/*.bin --emit-placement FILE
+                             (not used: placements/study30.txt stays)
+placement_compare.py         two rankings against routing logs; placement-compare-on-1214.txt, -on-1017.txt:
+                             ... results/1214/placement_compare.py placements/study30.txt results/1214/study30-1214.txt data/routing/study-1214/*.bin
+                             (data/routing/study/*.bin: 1017's logs of step 13)
+placement.matrix             the two rankings on the held-out prompts, static; placement-ab.txt: its records in a table

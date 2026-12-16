@@ -13574,3 +13574,70 @@ and of the status that this run did not measure are 1017's.
 
 **Checks.** `scripts/check.py speed --store`: all checks passed. `scripts/check.py unit`
 (with `tests/status_check.py`): all checks passed. No engine code changed.
+
+## Step 337: the placement on 1214: 1017's ranking stays
+
+**The question.** `placements/study30.txt` ranks the routed experts by 1017's routing over
+30 prompts (step 13). Has the routing moved with the 1214 weights, and would a ranking made
+on 1214 be faster?
+
+**Expected.** Some gain. Step 335 saw 15.8% of expert uses on the CPU with the cache against
+15.4% on 1017, which leaves little room; without the cache the placement alone decides, and
+a stale ranking would show there.
+
+**The run** (2026-12-15, sclk 6, commit 213ffb9; `results/1214/`).
+
+1. Step 13's study again on 1214 (`routing-study.sh`): the 30 prompts with `--log-routing`,
+   up to 1,024 generated tokens each, 21,344 tokens (20,919 on 1017).
+   `scripts/route_stats.py` on the logs (`routing-study-stats.txt`) and a ranking from them
+   (`study30-1214.txt`).
+2. The two rankings side by side (`placement_compare.py`): the 6,070 pairs the engine
+   places, and what share of the chosen experts they serve on each release's logs.
+3. Both on the 8 held-out prompts, which neither ranking saw (`placement.matrix`): with
+   speculation and `--canon`, no cache, twice each: 32 runs, every output the stored one.
+
+**The result.** The routing's statistics are 1017's:
+
+| | 1017 (step 13) | 1214 |
+|---|---|---|
+| experts per layer for 50% / 80% / 90% of the uses (median) | 61 / 154 / 212 | 62 / 157 / 216 |
+| the logs' own top set at 64 / 128 / 256 GB | 54.9% / 80.5% / 99.0% | 54.3% / 79.9% / 99.0% |
+| a fixed set from the other prompts, at 128 GB | 71% | 69.7% |
+| an LRU started from it, at 128 GB: served; loads per token | 95%; 11 | 95.5%; 10.8 |
+
+The two rankings share 5,669 of their first 6,070 pairs (93.4%). What those pairs serve:
+
+| | 1017's ranking | 1214's ranking |
+|---|---|---|
+| on 1214's 30 logs | 77.9% | 78.5% (its own logs) |
+| on 1017's 30 logs | 79.1% (its own logs) | 78.4% |
+
+Each loses 0.6 to 0.7 points on the other release's logs, in-sample against out-of-sample.
+One prompt of 30 moves by more than 2.1 points: zh-essay, 61.9% with 1017's ranking and
+69.4% with 1214's.
+
+On the held-out prompts, static, second repeat (the first in brackets):
+
+| | 1017's ranking | 1214's ranking | |
+|---|---|---|---|
+| mean of 8, t/s | 30.95 (30.83) | 30.97 (31.09) | +0.0% (+0.8%) |
+| expert uses on the CPU | 40.3% | 39.7% | |
+| ja-email, zh-travel | 21.97, 22.65 | 22.55, 23.19 | +2.7%, +2.4% |
+| summary-json, sql-report | 39.20, 31.15 | 38.51, 30.75 | -1.8%, -1.3% |
+
+The other four prompts are within 1.2% either way; two runs of one configuration differ by
+up to 1.8%. Not run: the same with the adaptive cache, where a difference between two
+starting sets can only be smaller.
+
+**The decision.** `placements/study30.txt` stays the placement: a ranking from 1214's own
+routing gives the same speed, inside the noise on the mean. The routing of this model family
+survived the new weights nearly whole, so the placement does not have to be made again for
+a release like this one; the comparison of step 2 (a minute, from 30 logs) says whether it
+does. `study30-1214.txt` is kept with the results and not used.
+
+**Not done.** Chinese and Japanese gain 2.4 to 2.7% with 1214's ranking in single runs and
+zh-essay's hit rate says the same; whether that is the two rankings or two prompts was not
+followed.
+
+**Checks.** `scripts/check.py unit`: all checks passed. No engine code changed and no
+default moved, so no other check.

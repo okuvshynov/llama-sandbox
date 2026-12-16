@@ -1,0 +1,16 @@
+# The placement ranked on 1214's own routing (results/1214/study30-1214.txt) against the one in use
+# (placements/study30.txt, ranked on 1017's), on the 8 held-out prompts, which neither ranking saw
+# (step 337): static (speculation,
+# no cache), where the placement alone decides what the CPU computes: with the cache a difference
+# can only be smaller. --canon: the output is the
+# stored one on any placement (--keep-out; cmp with results/1214/ref/heldout/).
+#   scripts/run_matrix.py results/1214/placement.matrix --keep-out > data/1214/placement.txt 2>&1
+set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
+set D  ~/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf
+prompts results/spec-heldout/prompts.txt
+out data/1214/placement
+reps 2
+base --rt $F8 --dspark $D --spec --canon
+config static-1017 --placement placements/study30.txt
+config static-1214 --placement results/1214/study30-1214.txt

@@ -1,0 +1,62 @@
+# model: /home/oleksandr/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+== code-lru (code, chat) 21:27:29
+   prompt: 31 tokens in 1.25 s = 24.78 t/s; generation: 1024 tokens in 72.35 s = 14.15 t/s
+== code-parser (code, chat) 21:28:53
+   prompt: 29 tokens in 1.20 s = 24.10 t/s; generation: 1024 tokens in 74.49 s = 13.75 t/s
+== code-rust (code, chat) 21:30:19
+   prompt: 28 tokens in 1.26 s = 22.29 t/s; generation: 1024 tokens in 74.83 s = 13.68 t/s
+== code-review (code, chat) 21:31:45
+   prompt: 43 tokens in 1.60 s = 26.82 t/s; generation: 774 tokens in 56.14 s = 13.79 t/s
+== math-prob (math, think) 21:32:53
+   prompt: 63 tokens in 2.30 s = 27.39 t/s; generation: 318 tokens in 22.93 s = 13.87 t/s
+== math-proof (math, think) 21:33:29
+   prompt: 47 tokens in 1.82 s = 25.80 t/s; generation: 1024 tokens in 74.14 s = 13.81 t/s
+== math-word (math, think) 21:34:55
+   prompt: 74 tokens in 2.43 s = 30.43 t/s; generation: 212 tokens in 15.25 s = 13.90 t/s
+== math-calc (math, think) 21:35:23
+   prompt: 52 tokens in 1.92 s = 27.02 t/s; generation: 849 tokens in 61.94 s = 13.71 t/s
+== story-sf (story, chat) 21:36:37
+   prompt: 22 tokens in 0.97 s = 22.58 t/s; generation: 1024 tokens in 75.10 s = 13.63 t/s
+== story-fable (story, chat) 21:38:03
+   prompt: 27 tokens in 1.15 s = 23.51 t/s; generation: 404 tokens in 28.94 s = 13.96 t/s
+== story-noir (story, chat) 21:38:44
+   prompt: 21 tokens in 0.98 s = 21.53 t/s; generation: 1024 tokens in 75.02 s = 13.65 t/s
+== story-poem (story, chat) 21:40:10
+   prompt: 22 tokens in 1.00 s = 21.96 t/s; generation: 507 tokens in 36.62 s = 13.85 t/s
+== fact-history (fact, chat) 21:40:58
+   prompt: 18 tokens in 0.88 s = 20.41 t/s; generation: 1024 tokens in 73.90 s = 13.86 t/s
+== fact-science (fact, chat) 21:42:23
+   prompt: 19 tokens in 0.92 s = 20.65 t/s; generation: 488 tokens in 34.71 s = 14.06 t/s
+== fact-econ (fact, chat) 21:43:09
+   prompt: 22 tokens in 0.97 s = 22.64 t/s; generation: 721 tokens in 50.65 s = 14.23 t/s
+== fact-geo (fact, chat) 21:44:11
+   prompt: 14 tokens in 0.76 s = 18.52 t/s; generation: 499 tokens in 35.80 s = 13.94 t/s
+== chat-advice (chat, chat) 21:44:58
+   prompt: 22 tokens in 1.01 s = 21.76 t/s; generation: 526 tokens in 37.74 s = 13.94 t/s
+== chat-travel (chat, chat) 21:45:47
+   prompt: 27 tokens in 1.16 s = 23.24 t/s; generation: 1024 tokens in 74.04 s = 13.83 t/s
+== chat-recipe (chat, chat) 21:47:12
+   prompt: 31 tokens in 1.21 s = 25.52 t/s; generation: 517 tokens in 36.61 s = 14.12 t/s
+== chat-compare (chat, chat) 21:48:00
+   prompt: 20 tokens in 0.91 s = 21.88 t/s; generation: 969 tokens in 69.26 s = 13.99 t/s
+== zh-essay (zh, chat) 21:49:21
+   prompt: 20 tokens in 0.94 s = 21.38 t/s; generation: 770 tokens in 56.27 s = 13.68 t/s
+== zh-explain (zh, chat) 21:50:28
+   prompt: 18 tokens in 0.89 s = 20.23 t/s; generation: 180 tokens in 13.01 s = 13.84 t/s
+== uk-story (uk, chat) 21:50:53
+   prompt: 32 tokens in 1.18 s = 27.09 t/s; generation: 983 tokens in 72.41 s = 13.58 t/s
+== uk-explain (uk, chat) 21:52:16
+   prompt: 32 tokens in 1.18 s = 27.23 t/s; generation: 900 tokens in 66.52 s = 13.53 t/s
+== translate-en-fr (translate, chat) 21:53:34
+   prompt: 40 tokens in 1.55 s = 25.77 t/s; generation: 42 tokens in 3.01 s = 13.96 t/s
+== translate-de-en (translate, chat) 21:53:49
+   prompt: 50 tokens in 1.83 s = 27.37 t/s; generation: 189 tokens in 13.68 s = 13.82 t/s
+== reason-logic (math, think) 21:54:15
+   prompt: 72 tokens in 2.46 s = 29.26 t/s; generation: 461 tokens in 33.63 s = 13.71 t/s
+== reason-plan (chat, think) 21:55:01
+   prompt: 65 tokens in 2.28 s = 28.53 t/s; generation: 1024 tokens in 75.57 s = 13.55 t/s
+== doc-summary (doc, chat) 21:56:30
+   prompt: 2459 tokens in 58.88 s = 41.76 t/s; generation: 1024 tokens in 77.11 s = 13.28 t/s
+== doc-qa (doc, chat) 21:58:56
+   prompt: 2466 tokens in 57.81 s = 42.66 t/s; generation: 805 tokens in 60.43 s = 13.32 t/s
+done 22:01:04
