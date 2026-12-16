@@ -1,0 +1,21 @@
+# the static A/B of step 337: scripts/run_matrix.py results/1214/placement.matrix --keep-out (written with placements/study30-1214.txt where the file was then),
+# then scripts/records.py data/1214/placement/*.json --by prompt,config --show counters.gen_tps --same output.hash --within prompt
+# commit 213ffb9, sclk 6, 2026-12-15; every output hash is results/1214/ref/heldout-output.tsv's
+prompt        config       runs  counters.gen_tps  spread
+cpp-matrix    static-1017     2             32.44    0.1%
+geometry      static-1017     2             35.27    0.5%
+ja-email      static-1017     2             21.93    0.4%
+py-lru        static-1017     2             32.72    0.9%
+sql-report    static-1017     2             31.24    0.6%
+summary-json  static-1017     2             39.04    0.8%
+tcp-udp       static-1017     2             31.99    0.0%
+zh-travel     static-1017     2             22.51    1.2%
+cpp-matrix    static-1214     2             32.69    0.9%
+geometry      static-1214     2             35.68    0.5%
+ja-email      static-1214     2             22.57    0.1%
+py-lru        static-1214     2             32.96    1.8%
+sql-report    static-1214     2             30.74    0.1%
+summary-json  static-1214     2             38.42    0.5%
+tcp-udp       static-1214     2             32.02    1.7%
+zh-travel     static-1214     2             23.16    0.2%
+# --same output.hash within prompt: holds for all 8 (32 runs)

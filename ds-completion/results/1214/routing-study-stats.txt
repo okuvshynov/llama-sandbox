@@ -1,0 +1,95 @@
+# expert 18.80 MB; capacity after 9 GB dense: 64 GB -> 2925 experts (19%), 128 GB -> 6329 experts (41%), 256 GB -> 13137 experts (86%)
+# hits/misses count chosen experts (240 per token); est t/s: 35 ms GPU + per layer max(CPU misses x 0.27 ms, GPU hits x 0.065 ms / 4 dies)
+# 30 log(s), 21344 tokens (generated)
+
+## concentration (all tokens pooled)
+experts per layer covering 50%, 80%, 90%, 99%, used at all: median [62, 157, 216, 329, 383], min [51, 142, 199, 307, 378], max [94, 204, 262, 353, 384]
+(uniform routing would need 192, 307, 345, 380 of 384)
+
+## static resident set: hit rate (est t/s)
+policy                               64 GB            128 GB            256 GB
+static-oracle                54.3% (15.5)     79.9% (20.8)     99.0% (25.7)
+static 1st half -> 2nd       80.5% (21.0)     93.2% (25.4)     98.8% (25.7)
+uniform (no stats)           19.0% (11.4)     41.2% (13.7)     85.5% (22.5)
+
+## held-out prompts: hit rate per prompt (128 GB), and pooled at each budget
+prompt            category    tokens  own (bound)  other prompts  other categories
+chat-advice       chat           526        99.1%          82.3%             76.1%
+chat-compare      chat           969        97.8%          79.6%             77.9%
+chat-recipe       chat           517        98.3%          72.2%             63.9%
+chat-travel       chat          1023        98.6%          67.3%             59.9%
+code-lru          code          1023        95.7%          57.6%             45.1%
+code-parser       code          1023        97.6%          48.6%             30.3%
+code-review       code           774        95.8%          67.3%             55.0%
+code-rust         code          1023        94.9%          53.0%             36.0%
+doc-qa            doc            805        97.4%          78.4%             68.5%
+doc-summary       doc           1023        96.2%          68.7%             59.7%
+fact-econ         fact           721        98.0%          73.8%             65.3%
+fact-geo          fact           499        99.2%          72.0%             63.4%
+fact-history      fact          1023        98.3%          73.6%             67.6%
+fact-science      fact           488        99.1%          63.6%             61.9%
+math-calc         math           849        98.4%          62.3%             34.4%
+math-prob         math           318        99.3%          69.8%             40.8%
+math-proof        math          1023        97.8%          66.1%             45.0%
+math-word         math           212       100.0%          72.0%             54.6%
+reason-logic      math           461        99.0%          68.5%             55.9%
+reason-plan       chat          1023        98.7%          75.6%             69.7%
+story-fable       story          404        99.8%          81.6%             65.3%
+story-noir        story         1023        97.9%          79.0%             66.1%
+story-poem        story          507       100.0%          79.5%             65.1%
+story-sf          story         1023        98.6%          82.1%             68.7%
+translate-de-en   translate      189       100.0%          65.5%             65.4%
+translate-en-fr   translate       42       100.0%          47.8%             46.1%
+uk-explain        uk             900        98.6%          77.0%             50.5%
+uk-story          uk             983        98.9%          80.4%             53.9%
+zh-essay          zh             770        99.3%          50.5%             50.1%
+zh-explain        zh             180       100.0%          54.7%             49.6%
+pooled                                       64 GB                    128 GB                    256 GB
+own prompt (bound)                 86.9% (23.0 t/s)           98.0% (25.8 t/s)          100.0% (25.7 t/s)
+other prompts                      42.9% (13.9 t/s)           69.7% (18.3 t/s)           95.5% (25.8 t/s)
+other categories                   32.0% (12.7 t/s)           56.9% (15.9 t/s)           88.2% (23.5 t/s)
+
+## adaptive: LRU warm-started with the other prompts' hot set; hit rate / experts loaded per token
+start set from                               64 GB                    128 GB                    256 GB
+other prompts                  85.1% (22.4) / 35.8       95.5% (25.8) / 10.8       99.6% (25.7) /  1.0
+other categories               85.0% (22.4) / 35.9       95.4% (25.8) / 11.1       99.5% (25.7) /  1.3
+
+## temporal: hit rate / experts loaded per token (PCIe at ~1 GB per step is ~50 experts)
+policy                               64 GB            128 GB            256 GB
+window-16                     73.9% / 62.5      73.9% / 62.5      73.9% / 62.5
+window-64                     84.4% / 32.1      87.9% / 29.1      87.9% / 29.1
+window-256                    84.6% / 14.1      93.8% / 15.1      94.1% / 14.1
+window-1024                   83.9% / 10.6      93.9% / 11.5      95.3% / 11.4
+lru                           84.8% / 36.6      94.1% / 14.2      95.3% / 11.4
+
+## drift: per file, hit rate of the first quarter's top-C on the last quarter (128 GB)
+data/routing/study-1214/chat-advice.bin: 526 tokens; first->last 93.2%, last->last (oracle) 100.0%
+data/routing/study-1214/chat-compare.bin: 969 tokens; first->last 94.1%, last->last (oracle) 100.0%
+data/routing/study-1214/chat-recipe.bin: 517 tokens; first->last 86.2%, last->last (oracle) 100.0%
+data/routing/study-1214/chat-travel.bin: 1023 tokens; first->last 95.1%, last->last (oracle) 100.0%
+data/routing/study-1214/code-lru.bin: 1023 tokens; first->last 83.0%, last->last (oracle) 97.8%
+data/routing/study-1214/code-parser.bin: 1023 tokens; first->last 87.3%, last->last (oracle) 100.0%
+data/routing/study-1214/code-review.bin: 774 tokens; first->last 87.0%, last->last (oracle) 99.1%
+data/routing/study-1214/code-rust.bin: 1023 tokens; first->last 74.9%, last->last (oracle) 98.7%
+data/routing/study-1214/doc-qa.bin: 805 tokens; first->last 92.1%, last->last (oracle) 99.8%
+data/routing/study-1214/doc-summary.bin: 1023 tokens; first->last 85.9%, last->last (oracle) 99.3%
+data/routing/study-1214/fact-econ.bin: 721 tokens; first->last 89.8%, last->last (oracle) 100.0%
+data/routing/study-1214/fact-geo.bin: 499 tokens; first->last 86.2%, last->last (oracle) 100.0%
+data/routing/study-1214/fact-history.bin: 1023 tokens; first->last 94.6%, last->last (oracle) 100.0%
+data/routing/study-1214/fact-science.bin: 488 tokens; first->last 89.5%, last->last (oracle) 100.0%
+data/routing/study-1214/math-calc.bin: 849 tokens; first->last 88.7%, last->last (oracle) 100.0%
+data/routing/study-1214/math-prob.bin: 318 tokens; first->last 81.6%, last->last (oracle) 100.0%
+data/routing/study-1214/math-proof.bin: 1023 tokens; first->last 87.2%, last->last (oracle) 100.0%
+data/routing/study-1214/math-word.bin: 212 tokens; first->last 78.0%, last->last (oracle) 100.0%
+data/routing/study-1214/reason-logic.bin: 461 tokens; first->last 88.8%, last->last (oracle) 100.0%
+data/routing/study-1214/reason-plan.bin: 1023 tokens; first->last 94.0%, last->last (oracle) 100.0%
+data/routing/study-1214/story-fable.bin: 404 tokens; first->last 87.2%, last->last (oracle) 100.0%
+data/routing/study-1214/story-noir.bin: 1023 tokens; first->last 92.2%, last->last (oracle) 100.0%
+data/routing/study-1214/story-poem.bin: 507 tokens; first->last 94.5%, last->last (oracle) 100.0%
+data/routing/study-1214/story-sf.bin: 1023 tokens; first->last 94.5%, last->last (oracle) 100.0%
+data/routing/study-1214/translate-de-en.bin: 189 tokens; first->last 85.1%, last->last (oracle) 100.0%
+data/routing/study-1214/translate-en-fr.bin: 42 tokens; first->last 74.1%, last->last (oracle) 100.0%
+data/routing/study-1214/uk-explain.bin: 900 tokens; first->last 91.6%, last->last (oracle) 100.0%
+data/routing/study-1214/uk-story.bin: 983 tokens; first->last 91.2%, last->last (oracle) 100.0%
+data/routing/study-1214/zh-essay.bin: 770 tokens; first->last 93.8%, last->last (oracle) 100.0%
+data/routing/study-1214/zh-explain.bin: 180 tokens; first->last 86.8%, last->last (oracle) 100.0%
