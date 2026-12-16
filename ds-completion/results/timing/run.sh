@@ -11,7 +11,7 @@ set -u
 S=${1:?an output directory}
 mkdir -p "$S"
 . scripts/fastest.sh                             # FASTEST: the engine's command; M, F8, D
-REF=results/cache-test/plain-canon-static        # the stored outputs of these prompts
+REF=results/1214/ref/heldout                     # the stored outputs of these prompts
 [ -n "${DS_MODEL:-}" ] || python3 scripts/model_cache.py --waits 10 || exit 1   # the files in the page cache, read in order
 while IFS='|' read -r name m nt P; do
     [ -z "$name" ] && continue

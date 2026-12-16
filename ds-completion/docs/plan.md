@@ -46,7 +46,7 @@ Features and limits
 | 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s with `--canon` against 69-84) | a prompt token costs a fifth to a third of a generated one, the CPU's experts set the pace in both numerics and dies 1-3 are nearly idle: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
 | 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 5 are closed (steps 302-306) and 21 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
-| 39 | The move to DeepSeek-V4.1-Flash-1214 | started: the files, the weights and the runtime against the official code are checked (step 334); the checks' stored outputs are 1214's and it is the default release (step 335) | the speed baselines, the placement, the chat format, the names: "The move to 1214" below |
+| 39 | The move to DeepSeek-V4.1-Flash-1214 | started: the files, the weights and the runtime against the official code are checked (step 334); the checks' stored outputs are 1214's and it is the default release (step 335); the speed baselines too: 46.7 t/s against 1017's 45.4 (step 336) | the placement, the chat format, the names: "The move to 1214" below |
 
 What is largest, by measurement (steps 324, 325, 329): the CPU's experts at the start of a reply
 ("The cache's start" below), then die 0's dense work (items 17, 18; "Further optimization
@@ -267,22 +267,19 @@ Item 29: the person's samples; the OpenAI endpoint if wanted.
 DeepSeek-V4.1-Flash-1214 has 1017's architecture and other weights; step 334 showed that the
 engine runs it unchanged and agrees with the official code on it as on 1017. Since step 335 it is the default
 release and the checks' stored outputs are its own (`results/1214/ref/`); `DS_RELEASE=1017`
-still names 1017's files for a script. Left, in this order:
+still names 1017's files for a script. The speed baselines are 1214's since step 336. Left, in
+this order:
 
-1. **The speed.** `scripts/check.py speed --store` on 1214, the status in `README.md` and the
-   timing tables. Step 335's unstored run: the held-out mean 46.35 t/s against 1017's 45.36,
-   prompts from -13% (ja-email) to +17% (summary-json) with the draft's acceptance; the
-   prompt's speed and plain decoding the same.
-2. **The placement.** `placements/study30.txt` ranks the experts by 1017's routing over 30
+1. **The placement.** `placements/study30.txt` ranks the experts by 1017's routing over 30
    prompts. The study again on 1214, and how much of the old ranking holds (step 335: 15.8% of
    expert uses miss the GPUs with it, 15.4% on 1017).
-3. **The chat format.** 1214's `encoding.py` (in `~/llms/ds-flash/encoding/` it is still
+2. **The chat format.** 1214's `encoding.py` (in `~/llms/ds-flash/encoding/` it is still
    1017's): parallel tool calls, the default effort, and `tokenize_prompt`, which gives ids
    only to the template's special tokens and reads the same spellings in a user's text or a
    tool's result as text. The server sends rendered text and the engine tokenizes all of it
    with `parse_special`, so matching it needs the boundaries, or the ids, in the request
    protocol.
-4. **The names**: `QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the server's model name,
+3. **The names**: `QUICKSTART.md`, `docs/running.md`, `docs/pi.md`, the server's model name,
    the documents' first lines; then the 1017 files and `data/golden/` can go.
 
 Open beside it (seen in step 334): the draft's comparison with the official `forward_spec`

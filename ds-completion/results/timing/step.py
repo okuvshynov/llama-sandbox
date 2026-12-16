@@ -46,7 +46,7 @@ R = {}
 for p in P:
     r = rec(p)
     s, c = r['spec'], r['counters']
-    n = s['steps'] + s['plain_steps']
+    n = s['steps']  # (plain_steps, the steps without a draft, are among them)
     R[p] = dict(k=c['gen_tokens'] / n, draft=s['draft_ms'] / n, verify=s['verify_ms'] / n, step=1000 * c['gen_s'] / n, tps=c['gen_tps'])
     q = R[p]
     print(f'{p:14} {n:5d} {q["k"]:11.2f} {q["draft"]:6.1f} {q["verify"]:7.1f} {q["step"]:6.1f} {q["tps"]:6.2f}   {s["verified"]}')
