@@ -47,7 +47,7 @@ sandbox() {
            --bind "$dir/pi-agent" "$h/.pi/agent"
            --ro-bind "$h/.pi/agent/bin" "$h/.pi/agent/bin" --ro-bind "$h/.pi/agent/install" "$h/.pi/agent/install"
            --bind "$dir/work" "$h/projects/llama-sandbox" --bind "$dir/session" "$h/session"
-           --ro-bind "$dir/server.sock" "$h/server.sock" --ro-bind "$HERE/attempt_proxy.py" "$h/attempt_proxy.py")
+           --ro-bind "$SOCK" "$h/server.sock" --ro-bind "$HERE/attempt_proxy.py" "$h/attempt_proxy.py")
   local p
   for p in "$h/.nvm" "$h/projects/llama.cpp" "$h/venvs/ds-ref" \
            "$h/llms/DeepSeek-V4.1-Flash-1214/official" "$h/llms/DeepSeek-V4.1-Flash-1017/official"; do
@@ -69,13 +69,16 @@ sandbox() {
       bash -c 'python3 ~/attempt_proxy.py listen 8080 ~/server.sock > /dev/null & sleep 0.3; "$@"' sandbox "$@"
 }
 
-# the proxy outside: the socket of DIR goes to the server; its pid in PROXY
+# the proxy outside: a socket, SOCK, that goes to the server. In a short directory of its own:
+# a socket's path holds 107 characters, and an attempt's directory can be longer than that.
 proxy() {
-  python3 "$HERE/attempt_proxy.py" serve "$1/server.sock" "${SERVER%:*}" "${SERVER#*:}" > /dev/null &
+  SOCKDIR=$(mktemp -d /tmp/ds-attempt.XXXXXX) || die "no directory for the socket"
+  SOCK=$SOCKDIR/s
+  python3 "$HERE/attempt_proxy.py" serve "$SOCK" "${SERVER%:*}" "${SERVER#*:}" > /dev/null &
   PROXY=$!
-  trap 'kill $PROXY 2>/dev/null' EXIT
+  trap 'kill $PROXY 2>/dev/null; rm -rf "$SOCKDIR"' EXIT
   local i=0
-  until [ -S "$1/server.sock" ]; do i=$((i + 1)); [ $i -gt 50 ] && die "the proxy did not start"; sleep 0.1; done
+  until [ -S "$SOCK" ]; do i=$((i + 1)); [ $i -gt 50 ] && die "the proxy did not start"; sleep 0.1; done
 }
 
 mkdir -p "$ATTEMPTS"
@@ -85,7 +88,7 @@ flock -n 9 || die "another attempt is running (the lock $ATTEMPTS/lock)"
 if [ "${1:-}" = --in ]; then
   [ $# -eq 3 ] && [ -d "$2/work" ] || usage
   DIR=$(cd "$2" && pwd)
-  proxy "$DIR"
+  proxy
   sandbox "$DIR" bash -c "$3"
   exit $?
 fi
@@ -130,7 +133,7 @@ ds = next(p for p in src['providers'].values() if p.get('api') == 'anthropic-mes
 m = dict(ds['models'][0], id=sys.argv[3], name=sys.argv[3])
 json.dump({'providers': {'ds': dict(ds, baseUrl='http://127.0.0.1:8080', models=[m])}}, open(sys.argv[2], 'w'), indent=2)
 E
-proxy "$DIR"
+proxy
 
 {
   echo "# scripts/attempt.sh $*, commit $(git -C "$REPO" rev-parse --short HEAD), $(date -Is)"
