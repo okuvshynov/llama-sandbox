@@ -13693,8 +13693,8 @@ second row is also the first check of llama.cpp's tokenizer against the model's 
 this vocabulary.
 
 Through the engine (`tests/requests_test.py`, five checks): a held-out prompt with the
-spans of its template tokens gives the reply's first ids; a user text with `</think>` is 2
-tokens longer with spans than without; a span that is no special token, a list out of
+spans of its template tokens gives the reply's first ids; a user text with `</think>` has the
+reference's 14 tokens with spans and 13 without; a span that is no special token, a list out of
 order and a span past the text are answered with an error.
 
 **Not done.** The server does not send spans yet, and `-i` / `--chat` still read the
