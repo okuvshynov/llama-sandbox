@@ -1,0 +1,9 @@
+ | 1.0 GiB | 0.5 GB |
+| dense (attn, shared, head) | fp8 repack | 13.2 GiB | 13.4 GB |
+
+## Steps
+
+### 2026-10-26 — 1. Model inspection, reference, golden data
+- `ds-inspect` reads the GGUF metadata and tensors. `ref/check_weights.py` checks the
+  GGUF against the original safetensors (bf16 exact, fp4/fp8 exact).
+- `ref/ds_ref.py` is a PyTorch reference of

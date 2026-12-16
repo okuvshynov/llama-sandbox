@@ -1,0 +1,11 @@
+# The project's reference for a greedy held-out reply, on DeepSeek-V4.1-Flash-1214: plain greedy
+# decoding with --canon on the static placement, no draft and no cache, every prompt twice
+# (as results/record/reference/heldout-output.tsv was for 1017, from results/cache-test/plain-canon-static).
+#   scripts/run_matrix.py results/1214/heldout-plain.matrix --keep-out
+set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
+prompts results/spec-heldout/prompts.txt
+out data/1214/heldout-plain
+reps 2
+base --rt $F8 --placement placements/study30.txt --canon
+config plain

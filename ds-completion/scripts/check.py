@@ -71,8 +71,8 @@ EXPECTED = 'tests/data/e2e/expected.txt'  # lines: <key> <sha256>
 def logits(name):
     """ds-test --e2e on a cut golden set (ref/trim_golden.py): the runtime's logits of every step, as bytes"""
     cmd = ['bin-hip/ds-test', '-m', MODEL, '-g', f'tests/data/e2e/{name}', '--runtime', F8, '--e2e', '{out}']
-    then = (f'how far from the reference: {PY_REF.replace(HOME, "~")} ref/compare_logits.py data/ref/{name}.pt <the file>; '
-            f'which layer: {cmd[0]} -m $M -g data/golden/{name} --runtime $F8 against the same from the last good commit')
+    then = (f'how far from the reference: {PY_REF.replace(HOME, "~")} ref/compare_logits.py data/ref-1214/{name}.pt <the file>; '
+            f'which layer: {cmd[0]} -m $M -g data/golden-1214/{name} --runtime $F8 against the same from the last good commit')
     return (f'logits, the runtime, {name}', cmd, [MODEL, F8], then, f'runtime/{name}')
 
 
@@ -118,14 +118,14 @@ COMPLETE = UNIT + LOGITS + [cases('complete'), SESSION] + [
     ('sessions: six interactive sessions', [PY, 'tests/sessions_check.py'], FULL, 'its output names the session and where what it printed is'),
     # (until step 207 two matrices of 33 processes were here, results/sampler/plain.matrix and step151/spec.matrix: now cases.
     #  Two of their runs stay as processes: what a request does not pass through is the command line's --temp, --top-p, --seed and -p)
-    ('a sampled run from the command line, with speculation and the cache', [PY, 'tests/record_check.py', 'fnv1a64:92a19b9a44f4e8f7'] + PROD + CACHE + ['--dspark', DRAFT, '--spec',
+    ('a sampled run from the command line, with speculation and the cache', [PY, 'tests/record_check.py', 'fnv1a64:8a5a83f076edc552'] + PROD + CACHE + ['--dspark', DRAFT, '--spec',
      '--chat', '-p', 'What are the differences between TCP and UDP, and when would you choose each?', '-n', '300', '--temp', '1', '--top-p', '0.95', '--seed', '1'],
      FULL, 'the case full/s1/tcp-udp of tests/cases_check.py (the same reply by a request): if it passes, the difference is in the command line\'s path'),
-    ('a sampled run from the command line, the plain loop, top-p 1', [PY, 'tests/record_check.py', 'fnv1a64:10e796c1452d8e89'] + PROD + [
+    ('a sampled run from the command line, the plain loop, top-p 1', [PY, 'tests/record_check.py', 'fnv1a64:1b1e929932cfa739'] + PROD + [
      '--think', '-p', 'A triangle has sides 13, 14 and 15. Find its area, its inradius and its circumradius.', '-n', '500', '--temp', '1', '--seed', '1'],
      [MODEL, F8], 'the case plain/s1-p1/geometry of tests/cases_check.py (the same reply by a request)'),
     # (until step 205 a matrix of 16 processes, results/sampler/spec-heldout.matrix, was here: its sampled half is cases', its greedy half cases' and speed's)
-    ('a long prompt from a file: 2,731 tokens in chunks of 512', [PY, 'tests/record_check.py', 'fnv1a64:df516e7200ad14c8'] + PROD + ['-f', 'tests/data/long-prompt.txt', '-n', '40'],
+    ('a long prompt from a file: 2,731 tokens in chunks of 512', [PY, 'tests/record_check.py', 'fnv1a64:44f0fd08f1213cc5'] + PROD + ['-f', 'tests/data/long-prompt.txt', '-n', '40'],
      [MODEL, F8], 'the logits check on readme1100 (the same chunks); then the prompt cut shorter'),
 ] + SPEED
 RUNS = {'unit': UNIT, 'default': DEFAULT, 'speed': SPEED, 'complete': COMPLETE}

@@ -1,0 +1,13 @@
+# Sampling in the plain loop on 1214: the single runs behind the cases plain/s1, s2, s1-p1,
+# plain-oracle/s1 and plain-cache/s1 (as results/sampler/plain.matrix was for 1017, without its greedy runs).
+#   scripts/run_matrix.py results/1214/sampler-plain.matrix --prompts tcp-udp,cpp-matrix,geometry
+set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
+prompts results/spec-heldout/prompts.txt
+out data/1214/sampler-plain
+base --rt $F8 --canon
+config s1           --placement placements/study30.txt --temp 1 --top-p 0.95 --seed 1
+config s1-oracle    --placement placements/oracle-concurrency.txt --temp 1 --top-p 0.95 --seed 1
+config s1-cache     --placement placements/study30.txt --cache-loads 800 --cache-period 8 --cache-wait --temp 1 --top-p 0.95 --seed 1
+config s2           --placement placements/study30.txt --temp 1 --top-p 0.95 --seed 2
+config s1-p1        --placement placements/study30.txt --temp 1 --seed 1

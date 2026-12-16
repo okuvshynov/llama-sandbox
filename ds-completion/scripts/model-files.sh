@@ -3,7 +3,7 @@
 # "What it needs".
 # a release's files lie in a directory of its own, ~/llms/DeepSeek-V4.1-Flash-<release>/
 # DS_RELEASE: the files of another release of the model (the date in its name, as 1214): all three
-R=${DS_RELEASE:-1017}
+R=${DS_RELEASE:-1214}
 L=~/llms/DeepSeek-V4.1-Flash-$R
 # the model, 9 shards (-m); DS_MODEL: the first shard somewhere else, such as the copy on huge
 # pages (scripts/model_hugepages.py, step 323)

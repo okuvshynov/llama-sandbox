@@ -1,0 +1,11 @@
+# The held-out prompts with the fastest single-machine settings: `tests/speed_check.py` runs it
+# (until step 335 results/cleanup/heldout.matrix, step 138's, which names the 1017 files where they were then).
+set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
+set D  ~/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf
+prompts results/spec-heldout/prompts.txt
+out data/speed-heldout
+reps 2
+base --rt $F8 --placement placements/study30.txt --dspark $D --spec --canon
+base --cache-loads 800 --cache-period 8 --cache-wait
+config cleanup

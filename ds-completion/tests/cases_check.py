@@ -17,7 +17,7 @@ started once per case. With --canon a reply does not depend on what the engine a
 A case's reply must be the token ids stored under its key in tests/data/cases/expected.json. Ids
 are stored, not a hash: a case that fails says which token differs first. A case can also name
   - a reference: a hash the ids must have, from outside this check's stored ids: the project's
-    reference for a greedy held-out reply (results/record/reference/heldout-output.tsv), the
+    reference for a greedy held-out reply (results/1214/ref/heldout-output.tsv), the
     stored record of a single run of the same prompt and settings in a fresh process, or
     another case's reply in this run. This is what ties the replies of one long engine to the
     single runs, and --store refuses a reply that is not its reference's;
@@ -43,11 +43,11 @@ import time
 
 import engine
 import sessions_check
-from engine import ROOT
+from engine import REF, ROOT
 
 EXPECTED = 'tests/data/cases/expected.json'
 S1 = 'temp=1 top_p=0.95 seed=1'
-GREEDY_TSV = 'results/record/reference/heldout-output.tsv'  # the project's reference: plain greedy decoding on a fixed placement
+GREEDY_TSV = REF + '/heldout-output.tsv'  # the project's reference: plain greedy decoding on a fixed placement
 
 Case = collections.namedtuple('Case', 'run config key prompt fields ref expect text says')
 
@@ -108,7 +108,7 @@ for _name in engine.heldout():
 # processes (steps 150-151). Two in default, the other six in complete.
 for _name in engine.heldout():
     CASES.append(case('default' if _name in ('tcp-udp', 'cpp-matrix') else 'complete', 'full', f'full/s1/{_name}', ('heldout', _name), S1,
-                      ref=record_hash(f'results/sampler/step151/spec-heldout/s1-{_name}-1.json')))
+                      ref=record_hash(f'{REF}/sampler/spec-heldout/s1-{_name}-1.json')))
 CASES += [
     case('default', 'full', 'full/n5/geometry', ('heldout', 'geometry', 5), ref=same_as('full/greedy/geometry', 5), expect=['stop=length']),
     # a second turn goes on from the context of the first; the same request on an empty context gives the same reply
@@ -123,7 +123,7 @@ CASES += [
 # fixed draft lengths; another seed and top-p 1 (the sampler's other path) are checked in both loops.
 # Each reply's reference is the matrix's stored record: a single run with the flags on the command line.
 S2, S1P1 = 'temp=1 top_p=0.95 seed=2', 'temp=1 seed=1'
-SPEC, PLAIN = 'results/sampler/step151/spec', 'results/sampler/plain'
+SPEC, PLAIN = REF + '/sampler/spec', REF + '/sampler/plain'
 for _config, _key, _fields, _record in [
         ('full', 's2', S2, SPEC + '/s2'), ('full', 's1-p1', S1P1, SPEC + '/s1-p1'),
         ('spec-n5', 's1', S1, SPEC + '/s1-n5'),
@@ -135,17 +135,16 @@ for _config, _key, _fields, _record in [
 # complete: a session's reply k is the reply to the conversation before it as one prompt (steps 108-109;
 # until step 208 ten processes with -f, tests/sessions_check.py's second half). The prompts are the stored
 # conversations, raw; the replies' bytes must be those the six sessions printed, which that check still runs.
-_T = 'results/chat/think'
+_TH = (('th', 600), ('th20', 20), ('th45', 45), ('long', 2500))
 for _tag, _file, _n, _stored, _k in (
-        [('chat200', 'results/chat/whole.txt', 200, 'results/chat/session.out', 3), ('chat12', 'results/chat/whole-n12.txt', 12, 'results/chat/session-n12.out', 3)]
-        + [(t, f'{_T}/{t}-ref{k}.txt', n, f'{_T}/{t}.out', k) for k in (2, 3) for t, n in (('th', 600), ('th20', 20), ('th45', 45), ('long', 2500))]):
+        [(t, f'{REF}/chat/{t}-ref{k}.txt', n, f'{REF}/chat/{t}.out', k) for k, tags in ((3, (('chat200', 200), ('chat12', 12))), (2, _TH), (3, _TH)) for t, n in tags]):
     CASES.append(case('complete', 'full', f'full/single/{_tag}-{_k}', ('file', _file, _n), text=session_reply(_stored, _k)))
 # default: a long prompt with its experts loaded, without a cache (step 249). The fastest settings' engine
 # above loads through the cache's loader, and only when DS_PREFILL_LOAD is set (its prompts are short);
 # the prompt's own loader, which the plain loop uses, was in no check. The reply: the bytes of step 211's
 # single run chunk by chunk; the engine must say that it loaded.
 CASES.append(case('default', 'plain-load', 'plain-load/prompt/p6000', ('file', 'results/prefill/1201/runs/p6000.txt', 128),
-                  text=stored_bytes('results/prefill/1201/runs/plain-canon-1-p6000.out'), says='# prompt loads: 10833 experts'))
+                  text=stored_bytes(REF + '/prefill/plain-canon-1-p6000.out'), says='# prompt loads: 10833 experts'))
 assert len({c.key for c in CASES}) == len(CASES), 'two cases with one key'
 assert all(c.config in engine.CONFIGS for c in CASES)
 

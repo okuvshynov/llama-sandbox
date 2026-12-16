@@ -7,8 +7,8 @@ Starts one engine with --requests (the fastest single-machine settings, as
 results/sampler/spec-heldout.matrix; --no-spec: the plain loop) and sends held-out prompts one
 after another, greedy and sampled, rendered here as the engine's --chat / --think render them.
 Every reply's token ids must hash to the stored value of a single run of that prompt:
-greedy: results/record/reference/heldout-output.tsv; temperature 1, top-p 0.95, seed 1:
-results/sampler/spec-heldout/s1-<prompt>-1.json. Also: a prompt again after others, a short
+greedy: results/1214/ref/heldout-output.tsv; temperature 1, top-p 0.95, seed 1:
+results/1214/ref/sampler/spec-heldout/s1-<prompt>-1.json. Also: a prompt again after others, a short
 n (a prefix of the full reply, stop=length), requests with mistakes (an error line, the
 session goes on), cancels by SIGUSR1 (step 154): during a reply, during a prompt, between
 requests, and prompts that go on from the context (step 158): kept=N, and the reply of the
@@ -60,8 +60,8 @@ def headers(check):
         toks = sum(l.startswith('tok ') for l in lines)
         if closes:  # one error line that says so, and nothing after it: the next request is not read
             ok = e.returncode == 0 and len(lines) == 1 and len(errs) == 1 and errs[0].endswith('; closing')
-        else:       # one error line, then the next request's reply
-            ok = e.returncode == 0 and len(errs) == 1 and 'closing' not in errs[0] and lines[0] == errs[0] and toks == 2 and lines[-1].startswith('end ')
+        else:       # one error line, then the next request's reply (1 or 2 tokens: after "Hello" the 1214 release ends at its second)
+            ok = e.returncode == 0 and len(errs) == 1 and 'closing' not in errs[0] and lines[0] == errs[0] and 1 <= toks <= 2 and lines[-1].startswith('end ')
         check(ok, f'{what}: {"closes" if closes else "goes on"}: "{errs[0] if errs else lines[:1]}"' + ('' if closes else f', then {toks} tokens of the next request') + f' (exit code {e.returncode})')
 
 
@@ -79,11 +79,11 @@ def main():
         return 1 if failed else 0
     prompts = engine.heldout()
     greedy = {}
-    for l in open('results/record/reference/heldout-output.tsv'):
+    for l in open(engine.REF + '/heldout-output.tsv'):
         r = l.rstrip('\n').split('\t')
         if len(r) >= 5:
             greedy[r[0]] = r[4]
-    sampled = {p: json.load(open(f'results/sampler/spec-heldout/s1-{p}-1.json'))['output']['hash'] for p in prompts}
+    sampled = {p: json.load(open(f'{engine.REF}/sampler/spec-heldout/s1-{p}-1.json'))['output']['hash'] for p in prompts}
 
     cmd = engine.CONFIGS['full' if spec else 'plain-cache'] + ['--requests']  # (the fastest settings; --no-spec: the plain loop with the cache)
     print('# engine: ' + ' '.join(c.replace(HOME, '~') for c in cmd), flush=True)

@@ -19,10 +19,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # a release's files lie in a directory of its own, ~/llms/DeepSeek-V4.1-Flash-<release>/
 # DS_RELEASE: the files of another release of the model (the date in its name, as 1214): all three
 # DS_MODEL: the first shard somewhere else, such as the copy on huge pages (scripts/model_hugepages.py, step 323)
-RELEASE = os.environ.get('DS_RELEASE') or '1017'
+RELEASE = os.environ.get('DS_RELEASE') or '1214'
 MODEL_DIR = HOME + f'/llms/DeepSeek-V4.1-Flash-{RELEASE}'
 M = os.environ.get('DS_MODEL') or MODEL_DIR + f'/UD-Q8_K_XL/DeepSeek-V4.1-Flash-{RELEASE}-UD-Q8_K_XL-00001-of-00009.gguf'
 F8 = MODEL_DIR + f'/ds-{RELEASE}-fp8/dense-fp8.gguf'
+# The stored outputs that the checks compare with (replies, hashes, records): they are a release's own (step 335).
+# 1017's stay where their steps wrote them (results/record/reference, results/sampler, results/chat, results/prefill/1201).
+REF = 'results/1214/ref'
 D = MODEL_DIR + f'/dspark/dspark-DeepSeek-V4.1-Flash-{RELEASE}-BF16.gguf'
 BOS, EOS = '<｜begin▁of▁sentence｜>', '<｜end▁of▁sentence｜>'
 

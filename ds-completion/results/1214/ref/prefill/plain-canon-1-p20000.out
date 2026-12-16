@@ -1,0 +1,7 @@
+e-2 | 2e-2 | 2e-2 | the real reference's own bf16 noise |
+
+- **The routed experts are the one inexact op.** ggml's mxfp4 kernel re-quantizes activations to
+  int8. That is the 1e-3..1e-2 in the first row.
+- **The real reference is itself noisy.** It runs in bf16, so its own rounding moves fp8
+  boundaries. That is the 2e-2 in the third row.
+- **Discrete decisions:** expert ids match 99.

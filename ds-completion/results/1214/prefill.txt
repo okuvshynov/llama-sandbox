@@ -1,0 +1,10 @@
+# model: /home/oleksandr/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+running plain-canon-1-p6000 (14:51:16)
+  exit 0  prompt: 1989 tokens in 28.35 s = 70.16 t/s; generation: 128 tokens in 5.91 s = 21.66 t/s
+running plain-canon-1-p20000 (14:52:07)
+  exit 0  prompt: 6106 tokens in 73.19 s = 83.43 t/s; generation: 128 tokens in 5.59 s = 22.90 t/s
+running plain-canon-2-p6000 (14:53:42)
+  exit 0  prompt: 1989 tokens in 28.40 s = 70.04 t/s; generation: 128 tokens in 5.90 s = 21.68 t/s
+running plain-canon-2-p20000 (14:54:32)
+  exit 0  prompt: 6106 tokens in 73.70 s = 82.85 t/s; generation: 128 tokens in 5.50 s = 23.26 t/s
+done 14:56:07

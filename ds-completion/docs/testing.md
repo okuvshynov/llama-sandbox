@@ -152,7 +152,7 @@ without experts on GPUs ~9 s.
 
 | test | target | compared with | needs | time | verdict |
 |---|---|---|---|---|---|
-| held-out matrix: `scripts/run_matrix.py results/cleanup/heldout.matrix --keep-out` | the fastest configuration: speculation, the adaptive cache, `--canon`, prompt chunks | `results/cache-test/plain-canon-static/<prompt>.out` with `cmp`: plain greedy decoding on a fixed placement | M, F8, D, GPU | 21 min per repeat (8 loads); twice, as usual: 41 min | by hand (`cmp` per file) |
+| held-out matrix: `scripts/run_matrix.py tests/data/speed/heldout.matrix --keep-out` | the fastest configuration: speculation, the adaptive cache, `--canon`, prompt chunks | `results/1214/ref/heldout/<prompt>.out` with `cmp`: plain greedy decoding on a fixed placement | M, F8, D, GPU | 21 min per repeat (8 loads); twice, as usual: 41 min | by hand (`cmp` per file) |
 | a long prompt: 9,000 bytes of `docs/steps.md`, `--canon -f FILE -n 40` | prompt chunks of 512 at 2,731 tokens | the previous build's output and hash | M, F8, GPU | ~2 min per run | by hand |
 | `bin/ds-ref -p "The three largest cities in Ukraine are" -n 24 --record` | removed in step 193 (the CPU reference path as a program) | a stored hash (`fnv1a64:3a40e97fd9b90430`, step 173) | M | 13 s | by hand |
 | sessions: `scripts/chat.sh` on the questions of `results/chat/` and `results/chat/think/` | chat and thinking over three turns, rewinds, the context kept between turns | the stored replies (`*.out`) | M, F8, D, GPU | 6 sessions, 20 min (step 181) | by hand |
@@ -238,15 +238,15 @@ What this shows about the current practice:
 
 | needed | what it is | in git | who needs it |
 |---|---|---|---|
-| the model (M), 474 GiB in the page cache | `~/llms/DeepSeek-V4.1-Flash-1017/UD-Q8_K_XL/*.gguf` | no | everything in 3.2 to 3.5 |
+| the model (M), 474 GiB in the page cache | `~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/*.gguf` | no | everything in 3.2 to 3.5 |
 | `dense-fp8.gguf` (F8) | made once by `bin/fp8pack` | no | every run of the runtime |
-| the draft (D) | `~/llms/DeepSeek-V4.1-Flash-1017/dspark/*.gguf` | no | speculation: held-out, sessions, sampling with `--spec`, the request test |
+| the draft (D) | `~/llms/DeepSeek-V4.1-Flash-1214/dspark/*.gguf` | no | speculation: held-out, sessions, sampling with `--spec`, the request test |
 | the GPUs, ROCm 6.3.4, the clock set (sclk 6, by hand with sudo after a boot) | | | everything on `bin-hip/`; the clock matters for speed only |
 | golden sets (G) | `data/golden/`, 73 GB; `data/ref/*.pt` behind them | **no** (`data/` is ignored) | `ds-test` |
 | stored logits and dumps | `data/ds/*.f32`, `readme20k-topk.bin` | **no** | the byte-for-byte end-to-end checks |
 | `tests/data/fq/` | inputs and expected outputs of the rounding test | yes (since step 186; `data/fq/` before) | `test-fakequant` |
 | stored tables | `results/test-*.txt`, `results/rt-readme20k.txt` | yes | `ds-test` gates |
-| stored outputs, hashes and records | `results/cache-test/plain-canon-static/`, `results/record/reference/heldout-output.tsv`, `results/sampler/`, `results/chat/` | yes | 3.3, 3.4 |
+| stored outputs, hashes and records | `results/1214/ref/` (the 1214 release's, step 335: `heldout-output.tsv` and `heldout/`, `sampler/`, `chat/`, `prefill/`); the questions of the sessions in `results/chat/`; 1017's in `results/cache-test/plain-canon-static/`, `results/record/reference/`, `results/sampler/`, `results/chat/` | yes | 3.3, 3.4 |
 | `~/venvs/ds-ref` (torch, numpy) | the reference's environment | no (`ref/requirements.txt`) | making golden sets, `compare_logits.py`, `check_topk.py`, `check_weights.py`, the draft's comparison |
 | the official code and `encoding.py` | `~/llms/ds-flash/` | no | making golden sets; `tests/test_server.py` and the server (`encoding.py`) |
 | the network | Hugging Face | | `ref/check_weights.py` only |
@@ -287,7 +287,7 @@ Stated as facts about the current state; what to do about them is the plan's sub
 - **Loads dominate.** Of the 4 hours, generation is a few minutes; a run of the product is
   ~140 s of load.
 - **The same runs under several names.** The eight greedy held-out runs with speculation and
-  the cache appear in `results/cleanup/heldout.matrix` and as the `greedy` configuration of
+  the cache appear in `tests/data/speed/heldout.matrix` and as the `greedy` configuration of
   `results/sampler/spec-heldout.matrix`, and three of them again in
   `results/sampler/step151/spec.matrix`.
 - **Per layer and end to end at 20,000 tokens** take 32 and 9 minutes on the same data.

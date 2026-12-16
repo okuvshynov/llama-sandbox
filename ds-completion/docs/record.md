@@ -182,7 +182,9 @@ A record is committed when something in the repository points at it; otherwise i
   under the usual `#` header, or as a `.json` file whose header is in `results/record/README.txt`.
 - **References:** stored values that checks compare against. Values only, no counters, since
   counters differ on every run; changed only by a commit that says why. The first (README step
-  138): `results/record/reference/heldout-output.tsv`, the held-out prompts' output hashes.
+  138): `results/record/reference/heldout-output.tsv`, the held-out prompts' output hashes on the
+  1017 release. Since step 335 the checks compare with the 1214 release's, `results/1214/ref/`:
+  the same table, the sampled runs' records, the sessions' replies and the long prompts' outputs.
 - **One-off runs** (comparisons, sweeps, repeated timings): not in git; `data/` is ignored
   already. One that ends up deciding something moves to `results/` in that commit.
 

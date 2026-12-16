@@ -123,7 +123,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   output, byte for byte.
 
 - **Stored outputs:** the held-out prompts' outputs are kept as hashes of their token ids
-  (`results/record/reference/`); a run writes itself as a record (`--record`), and
+  (`results/1214/ref/`, the stored outputs of the checks on the 1214 release); a run writes itself as a record (`--record`), and
   `scripts/run_matrix.py` runs prompts x configurations and compares. With `--canon` the output
   must be the stored one on any placement, with or without speculation or the cache.
 - **Sampling and requests** are held to the same kind of gate: a sampled speculative run must
