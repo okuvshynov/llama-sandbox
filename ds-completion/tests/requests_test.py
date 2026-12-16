@@ -96,10 +96,13 @@ def main():
         print('FAIL  no ready line')
         return 1
 
-    def request(head, text):
-        """-> ('error', message) or (ids, bytes, the end line's fields)"""
+    def request(head, text, spans=None):
+        """-> ('error', message) or (ids, bytes, the end line's fields). spans: the list after the prompt, for SPANS in head"""
         body = text.encode('utf-8')
-        eng.stdin.write((head.replace('BYTES', str(len(body))) + '\n').encode() + body)
+        if spans is not None:
+            head = head.replace('SPANS', str(len(spans)))
+            body += spans.encode()
+        eng.stdin.write((head.replace('BYTES', str(len(text.encode('utf-8')))) + '\n').encode() + body)
         eng.stdin.flush()
         ids, out = [], b''
         while True:
@@ -158,6 +161,27 @@ def main():
                        ('gen n=10 bytes=BYTES', '')]:
         r = request(head, text)
         check(r[0] == 'error', f'"{head}" with {len(text)} bytes: {r[0]} {r[1] if r[0] == "error" else ""}')
+    # spans (step 338): the request says which bytes are special tokens; a special token's spelling elsewhere is text
+    def chat_spans(user):
+        """the chat prompt of a user text, and the spans of its four template tokens"""
+        parts, at, spans = [BOS, '<｜User｜>', user, '<｜Assistant｜>', '</think>'], 0, []
+        for i, p in enumerate(parts):
+            if i != 2:
+                spans.append(f'{at}-{at + len(p.encode())}')
+            at += len(p.encode())
+        return ''.join(parts), ' '.join(spans)
+    mode, n, text = prompts['tcp-udp']
+    p, sp = chat_spans(text)
+    r = request('gen n=8 keep=0 bytes=BYTES spans=SPANS', p, sp)
+    check(r[0] not in ('error', 'closed') and r[0] == full['tcp-udp', ''][:8], 'tcp-udp with the spans of its template tokens: the first 8 ids of its reply')
+    p, sp = chat_spans('What does </think> mean in a transcript?')
+    a, b = request('gen n=1 keep=0 bytes=BYTES', p), request('gen n=1 keep=0 bytes=BYTES spans=SPANS', p, sp)
+    ok = a[0] not in ('error', 'closed') and b[0] not in ('error', 'closed')
+    check(ok and int(b[2]['prompt_tokens']) == int(a[2]['prompt_tokens']) + 2,
+          'a user text with "</think>": with spans it is text, 3 tokens for the 1 without spans' + (f' (prompt {a[2]["prompt_tokens"]} and {b[2]["prompt_tokens"]} tokens)' if ok else f': {a[:2]} {b[:2]}'))
+    for what, spans in [('a span that is not a special token', '0-5'), ('a list that is not ascending', sp.split()[1] + ' ' + sp.split()[0]), ('a span out of the text', '0-99999')]:
+        r = request('gen n=1 bytes=BYTES spans=SPANS', p, spans)
+        check(r[0] == 'error', f'{what} ("{spans}"): {r[0]} {r[1] if r[0] == "error" else ""}')
     mode, n, text = prompts['tcp-udp']
     r = request(f'gen n={n} bytes=BYTES', render(mode, text))
     check(r[0] not in ('error', 'closed') and fnv1a64_ids(r[0]) == greedy['tcp-udp'], 'tcp-udp greedy after the errors: the single run\'s reply')

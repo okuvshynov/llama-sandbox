@@ -1,0 +1,49 @@
+// ds-tokenize: the ids the engine gives a prompt, without the model's weights (the vocabulary
+// alone, a second to load). For tests/tokenize_check.py (step 338).
+//
+//   bin/ds-tokenize -m MODEL.gguf < requests
+//
+// A request: a line "bytes=B" or "bytes=B spans=K", then B bytes of text and K bytes of spans
+// ("start-end start-end ...", in bytes of the text), as in a request to ds-completion --requests
+// (docs/requests.md). Without spans= every special token's spelling is that token. The answer:
+// one line, the ids separated by spaces, or "error ...".
+#include "llama.h"
+#include "prompt_tokens.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+int main(int argc, char** argv) {
+  if (argc != 3 || strcmp(argv[1], "-m") != 0) { fprintf(stderr, "usage: ds-tokenize -m MODEL.gguf < requests\n"); return 2; }
+  llama_log_set([](ggml_log_level, const char*, void*) {}, nullptr);
+  llama_backend_init();
+  llama_model_params mp = llama_model_default_params();
+  mp.vocab_only = true;
+  llama_model* model = llama_model_load_from_file(argv[2], mp);
+  if (!model) { fprintf(stderr, "cannot load the tokenizer from %s\n", argv[2]); return 1; }
+  const llama_vocab* vocab = llama_model_get_vocab(model);
+  char line[256];
+  while (fgets(line, sizeof(line), stdin)) {
+    if (line[0] == '\n') continue;
+    long bytes = -1, k = -1;
+    if (sscanf(line, "bytes=%ld spans=%ld", &bytes, &k) < 1 || bytes < 0) { printf("error a request starts with bytes=B [spans=K]\n"); return 1; }
+    std::string text(bytes, '\0'), list(k > 0 ? k : 0, '\0');
+    if (fread(text.data(), 1, text.size(), stdin) != text.size() || fread(list.data(), 1, list.size(), stdin) != list.size()) return 1;
+    std::vector<int32_t> ids;
+    std::string err;
+    if (k < 0) {
+      ids = tokenize_text(vocab, text);
+    } else {
+      Spans spans;
+      err = parse_spans(list, bytes, spans);
+      if (err.empty()) err = tokenize_spans(vocab, text, spans, ids);
+    }
+    if (!err.empty()) { printf("error %s\n", err.c_str()); continue; }
+    for (size_t i = 0; i < ids.size(); i++) printf(i ? " %d" : "%d", ids[i]);
+    printf("\n");
+    fflush(stdout);
+  }
+  llama_model_free(model);
+  return 0;
+}

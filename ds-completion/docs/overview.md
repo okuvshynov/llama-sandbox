@@ -233,7 +233,7 @@ barely fit in two machines' RAM).
 
 Libraries and programs are apart (README step 139): `src/` is the engine, without a `main`
 (the Makefile knows which files need ROCm); `apps/` has the programs one runs, `tests/` the
-test programs, `tools/` the benchmarks and `ds-inspect`. `scripts/` has the scripts still in use; a script written
+test programs, `tools/` the benchmarks, `ds-inspect` and `ds-tokenize`. `scripts/` has the scripts still in use; a script written
 for one step lies with its results.
 
 The directories do not say what is the product and what stands around it, so the map is in
@@ -277,6 +277,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/mxfp4.h` | MXFP4 as ggml stores it, the routed experts' format in the GGUF: the block of 32 values in 17 bytes, the codes' values, the scale byte (step 297) |
 | `src/canon_dot.{h,cpp}`, `src/canon_math.h` | `--canon`: one specification of an expert's arithmetic that the CPU and the GPU kernels both reproduce bit for bit, so an expert gives the same bits wherever it runs |
 | `src/sampler.{h,cpp}` | the next token from the logits: greedy, or temperature and top-p with a random number per (seed, position) (README steps 148-151); `tests/test_sampler.cpp` checks it |
+| `src/prompt_tokens.{h,cpp}` | a prompt's text to token ids with llama.cpp's tokenizer: every special token's spelling as that token, or only the byte ranges the caller names, the rest as text (step 338); `tests/tokenize_check.py` holds both against the reference's tokenizer |
 | `src/fakequant.{h,cpp}` | the reference's fp8/fp4 rounding without ggml: the scalar rules, the host functions the runtime calls, the fp8 repack of `fp8pack` |
 | `src/env.h` | `env_has`, `env_int`: how the diagnostic switches of the environment (`DS_*`) are read |
 | `src/clock.h` | `Clock`, `ms_since`, `s_since`: the clock the program times itself with |
