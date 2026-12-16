@@ -639,7 +639,8 @@ static std::string parse_request_head(const std::string& head, RequestHead& rq) 
 //         so the next request follows
 //   End:  the input ended (the run's normal end), or a header was not understood
 enum class Request { Run, Next, End };
-static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& rq, std::vector<int32_t>& toks) {
+//   text, spans: the prompt as it came, for keep_own_tokens() (spans: only when the request had them)
+static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& rq, std::vector<int32_t>& toks, std::string& text, Spans& spans) {
   const std::string head = read_request_line();
   if (head.empty()) return Request::End;
   std::string err = parse_request_head(head, rq);
@@ -654,7 +655,8 @@ static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& 
     fflush(stdout);
     return Request::End;
   }
-  std::string text(bytes, '\0');
+  text.assign(bytes, '\0');
+  spans.clear();
   if (fread(text.data(), 1, bytes, stdin) != (size_t)bytes) return Request::End;  // the input ended inside a prompt
   std::string span_list(rq.spans > 0 ? rq.spans : 0, '\0');
   if (fread(span_list.data(), 1, span_list.size(), stdin) != span_list.size()) return Request::End;
@@ -664,7 +666,6 @@ static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& 
     if (rq.spans < 0) {
       toks = tokenize_text(vocab, text);
     } else {
-      Spans spans;
       err = parse_spans(span_list, bytes, spans);
       if (err.empty()) err = tokenize_spans(vocab, text, spans, toks);
     }
@@ -677,6 +678,28 @@ static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& 
     return Request::Next;
   }
   return Request::Run;
+}
+
+// --requests, step 343: a prompt whose text goes on from the context's text, while its tokens do
+// not go on from the context's tokens. A model's reply need not be split as the tokenizer splits
+// the same text ("k" "Bos" where the tokenizer has "kB" "os"), and when that reply comes back as
+// text in the next prompt, the tokenizer's reading parts from what the context holds: without
+// this the whole conversation after the saved point ran again (21 minutes for 111,000 tokens,
+// once in 88 turns). The context's own tokens are what the model wrote and saw, so they stay,
+// and only the text after them is tokenized. For a request with spans: tokenize_after() needs
+// them to tell a special token from its spelling. -> true: toks is the context's tokens and the rest.
+static bool keep_own_tokens(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans,
+                            int max_ctx, std::vector<int32_t>& toks) {
+  const size_t at = common_prefix(ctx, toks);
+  if (ctx.empty() || at == ctx.size() || at == toks.size()) return false;  // it goes on already, or ends inside the context
+  std::vector<int32_t> own;
+  if (!tokenize_after(vocab, ctx, text, spans, own) || (int)own.size() >= max_ctx) return false;
+  const size_t kShow = 4;
+  fprintf(stderr, "# context: the prompt's text goes on from the context's text, in other tokens from token %zu on: the context has %s, the tokenizer %s; "
+                  "the context's own %zu tokens stay (the prompt: %zu tokens, %zu by the tokenizer)\n",
+          at, quoted(vocab, ctx, at, at + kShow).c_str(), quoted(vocab, toks, at, at + kShow).c_str(), ctx.size(), own.size(), toks.size());
+  toks.swap(own);
+  return true;
 }
 
 // --requests: where a request's prompt starts in the context the engine has kept, in `how`:
@@ -980,13 +1003,16 @@ static int run(int argc, char** argv) {
   for (bool first = true;; first = false) {
     if (args.requests) {
       RequestHead rq;
-      const Request got = read_request(vocab, args.rt.max_ctx, rq, toks);
+      std::string text;
+      Spans spans;
+      const Request got = read_request(vocab, args.rt.max_ctx, rq, toks, text, spans);
       if (got == Request::End) break;
       if (got == Request::Next) continue;
       const long n = rq.n, keep = rq.keep;
       const SamplerOptions& so = rq.sampler;
       g_cancel = 0;  // a signal that came after the last request ended was for that one
       first = n_requests++ == 0;  // (the logs are opened by the first request that runs)
+      if (keep && rq.spans >= 0) keep_own_tokens(vocab, rt->tokens(), text, spans, args.rt.max_ctx, toks);
       const RequestStart st = start_request(rt.get(), vocab, toks, keep, saved);
       kept = st.kept;
       save_at = st.save_at;

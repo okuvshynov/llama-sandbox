@@ -21,6 +21,13 @@ std::vector<int32_t> tokenize_text(const llama_vocab* vocab, const std::string& 
 // -> "" and the ids in out, or what is wrong: a span that is not one special token
 std::string tokenize_spans(const llama_vocab* vocab, const std::string& text, const Spans& spans, std::vector<int32_t>& out);
 
+// A prompt whose text goes on from the text of the tokens in `ctx`, which need not be the tokens
+// the tokenizer gives that text: a model's own reply can be split in another way (step 343).
+// -> true and in out: ctx, then the tokens of the rest of the text; when ctx is a reading of the
+// text's start that agrees with the spans (a special token exactly where a span is, text
+// everywhere else) and the text has more after it. false: the text does not go on from ctx.
+bool tokenize_after(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans, std::vector<int32_t>& out);
+
 // "0-21 40-52": the spans as a request carries them -> "" and spans, or what is wrong with the
 // list for a text of text_bytes (not numbers, out of the text, not ascending, overlapping)
 std::string parse_spans(const std::string& list, long text_bytes, Spans& spans);

@@ -1,0 +1,9 @@
+# step 343; bin-hip/ds-tokenize -m <the model> with "bytes=B spans=K after=C"; 2026-12-16; the prompts and the reply
+# from the server's dump of requests 28 and 29 (see README.txt); no GPU
+the engine's log, request 29:   held 115000 tokens, the prompt (127233 tokens) starts with 112866 of them: it returns to the saved point (15754 kept)
+                                they part at token 112866: the context has 77 "k", the prompt 103298 "kB"
+                                111479 prompt tokens run, 1252.8 s
+the reply's text as generated and as it came back in prompt 29: the same, all 30366 characters
+the context built here:         prompt 28's tokens, then the reply read in two parts, cut after "Potential issue `k"
+                                115000 tokens; the tokenizer's reading of prompt 29 is the same up to token 112866
+tokenize_after(context, prompt 29): yes; 127233 tokens, the first 115000 the context's; 12233 are left to run; 0.5 s for the tool

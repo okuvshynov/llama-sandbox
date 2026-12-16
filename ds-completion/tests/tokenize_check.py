@@ -18,6 +18,52 @@ import sys
 import engine
 
 
+def ask(reqs):
+    """requests (text, spans, ids of a context or None) -> bin/ds-tokenize's answers: ids, 'no' or an error's line"""
+    data = b''
+    for text, spans, held in reqs:
+        s = ' '.join(f'{a}-{b}' for a, b in spans).encode()
+        h = ' '.join(map(str, held)).encode() if held is not None else b''
+        data += b'bytes=%d spans=%d' % (len(text), len(s)) + (b' after=%d' % len(h) if held is not None else b'') + b'\n' + text + s + h
+    out = subprocess.run(['bin/ds-tokenize', '-m', engine.M], input=data, stdout=subprocess.PIPE).stdout.decode().split('\n')[:-1]
+    return [l if l == 'no' or l.startswith('error') else [int(x) for x in l.split()] for l in out]
+
+
+def after(cases):
+    """Step 343, tokenize_after(): a context that holds a prompt's start in tokens of its own, and the
+    prompt's whole text. Each case's text is cut at three places outside its spans; the context is the
+    engine's own reading of the part before the cut, which is not always how the whole text starts
+    (a cut inside a word). Expected: those tokens, then the reading of the part after the cut. -> failed"""
+    cuts = []
+    for c in cases:
+        text = c['text'].encode()
+        for q in (1, 2, 3):
+            at = len(text) * q // 4
+            while at < len(text) and (text[at] & 0xC0) == 0x80:  # not inside a character
+                at += 1
+            at = next((e for s, e in c['spans'] if s < at < e), at)  # not inside a span
+            if 0 < at < len(text):
+                cuts.append((c, text, at))
+    parts = ask([r for c, text, at in cuts for r in ((text[:at], [s for s in c['spans'] if s[1] <= at], None),
+                                                    (text[at:], [(s - at, e - at) for s, e in c['spans'] if s >= at], None))])
+    if len(parts) != 2 * len(cuts) or any(isinstance(p, str) for p in parts):
+        print(f'FAIL  the texts before and after a cut: {len(parts)} answers for {2 * len(cuts)}, {sum(isinstance(p, str) for p in parts)} not ids')
+        return True
+    pre, post = parts[0::2], parts[1::2]
+    got = ask([(text, c['spans'], held) for (c, text, at), held in zip(cuts, pre)])
+    other = sum(c['ids'][:len(held)] != held for (c, text, at), held in zip(cuts, pre))
+    bad = [(c['name'], at) for (c, text, at), held, more, g in zip(cuts, pre, post, got) if g != held + more]
+    print(('FAIL  ' if bad or not other else 'ok    ') + f'{len(cuts) - len(bad)} of {len(cuts)} prompts given after a context that holds their start: the context\'s tokens, '
+          f'then the rest\'s ({other} of the contexts are not how the tokenizer starts the whole text)' + (f': {bad[:5]}' if bad else ''))
+    # controls: a context whose last token is not the text's (a special token, the sequence's first, where the
+    # text has no span: another piece of text could be a reading of the same place), and one of all the text
+    bos = next(c['ids'][0] for c in cases if c['spans'] and c['spans'][0][0] == 0)
+    wrong = ask([(text, c['spans'], held[:-1] + [bos]) for (c, text, at), held in zip(cuts, pre) if held[-1] != bos] + [(cuts[0][1], cuts[0][0]['spans'], cuts[0][0]['ids'])])
+    not_no = sum(w != 'no' for w in wrong)
+    print(('FAIL  ' if not_no else 'ok    ') + f'{len(wrong) - not_no} of {len(wrong)} contexts that are not the text\'s start, or are all of it: refused')
+    return bool(bad) or not other or bool(not_no)
+
+
 def main():
     os.chdir(engine.ROOT)
     path = sys.argv[sys.argv.index('--cases') + 1] if '--cases' in sys.argv else 'tests/data/tokenize/cases.jsonl'
@@ -52,7 +98,7 @@ def main():
             ours = l if l.startswith('error') else [int(x) for x in l.split()]
             k = next((i for i, (a, b) in enumerate(zip(ours, c['ids'])) if a != b), min(len(ours), len(c['ids']))) if isinstance(ours, list) else 0
             print(f'      {c["name"]}: {c["text"]!r}\n        ours      {ours if isinstance(ours, str) else ours[max(0, k - 3):k + 6]} (from id {max(0, k - 3)})\n        reference {c["ids"][max(0, k - 3):k + 6]}')
-    failed = bool(bad['spans'] or bad['all'])
+    failed = bool(bad['spans'] or bad['all']) or after(cases[::2])
     print('FAILED' if failed else 'all checks passed')
     return 1 if failed else 0
 

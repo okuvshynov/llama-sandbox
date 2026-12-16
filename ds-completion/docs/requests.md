@@ -87,6 +87,18 @@ into forwards (checked: the same request with `keep=0`, greedy and sampled).
 This is the case of a conversation sent again with one more turn, as an agent's loop does:
 the prompt is the last prompt, the last reply, and the new turn.
 
+**The context's own tokens** (step 343). A reply comes back as text in the next prompt, and
+the tokenizer does not always split that text as the model did when it wrote it ("k" "Bos"
+where the tokenizer has "kB" "os"). The prompt's tokens then part from the context's inside
+the reply, although the text goes on from it. For a request with spans the engine checks the
+text: if the context's tokens spell the prompt's start, with a special token exactly where a
+span is and text everywhere else, the context stays as it is and only the text after it is
+tokenized (`how=continue`, `kept` the whole context; a line on stderr says where the two
+readings part). The model then goes on from the tokens it wrote. This is the one case in
+which a reply can differ from the same request with `keep=0`, which reads the whole text by
+the tokenizer: the two are different tokens for the same text. A request without spans is
+compared by tokens alone.
+
 **A saved point** (step 160) is for prompts that share only their start with the context:
 another conversation with the same system prompt and tools.
 
