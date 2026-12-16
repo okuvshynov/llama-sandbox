@@ -79,6 +79,7 @@ not depend on the tests or the tools.
 | how the work is approached, the mistakes and how they were caught | `docs/process.md` |
 | which command made a results file | the file's `#` header: command or script, commit, sclk, date; for a file of the first steps without one, the step |
 | what each check is | `docs/testing.md` |
+| how a weaker model is set to work on a task here, and how its path is read | `docs/attempts.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
 | what a `DS_*` variable does | `docs/switches.md` |
 
