@@ -58,7 +58,7 @@ def cached(files):
 
 def read(f, say):
     """one sequential pass over a file: into the page cache"""
-    t0, n, buf = time.time(), 0, bytearray(16 << 20)
+    t0, n, buf = time.monotonic(), 0, bytearray(16 << 20)
     fd = os.open(f, os.O_RDONLY)
     os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_SEQUENTIAL)
     say(f'reading {os.path.basename(f)} ({os.fstat(fd).st_size / 1e9:.1f} GB)')  # (before the work: a line per file as it starts)
@@ -68,7 +68,7 @@ def read(f, say):
             break
         n += k
     os.close(fd)
-    return n, time.time() - t0
+    return n, time.monotonic() - t0
 
 
 def drop(f):
