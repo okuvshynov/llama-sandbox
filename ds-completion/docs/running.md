@@ -60,13 +60,13 @@ copied into the kernel's pool of 2 MiB pages: the registration takes half a minu
 before (the times: README's status), the page tables 0.02-0.05 GB of a die instead of 0.6, and
 the kernel neither drops nor moves those pages. Outputs and speed are the same.
 
-    scripts/model_hugepages.py plan $M     # prints the two commands for root: soon after a boot
+    scripts/model_hugepages.py plan $M     # prints the two sudo commands to paste: soon after a boot
     scripts/model_hugepages.py copy $M /dev/hugepages/ds    # 2.5 min; `verify`: every byte against the disk
     export DS_MODEL=/dev/hugepages/ds/$(basename $M)    # check.py, serve.sh, chat.sh, run_matrix.py; or -m
                                                          # (for the 1017 release with DS_RELEASE=1017 beside it: the other two files are found by the release)
 
 The pool takes 473.5 of the 755 GiB until `scripts/model_hugepages.py remove /dev/hugepages/ds`
-and `echo 0` into `nr_hugepages`, or a reboot. While it is there the disk's copy does not fit
+and `echo 0 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages`, or a reboot. While it is there the disk's copy does not fit
 in the page cache: do not start the engine on it and do not `cat` it (a check that did so by
 mistake stopped the GPUs for minutes).
 
