@@ -13843,3 +13843,43 @@ failed is `tool_use` as a message and as a stream, its argument
 | `tests/test_server.py`, `DS_RELEASE` 1214 and 1017 | all passed (68 checks) |
 | `scripts/check.py unit` | all passed |
 | `scripts/check.py default` | in the pull request |
+
+## Step 342: the image placeholder's spelling in a request's text is text, for a release with spans
+
+**How it was found.** The second attempt at `server-test-ds-flash` again, after step 341
+(`scripts/attempt.sh`, `docs/attempts.md`). It now got through nine turns with tool calls
+in all of them, read `encoding.py`, and its tenth request was refused: `400 the request
+could not be rendered: reasoning_content contains image special token '<｜deepseek_image｜>'`.
+The model had named that token in its reasoning, and pi sends the reasoning back with the
+conversation. pi ends a session on such an error.
+
+**The cause.** `encoding.py` (both releases) refuses a message whose text or reasoning has
+the placeholder's spelling: in its own use the placeholder marks where an image goes. For
+this server, which has no images, and with 1214's spans, that refusal is of a text that
+would be read as text. The engine's tokenizer agrees: `a <｜deepseek_image｜> b` is 9 tokens
+with spans (the spelling as 7 pieces) and 4 without (the image token, 129264).
+
+**The decision.** For a release whose `encoding.py` marks spans, the server lets the
+spelling through as the text it is. `build_prompt` puts a mark (step 341's private-use
+character) after the spelling's first character in every string of the conversation before
+`encode_messages`, so its check does not find it, and takes the marks out of the rendered
+prompt, moving the spans that follow each one a character back. For a release without
+spans (1017) nothing changes: there the spelling would be read as the image token, and the
+refusal is right.
+
+**The checks** (`tests/test_server.py`): a request with the spelling in the system prompt,
+a user's text, the reasoning (twice), the text, a tool's argument and a tool's result.
+- 1214: it reaches the engine as written, 7 times, outside every span, and the spans' texts
+  are those of the same request with another word in its place.
+- 1017: 400, with the code's own message.
+
+| check | result |
+|---|---|
+| `tests/test_server.py`, `DS_RELEASE` 1214 and 1017 | all passed (70 checks) |
+| `scripts/check.py unit` | all passed |
+| `scripts/check.py default` | in the pull request |
+
+**What this says about the attempts.** Two of the first three sessions that worked on this
+codebase ended on the server and not on the task, both times because a conversation about
+special tokens has their spellings in it. The official code was not written for that; a
+session about anything else would not have met either.
