@@ -84,10 +84,10 @@ class Engine:
         self.cmd = CONFIGS[config] + ['--requests']
         self.err = open(err, 'wb') if err else subprocess.DEVNULL  # the engine's own lines ("# ...")
         self.err_path = err
-        t0 = time.time()
+        t0 = time.monotonic()
         self.p = subprocess.Popen(self.cmd, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err)
         self.ready = self.p.stdout.readline().decode().strip() == 'ready'
-        self.load_s = time.time() - t0
+        self.load_s = time.monotonic() - t0
         self.said = ''  # what the engine answered when a request got no reply
 
     def command(self):

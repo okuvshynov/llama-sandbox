@@ -87,11 +87,11 @@ def main():
 
     cmd = engine.CONFIGS['full' if spec else 'plain-cache'] + ['--requests']  # (the fastest settings; --no-spec: the plain loop with the cache)
     print('# engine: ' + ' '.join(c.replace(HOME, '~') for c in cmd), flush=True)
-    t0 = time.time()
+    t0 = time.monotonic()
     err = tempfile.NamedTemporaryFile(prefix='requests_test-', suffix='.err')  # the engine's own lines (step 164 reads them)
     eng = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err)
     line = eng.stdout.readline().decode().strip()
-    print(f'# "{line}" after {time.time() - t0:.0f} s', flush=True)
+    print(f'# "{line}" after {time.monotonic() - t0:.0f} s', flush=True)
     if line != 'ready':
         print('FAIL  no ready line')
         return 1
@@ -193,12 +193,12 @@ def main():
     for label, n_req, body, delay in [('a reply of up to 4000 tokens, the signal after 2 s', 4000, render(mode, text), 2.0),
                                       ('a prompt of ~3000 tokens, the signal after 1 s', 300, render('chat', 'Summarize: ' + 'The quick brown fox jumps over the lazy dog. ' * 300), 1.0)]:
         t = threading.Timer(delay, lambda: eng.send_signal(signal.SIGUSR1))
-        t0 = time.time()
+        t0 = time.monotonic()
         t.start()
         ids, out, end = request(f'gen n={n_req} bytes=BYTES', body)
         t.join()
         check(end['stop'] == 'cancel' and len(ids) < n_req and len(ids) == int(end['gen_tokens']),
-              f'{label}: stop={end["stop"]} after {len(ids)} tokens, {time.time() - t0:.1f} s (prompt {end["prompt_tokens"]} tokens, {float(end["prompt_s"]):.1f} s)')
+              f'{label}: stop={end["stop"]} after {len(ids)} tokens, {time.monotonic() - t0:.1f} s (prompt {end["prompt_tokens"]} tokens, {float(end["prompt_s"]):.1f} s)')
         if label.startswith('a reply'):
             check(ids == full['py-lru', ''][:len(ids)], f'its {len(ids)} tokens are the first of the full reply')
     for name, how in [('py-lru', ''), ('cpp-matrix', S1)]:

@@ -44,8 +44,8 @@ while True:
     out.write(f'prompt tokens={len(prompt) // 4} n={f["n"]} kept={kept} ctx={kept} common={kept} how={"continue" if kept else "empty"}\n'.encode())
     out.flush()
     del cancel[:]
-    t_end = time.time() + r.get('delay', 0)
-    while time.time() < t_end and not cancel:
+    t_end = time.monotonic() + r.get('delay', 0)
+    while time.monotonic() < t_end and not cancel:
         time.sleep(0.05)
     if cancel:  # SIGUSR1 during the "generation": as the engine, the reply ends there
         out.write(f'end stop=cancel prompt_tokens={len(prompt) // 4} gen_tokens=0 prompt_s=0.1000 gen_s=0.5000\n'.encode())
