@@ -13777,3 +13777,69 @@ stored bytes).
 
 **Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings. The
 build has no warning. `default` and `tests/sessions_check.py`: in the pull request.
+
+## Step 341: a special token's spelling in the model's reply is text when the model wrote it as text
+
+**How it was found.** The second attempt of the served model at a task here
+(`scripts/attempt.sh server-test-ds-flash`, `docs/attempts.md`) ended after seven turns with
+nothing changed. Its last reply had a good tool call with three commands, and the server had
+returned it as text with `end_turn`, so pi saw no tool call. In its reasoning the model had
+written "`<｜DSML｜ calls>`" while thinking about which special tokens a test needs.
+
+**The cause.** The mirror of steps 338-340, on the way out. The server joined the reply's
+tokens into a text, and in a text a special token and its spelling written out are the same
+characters. `encoding.py`'s `parse_message_from_completion_text` reads a text, asserts that
+the reasoning and the text hold no special token, and refuses. The same for a spelling in a
+tool's argument. One request shows it: "run `echo '<｜User｜> and ｜DSML｜ and </think>'` with
+the bash tool" came back as text; with `echo hello`, as a tool call. The official code has
+the same gap (`generate.py` decodes the tokens and parses the text).
+
+**The question.** Does the model write a quoted spelling as the token or as text? If as
+text, the engine's reply already says which is which: the protocol sends it token by token
+(`tok <id> <bytes>`), a special token is one token, and a vocabulary has one entry per string.
+
+**The measurement** (`results/reply-specials/pieces.py`, `pieces.txt`; the engine here,
+greedy). Three requests: a tool argument that spells special tokens, a question about them
+with reasoning, the strings alone without reasoning. Every spelling in the replies, by how
+many tokens it is:
+
+| | one token | several tokens |
+|---|---|---|
+| where the format needs the token: `</think>` at the reasoning's end, `｜DSML｜` in the tool block's tags | 7 of 7 | |
+| quoted: in the reasoning, the text, a tool's argument (`</think>` 3 tokens, `｜DSML｜` 4, `<｜User｜>` 5, an end of sentence 12) | | 37 of 37 |
+
+**The change** (the server alone; the engine and the protocol are as they were). `Marker` in
+`server/ds_server.py` takes the reply's tokens and gives its text with a mark, a private-use
+character, after the first character of every spelling that is not one token. Nothing
+downstream finds such a spelling: neither the stream's search for the reasoning's end and
+the tool block (`Live`) nor `encoding.py`'s parser. The marks are taken out of what is
+returned: the stream's deltas, the message's blocks, a tool's name and arguments. The
+spellings are the five the parser acts on: the sequence's begin and end, `<think>`,
+`</think>`, `｜DSML｜`. A spelling that may still be completed is held back until the next
+token, at most 28 bytes. The log has `spelled`, how many there were.
+
+**What it does not cover.** The model can also write the token itself while quoting. In the
+fourth request of `server.txt`, told to name the tokens in its reasoning, it wrote 24
+spellings as text and then `</think>` as the token in the middle of a sentence: its
+reasoning ends there, by its own act, and the rest is text. Nothing on our side can read
+that otherwise.
+
+**The checks.** `tests/fake_engine.py` now cuts a reply into tokens as the model does (a
+special token's spelling is one token, unless the canned text says it is written out), and
+`tests/test_server.py` has:
+- `Marker` on eight sequences of tokens (one token, written out, inside a longer token, cut
+  inside a character, left open), and byte by byte;
+- a reply whose reasoning and tool argument spell `</think>` and `｜DSML｜` as text, as a
+  message and as a stream: `tool_use`, and every text is the model's;
+- the control: the same characters with every spelling as its token are returned as text
+  with a note, as before.
+
+On the real engine (`results/reply-specials/server.sh`, `server.txt`): the request that
+failed is `tool_use` as a message and as a stream, its argument
+`echo '<｜User｜> and ｜DSML｜ and </think>'` whole, 4 spellings marked.
+
+| check | result |
+|---|---|
+| `tests/test_server.py`, `DS_RELEASE` 1214 and 1017 | all passed (68 checks) |
+| `scripts/check.py unit` | all passed |
+| `scripts/check.py default` | in the pull request |
