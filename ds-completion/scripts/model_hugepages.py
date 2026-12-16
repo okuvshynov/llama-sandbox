@@ -3,7 +3,7 @@
 reclaims nor moves, and that stay until the files are removed or the machine restarts
 (docs/plan.md item 36, C2; step 323).
 
-    scripts/model_hugepages.py plan   <first shard>         # what root has to do first; changes nothing
+    scripts/model_hugepages.py plan   <first shard>         # the two sudo commands to run first; changes nothing
     scripts/model_hugepages.py copy   <first shard> <dir>   # ~3 min from the disk
     scripts/model_hugepages.py verify <first shard> <dir>   # every byte against the disk
     scripts/model_hugepages.py remove <dir>                 # the copies gone, the pages back in the pool
@@ -109,9 +109,21 @@ def plan(first):
     say("%d shards, %.1f GiB: %d pages of 2 MiB" % (len(paths), pages * HUGE / 2**30, pages))
     say("the pool: %d pages, %d free; memory: %.0f GiB, %.0f GiB free, %.0f GiB of page cache"
         % (have, free, mem["MemTotal"] / 2**20, mem["MemFree"] / 2**20, mem["Cached"] / 2**20))
-    say("As root, once per boot (soon after it: the pool needs contiguous free memory):")
-    say("  echo %d > %snr_hugepages && cat %snr_hugepages" % (have - free + pages, POOL, POOL))
-    say("  mkdir -p /dev/hugepages/ds && chown %s /dev/hugepages/ds" % os.environ.get("USER", "$USER"))
+    need = have - free + pages
+    if need * HUGE > mem["MemTotal"] * 1024:
+        # the pool is counted, not what is in it: with a model already there this is a second one
+        say("The pool has %d pages in use, and %d more make %.0f GiB, above the memory: no command."
+            % (have - free, pages, need * HUGE / 2**30))
+        say("If the files in use are this model's copy, nothing is to do; another model's: remove it first")
+        say("  (scripts/model_hugepages.py remove <dir>).")
+        return
+    # written to be pasted by a user who has sudo: `sudo echo N > file` does not work, the
+    # shell opens the file before sudo runs. tee prints what it was given, so the cat after
+    # it is what shows how many pages the kernel found.
+    say("Once per boot (soon after it: the pool needs contiguous free memory):")
+    say("  echo %d | sudo tee %snr_hugepages > /dev/null && cat %snr_hugepages" % (need, POOL, POOL))
+    say("  sudo mkdir -p /dev/hugepages/ds && sudo chown %s /dev/hugepages/ds" % os.environ.get("USER", "$USER"))
+    say("The cat has to print the number asked for; less: memory was not contiguous, reboot and do it first.")
     say("Then:  scripts/model_hugepages.py copy %s /dev/hugepages/ds" % first)
 
 
