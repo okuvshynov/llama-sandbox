@@ -18,6 +18,7 @@ files or the solution. What we merged is then the thing to compare with.
 
     scripts/attempt.sh copy-negative-time          # one at a time: a second start exits
     scripts/attempt_read.py data/attempts/<date>-<time>-copy-negative-time
+    scripts/attempt_times.py data/attempts/<date>-<time>-copy-negative-time
     scripts/attempt.sh --in data/attempts/<...> 'python3 scripts/check.py unit'    # a command in its sandbox, afterwards
 
 The server (`SERVER`, 192.168.2.2:8080 unless set) must be up and not in use by anyone else:
@@ -45,11 +46,19 @@ the build's log, pi's events and session, the server's counters before and after
 
 1. **The result.** `diff.patch` beside the reference; `scripts/check.py unit` on its tree
    (`attempt.sh --in`), and the reference's own check.
-2. **The path**, from `scripts/attempt_read.py`: the files it opened and the searches it ran,
+2. **Where the time went**, from `scripts/attempt_times.py`: a row per turn (the prompt's
+   tokens, those that ran, the prompt's seconds, the reply's tokens and seconds, the tools'
+   seconds), then the totals. pi does not see how a request's time is divided, so the server's
+   counters are read twice a second while it works (`requests.jsonl`), and each request is
+   joined to its turn by the tokens it generated. A turn marked `LOST` did not continue the
+   context. The table says itself when it cannot be trusted: a turn without its request,
+   several requests in one read (someone else used the server), parts that do not add up to
+   the wall time. `--row` gives the totals in one line, for a table of attempts.
+3. **The path**, from `scripts/attempt_read.py`: the files it opened and the searches it ran,
    in order; how many turns to the first right file; each dead end and what sent it there
    (a name, a stale comment, a document); each statement about the code that is false; the
    commands that failed; where it stopped.
-3. **The findings**, in `results/attempts/<date>-<task>.md`: the outcome in a line, the path
+4. **The findings**, in `results/attempts/<date>-<task>.md`: the outcome in a line, the path
    in short, and each finding as what misled it and what to change. A finding that names a
    pattern becomes a row of [plan.md](plan.md), "The code"; a stale comment or a missing
    pointer is fixed in a small pull request of its own.
