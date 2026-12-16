@@ -1,0 +1,59 @@
+# Attempts: a weaker model works on a task here, and we read where it went
+
+The model our server serves is weaker than the people and models that wrote this code, and
+knows none of it. Given a task in this codebase through the pi harness ([pi.md](pi.md)), where
+it searches, what it misreads and where it stops says what is hard to find or to follow. The
+task being done is not the point; the path is. This continues "the places readers found hard
+to follow" of [plan.md](plan.md), "The code", with another kind of reader.
+
+## A task
+
+A file of `results/attempts/tasks/`: lines `base:` (the commit the model starts from),
+`reference:` (what we did), `minutes:` (the limit), a line `---`, and then the text the model
+gets. So far every task is **a pull request replayed**: the commit before one that is merged,
+and the request as a person would write it, with the symptom or the wish and without the
+files or the solution. What we merged is then the thing to compare with.
+
+## A run
+
+    scripts/attempt.sh copy-negative-time          # one at a time: a second start exits
+    scripts/attempt_read.py data/attempts/<date>-<time>-copy-negative-time
+    scripts/attempt.sh --in data/attempts/<...> 'python3 scripts/check.py unit'    # a command in its sandbox, afterwards
+
+The server (`SERVER`, 192.168.2.2:8080 unless set) must be up and not in use by anyone else:
+the script holds a lock against a second attempt, and cannot see a person's own requests.
+
+What the model works in:
+- **A copy of the repository at the task's commit**, with the history up to it and nothing
+  later, built before the model starts. It stands at `~/projects/llama-sandbox`, where the
+  documents say the repository is.
+- **A sandbox** (bwrap; pi itself asks no permission for anything). The disk is read-only.
+  The home directory is empty but for pi, node, the llama.cpp build, the checks' Python
+  environment and the releases' `official/` directories: no `~/.ssh`, no GitHub credentials.
+  No network: the server alone, through a socket (`scripts/attempt_proxy.py`). Writable: the
+  copy and `/tmp`.
+- **The GPUs, and the model on huge pages if this machine has it** (read-only, as
+  `DS_MODEL`): the engine and the checks can run inside. The weights on the disk are never
+  visible, so nothing can read them into the page cache beside the pool.
+- **CLAUDE.md files as pi loads them**: what a newcomer with an agent gets.
+
+What is left, in `data/attempts/<date>-<time>-<task>/` (not in git): the task, `info.txt`,
+the build's log, pi's events and session, the server's counters before and after,
+`diff.patch` against the task's commit, and the copy itself.
+
+## Reading one
+
+1. **The result.** `diff.patch` beside the reference; `scripts/check.py unit` on its tree
+   (`attempt.sh --in`), and the reference's own check.
+2. **The path**, from `scripts/attempt_read.py`: the files it opened and the searches it ran,
+   in order; how many turns to the first right file; each dead end and what sent it there
+   (a name, a stale comment, a document); each statement about the code that is false; the
+   commands that failed; where it stopped.
+3. **The findings**, in `results/attempts/<date>-<task>.md`: the outcome in a line, the path
+   in short, and each finding as what misled it and what to change. A finding that names a
+   pattern becomes a row of [plan.md](plan.md), "The code"; a stale comment or a missing
+   pointer is fixed in a small pull request of its own.
+
+One attempt is one sample of a model that does not answer the same way twice: a finding
+counts when the path shows the cause in the code or the documents, not because the attempt
+failed.
