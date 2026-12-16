@@ -11,11 +11,13 @@ GET /metrics and /health (step 165): the page while a request runs and another w
 totals against this test's own count of what it sent, and both with the engine gone; --log
 and --dump (step 166): a JSON line and a dump file for every request, however it ended.
 """
+import datetime
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 import tempfile
 import urllib.error
 import urllib.request
@@ -397,8 +399,9 @@ def main():
           and sum('70000 tokens' in r['error'] for r in by['bad_request']) == 1 and sum('not JSON' in r['error'] for r in by['bad_request']) == 1
           and 'gone' in by['engine_error'][0]['error'],
           f'the refused ones have the error\'s text ({len(refused)} by the server, 1 by the engine); the last line: {by["engine_error"][0]["error"]!r}')
-    check(all(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d\d:\d\d', r['time']) for r in recs) and [r['time'] for r in recs] == sorted(r['time'] for r in recs),
-          f'every line has its arrival\'s time with the zone, in order: {recs[0]["time"]}')
+    check(all(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d\d:\d\d', r['time']) for r in recs) and [r['time'] for r in recs] == sorted(r['time'] for r in recs)
+          and all(abs(datetime.datetime.fromisoformat(r['time']).timestamp() - time.time()) < 3600 for r in recs),
+          f'every line has its arrival\'s time with the zone, in order, and it is the time of day (within the hour): {recs[0]["time"]}')
     dumps = {f[:-5]: json.load(open(os.path.join(dump_dir, f), encoding='utf-8')) for f in os.listdir(dump_dir)}
     d_can, d_bad, d_ok = dumps[by['cancelled'][0]['id']], dumps[refused[0]['id']], dumps[k300[0]['id']]
     not_json = dumps[[r for r in recs if r['error'] and 'not JSON' in r['error']][0]['id']]
