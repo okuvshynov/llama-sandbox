@@ -184,7 +184,7 @@ def main():
         print(('ok    ' if ok else 'FAIL  ') + what, flush=True)
 
     for config in dict.fromkeys(c.config for c in cases):  # (in the order of their first case)
-        eng, starts, tps, t0 = None, 0, [], time.time()
+        eng, starts, tps, t0 = None, 0, [], time.monotonic()
         for c in [c for c in cases if c.config == config]:
             key = c.key
             if c.prompt[0] == 'heldout':
@@ -261,7 +261,7 @@ def main():
             check(rc == 0, f'the engine "{config}" exits with code {rc} when its input ends')
         if tps:
             print(f'# engine "{config}": the {len(tps)} replies of 90 tokens and more: mean {sum(tps) / len(tps):.1f} t/s ({min(tps):.1f} to {max(tps):.1f}); '
-                  f'{time.time() - t0:.0f} s with {starts} start{"s" if starts > 1 else ""}. Each reply after the others in one process:\n'
+                  f'{time.monotonic() - t0:.0f} s with {starts} start{"s" if starts > 1 else ""}. Each reply after the others in one process:\n'
                   f'#   it compares with this check\'s earlier runs, not with the documents\' numbers (tests/speed_check.py measures those)', flush=True)
 
     if store and not failed:

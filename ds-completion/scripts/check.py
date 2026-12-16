@@ -167,21 +167,21 @@ def main():
     os.makedirs(out)
     print(f'# scripts/check.py {run}; commit {commit}{"+changes" if dirty else ""}; sclk {sclk()}; {time.strftime("%Y-%m-%d %H:%M")}; outputs in {out}/', flush=True)
 
-    t_all = time.time()
+    t_all = time.monotonic()
     for name, cmd in (('make', ['make', '-j16']), ('make HIP=1', ['make', '-j16', 'HIP=1'])):
-        t0 = time.time()
+        t0 = time.monotonic()
         log = f'{out}/build-{"hip" if "HIP=1" in cmd else "cpu"}.txt'
         rc = subprocess.run(cmd, stdout=open(log, 'w'), stderr=subprocess.STDOUT).returncode
-        print(f'{"ok  " if rc == 0 else "FAIL"}  build: {name}  {time.time() - t0:.1f} s' + ('' if rc == 0 else f'   see {log}'), flush=True)
+        print(f'{"ok  " if rc == 0 else "FAIL"}  build: {name}  {time.monotonic() - t0:.1f} s' + ('' if rc == 0 else f'   see {log}'), flush=True)
         if rc != 0:
             print('FAILED (the build: no check was run)')
             return 1
 
     if run in WAITS and os.path.exists(MODEL):  # the model in the page cache, and in a state that registers fast (step 204)
-        t0 = time.time()
+        t0 = time.monotonic()
         print('..    the model\'s files in the page cache (scripts/model_cache.py)', flush=True)
         model_cache.prepare(WAITS[run], MODEL, lambda s: print('      | ' + s, flush=True))
-        print(f'ok    the model\'s files in the page cache  {time.time() - t0:.1f} s', flush=True)
+        print(f'ok    the model\'s files in the page cache  {time.monotonic() - t0:.1f} s', flush=True)
 
     failed = 0
     want, stored = expected(), {}
@@ -190,7 +190,7 @@ def main():
         made = log[:-4] + '.f32'
         cmd = [c.replace('{out}', made) for c in cmd] + (['--store'] if store and any(c.endswith(STORING) for c in cmd) else [])
         missing = [f for f in needs if not os.path.exists(f)]
-        t0 = time.time()
+        t0 = time.monotonic()
         if missing:  # a check that cannot run has not passed
             open(log, 'w').write('missing: ' + ', '.join(missing) + '\n')
             rc = 1
@@ -217,7 +217,7 @@ def main():
                 print(f'      stored: {key[0]} {(want.get(key[0]) or "-")[:16]}... -> {got[:16]}...')
             if rc == 0:
                 os.remove(made)  # (kept only when it is not what was expected)
-        print(f'{"ok  " if rc == 0 else "FAIL"}  {name}  {time.time() - t0:.1f} s', flush=True)
+        print(f'{"ok  " if rc == 0 else "FAIL"}  {name}  {time.monotonic() - t0:.1f} s', flush=True)
         if rc != 0:
             failed += 1
             print(f'      {why}')
@@ -231,7 +231,7 @@ def main():
             for k in sorted(want):
                 f.write(f'{k} {want[k]}\n')
         print(f'      {EXPECTED} written: {len(want)} entries')
-    print(f'{"FAILED: " + str(failed) + " of " + str(len(RUNS[run])) + " checks" if failed else "all checks passed"} ({time.time() - t_all:.0f} s)')
+    print(f'{"FAILED: " + str(failed) + " of " + str(len(RUNS[run])) + " checks" if failed else "all checks passed"} ({time.monotonic() - t_all:.0f} s)')
     return 1 if failed else 0
 
 

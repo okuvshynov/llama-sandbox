@@ -37,13 +37,13 @@ SESSION_Q, SESSION_OUT = 'results/chat/think/th20.q', 'results/1214/ref/chat/th2
 
 def main():
     os.chdir(ROOT)
-    t1 = time.time()
+    t1 = time.monotonic()
     sess = ['bin-hip/ds-completion', '-m', M, '--rt', F8, '--placement', 'placements/study30.txt', '--canon', '--dspark', D, '--spec',
             '--chat', '-i', '--think', '--think-show', 'all', '--effort', '75', '-n', '20']
     s = subprocess.run(sess, stdin=open(SESSION_Q), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     ok = s.returncode == 0 and s.stdout == open(SESSION_OUT, 'rb').read()
     print(('ok    ' if ok else 'FAIL  ') + f'a session of three turns with thinking (-i, a fresh process; {SESSION_Q}): the bytes of {SESSION_OUT}; '
-          f'{time.time() - t1:.0f} s with its load', flush=True)
+          f'{time.monotonic() - t1:.0f} s with its load', flush=True)
     if not ok:
         os.makedirs('data', exist_ok=True)
         open('data/outputs_check-session.out', 'wb').write(s.stdout)

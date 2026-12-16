@@ -164,11 +164,11 @@ class Engine:
         self.active = None             # the token of the request the engine is working on
         self.busy = False              # it is working on a request (for /metrics; read without the lock)
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        t0 = time.time()
+        t0 = time.monotonic()
         line = self.proc.stdout.readline().decode().strip()
         if line != 'ready':
             raise RuntimeError(f'the engine did not say "ready" (got {line!r}, exit code {self.proc.poll()})')
-        self.load_s = time.time() - t0
+        self.load_s = time.monotonic() - t0
         log(f'the engine is ready after {self.load_s:.0f} s')
 
     def alive(self):
@@ -531,7 +531,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split('?')[0]
         if path != '/v1/messages':
             return self.send_error_json(404, 'not_found_error', f'no such path: {path}')
-        t0 = time.time()
+        t0 = time.monotonic()
         number = next(s.counter)  # every request to this path has one, the refused ones too (step 166)
         mid = f'msg_{s.started:x}{number:06d}'
         rec = dict.fromkeys(RECORD)
@@ -540,7 +540,7 @@ class Handler(BaseHTTPRequestHandler):
 
         def done(outcome, error=None):
             """The request's end, whichever it is: counted, written to --log and to --dump."""
-            rec.update(outcome=outcome, error=error, total_s=round(time.time() - t0, 3))
+            rec.update(outcome=outcome, error=error, total_s=round(time.monotonic() - t0, 3))
             s.metrics.inc('ds_requests_total', label=outcome)
             if s.req_log:
                 with s.req_log_lock:
@@ -580,7 +580,7 @@ class Handler(BaseHTTPRequestHandler):
 
         def on_start(f):
             tokens, kept = int(f['tokens']), int(f.get('kept', 0))
-            result.update(t_start=time.time(), prompt_tokens=tokens)
+            result.update(t_start=time.monotonic(), prompt_tokens=tokens)
             rec.update(prompt_tokens=tokens, kept=kept, wait_s=round(result['t_start'] - t0, 3))
             if f.get('how') in ('continue', 'saved', 'empty'):  # (an engine before step 164 does not say)
                 s.metrics.inc('ds_context_total', label=f['how'])
@@ -589,7 +589,7 @@ class Handler(BaseHTTPRequestHandler):
 
         def on_token(piece):
             if not result['tokens']:
-                result['t_first'] = time.time()
+                result['t_first'] = time.monotonic()
                 rec['first_token_s'] = round(result['t_first'] - t0, 3)
             result['tokens'] += 1
             events.put(('tok', piece))
@@ -646,26 +646,26 @@ class Handler(BaseHTTPRequestHandler):
             log(f'request {number}: the client left; cancelling')
             s.engine.cancel(token)
 
-        t_said = t_ping = time.time()
+        t_said = t_ping = time.monotonic()
         while worker.is_alive():
             if stream and not gone:
                 n_sent = result['tokens']
                 if not send_live(min(1.0, s.ping)):
                     stop_for_gone_client()
                 if result['tokens'] != n_sent:
-                    t_ping = time.time()
+                    t_ping = time.monotonic()
             else:
                 worker.join(min(1.0, s.ping))
             if worker.is_alive() and not gone and self.client_left():
                 stop_for_gone_client()
-            if worker.is_alive() and time.time() - t_said >= s.progress:  # a long reply is otherwise silent until its end
-                t_said = time.time()
+            if worker.is_alive() and time.monotonic() - t_said >= s.progress:  # a long reply is otherwise silent until its end
+                t_said = time.monotonic()
                 if 't_start' in result:
                     log(f'request {number}: {result["prompt_tokens"]} prompt tokens, {result["tokens"]} tokens so far, {t_said - result["t_start"]:.0f} s since it started')
                 else:
                     log(f'request {number}: waiting for the engine, {t_said - t0:.0f} s')
-            if stream and worker.is_alive() and not gone and time.time() - t_ping >= s.ping:
-                t_ping = time.time()
+            if stream and worker.is_alive() and not gone and time.monotonic() - t_ping >= s.ping:
+                t_ping = time.monotonic()
                 if not self.try_sse('ping', {'type': 'ping'}):
                     stop_for_gone_client()
         if 'failed' in result:
@@ -691,13 +691,13 @@ class Handler(BaseHTTPRequestHandler):
                        prompt_s=float(end['prompt_s']), generation_s=float(end['gen_s']), saved=int(end['saved']) if 'saved' in end else None)
         if end['stop'] == 'cancel':
             done('cancelled')
-            log(f'request {number}: cancelled after {end["gen_tokens"]} tokens, {time.time() - t0:.1f} s after it arrived')
+            log(f'request {number}: cancelled after {end["gen_tokens"]} tokens, {time.monotonic() - t0:.1f} s after it arrived')
             return
         blocks, stop_reason, note = parse_reply(s.enc, text, mode, end['stop'] == 'eos', lambda p: f'{p}_{s.started:x}{number:06d}{next(ids):02d}')
         kept = int(end.get('kept', 0))
         message = message_of(mid, s.model_name, blocks, stop_reason, int(end['prompt_tokens']), kept, int(end['gen_tokens']))
         gen_s = float(end['gen_s'])
-        t_done = time.time()
+        t_done = time.monotonic()
         for name, by, label in [('ds_stop_reason_total', 1, stop_reason),
                                 ('ds_prompt_tokens_total', int(end['prompt_tokens']) - kept, 'run'), ('ds_prompt_tokens_total', kept, 'kept'),
                                 ('ds_generated_tokens_total', int(end['gen_tokens']), None), ('ds_prompt_seconds_total', float(end['prompt_s']), None),

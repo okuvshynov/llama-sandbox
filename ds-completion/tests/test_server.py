@@ -268,16 +268,16 @@ def main():
         c.sendall(b'POST /v1/messages HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n' % len(body) + body)
         conns.append(c)
         time.sleep(0.75)
-    t = time.time()
+    t = time.monotonic()
     mm = metrics()[0]
-    check(mm['ds_engine_busy'] == 1 and mm['ds_requests_waiting'] == 1 and time.time() - t < 1,
-          f'GET /metrics while one request runs and one waits: busy {mm["ds_engine_busy"]:.0f}, waiting {mm["ds_requests_waiting"]:.0f}, answered in {time.time() - t:.2f} s')
+    check(mm['ds_engine_busy'] == 1 and mm['ds_requests_waiting'] == 1 and time.monotonic() - t < 1,
+          f'GET /metrics while one request runs and one waits: busy {mm["ds_engine_busy"]:.0f}, waiting {mm["ds_requests_waiting"]:.0f}, answered in {time.monotonic() - t:.2f} s')
     conns[0].close()
     time.sleep(3)  # (the second one has the engine by now: it is cancelled there, as before, not in the queue)
     conns[1].close()
-    t = time.time()
+    t = time.monotonic()
     code, m = post({'max_tokens': 5, 'messages': [{'role': 'user', 'content': 'x'}]})
-    dt = time.time() - t
+    dt = time.monotonic() - t
     check(code == 200 and m['content'][0]['text'] == 'after the cancels' and dt < 10,
           f'two clients left 60 s replies (one plain, one a stream): the next request is answered {dt:.1f} s later')
 
