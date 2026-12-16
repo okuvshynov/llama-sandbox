@@ -89,6 +89,8 @@ UNIT = [
      'its output names the kernel; src/kernels.hip'),
     ('server: ds_server.py against a fake engine', [sys.executable, 'tests/test_server.py'], [ENCODING],
      'its output names the check; server/ds_server.py'),
+    ('boot: the scripts and the installer of scripts/boot, against a stand-in for /sys', [sys.executable, 'tests/boot_test.py'], [],
+     'its output names the check; scripts/boot'),
     ('status: the speeds in README.md and docs/timing.md are the stored ones', [sys.executable, 'tests/status_check.py'], [],
      'its output names the number and both values; the status in README.md is where it is changed'),
 ]

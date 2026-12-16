@@ -1,0 +1,21 @@
+# The model's shards copied into the pool of 2 MiB pages, once per boot (scripts/model_hugepages.py,
+# step 323). The pool itself is /etc/sysctl.d/90-ds-hugepages.conf, applied before this.
+# install.sh fills in the user, the repository and the model.
+[Unit]
+Description=ds-completion: the model copied to huge pages
+After=systemd-sysctl.service dev-hugepages.mount
+Requires=dev-hugepages.mount
+RequiresMountsFor=@MODELDIR@
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=@USER@
+# the + lines run as root
+ExecStartPre=+/bin/mkdir -p /dev/hugepages/ds
+ExecStartPre=+/bin/chown @USER@ /dev/hugepages/ds
+ExecStart=/usr/bin/python3 @REPO@/scripts/model_hugepages.py copy @MODEL@ /dev/hugepages/ds
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target

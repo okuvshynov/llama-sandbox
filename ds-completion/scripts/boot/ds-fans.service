@@ -1,0 +1,12 @@
+# The fans at a fixed level from the boot on. FANS (a percentage) is in /etc/default/ds-boot.
+[Unit]
+Description=ds-completion: the fans at a fixed level
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=-/etc/default/ds-boot
+ExecStart=/usr/local/lib/ds-boot/fans.sh ${FANS}
+
+[Install]
+WantedBy=multi-user.target

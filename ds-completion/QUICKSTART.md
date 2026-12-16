@@ -33,6 +33,8 @@ the placement. `--canon` makes the output independent of where an expert runs.
   Set it right after a boot, before any GPU program runs (`scripts/set_vega_freq.sh` is this
   loop): once, set after a program had run, the level was in effect but the starred line read 1
   whenever the GPUs idled, and the records labelled the runs wrongly (README steps 178-179).
+  `sudo scripts/boot/install.sh` makes the boot do it, with the fans and the model on huge
+  pages: [docs/running.md](docs/running.md), "At every boot".
 - **Model files** of a release `R` (1214 or 1017: [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214), [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)), in `~/llms/DeepSeek-V4.1-Flash-$R/`, a directory per release; 488 GiB = 524 GB each, run from the page cache, so the RAM must hold them (one release at a time: two do not fit):
   - `UD-Q8_K_XL/DeepSeek-V4.1-Flash-$R-UD-Q8_K_XL-0000{1..9}-of-00009.gguf` (474 GiB = 508 GB; Unsloth's
     [DeepSeek-V4.1-Flash-1214-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF) or

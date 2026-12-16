@@ -4,6 +4,7 @@ reclaims nor moves, and that stay until the files are removed or the machine res
 (docs/plan.md item 36, C2; step 323).
 
     scripts/model_hugepages.py plan   <first shard>         # the two sudo commands to run first; changes nothing
+    scripts/model_hugepages.py pages  <first shard>         # the number of 2 MiB pages alone (scripts/boot/install.sh)
     scripts/model_hugepages.py copy   <first shard> <dir>   # ~3 min from the disk
     scripts/model_hugepages.py verify <first shard> <dir>   # every byte against the disk
     scripts/model_hugepages.py remove <dir>                 # the copies gone, the pages back in the pool
@@ -101,19 +102,23 @@ def pread_full(fd, mv, off, direct):
     return min(got, len(mv))
 
 
+def pages(first):
+    return sum(padded(os.path.getsize(p)) for p in shards(first)) // HUGE
+
+
 def plan(first):
     paths = shards(first)
-    pages = sum(padded(os.path.getsize(p)) for p in paths) // HUGE
+    n = pages(first)
     have, free = (int(open(POOL + f).read()) for f in ("nr_hugepages", "free_hugepages"))
     mem = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo")}
-    say("%d shards, %.1f GiB: %d pages of 2 MiB" % (len(paths), pages * HUGE / 2**30, pages))
+    say("%d shards, %.1f GiB: %d pages of 2 MiB" % (len(paths), n * HUGE / 2**30, n))
     say("the pool: %d pages, %d free; memory: %.0f GiB, %.0f GiB free, %.0f GiB of page cache"
         % (have, free, mem["MemTotal"] / 2**20, mem["MemFree"] / 2**20, mem["Cached"] / 2**20))
-    need = have - free + pages
+    need = have - free + n
     if need * HUGE > mem["MemTotal"] * 1024:
         # the pool is counted, not what is in it: with a model already there this is a second one
         say("The pool has %d pages in use, and %d more make %.0f GiB, above the memory: no command."
-            % (have - free, pages, need * HUGE / 2**30))
+            % (have - free, n, need * HUGE / 2**30))
         say("If the files in use are this model's copy, nothing is to do; another model's: remove it first")
         say("  (scripts/model_hugepages.py remove <dir>).")
         return
@@ -200,7 +205,9 @@ def remove(dst):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if len(a) == 2 and a[0] == "plan":
+    if len(a) == 2 and a[0] == "pages":
+        print(pages(a[1]))
+    elif len(a) == 2 and a[0] == "plan":
         plan(a[1])
     elif len(a) == 3 and a[0] == "copy":
         copy(a[1], a[2])
