@@ -69,6 +69,14 @@ included). `model` is `--model-name`; the request's own `model` is not read.
   reasoning had ended. A tool call cut in the middle is returned as text.
 - A reply that does not parse (a broken tool call, arguments that are not JSON) is returned
   as text with `end_turn`, and the log says why.
+- **A special token's spelling that the model writes as text is text** (step 341): `</think>`
+  quoted in the reasoning, `｜DSML｜` in a tool's argument. The engine sends the reply token by
+  token, a special token is one token, and the same characters written out are several: the
+  server marks those before the reply is searched for the reasoning's end and the tool block
+  and before `encoding.py` parses it, and takes the marks out of what it returns (`Marker`
+  in `server/ds_server.py`). This is the server's own: `encoding.py` parses a text and
+  refuses such a reply. If the model writes the token itself while quoting, that is the
+  token: its reasoning ends there.
 
 ## Streaming
 
@@ -173,6 +181,7 @@ where the request did not get that far.
 | `prompt_s`, `generation_s` | the engine's time on the prompt and on the reply |
 | `wait_s`, `first_token_s`, `total_s` | from the arrival: to the engine taking the request, to the reply's first token, to the end |
 | `stop_reason`, `blocks`, `note` | of a completed reply: the stop reason, its blocks' types, why it did not parse (if it did not) |
+| `spelled` | how many spellings of a special token the reply had as text (step 341); null for none |
 | `client_left`, `stream_differs` | the client closed its connection; a stream that was not its message (a bug) |
 
 A request refused by the server has only the first rows, `total_s` and `client_left`; one the engine took and then

@@ -61,7 +61,7 @@ def log(*a):
 # line has every key; null where the request did not get that far. docs/server.md "The log".
 RECORD = ('time', 'request', 'id', 'outcome', 'error', 'stream', 'mode', 'messages', 'tools', 'max_tokens', 'temperature', 'top_p', 'seed',
           'how', 'ctx', 'common', 'prompt_tokens', 'kept', 'saved', 'generated_tokens', 'prompt_s', 'generation_s', 'wait_s', 'first_token_s',
-          'total_s', 'stop_reason', 'blocks', 'note', 'client_left', 'stream_differs')
+          'total_s', 'stop_reason', 'blocks', 'note', 'spelled', 'client_left', 'stream_differs')
 
 
 def release():
@@ -368,9 +368,73 @@ def generation_settings(req, temp, top_p, seed):
     return n, temp, top_p, seed
 
 
+TEXT_MARK = '\ue000'  # (a private-use character: no text of the model's has it)
+
+
+class Marker:
+    """The reply's tokens -> its text, in which a special token's spelling that the model wrote
+    as text is told from the token itself (step 341).
+
+    The engine sends a reply token by token. A special token is one token, whose bytes are its
+    whole spelling; the same characters written out as text, as when the model quotes
+    "</think>" or passes "｜DSML｜" in a tool's argument, are several tokens: a vocabulary has
+    one entry per string. Without this the two are the same text, the official parser finds a
+    special token where none may be, and a reply with a good tool call is returned as text.
+
+    feed(a token's bytes) returns bytes of the reply in which every spelling that is not one
+    token has TEXT_MARK after its first character, so that nothing downstream finds it:
+    neither the stream's search for </think> and the tool block, nor encoding.py's parser.
+    unmark() takes the marks out of what is handed on. The spellings are the ones the parser
+    acts on: the sequence's begin and end, <think>, </think>, ｜DSML｜. What cannot yet be
+    decided, a spelling that may still be completed, is held back until the next token.
+    """
+
+    def __init__(self, enc):
+        self.spell = [t.encode() for t in (enc.bos_token, enc.eos_token, enc.thinking_start_token, enc.thinking_end_token, enc.dsml_token)]
+        self.first = {s: len(s.decode()[0].encode()) for s in self.spell}  # the bytes of a spelling's first character
+        self.hold = max(len(s) for s in self.spell) - 1
+        self.raw, self.done, self.tokens = b'', 0, {}
+        self.marked = 0  # how many spellings were text
+
+    def feed(self, piece, final=False):
+        if piece in self.spell:
+            self.tokens[len(self.raw)] = piece
+        self.raw += piece
+        raw = self.raw
+        # a spelling that starts before `limit` is whole in `raw`, and its tokens have all arrived
+        limit = len(raw) if final else max(self.done, len(raw) - self.hold)
+        out, at = [], self.done
+        while True:
+            i, s = min(((i, s) for s in self.spell for i in [raw.find(s, at)] if 0 <= i < limit), default=(None, None))
+            if s is None:
+                break
+            if self.tokens.get(i) == s:
+                out.append(raw[at:i + len(s)])
+                at = i + len(s)
+            else:
+                out.append(raw[at:i + self.first[s]] + TEXT_MARK.encode())
+                at = i + self.first[s]
+                self.marked += 1
+        limit = max(limit, at)
+        out.append(raw[at:limit])
+        self.done = limit
+        return b''.join(out)
+
+
+def unmark(x):
+    """TEXT_MARK out of a string, or of every string in a JSON value"""
+    if isinstance(x, str):
+        return x.replace(TEXT_MARK, '')
+    if isinstance(x, list):
+        return [unmark(v) for v in x]
+    if isinstance(x, dict):
+        return {unmark(k): unmark(v) for k, v in x.items()}
+    return x
+
+
 def parse_reply(enc, text, mode, ended, new_id):
-    """The engine's text -> (content blocks, stop_reason, a note for the log or '').
-    ended: the model ended the reply itself (else it ran into max_tokens)."""
+    """The engine's text, as Marker gives it -> (content blocks, stop_reason, a note for the
+    log or ''). ended: the model ended the reply itself (else it ran into max_tokens)."""
     blocks, note = [], ''
     msg = None
     if ended:
@@ -388,12 +452,12 @@ def parse_reply(enc, text, mode, ended, new_id):
             if not sep:
                 rest = ''
         msg, calls = {'reasoning_content': reasoning, 'content': rest}, []
-    if msg.get('reasoning_content'):
-        blocks.append({'type': 'thinking', 'thinking': msg['reasoning_content'], 'signature': SIGNATURE})
-    if msg.get('content'):
-        blocks.append({'type': 'text', 'text': msg['content']})
+    if unmark(msg.get('reasoning_content')):
+        blocks.append({'type': 'thinking', 'thinking': unmark(msg['reasoning_content']), 'signature': SIGNATURE})
+    if unmark(msg.get('content')):
+        blocks.append({'type': 'text', 'text': unmark(msg['content'])})
     for name, args in calls:
-        blocks.append({'type': 'tool_use', 'id': new_id('toolu'), 'name': name, 'input': args})
+        blocks.append({'type': 'tool_use', 'id': new_id('toolu'), 'name': unmark(name), 'input': unmark(args)})
     return blocks, ('max_tokens' if not ended else 'tool_use' if calls else 'end_turn'), note
 
 
@@ -411,7 +475,8 @@ def message_of(mid, model, content, stop_reason, prompt_tokens, kept, generated)
 class Live:
     """A reply as the Messages API's stream of events while it is generated (step 161).
 
-    The model writes: reasoning </think> text, then perhaps a block of tool calls. feed(bytes)
+    The model writes: reasoning </think> text, then perhaps a block of tool calls. feed(bytes,
+    as Marker gives them: a spelling of </think> or of the tool block that is text is not found)
     returns the events that the bytes so far allow: thinking and text as deltas, token by token.
     A tool call can only be parsed when the reply is complete, so from the tool block's first
     characters on nothing is sent until finish(), which gets the blocks that parse_reply() made
@@ -436,6 +501,7 @@ class Live:
             self.open = None
 
     def _emit(self, out, kind, text):
+        text = unmark(text)
         if not text:
             return
         if self.open != kind:
@@ -587,7 +653,12 @@ class Handler(BaseHTTPRequestHandler):
                 rec.update(how=f['how'], ctx=int(f.get('ctx', 0)), common=int(f.get('common', 0)))
             events.put(('start', tokens, kept))
 
+        marker = Marker(s.enc)  # (fed by the worker alone, and once more below after its end)
+        marked = []
+
         def on_token(piece):
+            piece = marker.feed(piece)
+            marked.append(piece)
             if not result['tokens']:
                 result['t_first'] = time.monotonic()
                 rec['first_token_s'] = round(result['t_first'] - t0, 3)
@@ -684,8 +755,11 @@ class Handler(BaseHTTPRequestHandler):
         end = result['end']
         if 'saved' in end:
             s.metrics.set('ds_saved_point_tokens', int(end['saved']))
-        text = result['out'].decode('utf-8', errors='replace')
-        kept_dump['reply'] = text
+        marked.append(marker.feed(b'', final=True))  # what was held back
+        text = b''.join(marked).decode('utf-8', errors='replace')  # with its marks, for the parser
+        kept_dump['reply'] = result['out'].decode('utf-8', errors='replace')
+        if marker.marked:
+            rec['spelled'] = marker.marked
         if 't_start' in result:  # the engine took it (a request cancelled while it waited has no numbers)
             rec.update(prompt_tokens=int(end['prompt_tokens']), kept=int(end.get('kept', 0)), generated_tokens=int(end['gen_tokens']),
                        prompt_s=float(end['prompt_s']), generation_s=float(end['gen_s']), saved=int(end['saved']) if 'saved' in end else None)
@@ -715,7 +789,7 @@ class Handler(BaseHTTPRequestHandler):
             done('ok')  # (before the reply is sent: a client that has its reply finds the line written)
             return self.send_json(200, message)
         if not gone and send_live(0):  # (what the loop above did not get to), then the reply's end
-            for name, data in live.finish(blocks) + [
+            for name, data in live.feed(marked[-1]) + live.finish(blocks) + [
                     ('message_delta', {'type': 'message_delta', 'delta': {'stop_reason': stop_reason, 'stop_sequence': None}, 'usage': {'output_tokens': message['usage']['output_tokens']}}),
                     ('message_stop', {'type': 'message_stop'})]:
                 if not self.try_sse(name, data):

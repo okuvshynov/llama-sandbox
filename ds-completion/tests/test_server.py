@@ -449,6 +449,73 @@ def main():
             typed = [(raw.index(t.encode()), raw.index(t.encode()) + len(t.encode())) for t in texts]
             check(not any(a < e and b > t for a, b in inside for t, e in typed) and all(raw[a:b].decode() in SPECIAL for a, b in inside),
                   f'  none of its {len(inside)} spans lies in the system prompt, the user\'s text or the tool\'s result: their </think>, <｜User｜> and end of sentence are text')
+    # Step 341: a special token's spelling that the model writes as text. The marker alone, then a whole reply.
+    def marked(pieces, each=True):
+        """the pieces through a Marker -> (its output, joined; the count of spellings that were text)"""
+        mk = ds_server.Marker(enc)
+        out = b''.join([mk.feed(p) for p in pieces] + [mk.feed(b'', final=True)])
+        return out.decode(), mk.marked
+    M, bar = ds_server.TEXT_MARK, '｜'.encode()
+    te, dsml = enc.thinking_end_token, enc.dsml_token
+    cases = [
+        ('a token', [b'r', te.encode(), b'x'], 'r' + te + 'x', 0),
+        ('written out in three tokens', [b'a ', b'</', b'think', b'>', b' b'], 'a <' + M + '/think> b', 1),
+        ('inside one longer token', [b'a </think> b'], 'a <' + M + '/think> b', 1),
+        ('written out, then the token', [b'say "</', b'think', b'>"', te.encode(), b'ok'], 'say "<' + M + '/think>"' + te + 'ok', 1),
+        ('the DSML bar cut inside its characters', [bar[:2], bar[2:] + b'DS', b'ML' + bar[:1], bar[1:]], '｜' + M + 'DSML｜', 1),
+        ('the DSML token, twice, and once as text', [dsml.encode(), b' ', bar, b'DSML', bar, b' ', dsml.encode()], dsml + ' ｜' + M + 'DSML｜ ' + dsml, 1),
+        ('the end left open', [b'x </thi'], 'x </thi', 0),
+        ('nothing special', [b'plain ', b'text'], 'plain text', 0),
+    ]
+    bad = [(n, got) for n, pieces, want, k in cases for got in [marked(pieces)] if got != (want, k)]
+    raw_same = all(ds_server.unmark(marked(p)[0]) == b''.join(p).decode() for _, p, _, _ in cases)
+    check(not bad and raw_same, f'Marker, {len(cases)} cases: a spelling that is one token stays, one written out gets a mark after its first character, and without the marks the text is the model\'s: {bad}')
+    # no part that feed() returns may end inside a spelling that is still undecided: fed byte by byte, the same result
+    by_byte = [(n, got) for n, pieces, want, k in cases[1:3] + cases[6:] for got in [marked([bytes([c]) for c in b''.join(pieces)])] if got != (want, k)]
+    check(not by_byte, f'Marker, a text fed byte by byte: the same marks: {by_byte}')
+
+    cmd = "echo '<｜User｜> and ｜DSML｜ and </think>'"
+    BASH = {'name': 'bash', 'description': 'Run a command.', 'input_schema': {'type': 'object', 'properties': {'command': {'type': 'string'}}, 'required': ['command']}}
+    call = enc.render_message(0, [{'role': 'assistant', 'content': '', 'tool_calls': [
+        {'type': 'function', 'function': {'name': 'bash', 'arguments': json.dumps({'command': cmd}, ensure_ascii=False)}}]}], thinking_mode='chat')
+    call = str(call)[:-len(enc.eos_token)]
+    assert cmd in call, call
+    T = ''  # (tests/fake_engine.py: the spelling after it is written out as text)
+    think = 'The command has {0}</think> and {0}｜DSML｜ in it; they are text.'
+    spelled_reply = think.format(T) + te + 'Running it.' + call.replace(cmd, cmd.replace('｜DSML｜', T + '｜DSML｜').replace('</think>', T + '</think>'))
+    replies3, log3 = os.path.join(tmp, 'replies-spelled.json'), os.path.join(tmp, 'log-spelled.jsonl')
+    json.dump([{'text': spelled_reply}, {'text': spelled_reply}, {'text': spelled_reply.replace(T, '')}], open(replies3, 'w', encoding='utf-8'), ensure_ascii=False)
+    s3 = subprocess.Popen([sys.executable, os.path.join(SERVER, 'ds_server.py'), '--port', '0', '--log', log3, '--',
+                           sys.executable, os.path.join(HERE, 'fake_engine.py'), replies3, os.path.join(tmp, 'requests-spelled.log'), '--requests'],
+                          stdout=subprocess.PIPE, stderr=open(os.path.join(tmp, 'server-spelled.err'), 'w'))
+    url3 = f'http://127.0.0.1:{int(s3.stdout.readline().split()[1])}/v1/messages'
+    body3 = {'max_tokens': 200, 'thinking': {'type': 'adaptive'}, 'tools': [BASH], 'messages': [{'role': 'user', 'content': 'Run: ' + cmd}]}
+
+    def post3(body):
+        with urllib.request.urlopen(urllib.request.Request(url3, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'}), timeout=30) as f:
+            return f.read().decode('utf-8')
+    want3 = [('thinking', think.format('')), ('text', 'Running it.'), ('tool_use', {'command': cmd})]
+    m3 = json.loads(post3(body3))
+    got3 = [(b['type'], b.get('thinking') or b.get('text') or b.get('input')) for b in m3['content']]
+    check(m3['stop_reason'] == 'tool_use' and got3 == want3,
+          f'a reply whose reasoning and whose tool argument spell </think> and ｜DSML｜ as text: the tool call is a tool call, and every text is the model\'s: {m3["stop_reason"]} {got3}')
+    blocks3 = {}
+    for part in post3(dict(body3, stream=True)).strip().split('\n\n'):
+        d = json.loads(part.split('\n')[1][len('data: '):])
+        if d['type'] == 'content_block_start':
+            blocks3[d['index']] = [d['content_block']['type'], '']
+        elif d['type'] == 'content_block_delta':
+            blocks3[d['index']][1] += next(v for k, v in d['delta'].items() if k != 'type')
+    got3s = [(t, json.loads(v) if t == 'tool_use' else v) for t, v in (blocks3[k] for k in sorted(blocks3))]
+    check(got3s == want3, f'  the same as a stream: the same three blocks: {got3s}')
+    m3b = json.loads(post3(body3))
+    check(m3b['stop_reason'] == 'end_turn' and [b['type'] for b in m3b['content']] == ['thinking', 'text'] and '｜DSML｜' in m3b['content'][1]['text'],
+          f'  the same characters with every spelling as its token are not a reply the parser takes: returned as text, as before: {m3b["stop_reason"]} {[b["type"] for b in m3b["content"]]}')
+    s3.terminate()
+    s3.wait()
+    recs3 = [json.loads(l) for l in open(log3, encoding='utf-8')]
+    check([r['spelled'] for r in recs3] == [4, 4, None] and recs3[1]['stream_differs'] is False and recs3[2]['note'],
+          f'  the log: 4 spellings were text in each of the two, the stream is the message, and the third has its note: {[(r["spelled"], r["stream_differs"], bool(r["note"])) for r in recs3]}')
     print('FAILED' if failed else 'all checks passed')
     if failed:
         print(f'(the server\'s log: {tmp}/server.err)')
