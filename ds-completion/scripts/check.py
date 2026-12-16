@@ -104,7 +104,7 @@ def cases(run):
             'its output names the case and the first token that differs, and says how to narrow it down')
 
 
-SESSION = ('session: one interactive session in a fresh process', [PY, 'tests/outputs_check.py'], FULL,
+SESSION = ('session: one interactive session in a fresh process, and a user\'s text that spells special tokens', [PY, 'tests/outputs_check.py'], FULL,
            'its output says where what the session printed is, and the command')
 TOKENS = ('tokens: a prompt\'s ids against the reference tokenizer\'s, with and without spans', [PY, 'tests/tokenize_check.py'], [MODEL],
           'its output shows the prompt and where the ids part; src/prompt_tokens.cpp')

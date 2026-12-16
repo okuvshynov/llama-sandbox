@@ -13743,3 +13743,37 @@ page cache in place of 1214's. `-i` / `--chat` (item 39 of `docs/plan.md`).
 
 **Checks.** `scripts/check.py unit` (the server test is in it): all checks passed. No
 engine code changed; `default` in the pull request.
+
+## Step 340: a user's text in `--chat`, `--think` and `-i` is text
+
+**The question.** The engine renders a chat turn itself for `--chat`, `--think` and `-i`
+(`scripts/chat.sh`), and tokenized the whole turn with every special token's spelling as
+that token. A line typed with `</think>` or `<｜User｜>` in it wrote control tokens. Should
+it, and for which release?
+
+**The decision.** The user's text is text, for any model file: the template's own tokens
+(the first one, `<｜System｜>`, `<｜User｜>`, `<｜Assistant｜>`, `<think>` or `</think>`) are named
+as spans and the rest is read by `tokenize_spans` (step 338). The engine does not know
+which release a file is, and a terminal's line has no reason to carry control tokens in
+either. This differs from the server (step 339), which follows each release's own
+`encoding.py`: a comparison of the releases goes through the server. A raw prompt (`-p`,
+`-f` without `--chat` or `--think`) is unchanged: it is the model's text, special tokens
+written out, which is how the checks send whole conversations.
+
+**The check** (`tests/outputs_check.py`, in `default`): a user's text that spells an end of
+sentence, `<｜User｜>`, `<｜Assistant｜>`, `</think>`, `<think>` and `｜DSML｜`, with `--chat -p`
+and `--think -p`: the prompt's tokens against the 1214 release's `tokenize_prompt` for the
+same conversation.
+
+| | `--chat` | `--think`, effort 75 |
+|---|---|---|
+| the reference, the text as text | 44 | 70 |
+| the engine | 44 | 70 |
+| the engine before this step (every spelling its token: the tokenizer alone gives the same) | 24 | 50 |
+
+No stored output moves: none of the prompts and sessions spells a special token in a
+user's text (the session of `default` and the six of `tests/sessions_check.py` print their
+stored bytes).
+
+**Checks.** `scripts/check.py unit`: all checks passed. `scripts/tidy.sh`: 0 findings. The
+build has no warning. `default` and `tests/sessions_check.py`: in the pull request.
