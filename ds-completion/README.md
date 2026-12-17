@@ -20,9 +20,9 @@ compares the speeds below with the speed check's baselines (`tests/status_check.
 What the engine does today, at sclk 6 (the GPU clock level). On the CPU alone the model runs
 at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
 
-- **Speed:** 46.7 t/s mean (33-55) on the 8 held-out prompts with speculative decoding
+- **Speed:** 46.6 t/s mean (33-54) on the 8 held-out prompts with speculative decoding
   and the adaptive expert cache, every output byte-identical to plain greedy decoding (the
-  baseline of `scripts/check.py speed` on the 1214 release, step 336; 45.4 on the 1017
+  baseline of `scripts/check.py speed` on the 1214 release, stored after step 347; 45.4 on the 1017
   release). On the static placement, without the cache: 30.5 t/s with speculative decoding
   (21.6-36.0; step 325, on 1017) and 22-23 plain (128 tokens after a long prompt; the speed
   check's runs). With every routed
@@ -33,9 +33,10 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
   end against the official implementation.
 - **Prompt processing:** by default in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69
   with `--canon` (step 211); the CPU's experts set the pace. Layer by layer with each layer's
-  experts loaded onto the GPUs first (`--prefill-load`, steps 215-233): 138 t/s with `--canon`
-  at 1,989 tokens and 203 at 6,106 (the speed check's baselines), 176 at 30,504, the same
-  bytes; with the adaptive cache 162 and 202. Not the engine's default; `scripts/chat.sh` and
+  experts loaded onto the GPUs first (`--prefill-load`, steps 215-233), and the layers above 20
+  run for the prompt's last tokens only (step 347): 135 t/s with `--canon` at 1,989 tokens and
+  268 at 6,106 (the speed check's baselines), the same bytes. Before step 347: 203 at 6,106,
+  176 at 30,504, with the adaptive cache 162 and 202; not measured since. Not the engine's default; `scripts/chat.sh` and
   `scripts/serve.sh` use it, and a prompt of fewer than 700 tokens still runs in chunks
   (step 232; [docs/prefill.md](docs/prefill.md)).
 - **The start:** the cache's first loads wait for the experts' memory to be registered with

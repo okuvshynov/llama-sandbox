@@ -116,7 +116,7 @@ and the two paths cross at about 720 tokens. So with `--prefill-load` a prompt o
 `DS_PREFILL_LOAD=1` has no least length). The count is of the tokens the prompt runs: on
 the server, the new ones after what the context keeps.
 
-By length, `--canon` (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 at 6,106,
+By length, `--canon`, before step 347 (since then: the status in README.md) (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 at 6,106,
 176 at 30,504, against 70, 84 and 77 chunk by chunk.
 
 By the GPU clock (step 233; everything else here is at sclk 6): 170 / 203 / 205 t/s at sclk
