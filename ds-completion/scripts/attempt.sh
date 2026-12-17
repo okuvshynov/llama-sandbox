@@ -9,6 +9,10 @@
 #
 # SERVER (default 192.168.2.2:8080): the server. Nobody else may use it meanwhile: it would
 # queue the requests, and this script cannot see that.
+# Two variables for comparing what the model is given (step 344), both said in info.txt:
+#   CONTEXT=all|project|none   the CLAUDE.md files pi loads: all it finds (the default: this
+#                              project's and the sandbox's above it), this project's alone, none
+#   CAP=N                      a tool result's text is cut to its first N bytes (attempt_cap.ts)
 # One attempt at a time: a second start exits at once (a lock on data/attempts/lock).
 #
 # What is left in data/attempts/<date>-<time>-TASK/ (not in git):
@@ -68,7 +72,7 @@ sandbox() {
     local l=$h/llms/DeepSeek-V4.1-Flash-1214
     for p in "$l/ds-1214-fp8" "$l/dspark"; do [ -e "$p" ] && a+=(--ro-bind "$p" "$p"); done
   fi
-  env -i HOME="$h" ${model:+DS_MODEL="$model"} USER="${USER:-user}" TERM=dumb LANG="${LANG:-C.UTF-8}" \
+  env -i HOME="$h" ${model:+DS_MODEL="$model"} ${CAP:+ATTEMPT_CAP="$CAP"} USER="${USER:-user}" TERM=dumb LANG="${LANG:-C.UTF-8}" \
       PATH="$h/.pi/agent/bin:$node:/opt/rocm/bin:/usr/local/bin:/usr/bin:/bin" \
     bwrap "${a[@]}" --unshare-net --unshare-pid --die-with-parent --chdir "$h/projects/llama-sandbox/ds-completion" \
       bash -c 'python3 ~/attempt_proxy.py listen 8080 ~/server.sock > /dev/null & sleep 0.3; "$@"' sandbox "$@"
@@ -154,6 +158,17 @@ if [ $# -eq 3 ]; then
   rc=$?
 else
   CMD=(pi --offline -p --mode json --model "ds/$MODEL" --thinking medium --session-dir "$HOME/session")
+  case "${CONTEXT:-all}" in
+    all) ;;
+    none) CMD+=(--no-context-files) ;;
+    project) CMD+=(--no-context-files --append-system-prompt "$HOME/projects/llama-sandbox/ds-completion/CLAUDE.md") ;;
+    *) die "CONTEXT: all, project or none" ;;
+  esac
+  if [ -n "${CAP:-}" ]; then
+    cp "$HERE/attempt_cap.ts" "$DIR/pi-agent/attempt_cap.ts"
+    CMD+=(-e "$HOME/.pi/agent/attempt_cap.ts")
+  fi
+  echo "given: CONTEXT=${CONTEXT:-all}, CAP=${CAP:-none}" >> "$DIR/info.txt"
   echo "command: ${CMD[*]} <task.md>, at most ${MINUTES:-45} minutes" >> "$DIR/info.txt"
   curl -sf --max-time 10 "http://$SERVER/metrics" > "$DIR/metrics-before.prom"
   python3 "$HERE/attempt_metrics.py" "$SERVER" "$DIR/requests.jsonl" &
