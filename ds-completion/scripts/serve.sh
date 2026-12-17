@@ -33,8 +33,8 @@ print(max(m["contextWindow"] for p in json.load(open(sys.argv[1]))["providers"].
 
 DIR=${DS_LOGS:-$HOME/ds-serve-logs}/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$DIR/dump" || exit 1
-# --cache-wait: the first request finds the cache ready (the server says it listens only then)
-ENGINE=("${FASTEST[@]}" --cache-wait --max-ctx "$MAX_CTX" --requests)
+# (--cache-wait, in FASTEST: the first request finds the cache ready; the server says it listens only then)
+ENGINE=("${FASTEST[@]}" --max-ctx "$MAX_CTX" --requests)
 SERVER=(python3 server/ds_server.py --port "$PORT" --log "$DIR/requests.jsonl" --dump "$DIR/dump" "$@" -- "${ENGINE[@]}")
 cached_gb=$(awk '/^Cached:/ {printf "%d", $2 / 1048576}' /proc/meminfo)
 {
