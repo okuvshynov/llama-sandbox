@@ -85,7 +85,8 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   one half of the chunk while the GPU runs the other half's attention; attention still per
   token inside the chunk. Every result bit-identical to token by token. With `--prefill-load`
   (README steps 215-233): layer by layer, each layer's experts loaded onto dies 1-3 before it
-  runs, no expert on the CPU ([prefill.md](prefill.md)).
+  runs, no expert on the CPU; the layers above the last source of compressed KV (layer 20) run
+  the prompt's last tokens only (step 347) ([prefill.md](prefill.md)).
 - **Speculative decoding** (`src/dspark.cpp`, `Runtime::verify/commit`): the release's DSpark
   draft (3 small layers reading the main model's layers 37-39, 8.0 GB on GPU 0) guesses the
   next 5 tokens, 3-8 ms per step. The main model then runs [last token, guesses] as one chunk:

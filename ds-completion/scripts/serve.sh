@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The HTTP server (server/ds_server.py) with the fastest single-machine settings
-# (scripts/fastest.sh; a long prompt at ~200 t/s since step 232) and everything
+# (scripts/fastest.sh; a long prompt layer by layer with its experts loaded, steps 232 and 347) and everything
 # it can log, for a client on this machine such as the pi harness (docs/pi.md; README step 167).
 # Ctrl-C stops the server and the engine.
 #
