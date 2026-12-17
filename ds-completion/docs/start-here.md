@@ -88,6 +88,15 @@ The prompt has a path of its own (`src/rt_prefill.cpp`, [prefill.md](prefill.md)
 layers, run for hundreds of tokens at once. It is the fifth hard part and can wait until
 the four above are clear.
 
+Two words from it show up in a trace. A layer takes the prompt in units of 256 tokens, and
+a unit has two halves:
+
+- **front**: attention and the router, on die 0;
+- **back**: the experts' results collected and summed.
+
+The next unit's front starts before this unit's back, so die 0 works on attention while
+the other dies run experts.
+
 ## What is plain
 
 Read these when you need them; they hold no surprises.
