@@ -14021,3 +14021,47 @@ They are rows of `docs/plan.md`, "The code".
 | the times | `scripts/attempt_times.py` (the second `chat-literal`); the server's counters before and after (the others) |
 | the sandbox, the lock | pull request 139 |
 | `scripts/check.py unit` | all passed; documents alone: no `default` |
+
+## Step 345: what a served model is given: the context files and a limit on a tool's output
+
+**The question** (step 344 left it): an agent's hour here is the prompt, and it reads files
+whole. Does it do better with a limit on what one tool call returns? And are the 20,000
+tokens of `CLAUDE.md` before every task worth their time?
+
+**The run.** `scripts/attempt.sh` with `CAP=8000` (a tool result cut to its first 8,000
+bytes, with a line that says how much there was) and `CONTEXT=none|project` (pull request
+150), on `copy-negative-time` and `chat-literal`, one run each, against the runs of step 344.
+`results/attempts/20261216-variants.md` has every number.
+
+| task | given | result | wall | tokens of the prompt that ran |
+|---|---|---|---|---|
+| `copy-negative-time` | all context files | solved | 323 s | 38,557 |
+| | none | solved | 170 s | 17,569 |
+| | this project's alone | solved | 267 s | 29,619 |
+| | the limit | solved | 304 s | 33,994 |
+| `chat-literal` | all context files | the hour; no step, no commit | 3,600 s | 152,506 |
+| | the limit | solved, committed; `default` passed | 2,896 s | 121,430 |
+| | no context files | the hour; all but the commit | 3,601 s | 168,787 |
+
+**What was found.**
+
+- **The limit helps where the reading is.** On the long task 31 of 68 results were cut, the
+  model asked for less after each, 20% fewer prompt tokens ran, and the task ended in a
+  commit for the first time in four runs. On the short task it changes nothing.
+- **The context files cost 100 s and are worth more than that on a long task.** Without
+  them the short task takes half the time; the long one took more reading (540 KB against
+  436) to find the same conventions, and did not finish. Of the 20,000 tokens, 3,500 are
+  this project's file and 14,800 the sandbox's.
+- **Not separable here:** the sandbox gained the tokenizer's file between the baseline and
+  these runs (pull request 147), which the baseline of the long task lost ten minutes to.
+  Both new runs have that gain in them.
+
+**The decision.** `CAP=8000` is how a long task is run from now on. The context files stay.
+Whether the sandbox's file (the 14,800 tokens) earns its place is `CONTEXT=project` on a
+long task: not run yet. Each row is one run; none of it is a measurement of size.
+
+| check | result |
+|---|---|
+| the outcomes | each attempt's `info.txt`, its copy's `git log` and status |
+| the times and tokens | `scripts/attempt_times.py --row` (every turn joined to its request; the baseline of the short task: the server's counters before and after) |
+| `scripts/check.py unit` | all passed; documents alone: no `default` |

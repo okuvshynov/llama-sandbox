@@ -229,8 +229,8 @@ The readers' own text of each item, with the lines it names and the notes of ste
 | | what | state |
 |---|---|---|
 | a | an agent's hour is the prompt: 52-80% of a run, 81-89 tokens per second past 100,000 tokens of context | item 37 |
-| b | it reads files whole: 56-436 KB of tool output for changes of 13-123 lines | to try: a limit on a tool result's size in `scripts/attempt.sh` |
-| c | the two `CLAUDE.md` files are 20,000 tokens before the task, most of it other projects' mistakes | to try: a run with `--no-context-files`, and one with this project's file alone |
+| b | it reads files whole: 56-436 KB of tool output for changes of 13-123 lines | step 345: `CAP=8000` cut the prompt's tokens by 20% on a long task, which then finished; used for long tasks |
+| c | the two `CLAUDE.md` files are 20,000 tokens before the task, most of it other projects' mistakes | step 345: without them a short task takes half the time and a long one more; they stay. Open: this project's file alone (3,500 of the tokens) on a long task |
 | d | a task cannot say what its sandbox must not have (`server-test-ds-flash` needs `~/llms/ds-flash/encoding` absent, other tasks need it) | open: a line in the task's head |
 | e | `CLAUDE.md` says when `default` is run and not when `unit` is; one attempt skipped it | open |
 | f | `check.py default` runs to its end after a `unit` check has failed in it, and says nothing of it | open |
