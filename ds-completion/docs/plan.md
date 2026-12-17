@@ -223,6 +223,18 @@ The readers' own text of each item, with the lines it names and the notes of ste
   that comes); a tokenizer without `libllama.a`, which brings ggml into the product's link.
   The rest was done in steps 169-173 and 192-194.
 
+**A weaker reader (step 344).** The served model was set to three tasks here through pi
+([attempts.md](attempts.md); `results/attempts/`). What it left open:
+
+| | what | state |
+|---|---|---|
+| a | an agent's hour is the prompt: 52-80% of a run, 81-89 tokens per second past 100,000 tokens of context | item 37 |
+| b | it reads files whole: 56-436 KB of tool output for changes of 13-123 lines | to try: a limit on a tool result's size in `scripts/attempt.sh` |
+| c | the two `CLAUDE.md` files are 20,000 tokens before the task, most of it other projects' mistakes | to try: a run with `--no-context-files`, and one with this project's file alone |
+| d | a task cannot say what its sandbox must not have (`server-test-ds-flash` needs `~/llms/ds-flash/encoding` absent, other tasks need it) | open: a line in the task's head |
+| e | `CLAUDE.md` says when `default` is run and not when `unit` is; one attempt skipped it | open |
+| f | `check.py default` runs to its end after a `unit` check has failed in it, and says nothing of it | open |
+
 ## The checks: what is left (item 35)
 
 The four runs of `scripts/check.py` exist (steps 186-190) and [testing.md](testing.md) says

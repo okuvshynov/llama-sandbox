@@ -13945,3 +13945,79 @@ every time; it has no context to keep.
 | `scripts/check.py unit`, `scripts/tidy.sh` | all passed; 0 findings |
 | `scripts/check.py default` | all passed (280 s) |
 | `tests/requests_test.py --no-spec` | all passed (75 checks) |
+
+## Step 344: a weaker model as a reader of the code: three past pull requests replayed
+
+**The question.** The engine serves the model on a second machine, and pi works against it.
+That model is weaker than the readers the code has had and knows nothing of the codebase.
+Given a task here, does the way it works say what in the code and the documents is hard,
+and is it worth doing again?
+
+**The run.** `scripts/attempt.sh` (`docs/attempts.md`): a copy of the repository at the
+commit before a merged pull request, in a sandbox, the task written as an issue, pi with
+DeepSeek-V4.1-Flash-1214 at thinking "medium". Three tasks, easy to hard, six starts (and two of a dry task that checks the harness).
+
+| task (the pull request replayed) | starts | result | wall time | first edit at turn |
+|---|---|---|---|---|
+| `copy-negative-time` (138) | 1 | solved, committed | 323 s | 6 of 9 |
+| `server-test-ds-flash` (137) | 3 | two ended by the server; the third solved, committed, `unit` passed | 2,606 s | 17 of 20 |
+| `chat-literal` (132) | 2 | both hit the hour; the second had the engine change, a check and the documents, no step, no commit | 3,600 s | 10 of 25 |
+
+Each task's own file: `results/attempts/20261216-<task>.md`.
+
+**Where the time went** (the server's counters; per turn since pull request 145):
+
+| run | the prompt | tokens that ran, per second | the replies | per second | the tools |
+|---|---|---|---|---|---|
+| `copy-negative-time` | 257 s, 80% | 38,557, 150 | 63 s | 35 | 0 s |
+| `server-test-ds-flash`, third | 1,986 s, 76% | 159,961, 81 | 552 s | 25 | 57 s |
+| `chat-literal`, first | 2,613 s, 73% | 233,681, 89 | 904 s | 26 | 47 s |
+| `chat-literal`, second | 1,867 s, 52% | 152,506, 82 | 1,251 s | 25 | 396 s |
+
+**What was found.**
+
+1. **Its code was right each time; our own pull requests were narrower in two of three.**
+   It fixed the wall clock in `check.py` too (ours: pull request 140, after it). Its check
+   for step 340 had `-i` and the raw prompt (ours: pull request 148, after it), and it
+   updated two documents ours had missed. In the third it took the special tokens'
+   spellings from `encoding.py` where ours stores a file: both pass.
+2. **The serving stack was the weak part, not the reader.** Two starts ended on text that
+   only an agent reading this repository sends: a special token spelled in a reply
+   (step 341), the image placeholder in a tool's result (step 342). A third lost its
+   context at 115,000 tokens, 21 minutes (step 343). pi ends a session on one such error.
+3. **The prompt is where the time is, and reading is why.** 52-80% of every run. The model
+   reads files whole, in ranges of hundreds of lines: 56, 362 and 436 KB of tool output for
+   changes of 13, 23 and 123 lines. Past 100,000 tokens of context the prompt runs at
+   81-89 tokens per second, so 10 KB read is half a minute. The first edit comes late for
+   the same reason.
+4. **Two starts lost time to what the sandbox lacked** (the tokenizer's file, an old path:
+   pull request 147), not to the code.
+5. **Of the instructions:** the two `CLAUDE.md` files are 20,000 tokens, 100 s before the
+   task is read, most of it the sandbox's list of mistakes from other projects. The model
+   followed what it read (the commit message from a file, which change is a step, which
+   check to run), with two exceptions: it skipped `unit` once, and it left the step for
+   last and ran out of time.
+6. **What it says about the code itself is little.** In each task the model found the right
+   place within its first three turns. The cost was in confirming: which documents a
+   change makes wrong (nine read to change four), where a reference's numbers come from,
+   whether a check may be narrowed.
+
+**The decision.** The mode is worth keeping as a test of the whole product: three engine
+faults and three gaps in our own changes in a day, none of which a check here would have
+found. As a reader of the code it found less than a person's review does, and what it found
+is about the documents' size and the checks' wording. Before more tasks:
+
+- the prompt's speed at a long context is what an agent's hour is spent on: item 37;
+- a limit on a tool result's size in the harness, and a run without the context files, to
+  see what each is worth;
+- a task has to be able to say what its sandbox must not have;
+- `CLAUDE.md` says when `unit` is run, as it says for `default`.
+
+They are rows of `docs/plan.md`, "The code".
+
+| check | result |
+|---|---|
+| the attempts' outcomes | from each attempt's `info.txt`, its copy's `git log` and diff |
+| the times | `scripts/attempt_times.py` (the second `chat-literal`); the server's counters before and after (the others) |
+| the sandbox, the lock | pull request 139 |
+| `scripts/check.py unit` | all passed; documents alone: no `default` |
