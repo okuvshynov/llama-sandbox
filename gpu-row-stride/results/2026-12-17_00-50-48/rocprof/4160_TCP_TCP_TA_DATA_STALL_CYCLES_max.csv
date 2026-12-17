@@ -1,0 +1,10 @@
+"Correlation_Id","Dispatch_Id","Agent_Id","Queue_Id","Process_Id","Thread_Id","Grid_Size","Kernel_Id","Kernel_Name","Workgroup_Size","LDS_Block_Size","Scratch_Size","VGPR_Count","SGPR_Count","Counter_Name","Counter_Value","Start_Timestamp","End_Timestamp"
+1,1,1,1,221462,221462,262144,53,"fill_kernel(unsigned char*, int, int, int)",256,0,0,16,32,"TCP_TCP_TA_DATA_STALL_CYCLES_max",63828.000000,61159388072221,61160190189349
+2,2,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1584.000000,61159401103826,61159414050669
+3,3,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",2396.000000,61159401468534,61159401831902
+4,4,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",6237.000000,61159401559776,61159401806181
+5,5,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",5423.000000,61159401806181,61159402007146
+6,6,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",2549.000000,61159402007146,61159402205870
+7,7,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1256.000000,61159402205870,61159402383474
+8,8,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1279.000000,61159402383474,61159402568278
+9,9,1,2,221462,221462,65536,9,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1305.000000,61159402568278,61159402743002

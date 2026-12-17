@@ -1,0 +1,10 @@
+"Correlation_Id","Dispatch_Id","Agent_Id","Queue_Id","Process_Id","Thread_Id","Grid_Size","Kernel_Id","Kernel_Name","Workgroup_Size","LDS_Block_Size","Scratch_Size","VGPR_Count","SGPR_Count","Counter_Name","Counter_Value","Start_Timestamp","End_Timestamp"
+1,1,1,1,222432,222432,262144,30,"fill_kernel(unsigned char*, int, int, int)",256,0,0,16,32,"TCC_EA_RDREQ_sum",17.000000,61210493641731,61211284493579
+2,2,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524334.000000,61210506326053,61210519532738
+3,3,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524486.000000,61210507494634,61210508552577
+4,4,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524435.000000,61210508140137,61210509231521
+5,5,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524410.000000,61210509231521,61210510063859
+6,6,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524321.000000,61210510063859,61210510973799
+7,7,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524319.000000,61210510973799,61210512047422
+8,8,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524319.000000,61210512047422,61210513208887
+9,9,1,2,222432,222432,65536,18,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCC_EA_RDREQ_sum",524319.000000,61210513208887,61210514301551

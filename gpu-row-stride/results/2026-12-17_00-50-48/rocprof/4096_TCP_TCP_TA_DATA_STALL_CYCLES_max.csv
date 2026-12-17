@@ -1,0 +1,10 @@
+"Correlation_Id","Dispatch_Id","Agent_Id","Queue_Id","Process_Id","Thread_Id","Grid_Size","Kernel_Id","Kernel_Name","Workgroup_Size","LDS_Block_Size","Scratch_Size","VGPR_Count","SGPR_Count","Counter_Name","Counter_Value","Start_Timestamp","End_Timestamp"
+1,1,1,1,221642,221642,262144,40,"fill_kernel(unsigned char*, int, int, int)",256,0,0,16,32,"TCP_TCP_TA_DATA_STALL_CYCLES_max",59109.000000,61168108214266,61168902566971
+2,2,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",2727.000000,61168120401318,61168132757264
+3,3,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",8181.000000,61168121197218,61168122010356
+4,4,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",6503.000000,61168121558964,61168122044894
+5,5,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",8032.000000,61168122044894,61168122522985
+6,6,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",14759.000000,61168122522985,61168123105877
+7,7,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",9967.000000,61168123105877,61168123684290
+8,8,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",10922.000000,61168123684290,61168124261582
+9,9,1,2,221642,221642,65536,20,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",11441.000000,61168124261582,61168124824154
