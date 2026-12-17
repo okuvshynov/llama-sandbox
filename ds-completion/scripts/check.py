@@ -13,7 +13,8 @@ golden token sequences (12, 202 and 1,102 tokens; tests/data/e2e/), each file's 
 product (steps 188, 205-206; tests/cases_check.py default): one engine with the fastest settings
 takes the held-out prompts, sampled ones and a second turn, every reply's token ids against
 tests/data/cases/expected.json, and a second engine a long prompt with its experts loaded
-(--prefill-load without a cache, step 249); then one interactive session in a fresh process (tests/outputs_check.py).
+(--prefill-load without a cache, step 249); then one interactive session in a fresh process, and the
+prompt's tokens of --chat, --think, -i and a raw prompt for a text that spells special tokens (tests/outputs_check.py, step 340).
 speed (step 190; tests/speed_check.py) is the measurement the documents quote: each held-out
 prompt in a fresh process, twice, the second repeat's mean against tests/data/speed/baseline.tsv.
 Since step 225 also the prompt's speed: two long prompts with --prefill-load, twice, each against
