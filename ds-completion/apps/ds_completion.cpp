@@ -884,8 +884,17 @@ static void report_turn(const Runtime& rt, bool requests, ThinkView& view, const
   fflush(stdout);
   report_shadow(turn);
   const long routed = rt.total_gpu_experts + rt.total_cpu_experts;
-  if (routed > 0)
-    fprintf(stderr, "# routed experts: %.1f%% on GPUs (%ld of %ld)\n", 100.0 * rt.total_gpu_experts / routed, rt.total_gpu_experts, routed);
+  if (routed > 0) {  // the prompts' tokens and the rest (generation, with the drafts that were not kept) apart
+    const long p_gpu = rt.prompt_gpu_experts, p_all = p_gpu + rt.prompt_cpu_experts;
+    const long g_gpu = rt.total_gpu_experts - p_gpu, g_all = routed - p_all;
+    auto part = [](const char* name, long gpu, long all) {
+      char buf[96] = "";
+      if (all) snprintf(buf, sizeof buf, "%s %.1f%% (%ld of %ld)", name, 100.0 * gpu / all, gpu, all);
+      return std::string(buf);
+    };
+    const std::string a = part("the prompt", p_gpu, p_all), b = part("generation", g_gpu, g_all);
+    fprintf(stderr, "# routed experts on GPUs: %s%s%s\n", a.c_str(), !a.empty() && !b.empty() ? ", " : "", b.c_str());
+  }
   if (n.kept) fprintf(stderr, "# prompt: %zu of its %zu tokens were in the context\n", n.kept, n.prompt);
   fprintf(stderr, "# prompt: %zu tokens in %.2f s = %.2f t/s; generation: %d tokens in %.2f s = %.2f t/s\n",
           n.prompt - n.kept, n.prompt_s, (n.prompt - n.kept) / n.prompt_s, turn.n_gen, n.gen_s, turn.n_gen > 0 ? turn.n_gen / n.gen_s : 0.0);
