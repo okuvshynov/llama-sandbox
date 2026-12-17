@@ -14065,3 +14065,42 @@ long task: not run yet. Each row is one run; none of it is a measurement of size
 | the outcomes | each attempt's `info.txt`, its copy's `git log` and status |
 | the times and tokens | `scripts/attempt_times.py --row` (every turn joined to its request; the baseline of the short task: the server's counters before and after) |
 | `scripts/check.py unit` | all passed; documents alone: no `default` |
+
+## Step 346: the home die's expert kernels on empty lists in a loaded prompt cost nothing
+
+**The question** (from a first reading of a trace, issue 156): with `--prefill-load` no expert
+of a prompt layer is on die 0, yet its expert row in the trace has a span of about 4 ms for
+every unit, with 0 pairs: 0.07 s per layer, 0.62 ms per prompt token of 5.38, on the die whose
+dense work is the critical path. Is the prompt faster without them?
+
+**What the spans are.** `moe_launch` issues the four expert kernels on the home die's second
+stream for every forward; their grids are sized for the most experts a token can have, as the
+counts are known on the device only. With every list empty, every block returns at once.
+
+**The run.** A build that leaves the launch out when the host's table sends no expert of the
+layer to the home die (decided once per layer, after its loads enter the table; `--canon`
+only, as without it the kernel also writes the zero rows the sum reads), with a switch for the
+launch as it is. `scripts/fastest.sh`'s command on `prompts/ds-v41-readme.md` with `--chat
+-n 300` (4,297 prompt tokens), the two alternating, three runs each, tomb at sclk 6.
+
+| | prompt t/s, three runs | die 0's expert row, ms per token | die 0's own work | wall |
+|---|---|---|---|---|
+| the launch (as it is) | 176.05, 173.98, 173.60 | 0.62 | 4.52 | 5.38 |
+| no launch | 173.76, 174.16, 174.30 | 0.00 | 4.51 | 5.37 |
+
+(The three right columns: one traced run each, `scripts/trace_prefill.py --layers`.)
+
+**What was found.** The treatment was on (the row is empty in the trace) and nothing moved:
+the two sets of three overlap, and the dense work per token is the same. The reply is the same
+bytes in all six runs. A span on that row is the time from the launch to the end of the last
+empty block on a die that is running the main stream meanwhile; it is not time taken from the
+main stream.
+
+**The decision.** Not adopted: the engine is unchanged. `docs/prefill.md` says what the row
+shows in a loaded prompt.
+
+| check | result |
+|---|---|
+| the treatment was on | the traced run without the launch: die 0's expert row 0.1% of the prompt's wall time, against 11.6% |
+| the reply | the same bytes in the six timed runs |
+| `scripts/check.py unit` | all passed; documents alone: no `default` |
