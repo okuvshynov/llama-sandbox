@@ -30,6 +30,7 @@ otherwise turn on (docs/prefill.md, docs/testing.md section 7).
 |---|---|---|---|---|
 | `DS_PREFILL_LAYERS` | set / unset | the prompt layer by layer, as `--prefill-layers` | 215 | `apps/ds_completion.cpp` |
 | `DS_PREFILL_LOAD` | set / unset | the prompt layer by layer with each layer's experts loaded first, as `--prefill-load`, but without the least prompt length (the option runs a prompt of fewer than 700 tokens chunk by chunk; the checks' prompts are short) | 216, 232 | `apps/ds_completion.cpp` |
+| `DS_PREFILL_ALL_LAYERS` | set / unset | with the loads: every layer runs every prompt token, as before step 347 (default: a layer above the last kv source runs the prompt's last tokens only); read by `ds-test` too | 347 | `apps/ds_completion.cpp`, `tests/ds_test.cpp` |
 | `DS_PREFILL_HOME_EXPERTS` | set / unset | with the loads: the home die runs its own experts in the prompt, as in step 216 (default: they are loaded onto the other dies) | 219 | `apps/ds_completion.cpp` |
 
 ## Checks: the same work twice, compared

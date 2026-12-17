@@ -258,6 +258,31 @@ void Runtime::unit_back(const PromptPass& p, int k) {
   CHECK(hipEventRecord(carry.ev_left[sl], carry.st));
 }
 
+// Step 347: which of a prompt's T tokens layer L must run. A token leaves two things for the
+// tokens after it: the compressed KV and index keys, built by the kv sources only, and in every
+// layer its window KV, read by the next window - 1 tokens. So in a layer above the last kv source
+// a token far from the prompt's end leaves nothing that is read after the prompt.
+// What is read after it: per layer the window KV of the last window - 1 tokens (the next token's
+// attention); from the draft's target layers the hiddens of the last chunk; by the cache, the
+// experts of the units that reach into its window. Call D the tokens at the end that must be
+// right in the last layer for these. A token's result in layer L is right when its input is and
+// the window - 1 tokens before it were run in L with right inputs. So with the first token run
+// in L at s(L): the results are right from s(L) + window on (one more than needed, for a round
+// number), s(L + 1) must not be before that, and s(L) = T - D - window * (n_layer - L).
+// The tokens run before the first right one have a short window behind them (the ring's older
+// slots: earlier tokens' rows or zeros, finite either way) and results nobody reads.
+int Runtime::prompt_first_token(const PromptPass& p, int L) const {
+  if (!p.load || !opt.prefill_skip_upper) return 0;
+  int last_src = -1;
+  for (int sL : hp.kv_source_layers) last_src = std::max(last_src, sL);
+  if (last_src < 0 || L <= last_src) return 0;
+  for (int e : hp.engram_layers)
+    if (e > last_src) return 0;  // (an engram layer's history is built from the prompt's first token)
+  const int T = (int)p.toks.size();
+  const int D = std::max(p.last_chunk, opt.cache_window + (chunk_tokens() + 1) / 2);
+  return std::max(0, T - D - hp.window * (hp.n_layer - L));
+}
+
 // the prompt's units through layer p.L: pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., a unit's
 // front issued before the unit before it gets its back: the host computes one unit's CPU experts
 // while the GPU runs the next one's attention. Ends synchronized: the layer's results are in the carry
@@ -281,9 +306,11 @@ void Runtime::prompt_layer(PromptPass& p) {
       trace_host(((front ? "front L" : "back L") + std::to_string(L) + (p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
                   (front ? " (issue)" : " (experts, issue)")).c_str(), ta, Clock::now(), 3);
   };
-  for (int k = 0; k < 2; k++) unit_fetch(p, k);  // the first unit of each slot
-  timed(true, 0);
-  for (int k = 0; k < U; k++) {
+  int k0 = 0;  // step 347: the unit of the first token this layer must run
+  for (const int t_first = prompt_first_token(p, L); k0 + 1 < U && p.units[k0].t0 + p.units[k0].n <= t_first;) k0++;
+  for (int k = k0; k < k0 + 2; k++) unit_fetch(p, k);  // the first unit of each slot
+  timed(true, k0);
+  for (int k = k0; k < U; k++) {
     if (k + 1 < U) timed(true, k + 1);
     timed(false, k);
   }
@@ -309,9 +336,10 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   const auto t_all = Clock::now();
   using Unit = PromptUnit;
   int last_chunk_unit = 0;  // the first unit of the last chunk
-  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, 0, {}};
+  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, 0, 0, {}};
   const std::vector<Unit>& units = p.units;
   const int U = (int)units.size();
+  p.last_chunk = T - units[last_chunk_unit].t0;
   carry_reserve(T);
   int n_max = 0;  // README step 224: the stream's copies beside the compute, through stages on the device
   for (const Unit& u : units) n_max = std::max(n_max, u.n);

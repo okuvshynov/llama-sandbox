@@ -14104,3 +14104,65 @@ shows in a loaded prompt.
 | the treatment was on | the traced run without the launch: die 0's expert row 0.1% of the prompt's wall time, against 11.6% |
 | the reply | the same bytes in the six timed runs |
 | `scripts/check.py unit` | all passed; documents alone: no `default` |
+
+## Step 347: a prompt's tokens far from its end skip the layers above the last KV source
+
+**The question.** The model is said to read half as many weights for a prompt token as for a
+generated one. Our prompt path ran every token through all 40 layers. What does a prompt
+token leave behind that a later token reads, and which layers does that need?
+
+**What a token leaves.** Two things: the compressed KV and the index keys, built only by the
+kv sources (layers 2, 8, 14 and 20: `attention.kv_source_layers`; layers 21-39 read layer 20's),
+and in every layer its window KV, read by the next 127 tokens of that layer. So above layer 20
+a token far from the prompt's end leaves nothing that is read after the prompt. Near the end
+the windows chain: a token's result in layer L is right when its input is right and the 127
+tokens before it were run in L with right inputs.
+
+**The change** (`Runtime::prompt_first_token`, `src/rt_prefill.cpp`; with `--prefill-load`).
+Layer L above the last kv source starts at token T - D - 128 (40 - L), at the start of the
+unit that holds it. D is what must be right in the last layer at the prompt's end: the last
+chunk (the draft's rings are seeded from its hiddens of layers 37-39) and the units that reach
+into the cache's window; 512 tokens with the defaults. The first 128 tokens a layer runs have
+a short window behind them and results nobody reads. `DS_PREFILL_ALL_LAYERS=1` runs every
+token in every layer, as before. `ds-test` takes `--prefill-load` and `--canon` for the check.
+
+**The check.** `ds-test --e2e` on `readme20k-s` (a prompt of 20,000 tokens, then nine decoded
+tokens; `--placement placements/study30.txt --prefill-load --canon`): the logits file with
+the skip and with `DS_PREFILL_ALL_LAYERS=1`, byte for byte. The first logits read every
+layer's window of 127 tokens, so they cover what the skipped layers must still leave.
+
+| run | the logits file | the prompt, s |
+|---|---|---|
+| every token in every layer | the baseline | 103.06 (143.80 the first run after a build, cold) |
+| the skip | the same bytes | 62.82, 61.77 |
+| the tightest margin (D = 0, 127 per layer) | the same bytes | 60.89 |
+| a margin too short (D = 0, 64 per layer) | different | 60.02 |
+
+The last two rows were a temporary build: the bound is the one derived, and the check can fail.
+
+**The product** (`scripts/fastest.sh`'s command, `prompts/ds-v41-readme.md` with `--chat -n
+300`, 4,297 prompt tokens, the two alternating, tomb at sclk 6):
+
+| | prompt t/s, three runs |
+|---|---|
+| every token in every layer | 174.69, 174.85, 173.48 |
+| the skip | 206.13, 206.45, 205.15 |
+
+The reply is the same bytes in the six runs; drafts accepted per step 1.54 in both.
+
+**What was found.** At 20,000 tokens the prompt takes 39% less time (1.64 times the speed); at
+4,297 tokens 15% less (1.18 times), as the margin of 512 + 128 per layer is most of a prompt
+of that length for the layers just above 20. The saving grows with the prompt towards the 19
+of 40 layers skipped.
+
+**The decision.** Adopted, on by default with `--prefill-load`. The path without loads
+(`--prefill-layers`) is unchanged: there the cache counts every prompt token's experts. The
+status's prompt speeds are the stored ones until `scripts/check.py speed --store`.
+
+| check | result |
+|---|---|
+| logits at 20,000 tokens, skip against all layers | the same bytes (sha256 `13e7e61b...`) |
+| a margin too short | the logits differ |
+| the reply, six runs | the same bytes |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | in the pull request |

@@ -100,6 +100,11 @@ on empty lists. Leaving the launch out changes nothing in the prompt's speed (st
   table (die 0's point at die 0 again) and free their slots; the host waits for this layer's loads; they enter the table; the
   next layer's loads start, and run while this layer computes.
 - At the end, or at a stop, the 768 borrowed experts are loaded back.
+- Step 347: a layer above the last kv source (layer 20) runs the prompt's last tokens only,
+  from T - D - 128 (40 - L) on, D = 512 with the defaults (`Runtime::prompt_first_token`). A
+  token far from the end leaves nothing in those layers that is read after the prompt: the
+  compressed KV is layer 20's, and a layer's window reaches 127 tokens back. The logits and the
+  reply are the same bytes. `DS_PREFILL_ALL_LAYERS=1`: every token in every layer.
 
 Per prompt 10,833 loads, 218 GB over the bus, whatever the length. At 6,000 tokens and more
 the host waits 0.3 s for them in all; at 2,000 tokens 3.5 s of 15 (1.0 before step 224, 1.7
