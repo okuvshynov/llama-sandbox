@@ -418,18 +418,23 @@ def main():
     said = [l for l in open(os.path.join(tmp, 'server.err'), encoding='utf-8') if 'tokens so far' in l]
     check(len(said) >= 1, f'the log has progress lines for the slow request: {len(said)}, the first: {said[0].strip() if said else None}')
     # Two more servers, each for one request, started with DS_RELEASE alone (step 339): the release's own encoding.py and name.
+    started = []  # every server of the two kinds below
+
     def one_request(rel, body):
         """-> (the message, the request as the engine got it) from a server of release rel with its defaults"""
         log2 = os.path.join(tmp, f'requests-{rel}.log')
         s2 = subprocess.Popen([sys.executable, os.path.join(SERVER, 'ds_server.py'), '--port', '0', '--',
                                sys.executable, os.path.join(HERE, 'fake_engine.py'), replies, log2, '--requests'],
                               stdout=subprocess.PIPE, stderr=open(os.path.join(tmp, f'server-{rel}.err'), 'w'), env=dict(os.environ, DS_RELEASE=rel))
-        port2 = int(s2.stdout.readline().split()[1])
-        r = urllib.request.Request(f'http://127.0.0.1:{port2}/v1/messages', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
-        with urllib.request.urlopen(r, timeout=30) as f:
-            m2 = json.loads(f.read().decode('utf-8'))
-        s2.terminate()
-        s2.wait()
+        started.append(s2)
+        try:  # (a request that is refused raises here: the server is stopped all the same)
+            port2 = int(s2.stdout.readline().split()[1])
+            r = urllib.request.Request(f'http://127.0.0.1:{port2}/v1/messages', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
+            with urllib.request.urlopen(r, timeout=30) as f:
+                m2 = json.loads(f.read().decode('utf-8'))
+        finally:
+            s2.terminate()
+            s2.wait()
         return m2, json.loads(open(log2, encoding='utf-8').readlines()[-1])  # (the log gathers this release's requests)
 
     # a special token's spelling in a system prompt, a user's text and a tool's result: with spans it is text
@@ -542,6 +547,7 @@ def main():
             except urllib.error.HTTPError as e:
                 msg = json.loads(e.read().decode())['error']['message']
                 check(e.code == 400 and 'image special token' in msg, f'release {rel}, without spans: the image placeholder in a text is refused, as its code does: {e.code} {msg[:60]}')
+    check(len(started) > 0 and all(p.poll() is not None for p in started), f'none of the {len(started)} one-request servers is left running')
     print('FAILED' if failed else 'all checks passed')
     if failed:
         print(f'(the server\'s log: {tmp}/server.err)')
