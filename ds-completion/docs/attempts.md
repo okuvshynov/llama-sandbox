@@ -45,6 +45,14 @@ What is left, in `data/attempts/<date>-<time>-<task>/` (not in git): the task, `
 the build's log, pi's events and session, the server's counters before and after,
 `diff.patch` against the task's commit, and the copy itself.
 
+## What the model is given
+
+Two variables of `scripts/attempt.sh` change it, for a comparison on one task; `info.txt` has
+both. `CONTEXT=all|project|none`: the `CLAUDE.md` files pi loads before the task: all it
+finds (the default: this project's and the sandbox's, 20,000 tokens), this project's alone,
+or none. `CAP=N`: a tool result's text is cut to its first N bytes, with a line that says
+how much there was (`scripts/attempt_cap.ts`, a pi extension; pi's own limit is 50 KB).
+
 ## Reading one
 
 1. **The result.** `diff.patch` beside the reference; `scripts/check.py unit` on its tree
