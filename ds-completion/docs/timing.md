@@ -9,7 +9,7 @@ Generation and prompt numbers are at sclk 6 (the GPU clock level), greedy unless
 says sampled. The clock: at sclk 6 ~35% of a generated token's time scales with it (step 90);
 the rest is the CPU side and HBM-bound GPU work (step 94). Held-out 36.8 / 41.1 / 42.1 t/s at
 sclk 2 / 6 / 8 when last swept (step 90; the mean at sclk 6 has risen since). The prompt with
-`--prefill-load` (step 233): 170 / 203 / 205 t/s at sclk 2 / 6 / 8 at 6,106 tokens; at 1,989
+`--prefill-load` (step 233, before step 347 and not swept since): 170 / 203 / 205 t/s at sclk 2 / 6 / 8 at 6,106 tokens; at 1,989
 tokens 145 / 162 / 163 with the cache and 130-134 at any level without it (it waits for its
 loads).
 
@@ -144,7 +144,7 @@ CPU sets the pace in both numerics; dies 1-3 run their experts 10-12% of the tim
 The host issues the fronts for 0.74 ms per token and never waits for a GPU. What an expert cache adapting between chunks would change: plan.md,
 "Prompt processing, again".
 
-**Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, 2.9 min at 176 with `--prefill-load` (it took ~30 min token by token).
+**Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, 1.6 min at 321 with `--prefill-load` (2.9 min at 176 before step 347; it took ~30 min token by token).
 10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min
 at the held-out mean).
 

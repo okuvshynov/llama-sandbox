@@ -85,7 +85,8 @@ These are the hard parts. Each is more than its code shows, so read its explanat
    the same bits on the CPU and on any die. [numerics.md](numerics.md) is the short account.
 
 The prompt has a path of its own (`src/rt_prefill.cpp`, [prefill.md](prefill.md)): the same
-layers, run for hundreds of tokens at once. It is the fifth hard part and can wait until
+layers, run for hundreds of tokens at once, and for a long prompt the layers above 20 run
+its last tokens only (nothing else of theirs is read later). It is the fifth hard part and can wait until
 the four above are clear.
 
 Two words from it show up in a trace. A layer takes the prompt in units of 256 tokens, and

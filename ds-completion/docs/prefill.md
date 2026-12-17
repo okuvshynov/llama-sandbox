@@ -133,13 +133,13 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
   again in the prompt), at up to `--cache-loads` per second.
 - The prompt's loads go through the cache's loader (one stream per die, the direct path from
   the registered mapping) and are served before the swaps.
-- With the draft and speculation: 201.6 t/s at 6,106 tokens and 162 at 1,989 (chunk by chunk
+- With the draft and speculation, before step 347 (since then: the status in README.md): 201.6 t/s at 6,106 tokens and 162 at 1,989 (chunk by chunk
   111 and 70); generation after it 38.9 against 39.8 t/s over 300 tokens, and 32.5 against
   34.1 (at 1,989 tokens the swaps get little time in the prompt).
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token (step 229's traces, `results/trace/prefill-228/`):
+`--prefill-load`, `--canon`, per prompt token, every token in every layer (step 229's traces, `results/trace/prefill-228/`; before step 347, not traced since: these hold for the tokens a layer runs):
 
 | | 1,989 tokens | 6,106 tokens |
 |---|---|---|
@@ -172,6 +172,15 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
+- The loads of the layers above 20 (after step 347): each still loads all its missing experts,
+  about half of the 218 GB, for the few hundred to 3,000 tokens it runs, and with the skip the
+  host waits longer for loads (0.93 s against 0.40 at 6,106 tokens with the cache). To try: no
+  loads for a layer that runs few tokens (the CPU takes its misses), which would also lower
+  the least length of 700 tokens.
+- The margin at the prompt's end (step 347): 512 tokens for the draft's seeds and the cache's
+  window, where the windows alone need none (the same logits with 0).
+- What is on the dies when generation starts: the bus time the skipped layers leave could
+  load for generation (it starts cold after a long prompt).
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
 - What an expert unit costs on dies 1-3: they are busy 60-64% of a long prompt, and die 0 waits 0.6 ms per token for them.
 - The attention core's scores. (The query's second matrix: measured in step 229, nothing to take.)
