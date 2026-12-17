@@ -51,7 +51,8 @@ Two variables of `scripts/attempt.sh` change it, for a comparison on one task; `
 both. `CONTEXT=all|project|none`: the `CLAUDE.md` files pi loads before the task: all it
 finds (the default: this project's and the sandbox's, 20,000 tokens), this project's alone,
 or none. `CAP=N`: a tool result's text is cut to its first N bytes, with a line that says
-how much there was (`scripts/attempt_cap.ts`, a pi extension; pi's own limit is 50 KB).
+how much there was (`scripts/attempt_cap.ts`, a pi extension; pi's own limit is 50 KB). A long
+task is run with `CAP=8000` (step 345).
 
 ## Reading one
 
