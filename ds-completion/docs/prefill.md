@@ -91,6 +91,8 @@ The layer-by-layer path, and no expert runs on the CPU or on die 0: before a lay
 experts that no die holds, and those die 0 holds, are loaded onto dies 1-3 (`load_begin` ..
 `load_end`). Die 0 does the dense work alone. (`DS_PREFILL_HOME_EXPERTS=1`: die 0 runs its
 own experts, as in step 216.)
+In a trace die 0's expert row still has a span per unit, with 0 pairs: the kernels are launched
+on empty lists. Leaving the launch out changes nothing in the prompt's speed (step 346).
 
 - The prompt borrows 768 slots: the placement's lowest-ranked experts on dies 1-3. They leave
   the table the dispatch reads.
