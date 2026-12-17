@@ -56,6 +56,9 @@ struct RtOptions {
   // loaded back when the prompt ends. With the adaptive cache (step 230): its least used experts
   // lend the slots, and the prompt's most used experts fill them at the end
   bool prefill_load = false;
+  // step 347, with prefill_load: a layer above the last source of compressed KV runs the prompt's
+  // last tokens only (Runtime::prompt_first_token); what the sequence keeps is the same bits
+  bool prefill_skip_upper = true;
   // with prefill_load: a prompt of fewer tokens runs chunk by chunk (README step 232: the loads
   // of a prompt take ~10 s whatever its length, so below ~700 tokens the chunk path is faster)
   int prefill_load_min = 700;
@@ -270,9 +273,11 @@ class Runtime {
     const std::vector<int32_t>& toks;
     std::vector<PromptUnit> units;
     bool load;       // each layer's experts are loaded first (--prefill-load)
+    int last_chunk;  // the tokens of the prompt's last chunk (the draft's rings are seeded from them)
     int L;           // the layer in work
     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
   };
+  int prompt_first_token(const PromptPass& p, int L) const;  // the first token layer L must run (step 347)
   void unit_at(const PromptUnit& u);
   void unit_fetch(const PromptPass& p, int k);
   void unit_front(PromptPass& p, int k);

@@ -958,6 +958,7 @@ static int run(int argc, char** argv) {
   // (the variable is for running the checks on this path, whose prompts are short: no least length then)
   if (args.prefill_load_min >= 0) ro.prefill_load_min = args.prefill_load_min;
   else if (!args.prefill_load) ro.prefill_load_min = 0;
+  ro.prefill_skip_upper = !env_has("DS_PREFILL_ALL_LAYERS");  // (the variable: every layer runs every prompt token, as before step 347)
   ro.prefill_load_home = !env_has("DS_PREFILL_HOME_EXPERTS");  // (the variable: the home die runs its own experts in the prompt, as in step 216)
   ro.prefill_by_layer = ro.prefill_load || args.prefill_by_layer || env_has("DS_PREFILL_LAYERS");  // (the variable: for running the checks on this path)
   if (args.spec && args.rt.dspark.empty()) { fprintf(stderr, "--spec needs --dspark\n"); return 2; }

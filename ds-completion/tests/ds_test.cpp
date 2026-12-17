@@ -109,6 +109,7 @@ int main(int argc, char** argv) {
   std::string placement;
   std::vector<int> moe_dies = {0, 1, 2, 3};
   std::string dspark_path, dspark_out;
+  bool prefill_load = false, canon = false;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     auto next = [&] { if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); exit(2); } return argv[++i]; };
@@ -124,6 +125,8 @@ int main(int argc, char** argv) {
       moe_dies.clear();
       for (char* q = (char*)next(); *q;) { moe_dies.push_back((int)strtol(q, &q, 10)); if (*q == ',') q++; }
     }
+    else if (a == "--prefill-load") prefill_load = true;  // with --placement: the prompt layer by layer with its loads, as ds-completion
+    else if (a == "--canon") canon = true;
     else if (a == "--e2e") e2e = next();
     else if (a == "--runtime") rt_path = next();
     else if (a == "--max-ctx") max_ctx = atoi(next());
@@ -152,6 +155,9 @@ int main(int argc, char** argv) {
   ro.placement = placement;
   ro.moe_dies = moe_dies;
   ro.dspark = dspark_path;
+  ro.prefill_by_layer = ro.prefill_load = prefill_load;
+  ro.canon = canon;
+  ro.prefill_skip_upper = !getenv("DS_PREFILL_ALL_LAYERS");  // (as ds-completion: every layer runs every prompt token)
   std::unique_ptr<Runtime> rt(new Runtime(m, ro, rt_path));
   printf("# golden %s: %d steps; exact fake-quant on\n", gdir.c_str(), G.n_steps);
 
