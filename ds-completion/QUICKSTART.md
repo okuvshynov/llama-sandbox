@@ -126,7 +126,7 @@ prompt's experts loaded onto the GPUs):
 bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --canon --cache-loads 800 --cache-period 8 --prefill-load \
+    --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
     -f prompt.txt --think --effort max -n 60000
 ```
 

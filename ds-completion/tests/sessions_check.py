@@ -66,7 +66,7 @@ def main():
 
     for tag, stored, q, args in SESSIONS:
         t0 = time.monotonic()
-        r = subprocess.run(['scripts/chat.sh', '--cache-wait'] + args, input=open(q, 'rb').read() if q else CHAT_Q.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        r = subprocess.run(['scripts/chat.sh'] + args, input=open(q, 'rb').read() if q else CHAT_Q.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         check(r.returncode == 0 and is_session(r.stdout, open(stored, 'rb').read()), f'session {tag}: chat.sh {" ".join(args)}: the bytes of {stored} ({time.monotonic() - t0:.0f} s)', r.stdout)
     if failed:
         print('# next: cmp the printed file with the stored one for the turn; then tests/cases_check.py complete --only full/single (the same conversations as single prompts),\n'
