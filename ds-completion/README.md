@@ -9,7 +9,8 @@ Priorities, in order: correctness (outputs that match the official reference imp
 clarity, performance. Non-goals: other models, other quantizations, other hardware, serving
 many users at once.
 
-How to build and run it: [QUICKSTART.md](QUICKSTART.md).
+New to the code: [docs/start-here.md](docs/start-here.md), two pages. How to build and run it:
+[QUICKSTART.md](QUICKSTART.md).
 
 ## Status (2026-12-12, step 327)
 
@@ -89,6 +90,7 @@ build, check and start it, the limits).
 | [docs/running.md](docs/running.md) | every option, which settings suit which job, the model in the page cache or on huge pages |
 | [docs/steps.md](docs/steps.md) | the lab notebook: every step in order, what was done, measured and decided. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row: its number, its title and what it found, in a line |
+| [docs/start-here.md](docs/start-here.md) | two pages for a person new to the code: one token's path with the file for each stage, which parts are hard, what to read next |
 | [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, what is open, the code map |
 | [docs/timing.md](docs/timing.md) | where the time goes in generation, in the prompt, in a request and at the start |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed today: chunk by chunk, layer by layer, with the experts loaded |

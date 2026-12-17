@@ -70,6 +70,7 @@ not depend on the tests or the tools.
 | what it needs, how to build, check and start it, the limits | `QUICKSTART.md` |
 | every option, which settings for which job, the model in the page cache or on huge pages | `docs/running.md` |
 | the current numbers | the status in `README.md` |
+| the first two pages for a person new to the code | `docs/start-here.md` |
 | how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
 | what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the plans in progress and the ideas; "Done" at its end for an item that is not there |
 | which places of the code readers found confusing, and which are open | `docs/plan.md`, "The code" |
@@ -148,7 +149,7 @@ its heading, and read that section. In comments and older documents "README step
 - **Every change, in the same commit:** the documents whose statements it made wrong.
   Options: `docs/running.md`. A check: `docs/testing.md`. A `DS_*` variable:
   `docs/switches.md`. The prompt's path: `docs/prefill.md`. How a token is computed, or
-  where a file is: `docs/overview.md` and "Where things are" above. What it needs or how it
+  where a file is: `docs/overview.md`, `docs/start-here.md` and "Where things are" above. What it needs or how it
   is built: `QUICKSTART.md`. The server: `docs/server.md`, `docs/requests.md`.
 - **Not in a document:** a description of a change to a document (the commit message); what
   a document said before (git and `docs/steps.md`: no "Earlier" sections, no "was X until
