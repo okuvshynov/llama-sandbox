@@ -30,7 +30,10 @@ What the model works in:
   documents say the repository is.
 - **A sandbox** (bwrap; pi itself asks no permission for anything). The disk is read-only.
   The home directory is empty but for pi, node, the llama.cpp build, the checks' Python
-  environment and the releases' `official/` directories: no `~/.ssh`, no GitHub credentials.
+  environment, the releases' `official/` directories and the tokenizer's file
+  (`~/llms/ds-flash/tokenizer.json`, with which the official code gives a prompt's ids;
+  `~/llms/ds-flash/encoding` too, for a task whose base still looks there): no `~/.ssh`, no
+  GitHub credentials.
   No network: the server alone, through a socket (`scripts/attempt_proxy.py`). Writable: the
   copy and `/tmp`.
 - **The GPUs, and the model on huge pages if this machine has it** (read-only, as

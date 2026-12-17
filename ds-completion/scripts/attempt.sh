@@ -26,7 +26,9 @@
 #
 # The sandbox (bwrap): the disk read-only; the home directory empty but for pi, node, the
 # llama.cpp build, the Python environment of the checks and the releases' official/
-# directories; no ~/.ssh, no GitHub credentials, no model weights on the disk (the copy on huge
+# directories, the tokenizer's file (~/llms/ds-flash/tokenizer.json: the official code needs it to
+# give a prompt's ids, ref/tokenize_cases.py) and ~/llms/ds-flash/encoding (where the server's test
+# looked for the official code before pull request 137: a task with an older base); no ~/.ssh, no GitHub credentials, no model weights on the disk (the copy on huge
 # pages read-only, if there is one, as DS_MODEL); no network but the server,
 # through a socket; writable: the copy, at ~/projects/llama-sandbox as the documents name it,
 # and /tmp.
@@ -52,7 +54,8 @@ sandbox() {
            --ro-bind "$SOCK" "$h/server.sock" --ro-bind "$HERE/attempt_proxy.py" "$h/attempt_proxy.py")
   local p
   for p in "$h/.nvm" "$h/projects/llama.cpp" "$h/venvs/ds-ref" \
-           "$h/llms/DeepSeek-V4.1-Flash-1214/official" "$h/llms/DeepSeek-V4.1-Flash-1017/official"; do
+           "$h/llms/DeepSeek-V4.1-Flash-1214/official" "$h/llms/DeepSeek-V4.1-Flash-1017/official" \
+           "$h/llms/ds-flash/tokenizer.json" "$h/llms/ds-flash/tokenizer_config.json" "$h/llms/ds-flash/encoding"; do
     [ -e "$p" ] && a+=(--ro-bind "$p" "$p")
   done
   # the model on huge pages, if this machine has it (scripts/model_hugepages.py), with the two
