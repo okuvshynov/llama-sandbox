@@ -1,4 +1,4 @@
-# tests/speed_check.py --store: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; commit 39db1aa; 2026-12-15
+# tests/speed_check.py --store: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; commit 2d6a580; 2026-12-17
 # sclk [6, 6, 6, 6]
-p20000 203.406
-p6000 137.681
+p20000 267.885
+p6000 135.220
