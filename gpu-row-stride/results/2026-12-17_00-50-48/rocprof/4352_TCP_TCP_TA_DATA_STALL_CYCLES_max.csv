@@ -1,0 +1,10 @@
+"Correlation_Id","Dispatch_Id","Agent_Id","Queue_Id","Process_Id","Thread_Id","Grid_Size","Kernel_Id","Kernel_Name","Workgroup_Size","LDS_Block_Size","Scratch_Size","VGPR_Count","SGPR_Count","Counter_Name","Counter_Value","Start_Timestamp","End_Timestamp"
+1,1,1,1,222298,222298,262144,31,"fill_kernel(unsigned char*, int, int, int)",256,0,0,16,32,"TCP_TCP_TA_DATA_STALL_CYCLES_max",61907.000000,61203213722723,61203974155887
+2,2,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1653.000000,61203225739590,61203237748650
+3,3,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1530.000000,61203226342394,61203226887046
+4,4,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1816.000000,61203226452215,61203226667579
+5,5,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",5135.000000,61203226728472,61203226963037
+6,6,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",4674.000000,61203226902144,61203227132709
+7,7,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1746.000000,61203227132709,61203227341994
+8,8,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1289.000000,61203227341994,61203227552239
+9,9,1,2,222298,222298,65536,17,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",1328.000000,61203227552239,61203227756243

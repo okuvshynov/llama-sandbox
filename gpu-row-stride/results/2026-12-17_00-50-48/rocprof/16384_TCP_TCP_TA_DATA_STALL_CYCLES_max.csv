@@ -1,0 +1,10 @@
+"Correlation_Id","Dispatch_Id","Agent_Id","Queue_Id","Process_Id","Thread_Id","Grid_Size","Kernel_Id","Kernel_Name","Workgroup_Size","LDS_Block_Size","Scratch_Size","VGPR_Count","SGPR_Count","Counter_Name","Counter_Value","Start_Timestamp","End_Timestamp"
+1,1,1,1,221974,221974,262144,15,"fill_kernel(unsigned char*, int, int, int)",256,0,0,16,32,"TCP_TCP_TA_DATA_STALL_CYCLES_max",170981.000000,61185588122233,61186355452500
+2,2,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",35658.000000,61185602713008,61185618204700
+3,3,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",7297.000000,61185604427868,61185606118625
+4,4,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",33588.000000,61185605531423,61185606834971
+5,5,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",30636.000000,61185606834971,61185608443005
+6,6,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",30618.000000,61185608443005,61185609972158
+7,7,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",34122.000000,61185609972158,61185611772197
+8,8,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",46303.000000,61185611772197,61185613717039
+9,9,1,2,221974,221974,65536,3,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",42627.000000,61185613717039,61185615382515

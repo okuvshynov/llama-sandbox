@@ -6,8 +6,8 @@
 //   ./rs_probe --n 8192 --k 4096 --stride 4096 --r 8
 //
 // --check 1 puts a test `row < N` around every load. That is not needed when N is a multiple
-// of R (required without it), and it is not neutral: it changes the slow strides' times and
-// not the fast ones' (README, "A branch around the loads").
+// of R (required without it), and it is not neutral: it changes the slow strides' times by up
+// to 2.6 times, in either direction (README, "A branch around the loads").
 #include <hip/hip_runtime.h>
 
 #include <chrono>

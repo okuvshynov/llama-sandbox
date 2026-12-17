@@ -1,0 +1,10 @@
+"Correlation_Id","Dispatch_Id","Agent_Id","Queue_Id","Process_Id","Thread_Id","Grid_Size","Kernel_Id","Kernel_Name","Workgroup_Size","LDS_Block_Size","Scratch_Size","VGPR_Count","SGPR_Count","Counter_Name","Counter_Value","Start_Timestamp","End_Timestamp"
+1,1,1,1,222137,222137,262144,17,"fill_kernel(unsigned char*, int, int, int)",256,0,0,16,32,"TCP_TCP_TA_DATA_STALL_CYCLES_max",656313.000000,61194461966446,61195235077396
+2,2,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",47004.000000,61194473615861,61194486582378
+3,3,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",24746.000000,61194475785308,61194477644068
+4,4,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",48573.000000,61194477314804,61194479090042
+5,5,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",62987.000000,61194479090042,61194481436972
+6,6,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",89463.000000,61194481436972,61194483793022
+7,7,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",114493.000000,61194483793022,61194486304756
+8,8,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",115735.000000,61194486304756,61194488773449
+9,9,1,2,222137,222137,65536,14,"void loads_kernel<8, 4, false>(unsigned char const*, int, int, int, float*)",256,0,0,24,16,"TCP_TCP_TA_DATA_STALL_CYCLES_max",67935.000000,61194488773449,61194491041498

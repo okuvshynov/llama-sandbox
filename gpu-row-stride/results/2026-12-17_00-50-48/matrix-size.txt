@@ -1,0 +1,52 @@
+# matrix size N; K=4096, R=8, W=4; strides 4096 and 4160
+# command: ./run.sh results/2026-12-17_00-50-48
+# commit: 02feba2; GPU[0]		: sclk clock level: 6: (1608Mhz); date: 2026-12-17T00:50:49-05:00
+# command: ./rs_probe --n N --k 4096 --stride ST --r 8 --waves 4 --reps 150 (3 times)
+n=256 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=11.13 gbs=94.2
+n=256 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=11.13 gbs=94.2
+n=256 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=11.13 gbs=94.2
+n=256 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=11.25 gbs=93.2
+n=256 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=11.33 gbs=92.6
+n=256 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=11.28 gbs=93.0
+n=512 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=11.62 gbs=180.5
+n=512 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=11.55 gbs=181.6
+n=512 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=12.21 gbs=171.8
+n=512 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=12.27 gbs=170.9
+n=512 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=12.25 gbs=171.2
+n=512 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=12.16 gbs=172.5
+n=1024 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=19.84 gbs=211.4
+n=1024 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=19.58 gbs=214.2
+n=1024 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=19.88 gbs=211.0
+n=1024 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=16.94 gbs=247.6
+n=1024 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=16.98 gbs=247.0
+n=1024 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=16.94 gbs=247.6
+n=2048 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=54.96 gbs=152.6
+n=2048 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=52.84 gbs=158.7
+n=2048 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=56.04 gbs=149.7
+n=2048 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=18.58 gbs=451.4
+n=2048 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=18.58 gbs=451.5
+n=2048 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=18.68 gbs=449.2
+n=4096 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=172.03 gbs=97.5
+n=4096 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=171.17 gbs=98.0
+n=4096 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=172.05 gbs=97.5
+n=4096 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=25.60 gbs=655.4
+n=4096 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=25.61 gbs=655.1
+n=4096 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=25.62 gbs=654.8
+n=8192 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=443.96 gbs=75.6
+n=8192 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=441.16 gbs=76.1
+n=8192 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=444.10 gbs=75.6
+n=8192 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=46.55 gbs=720.8
+n=8192 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=46.52 gbs=721.3
+n=8192 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=46.54 gbs=721.0
+n=16384 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=947.81 gbs=70.8
+n=16384 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=944.14 gbs=71.1
+n=16384 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=953.16 gbs=70.4
+n=16384 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=94.20 gbs=712.4
+n=16384 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=94.12 gbs=713.0
+n=16384 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=94.14 gbs=712.8
+n=32768 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=1094.53 gbs=122.6
+n=32768 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=1114.07 gbs=120.5
+n=32768 k=4096 stride=4096 pad=0 r=8 waves=4 offset=0 check=0 us=1102.94 gbs=121.7
+n=32768 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=187.42 gbs=716.1
+n=32768 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=187.47 gbs=715.9
+n=32768 k=4096 stride=4160 pad=64 r=8 waves=4 offset=0 check=0 us=187.13 gbs=717.2
