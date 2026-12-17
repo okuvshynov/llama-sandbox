@@ -54,6 +54,11 @@ the placement. `--canon` makes the output independent of where an expert runs.
   ([1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding),
   [1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main/encoding)); a few
   small files, no weights. Each release has its own. Another place: `--encoding PATH`.
+- **A Python environment** for the checks, in `~/venvs/ds-ref` (Python 3.10; torch on the CPU,
+  numpy and what the official reference imports: `ref/requirements.txt`, 1 GB installed).
+  `scripts/check.py` needs it from `unit` on (one check compares the selection kernels with
+  torch's); running the engine, `scripts/chat.sh` and the server do not: they use the
+  system's `python3` and its standard library only.
 - **[llama.cpp](https://github.com/ggml-org/llama.cpp)**, upstream (its `master` branch), pinned to one commit:
   [`59b716523`](https://github.com/ggml-org/llama.cpp/commit/59b716523) (2026-12-03),
   the one the checks were last run with (step 270). Used for ggml, GGUF reading and the
@@ -81,6 +86,10 @@ M=$L/UD-Q8_K_XL/DeepSeek-V4.1-Flash-$R-UD-Q8_K_XL-00001-of-00009.gguf      # the
 F8=$L/ds-$R-fp8/dense-fp8.gguf                                             # its dense weights in fp8
 D=$L/dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf                        # the draft
 mkdir -p $L/ds-$R-fp8 && bin/fp8pack -m $M -o $F8                          # lossless fp8 repack, 6.8 GB, ~20 s; once per release
+
+# the checks' Python environment (not needed to run the engine)
+python3 -m venv ~/venvs/ds-ref
+~/venvs/ds-ref/bin/pip install -r ref/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
 The scripts (`scripts/chat.sh`, `scripts/serve.sh`, `scripts/check.py`) find the same files by
