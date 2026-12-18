@@ -1,0 +1,118 @@
+diff --git a/ds-completion/src/expert_pool.h b/ds-completion/src/expert_pool.h
+index dcbdc97..644fb63 100644
+--- a/ds-completion/src/expert_pool.h
++++ b/ds-completion/src/expert_pool.h
+@@ -51,6 +51,8 @@ bool gpu_free_bytes(int dev, size_t* kernel_free, size_t* driver_free);
+ 
+ // The ranked (layer, expert) list of a placement file.
+ std::vector<std::pair<int, int>> read_placement(const std::string& path);
++// The same, and counts (if given): each pair's count in the file, 0 where a line has none.
++std::vector<std::pair<int, int>> read_placement_counts(const std::string& path, std::vector<long>* counts);
+ 
+ // Where every (layer, expert) pair lives: die >= 0 and its slot, or die -1 (CPU).
+ struct Placement {
+diff --git a/ds-completion/src/expert_pool.hip b/ds-completion/src/expert_pool.hip
+index 72f5886..b285b9c 100644
+--- a/ds-completion/src/expert_pool.hip
++++ b/ds-completion/src/expert_pool.hip
+@@ -104,7 +104,9 @@ void pool_free(ExpertPool& p) {
+   p = ExpertPool{};
+ }
+ 
+-std::vector<std::pair<int, int>> read_placement(const std::string& path) {
++std::vector<std::pair<int, int>> read_placement(const std::string& path) { return read_placement_counts(path, nullptr); }
++
++std::vector<std::pair<int, int>> read_placement_counts(const std::string& path, std::vector<long>* counts) {
+   std::ifstream f(path);
+   if (!f) throw std::runtime_error("cannot read placement " + path);
+   std::string line;
+@@ -117,6 +119,8 @@ std::vector<std::pair<int, int>> read_placement(const std::string& path) {
+     int L, e;
+     if (!(is >> L >> e)) throw std::runtime_error(path + ": bad line: " + line);
+     r.emplace_back(L, e);
++    long n = 0;
++    if (counts) counts->push_back(is >> n ? n : 0);
+   }
+   return r;
+ }
+diff --git a/ds-completion/src/rt.h b/ds-completion/src/rt.h
+index fc24763..ad316f7 100644
+--- a/ds-completion/src/rt.h
++++ b/ds-completion/src/rt.h
+@@ -293,6 +293,11 @@ class Runtime {
+     std::vector<Slot> slots;
+     std::map<TableEntry, int> index;      // a slot as table_entry(die, slot) -> its index in slots
+     std::deque<int> free;
++    // Step 351: a layer's loads go to the die with the least expected pairs (what stays on it and
++    // what was given to it so far, the most used pair first), not to the dies in turn. use: a
++    // pair's count in the placement file, [key]; empty when the file has none
++    bool by_use = true;                   // false (DS_LOAD_IN_TURN): the dies in turn
++    std::vector<float> use;
+     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
+     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
+     struct Held { PairKey key; int slot; TableEntry was; };  // slot: an index in slots; was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot on the home die)
+diff --git a/ds-completion/src/rt_prefill_load.cpp b/ds-completion/src/rt_prefill_load.cpp
+index c5ca0d7..d7ab29a 100644
+--- a/ds-completion/src/rt_prefill_load.cpp
++++ b/ds-completion/src/rt_prefill_load.cpp
+@@ -62,6 +62,13 @@ bool Runtime::load_begin() {
+     }
+   }
+   if (ll.slots.empty()) return false;
++  if (ll.by_use && ll.use.empty() && !opt.placement.empty()) {  // (once: the file does not change)
++    std::vector<long> counts;
++    const std::vector<std::pair<int, int>> ranked = read_placement_counts(opt.placement, &counts);
++    ll.use.assign((size_t)hp.n_layer * hp.n_expert, 0);
++    for (size_t i = 0; i < ranked.size(); i++)
++      if (ranked[i].first < hp.n_layer && ranked[i].second < hp.n_expert) ll.use[pairs.key(ranked[i].first, ranked[i].second)] = (float)counts[i];
++  }
+   ll.free.clear();
+   ll.tag.assign(ll.slots.size(), -1);
+   ll.waiting.assign(hp.n_layer + 1, 0);
+@@ -88,17 +95,30 @@ void Runtime::load_submit(int L) {
+   if (L >= n_run || !m.layers[L].gate_exps) return;
+   const int X = hp.n_expert;
+   const bool others = has_other_dies();
++  // a pair's expected use (+1: pairs the file never saw are spread by their number)
++  auto use = [&](int e) { return ll.use.empty() ? 1.0 : 1.0 + ll.use[pairs.key(L, e)]; };
++  std::vector<double> expected(dies.size(), 0);  // [die]: the use of the layer's pairs on it
++  std::vector<int> missing;
+   for (int e = 0; e < X; e++) {
+     const int was = h_table[pairs.key(L, e)];
+     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
+-    if (on_die(was) && !(opt.prefill_load_home && others && is_home(dies[entry_die(was)]))) continue;
++    if (on_die(was) && !(opt.prefill_load_home && others && is_home(dies[entry_die(was)]))) expected[entry_die(was)] += use(e);
++    else missing.push_back(e);
++  }
++  if (ll.by_use) std::sort(missing.begin(), missing.end(), [&](int a, int b) { return use(a) != use(b) ? use(a) > use(b) : a < b; });
++  for (const int e : missing) {
+     if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
+       ll.short_of++;
+       continue;
+     }
+-    const int i = ll.free.front();
+-    ll.free.pop_front();
+-    ll.held[L].push_back({pairs.key(L, e), i, was});
++    auto it = ll.free.begin();
++    if (ll.by_use)  // a free slot of the die with the least expected use (the first such: the dies in turn at a tie)
++      for (auto j = ll.free.begin(); j != ll.free.end(); ++j)
++        if (expected[ll.slots[*j].die] < expected[ll.slots[*it].die]) it = j;
++    const int i = *it;
++    ll.free.erase(it);
++    expected[ll.slots[i].die] += use(e);
++    ll.held[L].push_back({pairs.key(L, e), i, h_table[pairs.key(L, e)]});
+     load_start(i, L, L, e);
+     ll.loads++;
+   }
+diff --git a/ds-completion/src/rt_setup.cpp b/ds-completion/src/rt_setup.cpp
+index 7cddebd..8dcb10c 100644
+--- a/ds-completion/src/rt_setup.cpp
++++ b/ds-completion/src/rt_setup.cpp
+@@ -456,6 +456,7 @@ void Runtime::setup_experts() {
+       CHECK(hipEventRecord(d.taken, s));
+     }
+   rows_side = !env_has("DS_ROWS_MAIN_STREAM");
++  ll.by_use = !env_has("DS_LOAD_IN_TURN");
+   mem_mark("expert path buffers (per die: scratch, staging)");
+   std::vector<int> cap;
+   cap.reserve(dies.size());
