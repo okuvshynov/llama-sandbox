@@ -1131,8 +1131,11 @@ void k_swiglu(const float* gate, const float* up, float lim, int n, float* out, 
 // ================================================================== engram
 
 // one block per hc copy j: gate_j = sigmoid(signed sqrt(<h_j, w_j * key_j> / (rms h_j rms key_j sqrt n)))
+// (block row y: token y of a chunk, its stream at h + y * hc * n and its keys and value at kv + y * (hc + 1) * n)
 __global__ void engram_kernel(float* h, const float* kv, const float* gate_w, int hc, int n, float eps) {
   const int j = blockIdx.x;
+  h += (size_t)blockIdx.y * hc * n;
+  kv += (size_t)blockIdx.y * (hc + 1) * n;
   float* hj = h + (size_t)j * n;
   const float* key = kv + (size_t)j * n;
   const float* val = kv + (size_t)hc * n;
@@ -1152,8 +1155,8 @@ __global__ void engram_kernel(float* h, const float* kv, const float* gate_w, in
   for (int i = threadIdx.x; i < n; i += blockDim.x) hj[i] += g * val[i];
 }
 
-void k_engram(float* h, const float* kv, const float* gate_w, int hc, int n, float eps, hipStream_t s) {
-  engram_kernel<<<hc, 1024, 0, s>>>(h, kv, gate_w, hc, n, eps);
+void k_engram(float* h, const float* kv, const float* gate_w, int hc, int n, float eps, hipStream_t s, int M) {
+  engram_kernel<<<dim3(hc, M), 1024, 0, s>>>(h, kv, gate_w, hc, n, eps);
 }
 
 // ================================================================== misc

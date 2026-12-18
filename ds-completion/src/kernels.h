@@ -141,7 +141,8 @@ void k_swiglu(const float* gate, const float* up, float lim, int n, float* out, 
 // ---- engram (Engram.forward), h updated in place ----
 
 // kv: [(hc + 1) * n] = hc keys then the value; gate_w: [hc][n] (q_weight * k_weight)
-void k_engram(float* h, const float* kv, const float* gate_w, int hc, int n, float eps, hipStream_t s);
+// M tokens in one launch: token y's stream at h + y * hc * n, its kv at kv + y * (hc + 1) * n
+void k_engram(float* h, const float* kv, const float* gate_w, int hc, int n, float eps, hipStream_t s, int M = 1);
 
 // ---- misc ----
 
