@@ -343,6 +343,7 @@ class Runtime {
     char* d_in = nullptr;        // the staged block on dev
     float *d_y = nullptr, *h_y = nullptr;
     hipEvent_t done_more = nullptr;  // a short forward's rows past the early copy are in h_y (step 97)
+    hipEvent_t taken = nullptr;      // a chunk's rows have left h_y for the home die (step 350)
     // canon, a prompt's units (README step 219): a unit's rows are copied back by moe_finish, when
     // the counts are known, and the next unit's moe_launch comes before that. The rule on the die's
     // one stream: a unit's copy back stands before the next unit's experts. Behind them, the home
@@ -393,6 +394,13 @@ class Runtime {
   // a short forward: the other dies' results copied into the home die as each finishes (moe_launch)
   hipStream_t s_gather = nullptr;
   hipEvent_t ev_gathered = nullptr;
+  // Step 350, a chunk's forward with --canon: the dies' rows into the home die on the gather
+  // stream too, beside the next unit's front, not in the main stream between two units' work
+  // (31 MB a unit of 256 tokens). ev_combined: the main stream has read the rows of the unit
+  // before (the buffer is one); ev_rows_home: this unit's rows are all there. Die::taken: its
+  // host buffer has been read (the die's next copy to the host waits for it)
+  bool rows_side = true;  // false (DS_ROWS_MAIN_STREAM): the copies in the main stream, as before
+  hipEvent_t ev_combined = nullptr, ev_rows_home = nullptr;
   // A short forward with --canon (step 307): the copies of the dies' rows into the home die are
   // issued when the lists are on the host, by the counts (dies_copy_back), and by a thread of
   // their own: issued by the main thread, their HIP calls stood between the lists and the CPU's

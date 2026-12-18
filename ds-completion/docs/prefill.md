@@ -172,6 +172,9 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
+- How a layer's experts are spread over dies 1-3 (after step 350): die 0 waits 0.24 ms per
+  token at 6,106 tokens for the slowest die of an uneven layer (a die at 0.70 s where die 0's
+  own work is 0.63). The prompt's loads go to the dies in turn, whatever each die already has.
 - The engram layers (1 and 14) after step 349: 10.8 ms of die 0 per unit for the projection of
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
   about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows
