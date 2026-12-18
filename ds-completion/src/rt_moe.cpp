@@ -165,6 +165,10 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     }
     last.cpu_experts += lt[n_dies].count;
     total_cpu_experts += lt[n_dies].count;
+    if (in_prefill) {
+      for (int i = 0; i < n_dies; i++) prompt_gpu_experts += lt[i].count;
+      prompt_cpu_experts += lt[n_dies].count;
+    }
   }
   if (cache && cache_observe) cache->observe(L, h_moe.lists, M, n_dies);
   const std::vector<char> more = dies_copy_back(M, n_rows);  // the copies to the host that waited for the counts
