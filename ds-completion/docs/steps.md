@@ -14310,10 +14310,16 @@ left is now a wait for a die: in a layer whose slowest die runs longer than die 
 layer it went (0.080 -> 0.021). So how a layer's experts are spread over dies 1-3 is the
 next thing: 0.24 ms per token, 7% of this prompt.
 
+**At 30,504 tokens, on the second machine** (the person's runs, the model on huge pages):
+84.82, 84.60, 84.77 s (359.64, 360.55, 359.85 t/s) against step 349's 87.85, 87.75, 87.60 s
+there: 3.0 s, 3.4%. More than at 6,106 tokens.
+
 **The decision.** Adopted.
 
 | check | result |
 |---|---|
 | the output, six runs | the same bytes |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, `speed` | in the pull request |
+| `scripts/check.py default` | all passed (420 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (611 s) |
+| `scripts/check.py speed` | all passed (2,250 s): the prompt at 6,106 tokens 273.98 t/s against the baseline's 267.88 (+2.3%, faster), at 1,989 tokens 134.62 against 135.22, generation 46.31 against 46.58 (the same within 2%). The baseline is not stored again here: the next change of the prompt's path will store it |
