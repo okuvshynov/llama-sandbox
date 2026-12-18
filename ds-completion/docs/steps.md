@@ -14217,4 +14217,5 @@ against 61.9.
 | the 30,504-token prompt, 64 tokens after it | the same bytes on both paths |
 | the same prompt with `--chat`, 300 tokens: the plain loop with `DS_IDX_CANDS_ONE=1` against `scripts/fastest.sh`'s settings (77 verify steps) | the same bytes; with both checks on: 128,221 queries (22,925 with candidate blocks, 14,449 masks), 784 units, 0 differ |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, `speed` | in the pull request |
+| `scripts/check.py default` | all passed (419 s) |
+| `scripts/check.py speed` | all passed (2,252 s): generation 46.34 t/s against the baseline's 46.58 (-0.5%), the prompt 267.52 and 134.02 against 267.88 and 135.22: the same within 2%, as expected below 16,384 positions; every output the stored bytes |
