@@ -321,6 +321,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   attn_check = env_has("DS_ATTN_CHECK");  // README step 68
   idx_check = env_has("DS_IDX_CHECK");
   idx_cands_unit = !env_has("DS_IDX_CANDS_ONE");
+  engram_one = env_has("DS_ENGRAM_ONE");
   cmp_check = env_has("DS_CMP_CHECK");
   mem_mark("activations and scratch (sized for 512-token chunks)");
   // the sequence state, zeroed (masked-out slots must hold finite values: 0 x NaN would leak)

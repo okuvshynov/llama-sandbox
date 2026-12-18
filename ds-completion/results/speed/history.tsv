@@ -317,3 +317,13 @@ ffa2bbc	2026-12-11T22:55:39-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1
 57b7fe4	2026-12-17T21:46:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17	26.32	300	35.13
 57b7fe4	2026-12-17T22:21:21-05:00	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	267.52	128	23.29
 57b7fe4	2026-12-17T22:21:21-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	134.02	128	21.65
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25	39.59	300	54.22
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55	41.64	350	54.09
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31	37.57	206	32.41
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27	41.15	300	50.63
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49	42.77	300	48.43
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91	62.51	103	52.33
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20	32.95	300	43.06
+d887a1a	2026-12-17T23:35:28-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17	25.56	300	35.24
+d887a1a	2026-12-18T00:10:17-05:00	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	268.20	128	23.34
+d887a1a	2026-12-18T00:10:17-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	135.04	128	21.80

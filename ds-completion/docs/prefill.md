@@ -172,6 +172,10 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
+- The engram layers (1 and 14) after step 349: 10.8 ms of die 0 per unit for the projection of
+  a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
+  about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows
+  could travel as their 1-byte codes.
 - The indexer's scoring at a long context (after step 348): at 30,504 tokens layer 20 is still
   8.2 s against 3.5 for a reader, 4.0 of it the scores of every query against 16,000-30,000
   keys. It grows with the square of the length.

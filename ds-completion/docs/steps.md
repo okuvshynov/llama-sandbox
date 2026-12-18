@@ -14219,3 +14219,60 @@ against 61.9.
 | `scripts/tidy.sh` | 0 findings |
 | `scripts/check.py default` | all passed (419 s) |
 | `scripts/check.py speed` | all passed (2,252 s): generation 46.34 t/s against the baseline's 46.58 (-0.5%), the prompt 267.52 and 134.02 against 267.88 and 135.22: the same within 2%, as expected below 16,384 positions; every output the stored bytes |
+
+## Step 349: an engram layer's gate for a chunk's tokens in one launch
+
+**The question.** In a 30,504-token prompt the two engram layers (1 and 14) take 2.0 s more
+of die 0 than their neighbours each, 4.5% of the prompt (the trace of issue 165 after step
+348). What is that time?
+
+**What an engram layer does.** Per token: 24 rows of 256 values from the table, by hashes of
+the last 2-4 tokens; a projection of those 6,144 values by 25,600 x 6,144 weights (157 MB in
+fp8, about as many as the rest of a layer's dense part) into four keys and a value; per copy
+of the stream a gate from the key, and the value added by it (`Runtime::engram`, `src/rt.cpp`).
+
+**Where the time is**, per unit of 256 tokens (the traces below and issue 165's):
+
+| | | ms |
+|---|---|---|
+| the projection, with the rounding of its input | die 0 | 10.8 |
+| the gate, a launch per token | die 0 | 2.6 |
+| the rows' copy from the host, 6.3 MB as floats (in the span before the layer's) | die 0's stream | about 3.5 |
+| reading the rows | the host | 5.3 |
+
+**The change.** `engram_kernel` takes the token from the block's row, and `Runtime::engram`
+launches it once for the chunk; each block computes what it did. `DS_ENGRAM_ONE=1`: a launch
+per token.
+
+**The run.** `results/prefill/1201/runs/p20000.txt` (6,106 tokens), `--canon --prefill-load`
+on the study30 placement, traced, one run each way, tomb at sclk 6.
+
+| | the engram span per unit, layer 1 / layer 14 (24 units each) | prompt t/s (traced) |
+|---|---|---|
+| a launch per token | 13.42 / 13.32 ms | 248.56 |
+| one launch | 10.85 / 10.76 ms | 250.19 |
+
+**What was found.** 2.6 ms of 13.4 per unit were the launches: 0.6 s of a 30,504-token
+prompt (0.7%) by the count of units. The whole prompt's difference here is inside the spread
+of single runs; the spans are the measurement. The rest of an engram layer's time is the
+projection, at about 3.7e12 multiply-adds a second.
+
+**The whole prompt, on the second machine** (the person's runs; the model on huge pages,
+30,504 tokens, the two alternating, three runs each, the outputs the same):
+
+| | prompt s | t/s |
+|---|---|---|
+| a launch per token (`DS_ENGRAM_ONE=1`) | 88.48, 88.47, 88.49 | 344.74, 344.79, 344.72 |
+| one launch | 87.85, 87.75, 87.60 | 347.23, 347.63, 348.20 |
+
+0.75 s, 0.85%, outside the runs' spread (0.25 s), against 0.6 s by the count of units.
+
+**The decision.** Adopted, as a small and certain part. Not expected to show in
+`scripts/check.py speed`.
+
+| check | result |
+|---|---|
+| the output of the two traced runs | the same bytes |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (420 s) |
+| `scripts/check.py speed` | all passed (2,250 s): generation 46.30 t/s against the baseline's 46.58, the prompt 268.20 and 135.04 against 267.88 and 135.22: the same within 2%, no difference claimed |

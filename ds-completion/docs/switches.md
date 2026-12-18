@@ -41,6 +41,7 @@ not for timings.
 | variable | read as | what it does | step | read in |
 |---|---|---|---|---|
 | `DS_ATTN_CHECK` | set / unset | every token of a batched attention launch again alone, the results compared | 68 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_ENGRAM_ONE` | set / unset | an engram layer's gate one token per launch, as before step 349 (default: a chunk's tokens in one launch) | 349 | `src/rt_setup.cpp` (used in `src/rt.cpp`) |
 | `DS_IDX_CANDS_ONE` | set / unset | an indexer query with candidate blocks (past 16,384 compressed positions) runs alone, and the compressor token by token there, as before step 348 (default: with the unit's) | 348 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_IDX_CHECK` | set / unset | every indexer query of a prompt unit again with the one-query kernels, the selections compared, and with candidate blocks the source's masks (step 348) | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_CMP_CHECK` | set / unset | after a prompt unit's compressor the same tokens one by one over its result: the cache rows, the index keys and the group state must not change | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |

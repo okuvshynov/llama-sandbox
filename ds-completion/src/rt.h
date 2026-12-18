@@ -454,6 +454,7 @@ class Runtime {
   int idx_t = 0;          // the token's index in the unit
   int idx_defer = -1, idx_defer_end = 0;  // attention(): the first token of the unit whose indexer runs with the unit's (-1: none)
   int idx_cand_from = -1;  // of those, the first whose query has candidate blocks (step 348; -1: none); all after it have
+  bool engram_one = false;  // DS_ENGRAM_ONE: the engram gate one token per launch, as before step 349
   bool idx_cands_unit = true;  // false (DS_IDX_CANDS_ONE): a query with candidate blocks runs alone, as before step 348
   std::map<int, int*> topk_buf;  // [index source] its selection buffers, [kChunk][idx_topk]
   // [token of the chunk][index source] its selection (topk_buf or iota)
