@@ -432,6 +432,7 @@ void Runtime::setup_experts() {
       CHECK(hipStreamCreateWithFlags(&d.st, hipStreamNonBlocking));
       CHECK(hipEventCreateWithFlags(&d.done, hipEventDisableTiming));
       CHECK(hipEventCreateWithFlags(&d.done_more, hipEventDisableTiming));
+
       CHECK(hipMalloc(&d.d_in, moe_block_bytes(kChunk)));
       CHECK(hipMalloc(&d.d_y, y_rows * E * 4));
       CHECK(hipHostMalloc(&d.h_y, y_rows * E * 4, 0));
@@ -445,6 +446,16 @@ void Runtime::setup_experts() {
   if (const char* e = getenv("DS_EARLY_ROWS")) early_rows_per_tok = std::max(1, atoi(e));  // tests: 1 forces second copies
   CHECK(hipStreamCreateWithFlags(&s_gather, hipStreamNonBlocking));
   CHECK(hipEventCreateWithFlags(&ev_gathered, hipEventDisableTiming));
+  for (hipEvent_t* e : {&ev_combined, &ev_rows_home}) {
+    CHECK(hipEventCreateWithFlags(e, hipEventDisableTiming));
+    CHECK(hipEventRecord(*e, s));
+  }
+  for (Die& d : dies)  // (the home die's event: recorded on its gather stream, waited for on the die's)
+    if (d.st) {
+      CHECK(hipEventCreateWithFlags(&d.taken, hipEventDisableTiming));
+      CHECK(hipEventRecord(d.taken, s));
+    }
+  rows_side = !env_has("DS_ROWS_MAIN_STREAM");
   mem_mark("expert path buffers (per die: scratch, staging)");
   std::vector<int> cap;
   cap.reserve(dies.size());
@@ -591,6 +602,7 @@ Runtime::~Runtime() {
     (void)hipFree(d.scratch);
     if (d.st) {
       (void)hipEventDestroy(d.done_more);
+      if (d.taken) (void)hipEventDestroy(d.taken);
       (void)hipFree(d.d_in);
       (void)hipFree(d.d_y);
       (void)hipHostFree(d.h_y);
@@ -621,6 +633,8 @@ Runtime::~Runtime() {
     (void)hipStreamSynchronize(s_gather);
     (void)hipStreamDestroy(s_gather);
     (void)hipEventDestroy(ev_gathered);
+    (void)hipEventDestroy(ev_combined);
+    (void)hipEventDestroy(ev_rows_home);
   }
   (void)hipEventDestroy(ev_staged);
   for (auto& [L, p] : cmp_rows) (void)hipFree(p);

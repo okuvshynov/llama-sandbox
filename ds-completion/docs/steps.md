@@ -14276,3 +14276,50 @@ projection, at about 3.7e12 multiply-adds a second.
 | `scripts/tidy.sh` | 0 findings |
 | `scripts/check.py default` | all passed (420 s) |
 | `scripts/check.py speed` | all passed (2,250 s): generation 46.30 t/s against the baseline's 46.58, the prompt 268.20 and 135.04 against 267.88 and 135.22: the same within 2%, no difference claimed |
+
+## Step 350: the dies' rows into the home die beside the next unit's front
+
+**The question.** In a traced 30,504-token prompt die 0 "waits for the other dies' experts"
+for 7.7 s of 92, while dies 1-3 are busy 55-58%. What does it wait for?
+
+**What it is.** Not the dies: the span is 2.35 ms in every unit and 0.30-0.32 s in every
+lower layer, whether a layer's slowest die took 2.5 s or 3.0. With `--canon` a die sends back
+a row per pair (the sum is made on die 0 in a fixed order), 31 MB for a unit of 256 tokens,
+and `dies_gather` issued the three copies from host memory into die 0 in the main stream,
+between two units' work. The span is those copies.
+
+**The change.** In a chunk's forward with `--canon` the copies go on the gather stream (a
+short forward's already do, step 307): each die's when it is done, the die with the fewest
+rows first, after the main stream has read the rows of the unit before (the buffer is one:
+`ev_combined`). The main stream waits for the last (`ev_rows_home`). A die's next copy to its
+host buffer waits until that buffer has been read (`Die::taken`). `DS_ROWS_MAIN_STREAM=1`:
+the copies in the main stream.
+
+**The run.** `results/prefill/1201/runs/p20000.txt` (6,106 tokens), `--canon --prefill-load`
+on the study30 placement, the two alternating, three runs each, tomb at sclk 6.
+
+| | prompt t/s | traced, ms per token: die 0 waiting for the dies | die 0's own work |
+|---|---|---|---|
+| the copies in the main stream | 268.73, 268.58, 267.99 | 0.45 | 2.99 |
+| on the gather stream | 273.78, 274.21, 274.89 | 0.24 | 3.04 |
+
+**What was found.** 2.2%, outside the runs' spread, the same output bytes. Half of the wait
+is gone and die 0's own work is 0.05 ms per token longer (a copy beside its kernels). What is
+left is now a wait for a die: in a layer whose slowest die runs longer than die 0's own work
+(layer 5 here: 0.70 s against 0.63) the wait hardly moved (0.126 -> 0.111 s), in an even
+layer it went (0.080 -> 0.021). So how a layer's experts are spread over dies 1-3 is the
+next thing: 0.24 ms per token, 7% of this prompt.
+
+**At 30,504 tokens, on the second machine** (the person's runs, the model on huge pages):
+84.82, 84.60, 84.77 s (359.64, 360.55, 359.85 t/s) against step 349's 87.85, 87.75, 87.60 s
+there: 3.0 s, 3.4%. More than at 6,106 tokens.
+
+**The decision.** Adopted.
+
+| check | result |
+|---|---|
+| the output, six runs | the same bytes |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (420 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (611 s) |
+| `scripts/check.py speed` | all passed (2,250 s): the prompt at 6,106 tokens 273.98 t/s against the baseline's 267.88 (+2.3%, faster), at 1,989 tokens 134.62 against 135.22, generation 46.31 against 46.58 (the same within 2%). The baseline is not stored again here: the next change of the prompt's path will store it |
