@@ -14257,6 +14257,16 @@ prompt (0.7%) by the count of units. The whole prompt's difference here is insid
 of single runs; the spans are the measurement. The rest of an engram layer's time is the
 projection, at about 3.7e12 multiply-adds a second.
 
+**The whole prompt, on the second machine** (the person's runs; the model on huge pages,
+30,504 tokens, the two alternating, three runs each, the outputs the same):
+
+| | prompt s | t/s |
+|---|---|---|
+| a launch per token (`DS_ENGRAM_ONE=1`) | 88.48, 88.47, 88.49 | 344.74, 344.79, 344.72 |
+| one launch | 87.85, 87.75, 87.60 | 347.23, 347.63, 348.20 |
+
+0.75 s, 0.85%, outside the runs' spread (0.25 s), against 0.6 s by the count of units.
+
 **The decision.** Adopted, as a small and certain part. Not expected to show in
 `scripts/check.py speed`.
 
@@ -14264,4 +14274,5 @@ projection, at about 3.7e12 multiply-adds a second.
 |---|---|
 | the output of the two traced runs | the same bytes |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, `speed` | in the pull request |
+| `scripts/check.py default` | all passed (420 s) |
+| `scripts/check.py speed` | all passed (2,250 s): generation 46.30 t/s against the baseline's 46.58, the prompt 268.20 and 135.04 against 267.88 and 135.22: the same within 2%, no difference claimed |
