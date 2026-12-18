@@ -14166,3 +14166,56 @@ status's prompt speeds are the stored ones until `scripts/check.py speed --store
 | the reply, six runs | the same bytes |
 | `scripts/tidy.sh` | 0 findings |
 | `scripts/check.py default` | in the pull request |
+
+## Step 348: the indexer's queries with candidate blocks run with the unit's
+
+**The question** (from a trace in issue 165). In a 30,504-token prompt layer 20 takes 12.1 s
+where a reader takes 3.5, and layers 24, 28, 32 and 36 take 0.6-1.5 s where their neighbours
+take 0.2-0.4. Layer 20 is the candidate source (and a kv source at one key per token); the
+four are the indexers that select inside its candidate blocks. Past 16,384 compressed
+positions the selection is in two levels, and step 221's unit indexer left those queries to
+the one-query path: seven launches per token. How much of the prompt is that?
+
+**The change.** Three kernels for a slice of queries, each row the one-query kernel's bit for
+bit (`src/kernels.hip`): the blocks' scores (`block_max_m_kernel`), their selection (the
+top-k kernel on rows of blocks) and the keep masks (`keep_blocks_m_kernel`), together
+`k_candidate_blocks_m`; and the mask of a later indexer's scores (`k_mask_candidates_m`).
+`Runtime::attn_prep` leaves every selecting query to the unit, and `attention()` runs the
+run's tail, the queries with candidate blocks, in slices of their own. With no query reading
+the keys inside the token loop, the unit's compressor (step 222) runs past 16,384 positions
+too. Both apply to a verify step as to a prompt unit. `DS_IDX_CANDS_ONE=1` is the path as it
+was. `DS_IDX_CHECK=1` now covers these queries and compares the source's masks.
+
+**The runs.** The whole of `prompts/ds-completion-readme-ddf9b43.md` (30,504 tokens),
+`--canon --prefill-load` on the study30 placement, tomb at sclk 6, fans full, four minutes
+between runs (after a day of runs die 0 idled at 48-54 C and two back-to-back prompts reached
+95 C; with the gaps the hottest die stayed at 73-80 C).
+
+| | prompt t/s | s |
+|---|---|---|
+| one query per launch (`DS_IDX_CANDS_ONE=1`) | 320.84, 321.13, 321.18 | 95.07, 94.99, 94.97 |
+| the indexer with the unit | 340.38, 340.44 | 89.62, 89.60 |
+| and the compressor with the unit | 343.63, 343.03 | 88.77, 88.93 |
+
+Traced, layer 20: 12.07 s (issue 165's trace, the second machine) -> 8.22 s with the indexer
+alone; of die 0's 7.8 s there the indexer is 4.03 and the compressor 1.03 (before it ran with
+the unit). Layer 24: 1.55 -> 0.95 s, the indexer 0.63.
+
+**What was found.** 6.9% at 30,504 tokens (6.2 s of 95), where the trace's difference between
+these layers and their neighbours was 12 s: the rest is the scoring itself, every query
+against 16,000-30,000 keys, which no batching removes. Nothing changes below 16,384
+positions: the speed check's prompts are 1,989 and 6,106 tokens. At 20,000 tokens 59.5 s
+against 61.9.
+
+**The decision.** Adopted. The status's figure at 30,504 tokens is the new one.
+
+| check | result |
+|---|---|
+| `ds-test --e2e` on `readme20k-s` (`--placement placements/study30.txt --prefill-load --canon`) | the logits the same bytes as with `DS_IDX_CANDS_ONE=1` and as step 347's (sha256 `13e7e61b...`) |
+| the same with `DS_IDX_CHECK=1 DS_CMP_CHECK=1` | 83,577 queries (10,783 with candidate blocks, 3,615 masks), 320 compressor units: 0 differ |
+| the batched mask broken on purpose (a temporary build) | the check reports 7,168 differences, and the logits differ |
+| the 30,504-token prompt, 64 tokens after it | the same bytes on both paths |
+| the same prompt with `--chat`, 300 tokens: the plain loop with `DS_IDX_CANDS_ONE=1` against `scripts/fastest.sh`'s settings (77 verify steps) | the same bytes; with both checks on: 128,221 queries (22,925 with candidate blocks, 14,449 masks), 784 units, 0 differ |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (419 s) |
+| `scripts/check.py speed` | all passed (2,252 s): generation 46.34 t/s against the baseline's 46.58 (-0.5%), the prompt 267.52 and 134.02 against 267.88 and 135.22: the same within 2%, as expected below 16,384 positions; every output the stored bytes |

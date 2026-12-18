@@ -112,6 +112,14 @@ void k_candidate_blocks(const float* score, int n, int block, int topk_blocks, f
                         hipStream_t s);
 // score[i] = -inf where keep[i / block] == 0 (a later indexer scores only inside the candidates)
 void k_mask_candidates(float* score, int n, int block, const uint8_t* keep, hipStream_t s);
+// The two for M queries at positions pos0 .. (step 348), on k_index_scores_m's rows; every query
+// has more blocks than topk_blocks. Row y of keep is at keep + y * keep_stride and is zeroed
+// whole; bscore: [M][(pos0 + M) / ratio / block + 1], bidx: [M][topk_blocks]. Every row as the
+// one-query functions, bit for bit
+void k_candidate_blocks_m(const float* score, int stride, int pos0, int ratio, int M, int block, int topk_blocks, float* bscore,
+                          int* bidx, uint8_t* keep, size_t keep_stride, hipStream_t s);
+void k_mask_candidates_m(float* score, int stride, int pos0, int ratio, int M, int block, const uint8_t* keep, size_t keep_stride,
+                         hipStream_t s);
 
 // ---- compressor (Compressor.forward, decode) ----
 

@@ -40,7 +40,7 @@ have a region per half (`set_half`).
 
 The fp8 matrices take a unit's tokens in one launch each (`fp8_gemm`; since step 226 the
 matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs up to 64 tokens per launch (step 227; 8 before, and in generation) and the indexer 32 queries per
-launch (step 221; a query reads only the keys of its own position); the compressor does the
+launch (step 221; a query reads only the keys of its own position; past 16,384 compressed positions with its candidate blocks, step 348); the compressor does the
 groups that lie inside the unit in one launch per kernel (step 222), and token by token the
 few tokens that complete a group begun before it.
 
@@ -172,6 +172,9 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
+- The indexer's scoring at a long context (after step 348): at 30,504 tokens layer 20 is still
+  8.2 s against 3.5 for a reader, 4.0 of it the scores of every query against 16,000-30,000
+  keys. It grows with the square of the length.
 - The loads of the layers above 20 (after step 347): each still loads all its missing experts,
   about half of the 218 GB, for the few hundred to 3,000 tokens it runs, and with the skip the
   host waits longer for loads (0.93 s against 0.40 at 6,106 tokens with the cache). To try: no

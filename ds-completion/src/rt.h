@@ -453,6 +453,8 @@ class Runtime {
   bool idx_unit = false;  // attention() -> attn_prep: leave such tokens' indexer to the unit
   int idx_t = 0;          // the token's index in the unit
   int idx_defer = -1, idx_defer_end = 0;  // attention(): the first token of the unit whose indexer runs with the unit's (-1: none)
+  int idx_cand_from = -1;  // of those, the first whose query has candidate blocks (step 348; -1: none); all after it have
+  bool idx_cands_unit = true;  // false (DS_IDX_CANDS_ONE): a query with candidate blocks runs alone, as before step 348
   std::map<int, int*> topk_buf;  // [index source] its selection buffers, [kChunk][idx_topk]
   // [token of the chunk][index source] its selection (topk_buf or iota)
   std::vector<std::map<int, const int*>> topk_cur = std::vector<std::map<int, const int*>>(kChunk);
@@ -462,6 +464,9 @@ class Runtime {
   uint8_t* cand_keep = nullptr;  // [kChunk][max_ctx / block + 1]
   float* cand_bscore = nullptr;  // [max_ctx / block + 1]
   int* cand_bidx = nullptr;      // [cand_topk_blocks]
+  float* cand_bscore_m = nullptr;  // the same for a slice of queries (step 348): [kIdxSlice][max_ctx / block + 1]
+  int* cand_bidx_m = nullptr;      // [kIdxSlice][cand_topk_blocks]
+  uint8_t* idx_check_keep = nullptr;  // DS_IDX_CHECK: a slice's keep masks made one by one
   // the routed experts' inputs, staged together so one copy moves them (device and pinned host):
   // lists [kChunk][kMoeListStride] (per token: the dies', then the CPU's), then x [kChunk][n_embd];
   // a chunk of M copies the lists and its M rows of x
@@ -504,7 +509,7 @@ class Runtime {
   void compress_token(int L, const float* cmp_kvn, const float* cmp_sc);  // the token at pos, a kv source
   void compress_unit(int L, int p0, int t0, int M);                        // tokens t0 .. M - 1 of a unit (README step 222)
   void compress_unit_check(int L, int p0, int t0, int M);
-  void idx_unit_check(int L, const float* xin, int p0, int t0, int n);            // DS_IDX_CHECK, called by attention()
+  void idx_unit_check(int L, const float* xin, int p0, int t0, int n, bool cands);            // DS_IDX_CHECK, called by attention()
   void attn_core_check(int L, int p0, int t0, int n, const float* comp, float scale);  // DS_ATTN_CHECK, called by attention()
   void attn_prep(int L, int t, const float* x_t, Codes qr_t, int& K, const int*& topk, const float* cmp_kvn, const float* cmp_sc);
   std::vector<int> att_K;            // per token of the chunk: its compressed keys (README step 67)
@@ -514,7 +519,7 @@ class Runtime {
   long attn_check_calls = 0, attn_check_tokens = 0, attn_check_bad = 0;
   bool idx_check = false;            // DS_IDX_CHECK: a unit's indexer against one-query launches (README step 221)
   int* idx_check_buf = nullptr;
-  long idx_check_tokens = 0, idx_check_bad = 0;
+  long idx_check_tokens = 0, idx_check_bad = 0, idx_check_cands = 0, idx_check_masks = 0;  // (cands: of the queries, with candidate blocks; masks: the source's, compared too)
   // the routed + shared experts of the chunk's M tokens (x [M][E] staged in d_moe.x)
   void moe_launch(int L, int M);                           // GPU: router .. the dies' experts, shared expert
   void moe_finish(int L, float* out, int M, Taps* taps);  // host: the CPU's experts, then the sum

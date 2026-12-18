@@ -881,10 +881,12 @@ __device__ inline int block_exclusive_scan(int v, int* tmp, int* total) {
 // one block of 1024 threads per selection; thread i owns positions [i * per, (i + 1) * per).
 // pos0 < 0: one selection of k from score[0 .. n). Else (README step 221) block y is the query at
 // position pos0 + y: its n = (pos0 + y + 1) / ratio scores at score + y * stride, k of them
-// (k < n) into idx + y * k. The selection is a function of the scores alone
-__global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, int k, int* idx, int pos0, int ratio, int stride) {
+// (k < n) into idx + y * k. block > 1 (step 348): the row is a score per block of `block` positions,
+// so n is that count rounded up. The selection is a function of the scores alone
+__global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, int k, int* idx, int pos0, int ratio, int stride,
+                                                    int block) {
   if (pos0 >= 0) {
-    n = (pos0 + (int)blockIdx.x + 1) / ratio;
+    n = ((pos0 + (int)blockIdx.x + 1) / ratio + block - 1) / block;
     score += (size_t)blockIdx.x * stride;
     idx += (size_t)blockIdx.x * k;
   }
@@ -934,10 +936,10 @@ __global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, i
   }
 }
 
-void k_topk(const float* score, int n, int k, int* idx, hipStream_t s) { topk_kernel<<<1, 1024, 0, s>>>(score, n, k, idx, -1, 1, 0); }
+void k_topk(const float* score, int n, int k, int* idx, hipStream_t s) { topk_kernel<<<1, 1024, 0, s>>>(score, n, k, idx, -1, 1, 0, 1); }
 void k_topk_m(const float* score, int stride, int pos0, int ratio, int k, int M, int* idx, hipStream_t s) {
   if ((pos0 + 1) / ratio <= k) abort();  // every query selects (the caller's rule)
-  topk_kernel<<<M, 1024, 0, s>>>(score, 0, k, idx, pos0, ratio, stride);
+  topk_kernel<<<M, 1024, 0, s>>>(score, 0, k, idx, pos0, ratio, stride, 1);
 }
 
 __global__ void block_max_kernel(const float* score, int n, int block, float* bscore, int nb) {
@@ -961,6 +963,47 @@ void k_candidate_blocks(const float* score, int n, int block, int topk_blocks, f
   k_topk(bscore, nb, kb, bidx, s);
   if (hipMemsetAsync(keep, 0, nb, s) != hipSuccess) throw std::runtime_error("k_candidate_blocks: memset");
   keep_blocks_kernel<<<cdiv(kb, 256), 256, 0, s>>>(bscore, bidx, kb, keep);
+}
+
+// Step 348: the same for M queries at positions pos0 .. (block y: the query at pos0 + y with its
+// (pos0 + y + 1) / ratio scores at score + y * stride), every row as the kernels above, bit for bit
+__global__ void block_max_m_kernel(const float* score, int stride, int pos0, int ratio, int block, float* bscore, int bstride) {
+  const int n = (pos0 + (int)blockIdx.y + 1) / ratio, nb = (n + block - 1) / block;
+  const int b = blockIdx.x * blockDim.x + threadIdx.x;
+  if (b >= nb) return;
+  score += (size_t)blockIdx.y * stride;
+  float m = -INFINITY;
+  for (int i = b * block; i < min(n, (b + 1) * block); i++) m = fmaxf(m, score[i]);
+  bscore[(size_t)blockIdx.y * bstride + b] = b == (n - 1) / block ? INFINITY : m;
+}
+
+__global__ void keep_blocks_m_kernel(const float* bscore, int bstride, const int* bidx, int kb, uint8_t* keep, size_t keep_stride) {
+  const int j = blockIdx.x * blockDim.x + threadIdx.x;
+  if (j >= kb) return;
+  const int b = bidx[(size_t)blockIdx.y * kb + j];
+  if (bscore[(size_t)blockIdx.y * bstride + b] > -INFINITY) keep[blockIdx.y * keep_stride + b] = 1;
+}
+
+void k_candidate_blocks_m(const float* score, int stride, int pos0, int ratio, int M, int block, int topk_blocks, float* bscore,
+                          int* bidx, uint8_t* keep, size_t keep_stride, hipStream_t s) {
+  const int nb_max = cdiv((pos0 + M) / ratio, block);
+  if (cdiv((pos0 + 1) / ratio, block) <= topk_blocks) abort();  // every query has more blocks than it keeps (the caller's rule)
+  block_max_m_kernel<<<dim3(cdiv(nb_max, 256), M), 256, 0, s>>>(score, stride, pos0, ratio, block, bscore, nb_max);
+  topk_kernel<<<M, 1024, 0, s>>>(bscore, 0, topk_blocks, bidx, pos0, ratio, nb_max, block);
+  if (hipMemsetAsync(keep, 0, (size_t)M * keep_stride, s) != hipSuccess) throw std::runtime_error("k_candidate_blocks_m: memset");
+  keep_blocks_m_kernel<<<dim3(cdiv(topk_blocks, 256), M), 256, 0, s>>>(bscore, nb_max, bidx, topk_blocks, keep, keep_stride);
+}
+
+__global__ void mask_candidates_m_kernel(float* score, int stride, int pos0, int ratio, int block, const uint8_t* keep,
+                                         size_t keep_stride) {
+  const int n = (pos0 + (int)blockIdx.y + 1) / ratio;
+  const int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < n && !keep[blockIdx.y * keep_stride + i / block]) score[(size_t)blockIdx.y * stride + i] = -INFINITY;
+}
+
+void k_mask_candidates_m(float* score, int stride, int pos0, int ratio, int M, int block, const uint8_t* keep, size_t keep_stride,
+                         hipStream_t s) {
+  mask_candidates_m_kernel<<<dim3(cdiv((pos0 + M) / ratio, 256), M), 256, 0, s>>>(score, stride, pos0, ratio, block, keep, keep_stride);
 }
 
 __global__ void mask_candidates_kernel(float* score, int n, int block, const uint8_t* keep) {
