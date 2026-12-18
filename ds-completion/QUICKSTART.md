@@ -194,7 +194,7 @@ cache.
 - `-i` sessions: one line per turn, no system prompt, no tool calls.
 - Context: 65,536 tokens by default (prompt + generation), up to the model's
   1,048,576 with `--max-ctx N` (~6.4 KB of GPU 0 memory per position). A 30k-token prompt takes
-  1.6 min with `--prefill-load` and 5-7.5 min in chunks.
+  1.5 min with `--prefill-load` and 5-7.5 min in chunks.
 - The dense part uses one GPU; the others only hold experts with `--placement`.
 - At exit the process sometimes aborts (signal 6, exit code 134) inside the GPU runtime's
   shutdown, after `main` has returned: the output and the timing lines are complete by then

@@ -286,6 +286,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     cand_keep = dalloc<uint8_t>((size_t)C * nb);
     cand_bscore = dalloc<float>(nb);
     cand_bidx = dalloc<int>(hp.cand_topk_blocks);
+    cand_bscore_m = dalloc<float>((size_t)kIdxSlice * nb);
+    cand_bidx_m = dalloc<int>((size_t)kIdxSlice * hp.cand_topk_blocks);
     for (int L = 0; L < hp.n_layer; L++)  // consumers mask positions in the source's coordinates
       if (m.layers[L].loaded && m.layers[L].kind.uses_cands && hp.compress_ratios[L] != hp.compress_ratios[hp.cand_source])
         throw std::runtime_error("runtime: a candidate consumer with another compression ratio than its source");
@@ -318,6 +320,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     if (L < hp.n_layer && m.layers[L].loaded) topk_buf[L] = dalloc<int>((size_t)C * hp.idx_topk);
   attn_check = env_has("DS_ATTN_CHECK");  // README step 68
   idx_check = env_has("DS_IDX_CHECK");
+  idx_cands_unit = !env_has("DS_IDX_CANDS_ONE");
   cmp_check = env_has("DS_CMP_CHECK");
   mem_mark("activations and scratch (sized for 512-token chunks)");
   // the sequence state, zeroed (masked-out slots must hold finite values: 0 x NaN would leak)
@@ -521,7 +524,8 @@ Runtime::~Runtime() {
   if (cmp_check)
     fprintf(stderr, "# DS_CMP_CHECK: %ld units (%ld groups) of the compressor against the tokens one by one, %ld units differ\n", cmp_check_units, cmp_check_groups, cmp_check_bad);
   if (idx_check)
-    fprintf(stderr, "# DS_IDX_CHECK: %ld queries of prompt units against one-query launches, %ld selections differ\n", idx_check_tokens, idx_check_bad);
+    fprintf(stderr, "# DS_IDX_CHECK: %ld queries of prompt units against one-query launches (%ld with candidate blocks, %ld of the source's masks compared), %ld selections or masks differ\n",
+            idx_check_tokens, idx_check_cands, idx_check_masks, idx_check_bad);
   if (n_gather_dies)
     fprintf(stderr, "# short forwards: %ld of %ld (die, layer) results needed a second copy (%d rows per token in the first)\n",
             n_gather_more, n_gather_dies, early_rows_per_tok);
@@ -628,7 +632,7 @@ Runtime::~Runtime() {
   for (void* p : {(void*)h, (void*)h2, (void*)pre, (void*)a_pre, (void*)a_post, (void*)a_comb, (void*)f_pre, (void*)f_post,
                   (void*)f_comb, (void*)mixes, (void*)x, (void*)t1, (void*)qr, (void*)q, (void*)kvv, (void*)o, (void*)oa,
                   (void*)y, (void*)ysh, (void*)yr, (void*)canon_rows, (void*)canon_where, (void*)logits_d, (void*)next_d, (void*)partial, (void*)A.q, (void*)A.s, (void*)B.q, (void*)B.s, (void*)cmp_kvn,
-                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)lat_m, (void*)ik_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)gate, (void*)up,
+                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)lat_m, (void*)ik_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)cand_bscore_m, (void*)cand_bidx_m, (void*)idx_check_keep, (void*)gate, (void*)up,
                   (void*)act, (void*)router_logits, (void*)d_moe.lists, (void*)rw, (void*)rids, (void*)att_scratch, (void*)erows, (void*)ekv, (void*)iota,
                   fp8_buf, (void*)freqs_buf})
     (void)hipFree(p);

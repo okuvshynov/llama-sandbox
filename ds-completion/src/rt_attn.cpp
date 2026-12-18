@@ -53,16 +53,18 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
     }
   }
   idx_defer = -1;
+  idx_cand_from = -1;
   idx_unit = M > 1;
   // README step 222: a kv source's compressor for the unit's tokens from the first group that
   // starts in it (cmp_head; the tokens before it complete a group begun earlier, one by one).
   // Not when a token's own indexer reads the keys inside the loop below (candidate
-  // blocks). A verify step too: its rows for commit are the projections, copied above
+  // blocks with DS_IDX_CANDS_ONE). A verify step too: its rows for commit are the projections, copied above
   cmp_unit = false;
   if (kind.ratio && kind.kv_source && idx_unit) {
     const int n_last = (p0 + M) / kind.ratio;
     cmp_head = (kind.ratio - p0 % kind.ratio) % kind.ratio;
-    cmp_unit = cmp_head < M && (n_last + hp.cand_block - 1) / hp.cand_block <= hp.cand_topk_blocks;
+    // (step 348: with the candidate queries in the unit's indexer too, nothing reads the keys inside the loop)
+    cmp_unit = cmp_head < M && (idx_cands_unit || (n_last + hp.cand_block - 1) / hp.cand_block <= hp.cand_topk_blocks);
   }
   for (int t = 0; t < M; t++) {
     pos = p0 + t;
@@ -83,8 +85,11 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
     const int r = kind.ratio, IH = hp.idx_heads, ID = hp.idx_dim;
     const float* keys = S[kind.kv_from].idx_k;
     const float wscale = 1.0f / sqrtf((float)ID) / sqrtf((float)IH);
+    const size_t keep_row = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
     for (int t0 = idx_defer; t0 < idx_defer_end;) {
-      int n = std::min(kIdxSlice, idx_defer_end - t0);
+      // step 348: the queries with candidate blocks are the run's tail; a slice is of one kind
+      const bool cm = idx_cand_from >= 0 && t0 >= idx_cand_from;
+      int n = std::min(kIdxSlice, (cm || idx_cand_from < 0 ? idx_defer_end : idx_cand_from) - t0);
       while (n > 1 && (size_t)n * ((p0 + t0 + n) / r) > idx_m_floats) n--;
       const int stride = (p0 + t0 + n) / r;  // the slice's last query has the most keys
       gemv8(w.idx_q_b, Codes{B.q + (size_t)t0 * hp.q_lora, B.s + (size_t)t0 * hp.q_lora / 32}, iq_m, 0, n);
@@ -92,8 +97,13 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
       k_fq4(iq_m, n * IH * ID, false, s);
       k_gemv_bf16_m(w.idx_proj, IH, E, xin + (size_t)t0 * E, n, iw_m, partial, s);
       k_index_scores_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, iscore_m, stride, s);
+      uint8_t* keep = cm ? cand_keep + (size_t)(tok_base + t0) * keep_row : nullptr;  // the slice's rows, a token after a token
+      if (cm && kind.cand_source)  // the source picks the blocks from its own scores, and selects among all of them
+        k_candidate_blocks_m(iscore_m, stride, p0 + t0, r, n, hp.cand_block, hp.cand_topk_blocks, cand_bscore_m, cand_bidx_m, keep, keep_row, s);
+      else if (cm)  // a later indexer selects inside the source's blocks
+        k_mask_candidates_m(iscore_m, stride, p0 + t0, r, n, hp.cand_block, keep, keep_row, s);
       k_topk_m(iscore_m, stride, p0 + t0, r, hp.idx_topk, n, topk_buf.at(L) + (size_t)(tok_base + t0) * hp.idx_topk, s);
-      if (idx_check) idx_unit_check(L, xin, p0, t0, n);
+      if (idx_check) idx_unit_check(L, xin, p0, t0, n, cm);
       t0 += n;
     }
   }
@@ -118,13 +128,19 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
 // DS_IDX_CHECK (README step 221): the n queries of a unit from token t0 again, each alone with
 // the one-query kernels; the selections must be the slice's (topk_buf). Counts into
 // idx_check_tokens and idx_check_bad, reported when the runtime ends.
-void Runtime::idx_unit_check(int L, const float* xin, int p0, int t0, int n) {
+void Runtime::idx_unit_check(int L, const float* xin, int p0, int t0, int n, bool cands) {
   const LayerW& w = W[L];
   const LayerKind& kind = m.layers[L].kind;
   const int E = hp.n_embd, RD = hp.rope_dim, r = kind.ratio, IH = hp.idx_heads, ID = hp.idx_dim, TK = hp.idx_topk;
   const float* keys = S[kind.kv_from].idx_k;
   const float wscale = 1.0f / sqrtf((float)ID) / sqrtf((float)IH);
   if (!idx_check_buf) idx_check_buf = dalloc<int>((size_t)kIdxSlice * TK);
+  // step 348: with candidate blocks, the source's masks one by one too (whole rows, zeroed first as the unit's are)
+  const size_t keep_row = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
+  const uint8_t* unit_keep = cands ? cand_keep + (size_t)(tok_base + t0) * keep_row : nullptr;
+  const bool src = cands && kind.cand_source;
+  if (src && !idx_check_keep) idx_check_keep = dalloc<uint8_t>((size_t)kIdxSlice * keep_row);
+  if (src) CHECK(hipMemsetAsync(idx_check_keep, 0, (size_t)n * keep_row, s));
   for (int i = 0; i < n; i++) {
     const int t = t0 + i, n_comp = (p0 + t + 1) / r;
     gemv8(w.idx_q_b, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32}, iq);
@@ -132,8 +148,19 @@ void Runtime::idx_unit_check(int L, const float* xin, int p0, int t0, int n) {
     k_fq4(iq, IH * ID, false, s);
     k_gemv_bf16(w.idx_proj, IH, E, xin + (size_t)t * E, iw, partial, s);
     k_index_scores(iq, IH, ID, keys, n_comp, iw, wscale, iscore, s);
+    if (src) k_candidate_blocks(iscore, n_comp, hp.cand_block, hp.cand_topk_blocks, cand_bscore, cand_bidx, idx_check_keep + (size_t)i * keep_row, s);
+    else if (cands) k_mask_candidates(iscore, n_comp, hp.cand_block, unit_keep + (size_t)i * keep_row, s);
     k_topk(iscore, n_comp, TK, idx_check_buf + (size_t)i * TK, s);
   }
+  if (src) {
+    std::vector<uint8_t> ka((size_t)n * keep_row), kb(ka.size());
+    CHECK(hipMemcpyAsync(ka.data(), unit_keep, ka.size(), hipMemcpyDeviceToHost, s));
+    CHECK(hipMemcpyAsync(kb.data(), idx_check_keep, kb.size(), hipMemcpyDeviceToHost, s));
+    CHECK(hipStreamSynchronize(s));
+    idx_check_masks += n;
+    for (int i = 0; i < n; i++) idx_check_bad += memcmp(ka.data() + (size_t)i * keep_row, kb.data() + (size_t)i * keep_row, keep_row) != 0;
+  }
+  if (cands) idx_check_cands += n;
   std::vector<int> a((size_t)n * TK), b(a.size());
   CHECK(hipMemcpyAsync(a.data(), topk_buf.at(L) + (size_t)(tok_base + t0) * TK, a.size() * 4, hipMemcpyDeviceToHost, s));
   CHECK(hipMemcpyAsync(b.data(), idx_check_buf, b.size() * 4, hipMemcpyDeviceToHost, s));
@@ -284,11 +311,16 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
     if (k.index_source && K > 0 && K == n_comp && !cands) {
       if (k.cand_source) cand_cur[t] = nullptr;
       tcur[L] = iota;
-    } else if (k.index_source && K > 0 && idx_unit && !cands && K < n_comp) {
+    } else if (k.index_source && K > 0 && idx_unit && K < n_comp && (idx_cands_unit || !cands)) {
       // with the unit's other queries, in attention() (README step 221); the selection's place is known now
       if (idx_defer < 0) idx_defer = idx_t;
       idx_defer_end = idx_t + 1;  // (a run of tokens: the key count and the candidate rule only grow)
-      if (k.cand_source) cand_cur[t] = nullptr;
+      // step 348: the candidate blocks too. The source's mask goes to this token's row; a later
+      // indexer has the row the source (or the carry) left, or none
+      if (k.cand_source) cand_cur[t] = cands ? cand_keep + (size_t)t * (opt.max_ctx / hp.cand_block + 1) : nullptr;
+      const bool with_cands = (k.cand_source && cands) || (k.uses_cands && cand_cur[t]);
+      if (with_cands && idx_cand_from < 0) idx_cand_from = idx_t;
+      if (!with_cands && idx_cand_from >= 0) throw std::runtime_error("runtime: a query without candidate blocks after one with them");
       tcur[L] = topk_buf.at(L) + (size_t)t * hp.idx_topk;
     } else if (k.index_source && K > 0) {  // Indexer.forward, one query
       gemv8(w.idx_q_b, qr_t, iq);

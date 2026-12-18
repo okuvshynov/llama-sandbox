@@ -35,7 +35,7 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
   with `--canon` (step 211); the CPU's experts set the pace. Layer by layer with each layer's
   experts loaded onto the GPUs first (`--prefill-load`, steps 215-233), and the layers above 20
   run for the prompt's last tokens only (step 347): 135 t/s with `--canon` at 1,989 tokens and
-  268 at 6,106 (the speed check's baselines), 321 at 30,504, the same bytes; with the adaptive
+  268 at 6,106 (the speed check's baselines), 343 at 30,504, the same bytes; with the adaptive
   cache and `--cache-wait` 165 and 278. Before step 347: 203 at 6,106 and 176 at 30,504, with
   the cache 162 and 202. Not the engine's default; `scripts/chat.sh` and
   `scripts/serve.sh` use it, and a prompt of fewer than 700 tokens still runs in chunks

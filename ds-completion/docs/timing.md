@@ -144,7 +144,7 @@ CPU sets the pace in both numerics; dies 1-3 run their experts 10-12% of the tim
 The host issues the fronts for 0.74 ms per token and never waits for a GPU. What an expert cache adapting between chunks would change: plan.md,
 "Prompt processing, again".
 
-**Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, 1.6 min at 321 with `--prefill-load` (2.9 min at 176 before step 347; it took ~30 min token by token).
+**Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, 1.5 min at 343 with `--prefill-load` (2.9 min at 176 before step 347; it took ~30 min token by token).
 10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min
 at the held-out mean).
 
