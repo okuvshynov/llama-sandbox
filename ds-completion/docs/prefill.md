@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-02, step 233)
+# How the prompt is processed (2026-12-18, step 351)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-351 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -20,7 +20,7 @@ on the CPU.
 |---|---|---|---|
 | chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
 | layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded (a prompt of 700 tokens or more) | `--prefill-load` | 134 / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work |
+| layer by layer, experts loaded (a prompt of 700 tokens or more) | `--prefill-load` | 134 / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work (95% of the time at 30,504) |
 
 With `--canon` the three give the same bytes. Plain generation is 22 t/s.
 
@@ -46,6 +46,9 @@ few tokens that complete a group begun before it.
 
 With `--canon` a die's rows are copied back when the host knows their number, in the back;
 the next unit's experts are queued on that die after this copy, not in front of it (step 219).
+From the host's memory the rows go into die 0 on the gather stream, each die's when it is
+done, beside the next unit's front; the main stream waits for the last (step 350; 31 MB a
+unit of 256 tokens. `DS_ROWS_MAIN_STREAM=1`: in the main stream).
 
 After a chunk: the cache takes a step, the draft's rings are seeded from the chunk's hiddens,
 and a stop (`prefill_stop`, a cancelled request) is looked at. A stopped prompt keeps its
@@ -74,7 +77,8 @@ streams per slot, and the host waits for both at a layer's end. Any copy from ho
 left on the main stream between a unit's kernels holds it about 3 ms, whatever its size.
 
 Differences from the chunk path:
-- the engram rows are fetched per unit at the two engram layers;
+- the engram rows are fetched per unit at the two engram layers (their gate: one launch for
+  the unit's tokens, step 349);
 - the draft's rings are seeded once, from the last chunk;
 - the cache takes one step for the whole prompt (with the loads it also swaps between the
   layers: below);
@@ -106,8 +110,9 @@ on empty lists. Leaving the launch out changes nothing in the prompt's speed (st
   compressed KV is layer 20's, and a layer's window reaches 127 tokens back. The logits and the
   reply are the same bytes. `DS_PREFILL_ALL_LAYERS=1`: every token in every layer.
 
-Per prompt 10,833 loads, 218 GB over the bus, whatever the length. At 6,000 tokens and more
-the host waits 0.3 s for them in all; at 2,000 tokens 3.5 s of 15 (1.0 before step 224, 1.7
+Per prompt 11,601 loads, 218 GB over the bus, whatever the length. The host waits 1.6-1.8 s for them in all at 6,106 and at 30,504 tokens, nearly
+all of it in the layers above 20, which run few tokens (0.3 s before step 347); at 2,000
+tokens 3.5 s of 15 (1.0 before step 224, 1.7
 before step 226, 2.8 before step 227): a faster prompt of that length waits for the bus. The way back
 takes under 1 s. A short prompt waits for the bus: with the cache, the draft and speculation
 (step 232) the loads are a floor of 11.2 s (87 tokens: 11.2 s against 1.5 chunk by chunk),
@@ -139,22 +144,24 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token, every token in every layer (step 229's traces, `results/trace/prefill-228/`; before step 347, not traced since: these hold for the tokens a layer runs):
+`--prefill-load`, `--canon`, per prompt token (traces after step 350, one run each; a layer
+above 20 runs only the prompt's last tokens, so its time is spread over all of them):
 
-| | 1,989 tokens | 6,106 tokens |
+| | 6,106 tokens | 30,504 tokens |
 |---|---|---|
-| wall (traced) | 5.66 ms | 5.16 ms |
-| die 0's own work | 4.43 | 4.43 |
-| die 0 waiting for the other dies' experts | 1.02 | 0.61 |
-| the host waiting for loads between layers | 1.33 | 0.05 |
-| dies 1-3 busy with experts | 57-61% of the time | 60-64% |
+| wall (traced) | 3.38 ms | 2.89 ms |
+| die 0's own work | 3.04 | 2.75 |
+| die 0 waiting for the other dies' experts | 0.24 | 0.09 |
+| the host waiting for loads between layers | 0.29 | 0.05 |
+| dies 1-3 busy with experts | 63-66% of the time | 59-62% |
 
-- Die 0's work at 6,106 tokens: the attention core 1.22, the attention output 0.85, the
-  indexer 0.43, the query 0.42, the shared expert 0.39, the stream mixing 0.37, the
-  compressor 0.29, the rest 0.46. By kind (step 228): the fp8 matrix products 1.7, the
-  attention core 1.2, the other kernels 0.9.
-- At 1,989 tokens the loaders of dies 2 and 3 are in a load 92% and 97% of the prompt.
-- Before this round (step 219's trace, 1,989 tokens): 8.1 ms per token, die 0's own work 7.1.
+- Die 0's work at 30,504 tokens: the attention core 0.68, the indexer 0.50, the attention
+  output 0.47, the query 0.23, the shared expert 0.21, the stream mixing 0.20, the compressor
+  0.17. At 6,106: 0.80, 0.30, 0.57, 0.28, 0.26, 0.25, 0.23. The indexer grows with the length.
+- A unit of 256 tokens: die 0's cycle is 28 ms in a reader layer, a die's experts 21 ms on
+  average, and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
+- Every token in every layer, before step 347 (step 229's traces, `results/trace/prefill-228/`):
+  5.16 ms at 6,106 tokens, die 0's own work 4.43, its wait for the dies 0.61.
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
 
 On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
@@ -186,7 +193,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   8.2 s against 3.5 for a reader, 4.0 of it the scores of every query against 16,000-30,000
   keys. It grows with the square of the length.
 - The loads of the layers above 20 (after step 347): each still loads all its missing experts,
-  about half of the 218 GB, for the few hundred to 3,000 tokens it runs, and with the skip the
+  about half of the bytes, for the few hundred to 3,000 tokens it runs, and with the skip the
   host waits longer for loads (0.93 s against 0.40 at 6,106 tokens with the cache). To try: no
   loads for a layer that runs few tokens (the CPU takes its misses), which would also lower
   the least length of 700 tokens.
@@ -195,7 +202,6 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - What is on the dies when generation starts: the bus time the skipped layers leave could
   load for generation (it starts cold after a long prompt).
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
-- What an expert unit costs on dies 1-3: they are busy 60-64% of a long prompt, and die 0 waits 0.6 ms per token for them.
 - The attention core's scores. (The query's second matrix: measured in step 229, nothing to take.)
 - The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them (1.0 s with the cache's direct loads).
 - Why a small copy from host memory holds the main stream 3 ms (step 224).
