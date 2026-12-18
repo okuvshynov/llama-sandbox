@@ -14400,7 +14400,9 @@ only. `DS_PREFILL_MARGIN=N` sets it (512: as before).
 | negative control: the rings seeded from the last 64 positions | 86 verify steps, 2.50 (the same bytes: speculation is exact) |
 | `scripts/fastest.sh`'s settings (the cache: 256) against 512, 300 tokens | the same bytes; 77 verify steps, 2.91 in both; 29,184 fewer pairs in the prompt (256 tokens x 19 layers x 6) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, `speed` | in the pull request |
+| `scripts/check.py default` | all passed (349 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (543 s) |
+| `scripts/check.py speed` | all passed (1,134 s): the prompt 278.34 t/s at 6,106 tokens and 139.08 at 1,989 against the baselines' 267.88 and 135.22 (+3.9%, +2.9%: steps 350 and 352 together, the baseline is step 347's); generation 46.05 against 46.58, the same within 2%. The baseline is not stored again here |
 
 That 0 gives the draft the same counts as 128 is the formula's spare: a layer's results are
 right one window after its first token, and a target layer's hidden is its input.
@@ -14416,6 +14418,9 @@ The plain setting (`--canon --prefill-load`), alternating:
 
 One run each with the draft (128): 84.84 s against 85.29; with the fastest settings (256):
 83.78 against 84.32.
+
+On the second machine (the person's runs, the model on huge pages), 30,504 tokens, plain:
+84.13, 84.08, 84.00 s against step 350's 84.82, 84.60, 84.77 there: 0.66 s, 0.8%.
 
 **What was found.** The margin is exact at what the readers need. Of the compute it saves
 (512 tokens in 19 layers: about 1.1 s at 6,106 tokens) the prompt gets 0.14 s at 6,106 tokens
