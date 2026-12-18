@@ -14372,3 +14372,60 @@ expert on two dies, with the dispatch choosing by the unit's counts (the slots a
 layer takes about 270 of the 768 borrowed). The other two parts of the wait are separate:
 the next layer's first front beside a layer's last unit (0.8 s of any prompt, 4% at 6,106
 tokens), and layer 0's experts on four dies.
+
+## Step 352: the margin at the prompt's end by what reads it
+
+**The question.** Since step 347 a layer above 20 runs the prompt from token
+T - D - 128 (40 - L), with D = 512: the last chunk, for the draft's seeds, and the cache's
+window plus half a chunk. Step 347 found the same logits with D = 0. What do the draft and the
+cache need?
+
+**What they read.** The draft: `DSpark::seed` writes a position's key into slot
+`pos % 128` of a ring per draft layer, from that position's hiddens at the target layers (37,
+38, 39) alone; after the prompt the rings hold the last 128 positions, and the 384 seeds before
+them were overwritten. The cache: `unit_back` counts the units that reach into its window of
+256 tokens, and the last chunk is two whole units of 256: the last unit.
+
+**The change.** `Runtime::prompt_margin`: 0 with neither; 128 with the draft (the last chunk
+when its debug log of hiddens is on); with the cache, from the first unit it counts to the end
+(256 with the defaults); the largest of them. The draft is seeded from the last 128 positions
+only. `DS_PREFILL_MARGIN=N` sets it (512: as before).
+
+**The runs** (`results/prefill/1218-margin/runs.txt`; tomb, sclk 6).
+
+| check | result |
+|---|---|
+| `ds-test -g tests/data/e2e/readme20k-s --prefill-load --canon --e2e`, as it is (0) and with `DS_PREFILL_MARGIN=512` | the same bytes (sha256 13e7e61b..., step 347's) |
+| the draft and speculation, 300 tokens after 30,507 (`--chat`): 128, 512, 0 | the same bytes; 84 verify steps, 2.58 drafts accepted per step in all three |
+| negative control: the rings seeded from the last 64 positions | 86 verify steps, 2.50 (the same bytes: speculation is exact) |
+| `scripts/fastest.sh`'s settings (the cache: 256) against 512, 300 tokens | the same bytes; 77 verify steps, 2.91 in both; 29,184 fewer pairs in the prompt (256 tokens x 19 layers x 6) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (349 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (543 s) |
+| `scripts/check.py speed` | all passed (1,134 s): the prompt 278.34 t/s at 6,106 tokens and 139.08 at 1,989 against the baselines' 267.88 and 135.22 (+3.9%, +2.9%: steps 350 and 352 together, the baseline is step 347's); generation 46.05 against 46.58, the same within 2%. The baseline is not stored again here |
+
+That 0 gives the draft the same counts as 128 is the formula's spare: a layer's results are
+right one window after its first token, and a target layer's hidden is its input.
+
+The plain setting (`--canon --prefill-load`), alternating:
+
+| | 512 | by what reads it (0) | |
+|---|---|---|---|
+| 6,106 tokens, prompt s, three runs each | 22.28, 22.39, 22.33 | 22.21, 22.20, 22.15 | 0.6% |
+| the host waiting for loads | 2.0-2.1 s | 3.1 s | |
+| 30,504 tokens, two runs each | 85.52, 85.55 | 84.68, 84.71 | 1.0% |
+| the host waiting for loads | 1.9 s | 2.6-2.7 s | |
+
+One run each with the draft (128): 84.84 s against 85.29; with the fastest settings (256):
+83.78 against 84.32.
+
+On the second machine (the person's runs, the model on huge pages), 30,504 tokens, plain:
+84.13, 84.08, 84.00 s against step 350's 84.82, 84.60, 84.77 there: 0.66 s, 0.8%.
+
+**What was found.** The margin is exact at what the readers need. Of the compute it saves
+(512 tokens in 19 layers: about 1.1 s at 6,106 tokens) the prompt gets 0.14 s at 6,106 tokens
+and 0.84 s at 30,504: the rest became the host's wait for loads, which were the limit of the
+upper layers already (2.1 s -> 3.1 s at 6,106 tokens).
+
+**The decision.** Adopted. The loads of the upper layers are what limits them:
+`docs/prefill.md`, "Open".

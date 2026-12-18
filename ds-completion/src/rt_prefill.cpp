@@ -263,14 +263,32 @@ void Runtime::unit_back(const PromptPass& p, int k) {
 // layer its window KV, read by the next window - 1 tokens. So in a layer above the last kv source
 // a token far from the prompt's end leaves nothing that is read after the prompt.
 // What is read after it: per layer the window KV of the last window - 1 tokens (the next token's
-// attention); from the draft's target layers the hiddens of the last chunk; by the cache, the
-// experts of the units that reach into its window. Call D the tokens at the end that must be
-// right in the last layer for these. A token's result in layer L is right when its input is and
+// attention); from the draft's target layers the hiddens of the last window tokens (its rings
+// have a slot per position of the window; step 352); by the cache, the experts of the units
+// that reach into its window. Call D the tokens at the end that must be right in the last layer
+// for these (prompt_margin: 0 with neither). A token's result in layer L is right when its input is and
 // the window - 1 tokens before it were run in L with right inputs. So with the first token run
 // in L at s(L): the results are right from s(L) + window on (one more than needed, for a round
 // number), s(L + 1) must not be before that, and s(L) = T - D - window * (n_layer - L).
 // The tokens run before the first right one have a short window behind them (the ring's older
 // slots: earlier tokens' rows or zeros, finite either way) and results nobody reads.
+// D of prompt_first_token (step 352): the prompt's last tokens that something other than the
+// next token's attention reads after the prompt
+int Runtime::prompt_margin(const PromptPass& p) const {
+  if (prefill_margin >= 0) return prefill_margin;  // DS_PREFILL_MARGIN (512: as before step 352)
+  const int T = (int)p.toks.size();
+  int D = 0;
+  // the draft: its rings keep the last window positions (the debug log writes every seeded one)
+  if (dspark) D = std::max(D, dspark->hidden_log ? p.last_chunk : hp.window);
+  if (cache)  // the cache counts the units that reach into its window (unit_back): from the first of them
+    for (const PromptUnit& u : p.units)
+      if (u.t0 + u.n > T - opt.cache_window) {
+        D = std::max(D, T - u.t0);
+        break;
+      }
+  return D;
+}
+
 int Runtime::prompt_first_token(const PromptPass& p, int L) const {
   if (!p.load || !opt.prefill_skip_upper) return 0;
   int last_src = -1;
@@ -279,8 +297,7 @@ int Runtime::prompt_first_token(const PromptPass& p, int L) const {
   for (int e : hp.engram_layers)
     if (e > last_src) return 0;  // (an engram layer's history is built from the prompt's first token)
   const int T = (int)p.toks.size();
-  const int D = std::max(p.last_chunk, opt.cache_window + (chunk_tokens() + 1) / 2);
-  return std::max(0, T - D - hp.window * (hp.n_layer - L));
+  return std::max(0, T - prompt_margin(p) - hp.window * (hp.n_layer - L));
 }
 
 // the prompt's units through layer p.L: pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., a unit's
@@ -400,8 +417,12 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     load_end(n_run - 1, true);
   }
   if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk
+    // (step 352) the last window of them: a ring has a slot per position of the window, and
+    // with the loads the upper layers did not run the ones before (prompt_margin)
+    const int seed_from = dspark->hidden_log ? 0 : T - hp.window;
     for (int k = last_chunk_unit; k < U; k++)
-      for (int j = 0; j < units[k].n; j++) dspark->seed(n_past_ + units[k].t0 + j, dspark->hid_chunk + (size_t)(units[k].base() + j) * nh);
+      for (int j = 0; j < units[k].n; j++)
+        if (units[k].t0 + j >= seed_from) dspark->seed(n_past_ + units[k].t0 + j, dspark->hid_chunk + (size_t)(units[k].base() + j) * nh);
     const Unit& ul = units[U - 1];
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(ul.base() + ul.n - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
     CHECK(hipStreamSynchronize(s));
