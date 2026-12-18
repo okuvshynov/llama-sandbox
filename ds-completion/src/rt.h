@@ -279,6 +279,7 @@ class Runtime {
     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
   };
   int prompt_first_token(const PromptPass& p, int L) const;  // the first token layer L must run (step 347)
+  int prompt_margin(const PromptPass& p) const;  // the tokens at the prompt's end the draft or the cache reads (step 352)
   void unit_at(const PromptUnit& u);
   void unit_fetch(const PromptPass& p, int k);
   void unit_front(PromptPass& p, int k);
@@ -463,6 +464,7 @@ class Runtime {
   int idx_defer = -1, idx_defer_end = 0;  // attention(): the first token of the unit whose indexer runs with the unit's (-1: none)
   int idx_cand_from = -1;  // of those, the first whose query has candidate blocks (step 348; -1: none); all after it have
   bool engram_one = false;  // DS_ENGRAM_ONE: the engram gate one token per launch, as before step 349
+  int prefill_margin = -1;  // DS_PREFILL_MARGIN=N: prompt_margin is N (tests; 512 is what it was before step 352)
   bool idx_cands_unit = true;  // false (DS_IDX_CANDS_ONE): a query with candidate blocks runs alone, as before step 348
   std::map<int, int*> topk_buf;  // [index source] its selection buffers, [kChunk][idx_topk]
   // [token of the chunk][index source] its selection (topk_buf or iota)

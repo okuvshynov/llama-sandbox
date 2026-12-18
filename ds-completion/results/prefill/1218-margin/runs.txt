@@ -1,0 +1,22 @@
+# Step 352: the margin at the prompt's end by what reads it, against 512 tokens (DS_PREFILL_MARGIN=512), alternating.
+# B = bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --canon --prefill-load -n 12 -f <prompt>
+# 6k: results/prefill/1201/runs/p20000.txt (6,106 tokens); 30k: prompts/ds-completion-readme-ddf9b43.md (30,504 tokens), 90 s between runs; last column: die 0's temperature, millidegrees
+# commit a85dd19 + this step's change (the commit that adds this file); sclk 6,6,6,6; 2026-12-18, booted 10:52, the model read into the page cache before.
+6k 512 1 # prompt: 6106 tokens in 22.28 s = 274.08 t/s | host waited 2035 ms
+6k new 1 # prompt: 6106 tokens in 22.21 s = 274.97 t/s | host waited 3121 ms
+6k 512 2 # prompt: 6106 tokens in 22.39 s = 272.71 t/s | host waited 2100 ms
+6k new 2 # prompt: 6106 tokens in 22.20 s = 274.98 t/s | host waited 3098 ms
+6k 512 3 # prompt: 6106 tokens in 22.33 s = 273.40 t/s | host waited 2114 ms
+6k new 3 # prompt: 6106 tokens in 22.15 s = 275.63 t/s | host waited 3092 ms
+30k 512 1 # prompt: 30504 tokens in 85.52 s = 356.70 t/s | host waited 1881 ms | 55000
+30k new 1 # prompt: 30504 tokens in 84.68 s = 360.24 t/s | host waited 2595 ms | 55000
+30k 512 2 # prompt: 30504 tokens in 85.55 s = 356.57 t/s | host waited 1903 ms | 55000
+30k new 2 # prompt: 30504 tokens in 84.71 s = 360.10 t/s | host waited 2662 ms | 55000
+# the outputs: one sha256 per prompt, all runs
+# with the draft and speculation, --chat, -n 300, the 30k prompt (30,507 tokens), one run each:
+#   by what reads it (128): 84.84 s; 84 verify steps, 2.58 drafts accepted per step
+#   DS_PREFILL_MARGIN=512:  85.29 s; 84 verify steps, 2.58
+#   DS_PREFILL_MARGIN=0:    84.98 s; 84 verify steps, 2.58
+#   the ring seeded from the last 64 positions only (a temporary edit): 86 verify steps, 2.50
+# scripts/fastest.sh's settings, --chat, -n 300, one run each: (256) 83.78 s, 77 verify steps, 2.91; DS_PREFILL_MARGIN=512: 84.32 s, 77, 2.91
+# the 300 tokens: the same bytes in all six

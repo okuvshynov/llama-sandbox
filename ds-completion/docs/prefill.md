@@ -105,13 +105,17 @@ on empty lists. Leaving the launch out changes nothing in the prompt's speed (st
   next layer's loads start, and run while this layer computes.
 - At the end, or at a stop, the 768 borrowed experts are loaded back.
 - Step 347: a layer above the last kv source (layer 20) runs the prompt's last tokens only,
-  from T - D - 128 (40 - L) on, D = 512 with the defaults (`Runtime::prompt_first_token`). A
+  from T - D - 128 (40 - L) on (`Runtime::prompt_first_token`). D is what something other
+  than the next token's attention reads at the prompt's end (`prompt_margin`, step 352): 0
+  with neither the draft nor the cache, 128 with the draft (its rings' positions), with the
+  cache the units it counts (256 with the defaults). A
   token far from the end leaves nothing in those layers that is read after the prompt: the
   compressed KV is layer 20's, and a layer's window reaches 127 tokens back. The logits and the
   reply are the same bytes. `DS_PREFILL_ALL_LAYERS=1`: every token in every layer.
 
-Per prompt 11,601 loads, 218 GB over the bus, whatever the length. The host waits 1.6-1.8 s for them in all at 6,106 and at 30,504 tokens, nearly
-all of it in the layers above 20, which run few tokens (0.3 s before step 347); at 2,000
+Per prompt 10,833 loads and 768 on the way back, 218 GB over the bus, whatever the length.
+The host waits 2-3 s for them in all at 6,106 and at 30,504 tokens, nearly all of it in the
+layers above 20, which run few tokens (0.3 s before step 347); at 2,000
 tokens 3.5 s of 15 (1.0 before step 224, 1.7
 before step 226, 2.8 before step 227): a faster prompt of that length waits for the bus. The way back
 takes under 1 s. A short prompt waits for the bus: with the cache, the draft and speculation
@@ -192,13 +196,15 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - The indexer's scoring at a long context (after step 348): at 30,504 tokens layer 20 is still
   8.2 s against 3.5 for a reader, 4.0 of it the scores of every query against 16,000-30,000
   keys. It grows with the square of the length.
-- The loads of the layers above 20 (after step 347): each still loads all its missing experts,
-  about half of the bytes, for the few hundred to 3,000 tokens it runs, and with the skip the
-  host waits longer for loads (0.93 s against 0.40 at 6,106 tokens with the cache). To try: no
-  loads for a layer that runs few tokens (the CPU takes its misses), which would also lower
-  the least length of 700 tokens.
-- The margin at the prompt's end (step 347): 512 tokens for the draft's seeds and the cache's
-  window, where the windows alone need none (the same logits with 0).
+- The loads, 3-4 s of a prompt of any length (steps 347, 352; plain setting at 6,106 tokens:
+  the host waits 3.1 s, and the way back takes 0.9): 0.3 s before layer 0; the layers from
+  about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768 borrowed
+  experts back before the first token. The loads run one layer ahead, because 768 slots hold
+  two layers; more slots would bank loads in the lower layers, where the loaders are idle,
+  but each borrowed slot is a load on the way back. To try: the way back beside generation
+  (the cache enters experts into the table while it runs; without it that is new), then more
+  slots. Whatever shortens the upper layers' compute turns into this wait until then: step
+  352 took 1.1 s of compute from a 6,106-token prompt and the prompt gained 0.14 s.
 - What is on the dies when generation starts: the bus time the skipped layers leave could
   load for generation (it starts cold after a long prompt).
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
