@@ -48,9 +48,9 @@ def main():
     for c, p in points.items():
         sha = c.rstrip('+')
         subject = git('log', '-1', '--format=%s', sha)
-        step = re.search(r'\(step (\d+)\)', subject)
-        p['step'] = (step.group(1) if step else sha) + ('+' if c.endswith('+') else '')
-        p['summary'] = re.sub(r'^ds-completion: | \(step \d+\)$', '', subject) + (' (and changes not in a commit)' if c.endswith('+') else '')
+        step = re.search(r'\(step (\d+)\)|^ds-completion: step (\d+)', subject)
+        p['step'] = ((step.group(1) or step.group(2)) if step else sha) + ('+' if c.endswith('+') else '')
+        p['summary'] = re.sub(r'^ds-completion: (step \d+(, |: ))?| \(step \d+\)$', '', subject) + (' (and changes not in a commit)' if c.endswith('+') else '')
         p['order'] = (int(git('rev-list', '--count', sha) or 0), c.endswith('+'))
         d = [v['decode'] for v in p['heldout'].values() if v['decode']]
         p['mean'] = round(sum(d) / len(d), 2) if d else None
