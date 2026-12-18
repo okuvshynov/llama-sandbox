@@ -14323,3 +14323,52 @@ there: 3.0 s, 3.4%. More than at 6,106 tokens.
 | `scripts/check.py default` | all passed (420 s) |
 | `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (611 s) |
 | `scripts/check.py speed` | all passed (2,250 s): the prompt at 6,106 tokens 273.98 t/s against the baseline's 267.88 (+2.3%, faster), at 1,989 tokens 134.62 against 135.22, generation 46.31 against 46.58 (the same within 2%). The baseline is not stored again here: the next change of the prompt's path will store it |
+
+## Step 351: a layer's prompt loads to the die with the least expected use (not kept)
+
+**The question.** After step 350 die 0's wait for the other dies is a wait for a die. Does
+it go when a layer's experts are spread over dies 1-3 by how much each is expected to be
+used, and not in turn?
+
+**What is left of the wait**, a traced 30,504-token prompt on tomb after step 350 (91.55 s,
+333 t/s traced): 2.6 s, 2.8%.
+
+| | s |
+|---|---|
+| layer 0: die 0's own work (no compressor, no indexer, no engram) is shorter than a die's experts | 0.64 |
+| every layer's last unit, 20 ms: no next unit's front runs beside its experts | 0.8 |
+| the units where one die ran longer than die 0's cycle, layers 3, 5, 6, 7, 9, 11 most | about 1.1 |
+
+A unit's experts take a die 21 ms on average and die 0's cycle is 28 ms; the rows are home
+2.0-2.4 ms after the last die ends. So die 0 waits in a unit where one die has more than
+about 1.2 times its share.
+
+**The change tried** (`results/prefill/1218-load-by-use/load-by-use.patch`): `load_submit`
+sums, per die, the placement file's counts of the layer's pairs that stay on it, and gives
+the missing pairs, the most used first, to the die with the least sum that has a free slot.
+`DS_LOAD_IN_TURN=1`: the dies in turn.
+
+**The run.** `results/prefill/1201/runs/p20000.txt` (6,106 tokens), `--canon --prefill-load`
+on the study30 placement, traced, one run each; `spread.py` there on the two traces
+(`spread.txt`).
+
+| | the dies in turn | by expected use |
+|---|---|---|
+| a layer's largest die over the mean, pairs (mean of 40 layers) | 1.20 | 1.20 |
+| a unit's largest die over the mean (mean of the units, then of the layers) | 1.46 | 1.46 |
+| layers more even / less even | | 21 / 19 |
+| die 0's wait for the dies | 1.49 s | 1.54 s |
+| prompt t/s (traced) | 258.56 | 259.96 |
+
+**What was found.** Nothing moved, and the change was on: the pairs per die differ in every
+layer between the two runs, and the output is the same bytes. Two reasons. The counts of the
+study's 30 prompts do not say which experts this prompt uses: a layer is as uneven as with
+the dies in turn (layer 5: 1.44 -> 1.20; layer 8: 1.08 -> 1.53). And the unevenness that
+makes the wait is a unit's, 1.46, not the layer's, 1.20: which experts 256 tokens use changes
+along the prompt, and no spread chosen before the layer runs follows that.
+
+**The decision.** Not kept; the code is as before. What would follow a unit: a much-used
+expert on two dies, with the dispatch choosing by the unit's counts (the slots are there: a
+layer takes about 270 of the 768 borrowed). The other two parts of the wait are separate:
+the next layer's first front beside a layer's last unit (0.8 s of any prompt, 4% at 6,106
+tokens), and layer 0's experts on four dies.
