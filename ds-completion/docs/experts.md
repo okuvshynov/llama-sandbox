@@ -11,7 +11,8 @@ The reasons and the measurements are in [steps.md](steps.md); the prompt's path 
 
 A layer has 384 routed experts and a token uses 6 of them. A **pair** is one layer's expert:
 40 x 384 = 15,360 pairs, 18.8 MB each (its gate, up and down matrices in 4-bit codes). All of
-them are in the model's files in host memory; about 6,500 fit on the four dies.
+them are in the model's files in host memory; about 6,000 fit on the four dies beside the
+draft.
 
 | piece | what it is | where |
 |---|---|---|
@@ -52,11 +53,12 @@ that is being written, and for the time of a load the pair that left runs on the
 
 1. **The pools are sized.** After the dense weights and the buffers are on the dies, each
    die's free memory is measured and its pool gets the slots that fit: 1,765 on each of dies
-   1-3 and, beside the draft's experts, 1,201 on die 0 here. The dies are full from here on:
+   1-3 and 1,159 on die 0 here, 384 of them the draft's. The dies are full from here on:
    nothing below allocates.
 2. **The placement fills them** (`place_experts`). The file's pairs, most used first, each to
    a die: a layer's pairs go to the dies in turn, so that one layer's work is spread over all
-   four. 6,496 pairs, 42% of all, loaded in 5 s by four threads through pinned memory.
+   four. 6,070 pairs, 40% of all (775 on die 0), loaded in 5 s by four threads through pinned
+   memory.
 3. **The table is written** from the placement and uploaded.
 4. **The expert tensors are registered** with the GPUs (289 GB of host memory, read-only), on
    a background thread of the cache's loader. A registered page can be read by the die's copy
