@@ -61,6 +61,10 @@ ExpertLoader::Request ExpertCache::begin_swap(int pair, int victim) {
   table[victim] = kOnCpu;
   slot_owner[die][slot] = -1;
   loading[pair] = 1;
+  if (g_expert_log) {
+    g_expert_log->ev("out", die, slot, pairs.layer(victim), pairs.expert(victim), "swap");
+    g_expert_log->ev("load", die, slot, pairs.layer(pair), pairs.expert(pair), "swap");
+  }
   return {die, slot, pairs.layer(pair), pairs.expert(pair)};
 }
 
@@ -79,6 +83,7 @@ void ExpertCache::start_loads(const std::vector<ExpertLoader::Request>& start) {
 
 void ExpertCache::rebalance() {
   st.rebalances++;
+  if (g_expert_log) g_expert_log->mark("rebalance", (int)tokens);
   std::vector<int> cand, res;
   rank(n_pairs, cand, res);
   plan.clear();
@@ -156,6 +161,7 @@ void ExpertCache::publish() {
     loading[key] = 0;
     table[key] = table_entry(r.die, r.slot);
     table_dirty = true;
+    if (g_expert_log) g_expert_log->ev("in", r.die, r.slot, r.layer, r.expert, "swap");
     st.loads_published++;
   }
 }

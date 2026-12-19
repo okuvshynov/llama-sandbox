@@ -59,6 +59,7 @@ struct RtOptions {
   // step 347, with prefill_load: a layer above the last source of compressed KV runs the prompt's
   // last tokens only (Runtime::prompt_first_token); what the sequence keeps is the same bits
   bool prefill_skip_upper = true;
+  std::string expert_log;  // --log-experts FILE: every load and table change of the routed experts (src/expert_log.h)
   // with prefill_load: a prompt of fewer tokens runs chunk by chunk (README step 232: the loads
   // of a prompt take ~10 s whatever its length, so below ~700 tokens the chunk path is faster)
   int prefill_load_min = 700;

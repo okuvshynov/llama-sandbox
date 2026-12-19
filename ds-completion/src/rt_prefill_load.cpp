@@ -70,6 +70,7 @@ bool Runtime::load_begin() {
   ll.wait_ms = ll.back_ms = 0;
   for (size_t i = 0; i < ll.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
     h_table[ll.slots[i].key] = kOnCpu;
+    if (g_expert_log) g_expert_log->ev("out", ll.slots[i].die, ll.slots[i].slot, pairs.layer(ll.slots[i].key), pairs.expert(ll.slots[i].key), "lend");
     ll.free.push_back((int)i);
   }
   upload_table();
@@ -80,6 +81,7 @@ void Runtime::load_start(int i, int tag, int layer, int expert) {
   ll.tag[i] = tag;
   ll.waiting[tag]++;
   const LayerLoad::Slot& sl = ll.slots[i];
+  if (g_expert_log) g_expert_log->ev("load", sl.die, sl.slot, layer, expert, tag == hp.n_layer ? "back" : "prompt");
   if (cache) cache->lent_load(sl.die, sl.slot, layer, expert);  // one loader for both (step 231)
   else ll.loader->submit({sl.die, sl.slot, layer, expert});
 }
@@ -120,6 +122,13 @@ void Runtime::load_table(int L, bool on) {
   if (L < 0 || L >= n_run || ll.held[L].empty()) return;
   for (const LayerLoad::Held& hd : ll.held[L]) {
     h_table[hd.key] = on ? table_entry(ll.slots[hd.slot].die, ll.slots[hd.slot].slot) : hd.was;
+    if (g_expert_log) {  // (a home die's pair: its own slot keeps it while it runs from the borrowed one)
+      const LayerLoad::Slot& sl = ll.slots[hd.slot];
+      const int Lk = pairs.layer(hd.key), ek = pairs.expert(hd.key);
+      if (on && on_die(hd.was)) g_expert_log->ev("out", entry_die(hd.was), entry_slot(hd.was), Lk, ek, "moved");
+      g_expert_log->ev(on ? "in" : "out", sl.die, sl.slot, Lk, ek, on ? "prompt" : "layer-done");
+      if (!on && on_die(hd.was)) g_expert_log->ev("in", entry_die(hd.was), entry_slot(hd.was), Lk, ek, "home");
+    }
     if (cache) cache->lent_holds(ll.slots[hd.slot].die, ll.slots[hd.slot].slot, on ? hd.key : -1);  // its uses are counted
     if (!on) ll.free.push_back(hd.slot);
   }
@@ -149,6 +158,7 @@ void Runtime::load_end(int L_on, bool adapt) {
   load_wait(hp.n_layer);
   for (const LayerLoad::Slot& sl : ll.slots) {
     h_table[sl.key] = table_entry(sl.die, sl.slot);
+    if (g_expert_log) g_expert_log->ev("in", sl.die, sl.slot, pairs.layer(sl.key), pairs.expert(sl.key), "back");
     if (cache) cache->lent_holds(sl.die, sl.slot, sl.key);
   }
   if (cache) cache->lent_end();

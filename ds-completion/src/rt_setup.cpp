@@ -507,6 +507,15 @@ void Runtime::setup_experts() {
   }
   d_table = dalloc<int>(table.size());
   upload_table();
+  if (!opt.expert_log.empty()) {  // --log-experts (src/expert_log.h): the pools' sizes, then what the placement put where
+    static ExpertLog log;
+    log.f = fopen(opt.expert_log.c_str(), "w");
+    if (!log.f) throw std::runtime_error("cannot write " + opt.expert_log);
+    g_expert_log = &log;
+    for (size_t i = 0; i < dies.size(); i++) log.ev("pool", (int)i, dies[i].pool.n_slots, dies[i].dev, is_home(dies[i]) ? n_draft : 0, is_home(dies[i]) ? "home" : "");
+    for (size_t k = 0; k < table.size(); k++)
+      if (placement.die[k] >= 0) log.ev("place", placement.die[k], placement.slot[k], pairs.layer((int)k), pairs.expert((int)k));
+  }
   fprintf(stderr, "# runtime: %zu experts (%.1f%% of the loaded layers' pairs) on GPUs", n_gpu,
           100.0 * n_gpu / (std::count(loaded.begin(), loaded.end(), true) * X));
   for (size_t i = 0; i < dies.size(); i++) fprintf(stderr, "%s%d: %d", i ? ", " : " (", dies[i].dev, placement.used[i]);

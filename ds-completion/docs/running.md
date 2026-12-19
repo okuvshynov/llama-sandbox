@@ -174,6 +174,11 @@ Options:
   `--cache-min N` (2) the uses a newcomer needs (1 was ~0.7% slower, README step 59).
 
 - `--log-routing FILE`: the router's choices per token and layer (the routing studies).
+- `--log-experts FILE`: every load and table change of the routed experts, a text line each
+  (`src/expert_log.h` has the events): what the placement put where, a prompt's loads, the
+  cache's swaps, the refill. `scripts/expert_moves.py FILE` makes a page of it: the loads per
+  second by kind and each die's slots at any moment of the run. About 70,000 lines for a long
+  prompt and 200 tokens.
 - `--record FILE`: the run as one JSON object: a few of its options, the prompt's token count and
   hash, the GPU clock setting (each card's level, or `"auto"`), the bytes read from storage during
   the load, the prompt and the generation (0: nothing waited for the disk), with `--spec` the

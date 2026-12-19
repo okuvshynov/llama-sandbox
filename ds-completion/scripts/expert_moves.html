@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Expert Moves</title>
+<meta name="claude:search" content="A replay of where an inference engine keeps its routed experts: a timeline of loads per second by kind, and a map of every slot on four GPU dies at the moment a slider is on. Drag the slider or press play to watch a prompt's loads and the cache's swaps. A memory map, or cache occupancy viewer.">
+<style>
+.viz-root{color-scheme:light;--page:#f9f9f9;--surface:#ffffff;--ink:#191919;--ink2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);
+  --prompt:#257de0;--swap:#f47230;--back:#00b894;--placed:#b4b4b4;--draft:#7d7d7d;--empty:#ffffff;--emptyring:#c2c2c2}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);
+  --prompt:#338ced;--swap:#e76624;--back:#00a888;--placed:#5a5a5a;--draft:#8a8a8a;--empty:#191919;--emptyring:#474747}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);
+  --prompt:#338ced;--swap:#e76624;--back:#00a888;--placed:#5a5a5a;--draft:#8a8a8a;--empty:#191919;--emptyring:#474747}
+html,body{margin:0}
+.viz-root{background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:20px;box-sizing:border-box}
+h1{font-size:20px;margin:0 0 2px;font-weight:600} h2{font-size:14px;margin:0 0 8px;font-weight:600}
+.sub{color:var(--ink2);margin:0 0 16px;max-width:76ch}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+button,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:4px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--prompt);outline-offset:2px}
+input[type=range]{flex:1;min-width:220px;accent-color:var(--prompt)}
+.now{font-variant-numeric:tabular-nums;min-width:21ch}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 14px}
+.tile .v{font-size:24px;font-weight:600} .tile .l{color:var(--ink2);font-size:12px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--ink2);font-size:12px;margin:6px 0 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;box-sizing:border-box}
+.dies{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.die canvas{width:100%;display:block;cursor:crosshair}
+.die .cap{color:var(--ink2);font-size:12px;margin-top:6px;font-variant-numeric:tabular-nums}
+#tl{width:100%;display:block;cursor:pointer;touch-action:none}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.4;max-width:300px;display:none;z-index:5}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums} th,td{padding:3px 12px 3px 0;text-align:right;border-bottom:1px solid var(--grid)} th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:500;font-size:12px}
+details summary{cursor:pointer;color:var(--ink2)}
+</style></head>
+<body><div class="viz-root">
+<h1>Expert moves</h1>
+<p class="sub" id="sub"></p>
+<div class="tiles" id="tiles"></div>
+<div class="card">
+  <h2>Loads finished per second, by kind</h2>
+  <div class="controls">
+    <button id="play" type="button">Play</button>
+    <label>Speed <select id="speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="16">16×</option></select></label>
+    <input id="t" type="range" min="0" max="1000" value="0" step="1" aria-label="Time in the run">
+    <span class="now" id="now"></span>
+  </div>
+  <svg id="tl" height="190" role="img" aria-label="Loads finished per second over the run, stacked by kind"></svg>
+  <div class="legend"><span><i style="background:var(--prompt)"></i>a prompt's load</span><span><i style="background:var(--swap)"></i>the cache's swap</span><span><i style="background:var(--back)"></i>the refill at the prompt's end</span></div>
+</div>
+<div class="card">
+  <h2>Every slot of each die, at the slider's time</h2>
+  <div class="legend">
+    <span><i style="background:var(--placed)"></i>in the table, from startup</span>
+    <span><i style="background:var(--prompt)"></i>in the table, a prompt's load</span>
+    <span><i style="background:var(--swap)"></i>in the table, a swap</span>
+    <span><i style="background:var(--back)"></i>in the table, the refill</span>
+    <span><i style="background:var(--prompt);opacity:.4"></i>being loaded (lighter, in its kind's color)</span>
+    <span><i style="background:var(--empty);border:1px solid var(--emptyring)"></i>out of the table</span>
+    <span><i style="background:var(--draft)"></i>the draft's experts</span>
+  </div>
+  <div class="dies" id="dies"></div>
+</div>
+<div class="card"><details><summary>The same as a table: loads by die and kind, up to the slider's time</summary><div id="tbl" style="margin-top:10px"></div></details></div>
+<div id="tip" role="status"></div>
+</div>
+<script>
+const D = /*DATA*/null;
+const KIND = ['startup', "a prompt's load", "the cache's swap", 'the refill'];   // why 0..3
+const VAR = ['--placed', '--prompt', '--swap', '--back'];
+const root = document.querySelector('.viz-root'), $ = id => document.getElementById(id);
+const css = v => getComputedStyle(root).getPropertyValue(v).trim();
+const fmt = n => n.toLocaleString('en-US');
+
+// the run's span: from a second before the first move after startup to the last event
+const E = D.events, first = E.find(e => e[1] !== 0), t0 = Math.max(0, (first ? first[0] : 0) - 1000), t1 = E[E.length - 1][0] + 200;
+const layers = D.marks.filter(m => m[1] === 'layer'), fwd = D.marks.filter(m => m[1] === 'forward');
+const mEnd = D.marks.find(m => m[1] === 'prompt-end'), mBack = D.marks.find(m => m[1] === 'back-done');
+const tokens = layers.length ? layers[0][3] : 0;
+$('sub').textContent = D.title + ': ' + (tokens ? 'a prompt of ' + fmt(tokens) + ' tokens, then ' : '') + fmt(fwd.length) + ' forwards of generation. ' +
+  'Each square is a slot that holds one expert of one layer. Time runs from the first move after startup.';
+
+// ---- the slots' state, replayed up to a time ----
+const dies = D.pools.map(p => ({...p, key: new Int32Array(p.slots).fill(-1), st: new Uint8Array(p.slots), src: new Uint8Array(p.slots), since: new Float32Array(p.slots), pend: new Int32Array(p.slots).fill(-1)}));
+// st: 0 never used, 1 in the table, 2 out of the table, 3 being loaded, 4 loaded and not in the table yet, 5 the draft's
+let pos = 0, cur = -1, counts = null;
+function reset() {
+  for (const d of dies) { d.key.fill(-1); d.st.fill(0); d.src.fill(0); d.since.fill(0); d.pend.fill(-1); for (let i = d.slots - d.draft; i < d.slots; i++) d.st[i] = 5; }
+  counts = dies.map(() => [0, 0, 0, 0]); pos = 0;
+}
+function apply(e) {
+  const d = dies[e[2]], s = e[3], key = e[4] * 1000 + e[5];
+  if (e[1] === 0) { d.key[s] = key; d.st[s] = 1; d.src[s] = 0; d.since[s] = e[0]; }
+  else if (e[1] === 1) { d.st[s] = 2; d.since[s] = e[0]; }
+  else if (e[1] === 2) { d.pend[s] = key; d.st[s] = 3; d.src[s] = e[6]; d.since[s] = e[0]; }
+  else if (e[1] === 3) { if (d.st[s] === 3) d.st[s] = 4; counts[e[2]][d.src[s]]++; }
+  else { if (e[6] !== 7) { d.key[s] = key; if (e[6] >= 1 && e[6] <= 3) d.src[s] = e[6]; } d.st[s] = 1; d.since[s] = e[0]; }
+}
+function seek(t) {
+  if (t < cur) reset();
+  while (pos < E.length && E[pos][0] <= t) apply(E[pos++]);
+  cur = t;
+}
+
+// ---- the timeline ----
+const NB = 150, bw = (t1 - t0) / NB, bins = Array.from({length: NB}, () => [0, 0, 0, 0]);
+{ const src = dies.map(d => new Uint8Array(d.slots));
+  for (const e of E) { if (e[1] === 2) src[e[2]][e[3]] = e[6]; else if (e[1] === 3 && e[0] >= t0) bins[Math.min(NB - 1, Math.floor((e[0] - t0) / bw))][src[e[2]][e[3]]]++; } }
+const peak = Math.max(1, ...bins.map(b => (b[1] + b[2] + b[3]) / (bw / 1000)));
+const tl = $('tl'), NS = 'http://www.w3.org/2000/svg', PAD = {l: 46, r: 10, t: 26, b: 24};
+const el = (n, a, txt) => { const x = document.createElementNS(NS, n); for (const k in a) x.setAttribute(k, a[k]); if (txt != null) x.textContent = txt; return x; };
+let W = 0;
+const X = t => PAD.l + (t - t0) / (t1 - t0) * (W - PAD.l - PAD.r);
+function drawTimeline() {
+  W = tl.clientWidth; const H = 190, ph = H - PAD.t - PAD.b, ink2 = css('--ink2');
+  tl.setAttribute('viewBox', `0 0 ${W} ${H}`); tl.replaceChildren();
+  const step = [50, 100, 200, 500, 1000, 2000, 5000].find(s => peak / s <= 4) || 10000;
+  for (let v = 0; v <= peak; v += step) { const y = PAD.t + ph - v / peak * ph;
+    tl.append(el('line', {x1: PAD.l, x2: W - PAD.r, y1: y, y2: y, stroke: css(v ? '--grid' : '--axis'), 'stroke-width': 1}));
+    tl.append(el('text', {x: PAD.l - 6, y: y + 4, 'text-anchor': 'end', fill: ink2, 'font-size': 11}, fmt(v))); }
+  const sec = (t1 - t0) / 1000, ts = [1, 2, 5, 10, 20, 30, 60].find(s => sec / s <= 10) || 120;
+  for (let v = 0; v <= sec; v += ts) tl.append(el('text', {x: X(t0 + v * 1000), y: H - 6, 'text-anchor': 'middle', fill: ink2, 'font-size': 11}, v + ' s'));
+  const w = (W - PAD.l - PAD.r) / NB;
+  bins.forEach((b, i) => { let y = PAD.t + ph;
+    for (const k of [1, 2, 3]) { if (!b[k]) continue; const h = Math.max(1, b[k] / (bw / 1000) / peak * ph); y -= h;
+      const r = el('rect', {x: PAD.l + i * w + 1, y, width: Math.max(1, w - 2), height: Math.max(1, h - 1), fill: css(VAR[k]), rx: 1}); r.dataset.i = i; tl.append(r); } });
+  // the phases above the plot
+  const band = (a, b, name) => { if (b <= a) return; tl.append(el('line', {x1: X(a), x2: X(b), y1: 14, y2: 14, stroke: css('--axis'), 'stroke-width': 2}));
+    if (X(b) - X(a) > name.length * 6) tl.append(el('text', {x: (X(a) + X(b)) / 2, y: 10, 'text-anchor': 'middle', fill: ink2, 'font-size': 11}, name)); };
+  if (layers.length) { band(layers[0][0], mEnd ? mEnd[0] : t1, 'the prompt, layer by layer');
+    for (const m of layers) tl.append(el('line', {x1: X(m[0]), x2: X(m[0]), y1: 14, y2: 19, stroke: css('--axis'), 'stroke-width': 1})); }
+  if (mEnd && mBack) band(mEnd[0], mBack[0], 'refill');
+  if (fwd.length) band(mBack ? mBack[0] : fwd[0][0], t1, 'generation');
+  tl.append(el('line', {id: 'cursor', x1: 0, x2: 0, y1: PAD.t - 6, y2: H - PAD.b, stroke: css('--ink'), 'stroke-width': 1.5}));
+  moveCursor();
+}
+function moveCursor() { const c = $('cursor'); if (c) { const x = X(cur < 0 ? t0 : cur); c.setAttribute('x1', x); c.setAttribute('x2', x); } }
+
+// ---- the dies ----
+const CELL = 6, GAP = 1;
+$('dies').innerHTML = dies.map((d, i) => `<div class="die"><h2>Die ${d.dev}${d.home ? ' (the home die: the dense work)' : ''}</h2><canvas id="cv${i}" aria-label="The slots of die ${d.dev}"></canvas><div class="cap" id="cap${i}"></div></div>`).join('');
+function drawDies() {
+  const col = {placed: css('--placed'), prompt: css('--prompt'), swap: css('--swap'), back: css('--back'), draft: css('--draft'), empty: css('--empty'), ring: css('--emptyring')};
+  const fill = [col.placed, col.prompt, col.swap, col.back], dpr = window.devicePixelRatio || 1;
+  dies.forEach((d, i) => {
+    const cv = $('cv' + i), wcss = cv.clientWidth, cols = Math.max(10, Math.floor(wcss / (CELL + GAP))), rows = Math.ceil(d.slots / cols);
+    d.cols = cols; cv.width = wcss * dpr; cv.height = rows * (CELL + GAP) * dpr; cv.style.height = rows * (CELL + GAP) + 'px';
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, wcss, rows * (CELL + GAP));
+    let inT = 0, loading = 0, out = 0;
+    for (let s = 0; s < d.slots; s++) { const x = (s % cols) * (CELL + GAP), y = Math.floor(s / cols) * (CELL + GAP), st = d.st[s];
+      if (st === 5) { g.globalAlpha = 1; g.fillStyle = col.draft; g.fillRect(x, y, CELL, CELL); }
+      else if (st === 1) { inT++; g.globalAlpha = 1; g.fillStyle = fill[d.src[s]]; g.fillRect(x, y, CELL, CELL); }
+      else if (st === 3 || st === 4) { loading++; g.globalAlpha = .4; g.fillStyle = fill[d.src[s]]; g.fillRect(x, y, CELL, CELL); }
+      else { out += st === 2; g.globalAlpha = 1; g.strokeStyle = col.ring; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, CELL - 1, CELL - 1); } }
+    g.globalAlpha = 1;
+    $('cap' + i).textContent = `${fmt(d.slots)} slots: ${fmt(inT)} in the table, ${fmt(loading)} being loaded, ${fmt(out)} out of the table` + (d.draft ? `, ${fmt(d.draft)} the draft's` : '');
+  });
+}
+
+// ---- tiles, the table, the readout ----
+function phase(t) {
+  if (layers.length && t < layers[0][0]) return 'after startup';
+  if (mEnd && t >= mEnd[0] && mBack && t < mBack[0]) return 'the refill';
+  if (!mEnd || t < mEnd[0]) { let L = -1; for (const m of layers) if (m[0] <= t) L = m[2]; return L < 0 ? 'after startup' : 'the prompt, layer ' + L; }
+  let n = 0; for (const m of fwd) if (m[0] <= t) n++; return 'generation, forward ' + fmt(n);
+}
+function drawNumbers() {
+  const tot = [0, 0, 0, 0]; counts.forEach(c => c.forEach((v, k) => tot[k] += v));
+  let inT = 0; dies.forEach(d => { for (let s = 0; s < d.slots; s++) inT += d.st[s] === 1; });
+  $('now').textContent = ((cur - t0) / 1000).toFixed(1) + ' s · ' + phase(cur);
+  $('tiles').innerHTML = [[fmt(inT), 'experts in the table, on a die'], [fmt(tot[1]), "prompt loads so far"], [fmt(tot[2]), "the cache's swaps so far"], [fmt(tot[3]), 'refill loads so far']]
+    .map(([v, l]) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  $('tbl').innerHTML = '<table><tr><th>die</th><th>prompt loads</th><th>swaps</th><th>refill</th></tr>' +
+    dies.map((d, i) => `<tr><td>die ${d.dev}</td><td>${fmt(counts[i][1])}</td><td>${fmt(counts[i][2])}</td><td>${fmt(counts[i][3])}</td></tr>`).join('') + '</table>';
+}
+function show(t) { seek(Math.min(t1, Math.max(t0, t))); drawDies(); drawNumbers(); moveCursor(); $('t').value = Math.round((cur - t0) / (t1 - t0) * 1000); }
+
+// ---- interaction ----
+const tip = $('tip');
+function tipAt(ev, html) { tip.innerHTML = html; tip.style.display = 'block'; const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(innerWidth - r.width - 8, ev.clientX + 14) + 'px'; tip.style.top = Math.max(8, ev.clientY - r.height - 10) + 'px'; }
+dies.forEach((d, i) => { const cv = $('cv' + i);
+  cv.addEventListener('mousemove', ev => { const r = cv.getBoundingClientRect(), s = Math.floor((ev.clientY - r.top) / (CELL + GAP)) * d.cols + Math.floor((ev.clientX - r.left) / (CELL + GAP));
+    if (s < 0 || s >= d.slots || ev.clientX - r.left >= d.cols * (CELL + GAP)) { tip.style.display = 'none'; return; }
+    const st = d.st[s], pair = k => `layer ${Math.floor(k / 1000)}, expert ${k % 1000}`, at = ((d.since[s] - t0) / 1000).toFixed(1) + ' s';
+    const what = st === 5 ? "one of the draft's experts" : st === 0 ? 'never used' :
+      st === 1 ? `${pair(d.key[s])}<br>in the table (${KIND[d.src[s]]})${d.src[s] ? ' since ' + at : ''}` :
+      st === 2 ? `${pair(d.key[s])}<br>out of the table since ${at}` : `${pair(d.pend[s])}<br>${st === 3 ? 'being loaded' : 'loaded, not in the table yet'} (${KIND[d.src[s]]}) since ${at}`;
+    tipAt(ev, `<b>die ${d.dev}, slot ${fmt(s)}</b><br>${what}`); });
+  cv.addEventListener('mouseleave', () => tip.style.display = 'none'); });
+const timeAt = ev => { const r = tl.getBoundingClientRect(); return t0 + (ev.clientX - r.left - PAD.l) / (W - PAD.l - PAD.r) * (t1 - t0); };
+let drag = false;
+tl.addEventListener('pointerdown', ev => { drag = true; tl.setPointerCapture(ev.pointerId); stop(); show(timeAt(ev)); });
+tl.addEventListener('pointerup', () => drag = false);
+tl.addEventListener('pointermove', ev => { if (drag) show(timeAt(ev));
+  const i = Math.floor((timeAt(ev) - t0) / bw); if (i < 0 || i >= NB) { tip.style.display = 'none'; return; }
+  const b = bins[i], per = v => fmt(Math.round(v / (bw / 1000)));
+  tipAt(ev, `<b>${((i * bw) / 1000).toFixed(1)}–${(((i + 1) * bw) / 1000).toFixed(1)} s</b><br>prompt loads: ${per(b[1])} a second<br>swaps: ${per(b[2])} a second<br>refill: ${per(b[3])} a second`); });
+tl.addEventListener('pointerleave', () => tip.style.display = 'none');
+$('t').addEventListener('input', ev => { stop(); show(t0 + ev.target.value / 1000 * (t1 - t0)); });
+let raf = 0, last = 0;
+function stop() { cancelAnimationFrame(raf); raf = 0; $('play').textContent = 'Play'; }
+function tick(ts) { const dt = last ? ts - last : 0; last = ts; const t = cur + dt * +$('speed').value;
+  if (t >= t1) { show(t1); stop(); return; } show(t); raf = requestAnimationFrame(tick); }
+$('play').addEventListener('click', () => { if (raf) { stop(); return; } if (cur >= t1 - 1) show(t0); last = 0; $('play').textContent = 'Pause'; raf = requestAnimationFrame(tick); });
+const redraw = () => { drawTimeline(); drawDies(); };
+addEventListener('resize', redraw);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+new MutationObserver(redraw).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+// a link may name where to start: #at-50 is the middle of the run
+const at = /^#at-(\d+)$/.exec(location.hash);
+reset(); drawTimeline(); show(at ? t0 + Math.min(100, +at[1]) / 100 * (t1 - t0) : t0);
+</script>
+</body></html>

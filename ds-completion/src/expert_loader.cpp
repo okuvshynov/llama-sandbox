@@ -149,6 +149,8 @@ size_t unregister_expert_tensors() {
   return n;
 }
 
+ExpertLog* g_expert_log = nullptr;
+
 ExpertLoader::ExpertLoader(const Model& m_, std::vector<ExpertPool*> pools_, bool direct) : m(m_), pools(std::move(pools_)) {
   for (int L = 0; L < (int)m.layers.size(); L++)
     if (m.layers[L].loaded && m.layers[L].gate_exps) layers.push_back(L);
@@ -237,6 +239,7 @@ void ExpertLoader::work_loop(int d) {
     CHECK(hipEventRecord(fin, st.s));
     CHECK(hipEventSynchronize(fin));
     if (d < kFatalDies) g_fatal_loads_done[d]++;
+    if (g_expert_log) g_expert_log->ev("done", d, r.slot, r.layer, r.expert);
     std::lock_guard<std::mutex> lk(mu);
     done.push_back(r);
     if (trace_on) spans.push_back({d, r.layer, r.expert, ta, Clock::now()});
