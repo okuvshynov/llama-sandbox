@@ -211,6 +211,7 @@ The tests above answer two different questions, and most answer only one of them
 | `--trace` with `trace_critpath.py` / `trace_compare.py`, `--profile`, `--spec-log` | none | where a step's time went; which drafts were accepted |
 | `scripts/records.py` on two sets of records | a comparison outside the repeats' spread | the prompt and configuration, not the cause |
 | the engine's `# context:` lines, the server's `--log` and `--dump` | none | what a request did and why |
+| `--log-experts FILE` with `tests/expert_log_check.py FILE` (step 353) | yes: a pair enters the table only at a slot whose bytes are its own and once; a load only into a slot with no pair in the table | the log's line, the pair and the slot |
 
 Read as a ladder, from the cheapest verdict down to the cause:
 
