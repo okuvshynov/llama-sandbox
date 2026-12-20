@@ -202,6 +202,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--trace") args.trace_path = next();  // runtime: a Chrome trace of every step (ui.perfetto.dev)
     else if (a == "--rt") args.rt_path = next();
     else if (a == "--log-routing") args.route_log = next();  // runtime: every token's experts per layer
+    else if (a == "--log-experts") args.rt.expert_log = next();  // runtime: every load and table change of the routed experts
     else if (a == "--max-ctx") args.max_ctx_set = true, args.rt.max_ctx = atoi(next());
     else if (a == "--prefill-chunk") args.rt.prefill_chunk = atoi(next());  // runtime: prompt tokens per forward
     else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README steps 216, 230)

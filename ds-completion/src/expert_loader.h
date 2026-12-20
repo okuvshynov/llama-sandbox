@@ -19,6 +19,7 @@
 #pragma once
 
 #include "clock.h"
+#include "expert_log.h"
 #include "expert_pool.h"
 #include "model.h"
 

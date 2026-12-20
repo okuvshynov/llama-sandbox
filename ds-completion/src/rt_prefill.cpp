@@ -376,6 +376,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   p.load = load;
   if (load) load_submit(0);
   for (int L = 0; L < n_run; L++) {
+    if (g_expert_log) g_expert_log->mark("layer", L, T);
     if (load) {  // between two layers: nothing is in flight on any die
       load_table(L - 1, false);
       if (cache && L > 0) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
@@ -414,7 +415,9 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       cache->step_layer(n_run - 1);
     }
     if (cache) cache->tokens_in(std::min(T, opt.cache_window));
+    if (g_expert_log) g_expert_log->mark("prompt-end", T);
     load_end(n_run - 1, true);
+    if (g_expert_log) g_expert_log->mark("back-done", T);
   }
   if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk
     // (step 352) the last window of them: a ring has a slot per position of the window, and
