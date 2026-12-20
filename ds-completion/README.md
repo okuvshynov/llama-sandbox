@@ -89,6 +89,7 @@ build, check and start it, the limits).
 
 | | |
 |---|---|
+| [docs/experts.md](docs/experts.md) | where the routed experts are and how they move: startup, a prompt's loads, the adaptive cache in generation |
 | [docs/running.md](docs/running.md) | every option, which settings suit which job, the model in the page cache or on huge pages |
 | [docs/steps.md](docs/steps.md) | the lab notebook: every step in order, what was done, measured and decided. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row: its number, its title and what it found, in a line |

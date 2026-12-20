@@ -82,6 +82,7 @@ not depend on the tests or the tools.
 | what each check is | `docs/testing.md` |
 | how a weaker model is set to work on a task here, and how its path is read | `docs/attempts.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
+| which experts are on which die, and when they move | `docs/experts.md` |
 | what a `DS_*` variable does | `docs/switches.md` |
 
 `docs/steps.md` is over 800 KB: never read it whole. Find the step in `docs/steps-index.md`, then

@@ -1,0 +1,133 @@
+# Where the experts are, and how they move
+
+A description of the code as it is (2026-12-19, step 352), for the fastest settings
+(`scripts/fastest.sh`: a placement, the adaptive cache with `--cache-wait`, the draft and
+speculation, `--canon`, `--prefill-load`) and one request: a long prompt, then generated tokens.
+The reasons and the measurements are in [steps.md](steps.md); the prompt's path as a whole is
+[prefill.md](prefill.md); what registering memory costs is
+[registration-and-stalls.md](registration-and-stalls.md).
+
+## The pieces
+
+A layer has 384 routed experts and a token uses 6 of them. A **pair** is one layer's expert:
+40 x 384 = 15,360 pairs, 18.8 MB each (its gate, up and down matrices in 4-bit codes). All of
+them are in the model's files in host memory; about 6,000 fit on the four dies beside the
+draft.
+
+| piece | what it is | where |
+|---|---|---|
+| a **slot** | room for one pair on a die, in the layout the expert kernel reads | `ExpertPool`, `src/expert_pool.*` |
+| a die's **pool** | its slots: as many as fit in the die's free memory at startup, less 0.75 GB | `pool_slots_that_fit` |
+| the **table** | per pair: the die and slot that hold it, or "on the CPU". The dispatch kernel reads the device copy and splits each token's 6 experts by it | `h_table`, `d_table`, `upload_table` |
+| the **placement** | a file that ranks the pairs by use over 30 study prompts; it decides what the dies hold at startup | `placements/study30.txt`, `place_experts` |
+| a **loader** | one thread and one stream per die: copies a pair's three matrices from host memory to the die and unpacks them into a slot | `ExpertLoader`, `src/expert_loader.*` |
+| the **cache** | counts each pair's use over the last 256 tokens and swaps pairs between the CPU and dies 1-3 | `ExpertCache`, `src/expert_cache.*` |
+| the **prompt's loads** | for a long prompt: every pair of the layer in work on dies 1-3, in borrowed slots | `src/rt_prefill_load.cpp` |
+
+Die 0 (the home die) does every layer's dense work, so its pool is smaller, and it also holds
+the draft's own experts. A pair that is on no die runs on the CPU. With `--canon` the output
+does not depend on where a pair runs, so every move below changes speed only.
+
+**One rule orders every move** (`src/expert_cache.h`, "Table protocol"): the table changes only
+between two forwards, when no kernel reads a pool. A pair leaves the table before its slot is
+written, and enters it only after its copy and unpack are done. So a kernel never reads a slot
+that is being written, and for the time of a load the pair that left runs on the CPU.
+
+## A request, in order
+
+```
+ startup          the prompt, layer by layer                          generation
+ ───────          ──────────────────────────                          ──────────
+ dies filled      768 slots borrowed on dies 1-3                      every 8 tokens:
+ by the           per layer L:                                          most used pairs on the
+ placement          L-1's loaded pairs leave the table, slots free      CPU swap with the least
+ (5 s)              wait for L's loads; they enter the table            used on dies 1-3,
+                    L+1's loads start, run while L computes             up to 800 loads a second
+ the expert         the cache swaps pairs of the layers done
+ tensors          end: the 768 slots get the pairs the prompt's
+ registered         last 256 tokens used most
+ (--cache-wait)
+```
+
+### 1. Startup
+
+1. **The pools are sized.** After the dense weights and the buffers are on the dies, each
+   die's free memory is measured and its pool gets the slots that fit: 1,765 on each of dies
+   1-3 and 1,159 on die 0 here, 384 of them the draft's. The dies are full from here on:
+   nothing below allocates.
+2. **The placement fills them** (`place_experts`). The file's pairs, most used first, each to
+   a die: a layer's pairs go to the dies in turn, so that one layer's work is spread over all
+   four. 6,070 pairs, 40% of all (775 on die 0), loaded in 5 s by four threads through pinned
+   memory.
+3. **The table is written** from the placement and uploaded.
+4. **The expert tensors are registered** with the GPUs (289 GB of host memory, read-only), on
+   a background thread of the cache's loader. A registered page can be read by the die's copy
+   engine itself (the *direct* path: about 1 ms of CPU a load, no copy on the host); before
+   that a load goes through a pinned buffer (the *pinned* path). `--cache-wait` holds the
+   start until the registration is done: half a minute with the model on huge pages, 46 s to
+   100 s from the page cache. The cache starts no swap before it.
+
+### 2. The prompt (`--prefill-load`, 700 tokens or more)
+
+The prompt runs layer by layer: every token through layer 0, then through layer 1. A layer
+needs all of its 384 pairs many times over, so for the time it runs they are all on dies 1-3,
+and die 0 does the dense work alone.
+
+1. **Slots are borrowed** (`load_begin`). The cache lends 768 slots on dies 1-3: those of its
+   least used pairs (`ExpertCache::lend`). These pairs leave the table. (Without a cache: the
+   placement's lowest-ranked pairs on dies 1-3.) 768 is two layers' worth.
+2. **Per layer L**, between two layers, when nothing is in flight on a die (`prefill_layers`):
+   - layer L-1's loaded pairs leave the table and their slots are free again; die 0's own
+     pairs of L-1 point at die 0 again;
+   - the cache publishes its finished swaps and starts new ones among the layers already
+     done, which the prompt does not read again (`step_layer`);
+   - the host waits until layer L's loads are done (`load_wait`), and they enter the table;
+   - layer L+1's loads are submitted (`load_submit`): every pair of L+1 that is not on dies
+     1-3, die 0's included, about 285 of 384, to free slots in the dies' turn. They run while
+     layer L computes.
+3. **The loads share the loaders** with the cache's swaps: one queue per die, the prompt's
+   loads first (`urgent`).
+4. **At the end** (`load_end`) the 768 slots do not get their lenders back but the pairs the
+   prompt's last 256 tokens used most that are on no die (`ExpertCache::refill`). The host
+   waits for these loads, then the first token is generated.
+
+Per prompt, whatever its length: 10,833 loads and 768 at the end, 218 GB over the bus. A
+layer above 20 runs only the prompt's last tokens (step 347) but loads all its pairs.
+
+### 3. Generation
+
+1. **Every forward is counted** (`observe`, from `moe_finish`): a token, or a chunk of
+   speculated tokens with the rejected ones. The pairs it used enter a window of the last 256
+   tokens (`--cache-window`).
+2. **At each step boundary** (`ExpertCache::step`, after the forward's GPU work):
+   - finished loads are published: the pair enters the table;
+   - every 8 tokens (`--cache-period`) the plan is made again (`rebalance`): the pairs on the
+     CPU used at least twice in the window, most used first, against the pairs on dies 1-3,
+     least used first; pair i of one list swaps with pair i of the other while the newcomer
+     was used more;
+   - swaps start, up to 800 a second (`--cache-loads`; a bucket of at most 160): the victim
+     leaves the table, the table is uploaded, and only then the loader may write the slot.
+3. **Die 0 keeps its startup pairs** (`fixed_die`): a load onto it would run beside its dense
+   work and the draft.
+
+So a pair that becomes hot is on the CPU for a few tokens, then on a die; a pair that goes
+cold stays on its die until something hotter needs the slot.
+
+## Who may write a slot
+
+| slot | startup | in a prompt | in generation |
+|---|---|---|---|
+| die 0, the main model's | the placement | nobody (the pair leaves the table for its layer and comes back) | nobody |
+| die 0, the draft's | the draft | nobody | nobody |
+| dies 1-3, the 768 borrowed | the placement | the prompt's loads, layer after layer; at the end the refill | the cache |
+| dies 1-3, the others | the placement | the cache, for pairs of layers already done | the cache |
+
+## What it costs
+
+The numbers of one run are in the lines the engine prints at its end (`# prompt loads: ...`,
+`# expert cache: ...`, `# routed experts on GPUs: ...`); the current speeds are the status in
+[README.md](../README.md). In a prompt: the host waits before layer 0 and before the upper
+layers, whose loads take longer than they compute, and for the refill at the end
+([prefill.md](prefill.md), "Open"). In generation: a load takes a die's copy engine and a few
+milliseconds of its stream, and the pairs not yet on a die run on the CPU, which is what the
+share "generation N% on GPUs" says.
