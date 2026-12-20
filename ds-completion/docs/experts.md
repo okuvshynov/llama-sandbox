@@ -89,7 +89,10 @@ and die 0 does the dense work alone.
    loads first (`urgent`).
 4. **At the end** (`load_end`) the 768 slots do not get their lenders back but the pairs the
    prompt's last 256 tokens used most that are on no die (`ExpertCache::refill`). The host
-   waits for these loads, then the first token is generated.
+   does not wait for these loads (step 354): the cache takes them (`lent_return`) and each
+   pair enters the table when its load is done, as a swap's does; the CPU runs it until
+   then, in the reply's first tokens. (Without a cache the host waits, and the lenders
+   come back.)
 
 Per prompt, whatever its length: 10,833 loads and 768 at the end, 218 GB over the bus. A
 layer above 20 runs only the prompt's last tokens (step 347) but loads all its pairs.
@@ -119,7 +122,7 @@ cold stays on its die until something hotter needs the slot.
 |---|---|---|---|
 | die 0, the main model's | the placement | nobody (the pair leaves the table for its layer and comes back) | nobody |
 | die 0, the draft's | the draft | nobody | nobody |
-| dies 1-3, the 768 borrowed | the placement | the prompt's loads, layer after layer; at the end the refill | the cache |
+| dies 1-3, the 768 borrowed | the placement | the prompt's loads, layer after layer | the refill's loads in the first tokens, then the cache |
 | dies 1-3, the others | the placement | the cache, for pairs of layers already done | the cache |
 
 ## What it costs
@@ -127,8 +130,7 @@ cold stays on its die until something hotter needs the slot.
 The numbers of one run are in the lines the engine prints at its end (`# prompt loads: ...`,
 `# expert cache: ...`, `# routed experts on GPUs: ...`); the current speeds are the status in
 [README.md](../README.md). In a prompt: the host waits before layer 0 and before the upper
-layers, whose loads take longer than they compute, and for the refill at the end
-([prefill.md](prefill.md), "Open"). In generation: a load takes a die's copy engine and a few
+layers, whose loads take longer than they compute ([prefill.md](prefill.md), "Open"). In generation: a load takes a die's copy engine and a few
 milliseconds of its stream, and the pairs not yet on a die run on the CPU, which is what the
 share "generation N% on GPUs" says.
 
@@ -156,4 +158,4 @@ some experts more than once (the fastest settings, a 6,109-token prompt, step 35
 
 Removing the third kind (the cache keeps the pair where the prompt loaded it) took 1,600
 loads from a prompt and no time: those loads run on loaders with nothing else to do
-(step 353, not kept). What a prompt waits for is the upper layers' loads and the refill.
+(step 353, not kept). What a prompt waits for is the upper layers' loads.
