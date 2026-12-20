@@ -14520,5 +14520,13 @@ prompt's end, the last after 7 forwards.
 forwards run some of the 768 on the CPU, beside loads on the dies. In all 0.6 s less to
 the reply's end, 2.1% of a request at 6,109 tokens.
 
+| check | result |
+|---|---|
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (425 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path: the cache's cases run the change) | all passed (608 s) |
+| `DS_PREFILL_LOAD=1 python3 tests/requests_test.py` (a stopped prompt gives its slots back this way too) | 74 passed; the one that cannot pass on this path failed as before (a cancelled prompt keeps nothing, `docs/testing.md`) |
+| `scripts/check.py speed` | all passed (2,284 s): generation 46.30 t/s against the baseline's 46.58, the same within 2%; the prompt 275.70 t/s at 6,106 tokens and 134.62 at 1,989 against 267.88 and 135.22. Its prompts run without a cache, which this step does not change; the baseline is step 347's |
+
 **The decision.** Kept. What a prompt still waits for with these settings is the upper
 layers' loads, 1.1-1.3 s. The plain loop's way back (0.9 s) is as it was.
