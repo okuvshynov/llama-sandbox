@@ -131,3 +131,29 @@ layers, whose loads take longer than they compute, and for the refill at the end
 ([prefill.md](prefill.md), "Open"). In generation: a load takes a die's copy engine and a few
 milliseconds of its stream, and the pairs not yet on a die run on the CPU, which is what the
 share "generation N% on GPUs" says.
+
+## Seeing it
+
+`--log-experts FILE` writes every load and every table change of a run, a line each
+([running.md](running.md), "Options"); `scripts/expert_moves.py FILE` makes a page of it: the
+loads per second by kind, and each die's slots at the moment its slider is on.
+`tests/expert_log_check.py FILE` replays the log against the table's rule above and fails at
+the first line that breaks it.
+
+## What is loaded twice
+
+The prompt's loads and the cache do not know of each other's bytes, so a run with both moves
+some experts more than once (the fastest settings, a 6,109-token prompt, step 353):
+
+- The 768 pairs that lend their slots are loaded again when their layer comes, as any pair
+  of the layer.
+- The 775 pairs die 0 holds are loaded onto dies 1-3 for their layer: die 0 does no experts
+  in a prompt.
+- Between the layers the cache loads the pairs it now wants into its own slots: 1,425 of its
+  4,034 loads fetched a pair that was in a borrowed slot of dies 1-3 at that moment. A pair
+  can so be on dies 1-3 twice, and in the table once.
+- The 768 loaded at the prompt's end were all on the dies earlier in the prompt.
+
+Removing the third kind (the cache keeps the pair where the prompt loaded it) took 1,600
+loads from a prompt and no time: those loads run on loaders with nothing else to do
+(step 353, not kept). What a prompt waits for is the upper layers' loads and the refill.

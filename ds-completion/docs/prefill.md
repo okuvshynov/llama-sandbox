@@ -205,6 +205,8 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   (the cache enters experts into the table while it runs; without it that is new), then more
   slots. Whatever shortens the upper layers' compute turns into this wait until then: step
   352 took 1.1 s of compute from a 6,106-token prompt and the prompt gained 0.14 s.
+  With the cache on, its own loads between the layers are not part of this wait: 1,600 of
+  them fetch what a borrowed slot holds, and removing those saved no time (step 353).
 - What is on the dies when generation starts: the bus time the skipped layers leave could
   load for generation (it starts cold after a long prompt).
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).

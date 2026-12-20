@@ -14429,3 +14429,53 @@ upper layers already (2.1 s -> 3.1 s at 6,106 tokens).
 
 **The decision.** Adopted. The loads of the upper layers are what limits them:
 `docs/prefill.md`, "Open".
+
+## Step 353: a layer's loaded experts kept in place by the cache (not kept)
+
+**The question.** With the cache on, a prompt and the cache load the same experts twice. A
+layer's pairs are loaded into the 768 borrowed slots, the layer runs, and the slots go to the
+next layer; between the layers the cache, which has just counted the layer, loads the pairs
+it now wants into its own slots. Does the prompt get faster when the cache keeps a pair
+where the prompt loaded it?
+
+**What the log shows** (`--log-experts`, the fastest settings, 6,109 tokens, before the
+change): of the cache's 4,034 loads during the prompt and the 12 tokens after it, 1,425
+fetched a pair whose bytes were at that moment in another slot of dies 1-3; at 890 moments
+a pair was on dies 1-3 twice (never twice in the table). The 768 pairs that lend their slots
+are loaded again when their layer comes, and the 768 loaded at the end were all on the dies
+earlier in the prompt.
+
+**The change tried** (`results/prefill/1219-adopt/adopt.patch`). At a layer's end, after
+the cache has counted it and before its swaps are planned, `ExpertCache::adopt`, per die:
+the layer's pairs in borrowed slots, the most used first, against the cache's own pairs of
+the layers so far, the least used first; while the first is used more, the two slots change
+owners. The cache's pair leaves the table and its slot becomes a borrowed one; the loaded
+pair stays in the table where it is, as the cache's. No bytes move.
+`DS_CACHE_NO_ADOPT=1`: without it.
+
+**The runs** (`results/prefill/1219-adopt/runs.txt`): the fastest settings with `--chat
+-n 300`, alternating, three each at 6,109 tokens and two each at 30,507.
+
+| | without | with |
+|---|---|---|
+| prompt, 6,109 tokens | 20.99, 21.00, 21.02 s | 20.97, 20.93, 20.94 s |
+| prompt, 30,507 tokens | 83.85, 83.83 s | 83.80, 83.84 s |
+| the host's wait for the prompt's loads, 6,109 / 30,507 | 1.30 / 1.10 s | 1.33 / 1.14 s |
+| the borrowed pairs back | 0.72 s | 0.72 s |
+| the cache's loads started between layers, 6,109 / 30,507 | 2,715 / 2,794 | 1,106 / 1,184 |
+| loaded experts kept in place | | 2,026 / 2,110 |
+| generation after the 30,507-token prompt | 42.9, 43.0 t/s | 43.1, 43.0 t/s |
+
+The outputs are the same bytes in all ten runs (and at 1,989 tokens). The four 30,507-token
+logs pass `tests/expert_log_check.py`, which replays a log against the table's rule; with a
+temporary edit that pointed an adopted pair at the other slot it fails at the first one.
+
+**What was found.** 1,600 loads fewer in a prompt (30 GB), and no time: 0.3% at
+6,109 tokens, nothing at 30,507. The loads removed ran on loaders that are idle nine tenths
+of the lower layers, queued behind the prompt's own; nothing waited for them. The host's
+wait for the upper layers' loads and the way back are as they were. What the cache holds
+when generation starts is as good either way (the same speed after the prompt).
+
+**The decision.** Not kept: 70 lines and a borrowed slot that changes owner in the middle
+of a prompt, for bus traffic that nothing waits for. The checker stays. The time is in the
+two waits: 1.1-1.3 s for the upper layers' loads and 0.7 s for the way back.

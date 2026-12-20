@@ -1,0 +1,244 @@
+diff --git a/ds-completion/scripts/expert_moves.py b/ds-completion/scripts/expert_moves.py
+index c45a59e..73f7f44 100644
+--- a/ds-completion/scripts/expert_moves.py
++++ b/ds-completion/scripts/expert_moves.py
+@@ -13,7 +13,7 @@ import sys
+ 
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ WHAT = {'place': 0, 'out': 1, 'load': 2, 'done': 3, 'in': 4}
+-WHY = {'': 0, 'prompt': 1, 'swap': 2, 'back': 3, 'lend': 4, 'layer-done': 5, 'moved': 6, 'home': 7}
++WHY = {'': 0, 'prompt': 1, 'swap': 2, 'back': 3, 'lend': 4, 'layer-done': 5, 'moved': 6, 'home': 7, 'adopt': 8}
+ 
+ 
+ def main():
+diff --git a/ds-completion/src/expert_cache.cpp b/ds-completion/src/expert_cache.cpp
+index 88a57f0..4c501b2 100644
+--- a/ds-completion/src/expert_cache.cpp
++++ b/ds-completion/src/expert_cache.cpp
+@@ -117,13 +117,52 @@ std::vector<ExpertCache::Lent> ExpertCache::lend(size_t n) {
+   return out;
+ }
+ 
+-void ExpertCache::step_layer(int L) {
++void ExpertCache::count_layer() {
+   for (int k : cur) {
+     count[k]++;
+     last_use[k] = tokens;
+   }
+   counted.insert(counted.end(), cur.begin(), cur.end());
+   cur.clear();
++}
++
++std::vector<ExpertCache::Adopted> ExpertCache::adopt(int L, const std::vector<Lent>& held) {
++  std::vector<Adopted> out;
++  if (is_lent.empty()) return out;
++  const int n = std::min((L + 1) * n_expert, n_pairs);
++  for (int d = 0; d < n_dies; d++) {
++    if (d == opt.fixed_die) continue;
++    std::vector<int> res;  // the victims: the cache's own pairs on this die, of layers not read again in the prompt
++    for (int k = 0; k < n; k++)
++      if (on_die(table[k]) && entry_die(table[k]) == d && !loading[k] && !is_lent[d][entry_slot(table[k])]) res.push_back(k);
++    std::sort(res.begin(), res.end(), [&](int a, int b) {
++      return count[a] != count[b] ? count[a] < count[b] : last_use[a] != last_use[b] ? last_use[a] < last_use[b] : a < b;
++    });
++    std::vector<Lent> cand;  // the newcomers: the layer's pairs in this die's lent slots
++    for (const Lent& l : held)
++      if (l.die == d && count[l.key] >= opt.min_count) cand.push_back(l);
++    std::sort(cand.begin(), cand.end(), [&](const Lent& a, const Lent& b) {
++      return count[a.key] != count[b.key] ? count[a.key] > count[b.key] : last_use[a.key] != last_use[b.key] ? last_use[a.key] > last_use[b.key] : a.key < b.key;
++    });
++    for (size_t i = 0; i < cand.size() && i < res.size(); i++) {
++      const Lent& c = cand[i];
++      const int v = res[i], vs = entry_slot(table[v]);
++      if (count[c.key] <= count[v]) break;
++      table[v] = kOnCpu;  // (the device's copy: step_layer's upload, before any load into the slot)
++      slot_owner[d][vs] = -1;
++      is_lent[d][vs] = 1;
++      is_lent[d][c.slot] = 0;
++      slot_owner[d][c.slot] = c.key;
++      out.push_back({d, c.slot, c.key, vs, v});
++    }
++  }
++  if (!out.empty()) table_dirty = true;
++  st.adopted += (long)out.size();
++  return out;
++}
++
++void ExpertCache::step_layer(int L) {
++  count_layer();
+   publish();
+   // the policy of rebalance() among the layers up to L
+   std::vector<int> cand, res;
+diff --git a/ds-completion/src/expert_cache.h b/ds-completion/src/expert_cache.h
+index b9a29b7..1671200 100644
+--- a/ds-completion/src/expert_cache.h
++++ b/ds-completion/src/expert_cache.h
+@@ -82,9 +82,21 @@ class ExpertCache {
+   // the swaps among those layers start now, at up to `rate` per second of the prompt, and
+   // finished loads are published. Uploads the table: nothing may be in flight on the dies
+   void step_layer(int L);
++  // Step 353. Before step_layer(L), while layer L's loaded pairs are still in the table at their
++  // lent slots: count_layer() takes the layer's use into the counts (step_layer's first part),
++  // and adopt() keeps the pairs worth a place where they are. Per die, the layer's pairs in lent
++  // slots (`held`), most used first, against the cache's pairs on that die among the layers up to
++  // L, least used first: while the newcomer was used more (and min_count times), its slot becomes
++  // the cache's and the victim's slot the lent one. The victim leaves the table; no bytes move.
++  // On the same die, so that every die keeps its number of lent slots. The caller keeps its own
++  // record of the lent slots by what is returned; step_layer(L) must follow (it uploads the table)
++  struct Adopted { int die, slot, key, victim_slot, victim_key; };
++  void count_layer();
++  std::vector<Adopted> adopt(int L, const std::vector<Lent>& held);
+   struct Stats {
+     long loads_started = 0, loads_published = 0, rebalances = 0, swaps_planned = 0;
+     long layer_swaps = 0, layer_wanted = 0;  // step_layer: swaps started; those the policy wanted (the rate allows fewer)
++    long adopted = 0;                        // adopt: pairs a prompt loaded that kept their slot
+     std::vector<long> started_by_die;  // loads_started per die (index into pools); 0 on the fixed die
+   };
+   Stats stats() const { return st; }
+diff --git a/ds-completion/src/expert_log.h b/ds-completion/src/expert_log.h
+index 12016c9..25d71fc 100644
+--- a/ds-completion/src/expert_log.h
++++ b/ds-completion/src/expert_log.h
+@@ -1,11 +1,13 @@
+ // The experts' moves as a text log (--log-experts FILE; docs/experts.md, "The log"): a line per
+ // event, tab-separated: ms since the log was opened, the event, die, slot, layer, expert, why.
+ //   place   startup: the placement put the pair into the slot (and into the table)
+-//   out     the pair leaves the table (why: lend, swap, layer-done; moved: the home die's pair
+-//           runs from a borrowed slot for its layer, its own slot keeps it)
++//   out     the pair leaves the table (why: lend, swap, layer-done; adopt: its slot becomes a
++//           borrowed one; moved: the home die's pair runs from a borrowed slot for its layer,
++//           its own slot keeps it)
+ //   load    a load of the pair into the slot is queued (why: prompt, back, swap)
+ //   done    the load's copy and unpack are finished (the loader's thread, its own time)
+-//   in      the pair enters the table at the slot (why: prompt, back, swap, home)
++//   in      the pair enters the table at the slot (why: prompt, back, swap, home; adopt: a
++//           prompt's pair that is there already stays, the slot is the cache's from now on)
+ //   mark    a point in the run: why says which, layer and expert carry its numbers
+ // Written by the runtime's thread and the loaders' threads; nothing is written, and no time is
+ // taken, without the option.
+diff --git a/ds-completion/src/rt.h b/ds-completion/src/rt.h
+index f703402..b91e7d7 100644
+--- a/ds-completion/src/rt.h
++++ b/ds-completion/src/rt.h
+@@ -302,6 +302,7 @@ class Runtime {
+     std::unique_ptr<ExpertLoader> loader;
+     int refilled = 0;                     // with a cache: slots that got another expert than they lent
+     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
++    long adopted = 0;                     // this prompt: loaded pairs the cache kept in place (step 353)
+     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
+   } ll;
+   bool load_begin();            // false: not possible here (no placement, no slots)
+@@ -315,6 +316,11 @@ class Runtime {
+   void load_submit(int L);      // start the loads of layer L's missing experts
+   void load_wait(int tag);
+   void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
++  // step 353, with a cache, before load_table(L, false): the cache keeps those of layer L's loaded
++  // pairs it wants where they are (ExpertCache::adopt) and gives a slot of its own for each; the
++  // borrowed slots' record follows
++  void load_adopt(int L);
++  bool cache_adopt = true;  // false (DS_CACHE_NO_ADOPT): the cache loads them again, as before step 353
+   // everything back as load_begin found it (L_on: the layer in the table, or -1). adapt, with a
+   // cache: the slots get the experts the prompt used most instead (step 230)
+   void load_end(int L_on, bool adapt = false);
+diff --git a/ds-completion/src/rt_prefill.cpp b/ds-completion/src/rt_prefill.cpp
+index 11e9920..c68625f 100644
+--- a/ds-completion/src/rt_prefill.cpp
++++ b/ds-completion/src/rt_prefill.cpp
+@@ -378,6 +378,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+   for (int L = 0; L < n_run; L++) {
+     if (g_expert_log) g_expert_log->mark("layer", L, T);
+     if (load) {  // between two layers: nothing is in flight on any die
++      load_adopt(L - 1);
+       load_table(L - 1, false);
+       if (cache && L > 0) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
+       const auto tw = Clock::now();
+@@ -411,6 +412,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+   chunked = false;
+   if (load) {
+     if (cache) {
++      load_adopt(n_run - 1);
+       load_table(n_run - 1, false);
+       cache->step_layer(n_run - 1);
+     }
+@@ -446,9 +448,10 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+     fprintf(stderr, "\n");
+   }
+   if (load)
+-    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%.1f GB), the host waited %.0f ms for them; the borrowed pairs back in %.0f ms%s%s\n",
++    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%.1f GB), the host waited %.0f ms for them; the borrowed pairs back in %.0f ms%s%s%s\n",
+             ll.loads, ll.slots.size(), (ll.loads + ll.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, ll.wait_ms, ll.back_ms,
+             cache ? (" (" + std::to_string(ll.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
++            cache ? ("; " + std::to_string(ll.adopted) + " loaded experts kept in place by the cache").c_str() : "",
+             ll.short_of ? (std::string("; ") + std::to_string(ll.short_of) + " pairs found no free slot").c_str() : "");
+   return true;
+ }
+diff --git a/ds-completion/src/rt_prefill_load.cpp b/ds-completion/src/rt_prefill_load.cpp
+index b637d03..97e9bed 100644
+--- a/ds-completion/src/rt_prefill_load.cpp
++++ b/ds-completion/src/rt_prefill_load.cpp
+@@ -66,7 +66,7 @@ bool Runtime::load_begin() {
+   ll.tag.assign(ll.slots.size(), -1);
+   ll.waiting.assign(hp.n_layer + 1, 0);
+   ll.held.assign(hp.n_layer, {});
+-  ll.loads = ll.short_of = 0;
++  ll.loads = ll.short_of = ll.adopted = 0;
+   ll.wait_ms = ll.back_ms = 0;
+   for (size_t i = 0; i < ll.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
+     h_table[ll.slots[i].key] = kOnCpu;
+@@ -136,6 +136,31 @@ void Runtime::load_table(int L, bool on) {
+   upload_table(L);
+ }
+ 
++void Runtime::load_adopt(int L) {
++  if (!cache || L < 0 || L >= n_run) return;
++  cache->count_layer();
++  if (!cache_adopt || ll.held[L].empty()) return;
++  std::vector<ExpertCache::Lent> held;
++  for (const LayerLoad::Held& hd : ll.held[L])
++    if (!on_die(hd.was)) held.push_back({ll.slots[hd.slot].die, ll.slots[hd.slot].slot, hd.key});  // (the home die's pairs go home)
++  for (const ExpertCache::Adopted& a : cache->adopt(L, held)) {
++    // the borrowed slot i is now the victim's, and free: its pair left the table, and the
++    // table without it is on the device (step_layer) before the next loads are submitted
++    const int i = ll.index.at(table_entry(a.die, a.slot));
++    ll.index.erase(table_entry(a.die, a.slot));
++    ll.slots[i] = {a.die, a.victim_slot, a.victim_key};
++    ll.index[table_entry(a.die, a.victim_slot)] = i;
++    ll.free.push_back(i);
++    auto& h = ll.held[L];
++    h.erase(std::find_if(h.begin(), h.end(), [&](const LayerLoad::Held& hd) { return hd.key == a.key; }));
++    ll.adopted++;
++    if (g_expert_log) {
++      g_expert_log->ev("out", a.die, a.victim_slot, pairs.layer(a.victim_key), pairs.expert(a.victim_key), "adopt");
++      g_expert_log->ev("in", a.die, a.slot, pairs.layer(a.key), pairs.expert(a.key), "adopt");
++    }
++  }
++}
++
+ void Runtime::load_end(int L_on, bool adapt) {
+   const auto t0 = Clock::now();
+   load_table(L_on, false);
+diff --git a/ds-completion/src/rt_setup.cpp b/ds-completion/src/rt_setup.cpp
+index bc73770..9a02e36 100644
+--- a/ds-completion/src/rt_setup.cpp
++++ b/ds-completion/src/rt_setup.cpp
+@@ -457,6 +457,7 @@ void Runtime::setup_experts() {
+       CHECK(hipEventRecord(d.taken, s));
+     }
+   rows_side = !env_has("DS_ROWS_MAIN_STREAM");
++  cache_adopt = !env_has("DS_CACHE_NO_ADOPT");
+   mem_mark("expert path buffers (per die: scratch, staging)");
+   std::vector<int> cap;
+   cap.reserve(dies.size());
+--- a/ds-completion/tests/expert_log_check.py
++++ b/ds-completion/tests/expert_log_check.py
+@@ -41,6 +41,10 @@
+                 fail(n, f'{pair} enters the table at {slot}, whose bytes are {held.get(slot)}')
+             if slot in pending:
+                 fail(n, f'{pair} enters the table at {slot} while a load into it is not finished')
++            if why == 'adopt':
++                if at.get(pair) != slot:
++                    fail(n, f'{pair} is adopted at {slot} and is not in the table there')
++                continue
+             if pair in at:
+                 fail(n, f'{pair} enters the table at {slot} and is in it at {at[pair]}')
+             if slot in table:

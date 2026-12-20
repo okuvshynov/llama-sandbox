@@ -1,0 +1,119 @@
+# Step 353: a layer's loaded experts kept in place by the cache (adoption), against DS_CACHE_NO_ADOPT=1, alternating. Not kept.
+# scripts/fastest.sh's command (FASTEST) with --chat -n 300 -f <prompt> --log-experts LOG (the 30k runs)
+# 6k: results/prefill/1201/runs/p20000.txt (6,109 tokens with --chat; the reply ends at 261 tokens); 30k: prompts/ds-completion-readme-ddf9b43.md (30,507 tokens)
+# commit bd96c06 + adopt.patch of this directory; the clock set (scripts/set_vega_freq.sh), fans full; 2026-12-19, booted 16:08, the model read into the page cache before.
+== 6k no1   output sha256 6e579aca80d261f7
+# expert cache, in prompts so far: 2715 swaps started between layers (2715 wanted, summed over the layers), 2173 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1300 ms for them; the borrowed pairs back in 716 ms (768 of the slots with other experts than before: the prompt's most used); 0 loaded experts kept in place by the cache
+# prompt: 6109 tokens in 20.99 s = 291.05 t/s; generation: 261 tokens in 7.89 s = 33.08 t/s
+# expert cache: 34 rebalances, 6140 swaps planned, 4882 loads started, 4832 published
+== 6k adopt1   output sha256 6e579aca80d261f7
+# expert cache, in prompts so far: 1106 swaps started between layers (1106 wanted, summed over the layers), 1106 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1337 ms for them; the borrowed pairs back in 712 ms (768 of the slots with other experts than before: the prompt's most used); 2026 loaded experts kept in place by the cache
+# prompt: 6109 tokens in 20.97 s = 291.36 t/s; generation: 261 tokens in 7.81 s = 33.41 t/s
+# expert cache: 34 rebalances, 4533 swaps planned, 3428 loads started, 3377 published
+== 6k no2   output sha256 6e579aca80d261f7
+# expert cache, in prompts so far: 2715 swaps started between layers (2715 wanted, summed over the layers), 2175 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1309 ms for them; the borrowed pairs back in 714 ms (768 of the slots with other experts than before: the prompt's most used); 0 loaded experts kept in place by the cache
+# prompt: 6109 tokens in 21.00 s = 290.84 t/s; generation: 261 tokens in 7.91 s = 32.99 t/s
+# expert cache: 34 rebalances, 6113 swaps planned, 4867 loads started, 4816 published
+== 6k adopt2   output sha256 6e579aca80d261f7
+# expert cache, in prompts so far: 1106 swaps started between layers (1106 wanted, summed over the layers), 1106 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1327 ms for them; the borrowed pairs back in 716 ms (768 of the slots with other experts than before: the prompt's most used); 2026 loaded experts kept in place by the cache
+# prompt: 6109 tokens in 20.93 s = 291.90 t/s; generation: 261 tokens in 7.93 s = 32.92 t/s
+# expert cache: 34 rebalances, 4382 swaps planned, 3478 loads started, 3419 published
+== 6k no3   output sha256 6e579aca80d261f7
+# expert cache, in prompts so far: 2715 swaps started between layers (2715 wanted, summed over the layers), 2179 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1292 ms for them; the borrowed pairs back in 721 ms (768 of the slots with other experts than before: the prompt's most used); 0 loaded experts kept in place by the cache
+# prompt: 6109 tokens in 21.02 s = 290.69 t/s; generation: 261 tokens in 7.91 s = 33.00 t/s
+# expert cache: 34 rebalances, 6119 swaps planned, 4871 loads started, 4820 published
+== 6k adopt3   output sha256 6e579aca80d261f7
+# expert cache, in prompts so far: 1106 swaps started between layers (1106 wanted, summed over the layers), 1106 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1323 ms for them; the borrowed pairs back in 719 ms (768 of the slots with other experts than before: the prompt's most used); 2026 loaded experts kept in place by the cache
+# prompt: 6109 tokens in 20.94 s = 291.79 t/s; generation: 261 tokens in 7.83 s = 33.32 t/s
+# expert cache: 34 rebalances, 4378 swaps planned, 3478 loads started, 3421 published
+== 30k no1   output sha256 19878a6dd3d0cb22
+# expert cache, in prompts so far: 2794 swaps started between layers (2794 wanted, summed over the layers), 2565 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1102 ms for them; the borrowed pairs back in 731 ms (768 of the slots with other experts than before: the prompt's most used); 0 loaded experts kept in place by the cache
+# prompt: 30507 tokens in 83.85 s = 363.84 t/s; generation: 300 tokens in 7.00 s = 42.86 t/s
+# expert cache: 34 rebalances, 7148 swaps planned, 5567 loads started, 5437 published
+== 30k adopt1   output sha256 19878a6dd3d0cb22
+# expert cache, in prompts so far: 1184 swaps started between layers (1184 wanted, summed over the layers), 1184 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1147 ms for them; the borrowed pairs back in 720 ms (768 of the slots with other experts than before: the prompt's most used); 2110 loaded experts kept in place by the cache
+# prompt: 30507 tokens in 83.80 s = 364.06 t/s; generation: 300 tokens in 6.96 s = 43.08 t/s
+# expert cache: 34 rebalances, 5571 swaps planned, 3983 loads started, 3854 published
+== 30k no2   output sha256 19878a6dd3d0cb22
+# expert cache, in prompts so far: 2794 swaps started between layers (2794 wanted, summed over the layers), 2567 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1098 ms for them; the borrowed pairs back in 717 ms (768 of the slots with other experts than before: the prompt's most used); 0 loaded experts kept in place by the cache
+# prompt: 30507 tokens in 83.83 s = 363.90 t/s; generation: 300 tokens in 6.98 s = 42.97 t/s
+# expert cache: 34 rebalances, 7163 swaps planned, 5579 loads started, 5450 published
+== 30k adopt2   output sha256 19878a6dd3d0cb22
+# expert cache, in prompts so far: 1184 swaps started between layers (1184 wanted, summed over the layers), 1184 loads published by now
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1127 ms for them; the borrowed pairs back in 719 ms (768 of the slots with other experts than before: the prompt's most used); 2110 loaded experts kept in place by the cache
+# prompt: 30507 tokens in 83.84 s = 363.85 t/s; generation: 300 tokens in 6.98 s = 42.99 t/s
+# expert cache: 34 rebalances, 5566 swaps planned, 3984 loads started, 3855 published
+# the logs of the four 30k runs, tests/expert_log_check.py (with the patch's lines for an adopted pair):
+== t30_no1
+ok: 76074 events; 5940 pairs in the table at the end, 88 loads not finished
+    17080  done 
+      768  in back
+      775  in home
+    10833  in prompt
+     5437  in swap
+      768  load back
+    10833  load prompt
+     5567  load swap
+    10833  out layer-done
+      768  out lend
+      775  out moved
+     5567  out swap
+     6070  place 
+== t30_adopt1
+ok: 71847 events; 5941 pairs in the table at the end, 90 loads not finished
+    15494  done 
+     2110  in adopt
+      768  in back
+      775  in home
+    10833  in prompt
+     3854  in swap
+      768  load back
+    10833  load prompt
+     3983  load swap
+     2110  out adopt
+     8723  out layer-done
+      768  out lend
+      775  out moved
+     3983  out swap
+     6070  place 
+== t30_no2
+ok: 76120 events; 5941 pairs in the table at the end, 91 loads not finished
+    17089  done 
+      768  in back
+      775  in home
+    10833  in prompt
+     5450  in swap
+      768  load back
+    10833  load prompt
+     5579  load swap
+    10833  out layer-done
+      768  out lend
+      775  out moved
+     5579  out swap
+     6070  place 
+== t30_adopt2
+ok: 71855 events; 5941 pairs in the table at the end, 86 loads not finished
+    15499  done 
+     2110  in adopt
+      768  in back
+      775  in home
+    10833  in prompt
+     3855  in swap
+      768  load back
+    10833  load prompt
+     3984  load swap
+     2110  out adopt
+     8723  out layer-done
+      768  out lend
+      775  out moved
+     3984  out swap
+     6070  place 
