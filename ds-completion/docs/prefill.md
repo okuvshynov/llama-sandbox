@@ -40,7 +40,7 @@ have a region per half (`set_half`).
 
 The fp8 matrices take a unit's tokens in one launch each (`fp8_gemm`; since step 226 the
 matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs up to 64 tokens per launch (step 227; 8 before, and in generation) and the indexer 32 queries per
-launch (step 221; a query reads only the keys of its own position; past 16,384 compressed positions with its candidate blocks, step 348); the compressor does the
+launch (step 221; a query reads only the keys of its own position, and a block of the scoring kernel takes a tile of keys against several of the queries, step 355; past 16,384 compressed positions with its candidate blocks, step 348); the compressor does the
 groups that lie inside the unit in one launch per kernel (step 222), and token by token the
 few tokens that complete a group begun before it.
 
@@ -160,7 +160,8 @@ above 20 runs only the prompt's last tokens, so its time is spread over all of t
 | the host waiting for loads between layers | 0.29 | 0.05 |
 | dies 1-3 busy with experts | 63-66% of the time | 59-62% |
 
-- Die 0's work at 30,504 tokens: the attention core 0.68, the indexer 0.50, the attention
+- Die 0's work at 30,504 tokens (traced before step 355, which made the indexer's scoring
+  2.4-3.4 times faster): the attention core 0.68, the indexer 0.50, the attention
   output 0.47, the query 0.23, the shared expert 0.21, the stream mixing 0.20, the compressor
   0.17. At 6,106: 0.80, 0.30, 0.57, 0.28, 0.26, 0.25, 0.23. The indexer grows with the length.
 - A unit of 256 tokens: die 0's cycle is 28 ms in a reader layer, a die's experts 21 ms on
@@ -194,9 +195,11 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
   about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows
   could travel as their 1-byte codes.
-- The indexer's scoring at a long context (after step 348): at 30,504 tokens layer 20 is still
-  8.2 s against 3.5 for a reader, 4.0 of it the scores of every query against 16,000-30,000
-  keys. It grows with the square of the length.
+- The indexer's scoring at a long context: every query against its 16,000-30,000 keys in
+  layer 20, growing with the square of the length. Since step 355 the kernel is at about a
+  quarter of a die's nominal rate (a slice of 32 queries against 30,504 keys in 2.1 ms); what
+  is left is not to compute most of the scores (a threshold while scoring, with the exact
+  repair), or keys of fewer bytes. The layers have not been traced since that step.
 - The loads, 3-4 s of a prompt of any length (steps 347, 352; plain setting at 6,106 tokens:
   the host waits 3.1 s, and the way back takes 0.9): 0.3 s before layer 0; the layers from
   about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768 borrowed

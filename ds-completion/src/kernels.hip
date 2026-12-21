@@ -800,39 +800,68 @@ void k_index_scores(const float* q, int n_head, int dim, const float* keys, int 
   index_scores_kernel<<<cdiv(n, 64), 256, 0, s>>>(q, n_head, keys, n, w, wscale, score);
 }
 
-// M queries in one launch (README step 221): block row y is the query at position pos0 + y, which
-// scores its own n = (pos0 + y + 1) / ratio keys into score + y * stride. Each score is
-// index_scores_kernel's, bit for bit (the same tile and the same sums)
-__global__ void index_scores_m_kernel(const float* q, int n_head, const float* keys, int pos0, int ratio,
-                                      const float* w, float wscale, float* score, int stride) {
-  constexpr int TILE = 64, DIM = 128, HEADS = 32;
-  __shared__ float qT[DIM][HEADS + 1];
-  __shared__ float kt[TILE][DIM + 1];
-  const int n = (pos0 + (int)blockIdx.y + 1) / ratio;
-  const int c0 = blockIdx.x * TILE;
-  if (c0 >= n) return;
-  q += (size_t)blockIdx.y * n_head * DIM;
-  w += (size_t)blockIdx.y * n_head;
-  score += (size_t)blockIdx.y * stride;
-  for (int i = threadIdx.x; i < HEADS * DIM; i += blockDim.x) {
-    const int hh = i / DIM, d = i % DIM;
-    qT[d][hh] = hh < n_head ? q[hh * DIM + d] : 0.0f;
-  }
-  for (int i = threadIdx.x; i < TILE * DIM; i += blockDim.x) {
-    const int k = i / DIM, d = i % DIM;
-    kt[k][d] = c0 + k < n ? keys[(size_t)(c0 + k) * DIM + d] : 0.0f;
-  }
-  __syncthreads();
-  const int h = threadIdx.x & 31, grp = threadIdx.x >> 5, n_grp = blockDim.x >> 5;
-  const float wh = h < n_head ? w[h] * wscale : 0.0f;
-  for (int k = grp; k < TILE; k += n_grp) {
-    float d = 0;
-#pragma unroll 16
-    for (int i = 0; i < DIM; i++) d += qT[i][h] * kt[k][i];
-    float v = fmaxf(d, 0.0f) * wh;
+// M queries in one launch (README step 221): the query at position pos0 + y scores its own
+// n = (pos0 + y + 1) / ratio keys into score + y * stride, each score index_scores_kernel's bit
+// for bit. Step 355: a block takes a tile of 256 keys against qpb queries, one after another. A
+// thread has one key, read once into registers, and makes its dot products with 8 heads at a
+// time, the heads' q from shared memory four dims a load: 0.25 loads for a multiply-add where
+// index_scores_kernel has 2. Per (query, head, key) the same chain of fused multiply-adds over
+// the dims in order; then the heads' sum as that kernel's shuffles make it: head h < 16 joins
+// head h + 16 (the compiler fuses that addition with h's product: written out here), the
+// results join those 8 on, ... and the last addition joins the even and the odd heads.
+__global__ void __launch_bounds__(256) index_scores_m_kernel(const float* q, int n_head, const float* keys, int pos0, int ratio,
+                                                             int M, const float* w, float wscale, float* score, int stride, int qpb) {
+#pragma clang fp contract(off)
+  constexpr int DIM = 128, HEADS = 32, D4 = DIM / 4, QB = 8, NP = HEADS / QB;
+  __shared__ float4 qs[HEADS][D4];
+  __shared__ float ws[HEADS];
+  const int tile0 = blockIdx.x * blockDim.x, key = tile0 + threadIdx.x;
+  const int y_end = min(M, ((int)blockIdx.y + 1) * qpb);
+  if (tile0 >= (pos0 + y_end) / ratio) return;  // past the keys of the block's last query: the whole block
+  const float4* kp = (const float4*)(keys + (size_t)min(key, (pos0 + M) / ratio - 1) * DIM);
+  float4 kv[D4];
 #pragma unroll
-    for (int o = 16; o > 0; o >>= 1) v += __shfl_xor(v, o, 32);
-    if (h == 0 && c0 + k < n) score[c0 + k] = v;
+  for (int i = 0; i < D4; i++) kv[i] = kp[i];
+  for (int y = blockIdx.y * qpb; y < y_end; y++) {
+    const int n = (pos0 + y + 1) / ratio;
+    if (tile0 >= n) continue;  // (the whole block)
+    __syncthreads();  // every thread is done with the last query
+    for (int i = threadIdx.x; i < HEADS * D4; i += blockDim.x)
+      qs[i / D4][i % D4] = i / D4 < n_head ? ((const float4*)(q + (size_t)y * n_head * DIM))[i] : make_float4(0, 0, 0, 0);
+    if (threadIdx.x < HEADS) ws[threadIdx.x] = (int)threadIdx.x < n_head ? w[y * n_head + threadIdx.x] * wscale : 0.0f;
+    __syncthreads();
+    float part[NP];
+#pragma unroll
+    for (int p = 0; p < NP; p++) {  // heads p, p + NP, ...: v[j] is head p + NP * j
+      float d[QB];
+#pragma unroll
+      for (int j = 0; j < QB; j++) d[j] = 0.0f;
+#pragma unroll
+      for (int i = 0; i < D4; i++) {
+#pragma unroll
+        for (int j = 0; j < QB; j++) {
+          const float4 qv = qs[p + NP * j][i];
+          d[j] = __builtin_fmaf(qv.x, kv[i].x, d[j]);
+          d[j] = __builtin_fmaf(qv.y, kv[i].y, d[j]);
+          d[j] = __builtin_fmaf(qv.z, kv[i].z, d[j]);
+          d[j] = __builtin_fmaf(qv.w, kv[i].w, d[j]);
+        }
+      }
+      float v[QB / 2];
+#pragma unroll
+      for (int j = 0; j < QB / 2; j++)
+        v[j] = __builtin_fmaf(fmaxf(d[j], 0.0f), ws[p + NP * j], fmaxf(d[j + QB / 2], 0.0f) * ws[p + NP * (j + QB / 2)]);
+#pragma unroll
+      for (int o = QB / 4; o > 0; o >>= 1)
+#pragma unroll
+        for (int j = 0; j < o; j++) v[j] = v[j] + v[j + o];
+      part[p] = v[0];
+    }
+#pragma unroll
+    for (int o = NP / 2; o > 0; o >>= 1)
+#pragma unroll
+      for (int p = 0; p < o; p++) part[p] = part[p] + part[p + o];
+    if (key < n) score[(size_t)y * stride + key] = part[0];
   }
 }
 
@@ -841,7 +870,11 @@ void k_index_scores_m(const float* q, int n_head, int dim, const float* keys, in
   if (dim != 128 || n_head > 32) abort();  // written for the model's indexer shape
   const int n_max = (pos0 + M) / ratio;
   if (n_max > stride) abort();
-  index_scores_m_kernel<<<dim3(cdiv(n_max, 64), M), 256, 0, s>>>(q, n_head, keys, pos0, ratio, w, wscale, score, stride);
+  if (n_max < 1) return;
+  // queries a block: as many as leave about 128 blocks for the die (bench-index-scores: a tile's keys are
+  // read once per block, and fewer blocks than that leave the die idle)
+  const int tiles = cdiv(n_max, 256), qpb = std::max(1, std::min(M, tiles / 4));
+  index_scores_m_kernel<<<dim3(tiles, cdiv(M, qpb)), 256, 0, s>>>(q, n_head, keys, pos0, ratio, M, w, wscale, score, stride, qpb);
 }
 
 // order-preserving key of a float: larger float -> larger unsigned (-inf lowest, +inf highest)
