@@ -14479,3 +14479,54 @@ when generation starts is as good either way (the same speed after the prompt).
 **The decision.** Not kept: 70 lines and a borrowed slot that changes owner in the middle
 of a prompt, for bus traffic that nothing waits for. The checker stays. The time is in the
 two waits: 1.1-1.3 s for the upper layers' loads and 0.7 s for the way back.
+
+## Step 354: the borrowed slots' loads at a prompt's end beside the reply
+
+**The question.** With the cache on, a prompt ends with 768 loads into the slots it borrowed
+(the pairs its last 256 tokens used most that are on no die), and the host waits 0.72 s for
+them before the first token. Step 353 found that this and the upper layers' loads are what
+a prompt waits for. Is the prompt shorter by that time when the reply starts at once, and
+what do the reply's first tokens pay?
+
+**The change.** `Runtime::load_end`, with a cache: the pairs are chosen as before
+(`ExpertCache::refill`) and given to the cache (`lent_return`): the slots are its own again,
+each pair is marked as loading and its load is queued before the swaps. `publish` enters a
+pair into the table when its load is done, the way a swap's newcomer enters: nothing reads
+a slot that is being written, and until then the CPU runs the pair. With `--canon` the
+output does not depend on where a pair runs. Without a cache the host waits as before
+(the plain loop has no step that enters pairs into the table between forwards).
+`DS_REFILL_WAIT=1`: the wait.
+
+**Expected.** The prompt 0.7 s shorter. The 768 pairs are the least used of what the dies
+will hold, so the first tokens lose little.
+
+**The runs** (`results/prefill/1219-refill/runs.txt`): the fastest settings with `--chat
+-n 300`, alternating, three each at 6,109 tokens and two each at 30,507.
+
+| | the host waits | left to the cache |
+|---|---|---|
+| prompt, 6,109 tokens | 20.98, 20.99, 21.02 s | 20.29, 20.33, 20.32 s |
+| the reply's 261 tokens after it | 7.94, 7.90, 7.95 s | 8.01, 7.98, 7.98 s |
+| prompt, 30,507 tokens | 83.73, 83.81 s | 83.10, 83.08 s |
+| the reply's 300 tokens after it | 6.95, 6.93 s | 7.06, 7.01 s |
+| generation's routed experts on GPUs, 6,109 / 30,507 | 87.0% / 87.2% | 85.9% / 86.6% |
+
+The outputs are the same bytes in all ten runs. The ten logs pass
+`tests/expert_log_check.py`. The 768 pairs enter the table 29 to 730-760 ms after the
+prompt's end, the last after 7 forwards.
+
+**What was found.** The prompt is 0.68 s shorter at both lengths (3.3% at 6,109 tokens,
+0.8% at 30,507), nearly all of the wait. The reply is 0.06-0.10 s longer: its first
+forwards run some of the 768 on the CPU, beside loads on the dies. In all 0.6 s less to
+the reply's end, 2.1% of a request at 6,109 tokens.
+
+| check | result |
+|---|---|
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (425 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path: the cache's cases run the change) | all passed (608 s) |
+| `DS_PREFILL_LOAD=1 python3 tests/requests_test.py` (a stopped prompt gives its slots back this way too) | 74 passed; the one that cannot pass on this path failed as before (a cancelled prompt keeps nothing, `docs/testing.md`) |
+| `scripts/check.py speed` | all passed (2,284 s): generation 46.30 t/s against the baseline's 46.58, the same within 2%; the prompt 275.70 t/s at 6,106 tokens and 134.62 at 1,989 against 267.88 and 135.22. Its prompts run without a cache, which this step does not change; the baseline is step 347's |
+
+**The decision.** Kept. What a prompt still waits for with these settings is the upper
+layers' loads, 1.1-1.3 s. The plain loop's way back (0.9 s) is as it was.

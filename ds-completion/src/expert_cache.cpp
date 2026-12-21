@@ -21,6 +21,7 @@ ExpertCache::ExpertCache(const Model& m, const std::vector<ExpertPool*>& pools_,
   for (int k = 0; k < n_pairs; k++)
     if (on_die(table[k])) slot_owner[entry_die(table[k])][entry_slot(table[k])] = k;
   loading.assign(n_pairs, 0);
+  returning.assign(n_pairs, 0);
   count.assign(n_pairs, 0);
   last_use.assign(n_pairs, -1);
   last_tick = Clock::now();
@@ -161,9 +162,21 @@ void ExpertCache::publish() {
     loading[key] = 0;
     table[key] = table_entry(r.die, r.slot);
     table_dirty = true;
-    if (g_expert_log) g_expert_log->ev("in", r.die, r.slot, r.layer, r.expert, "swap");
-    st.loads_published++;
+    if (g_expert_log) g_expert_log->ev("in", r.die, r.slot, r.layer, r.expert, returning[key] ? "back" : "swap");
+    if (returning[key]) st.returned_published++;
+    else st.loads_published++;
+    returning[key] = 0;
   }
+}
+
+void ExpertCache::lent_return(const std::vector<Lent>& back) {
+  is_lent.clear();
+  for (const Lent& l : back) {
+    slot_owner[l.die][l.slot] = -1;
+    loading[l.key] = returning[l.key] = 1;
+    loader->submit({l.die, l.slot, pairs.layer(l.key), pairs.expert(l.key), true});
+  }
+  st.returned += (long)back.size();
 }
 
 std::vector<int> ExpertCache::refill(const std::vector<Lent>& lent) const {

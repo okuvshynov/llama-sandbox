@@ -303,6 +303,7 @@ class Runtime {
     int refilled = 0;                     // with a cache: slots that got another expert than they lent
     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
+    bool back_waited = true;              // false: the pairs' loads at the end were left to the cache (step 354)
   } ll;
   bool load_begin();            // false: not possible here (no placement, no slots)
   using SlotsByDie = std::vector<std::vector<LayerLoad::Slot>>;  // [index in dies]
@@ -465,6 +466,7 @@ class Runtime {
   int idx_defer = -1, idx_defer_end = 0;  // attention(): the first token of the unit whose indexer runs with the unit's (-1: none)
   int idx_cand_from = -1;  // of those, the first whose query has candidate blocks (step 348; -1: none); all after it have
   bool engram_one = false;  // DS_ENGRAM_ONE: the engram gate one token per launch, as before step 349
+  bool refill_wait = false;  // DS_REFILL_WAIT: with a cache, a prompt ends when its borrowed slots hold experts again (before step 354)
   int prefill_margin = -1;  // DS_PREFILL_MARGIN=N: prompt_margin is N (tests; 512 is what it was before step 352)
   bool idx_cands_unit = true;  // false (DS_IDX_CANDS_ONE): a query with candidate blocks runs alone, as before step 348
   std::map<int, int*> topk_buf;  // [index source] its selection buffers, [kChunk][idx_topk]

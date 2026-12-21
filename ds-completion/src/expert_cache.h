@@ -62,7 +62,7 @@ class ExpertCache {
   // README step 230. A prompt borrows slots for its layers' experts (Runtime::load_begin): the n
   // least used experts on the dies that adapt (not loading) leave the table and their slots have
   // no owner. The caller uploads the table, says what a slot holds while the prompt runs
-  // (lent_holds: observe() counts by it) and loads the experts back before the next step().
+  // (lent_holds: observe() counts by it) and loads the experts back before the next step(), or leaves that to lent_return.
   struct Lent { int die, slot, key; };
   std::vector<Lent> lend(size_t n);
   void lent_holds(int die, int slot, PairKey key) { slot_owner[die][slot] = key; }  // key: the pair, or -1
@@ -71,6 +71,10 @@ class ExpertCache {
   void lent_load(int die, int slot, int layer, int expert) { loader->submit({die, slot, layer, expert, true}); }
   std::vector<ExpertLoader::Request> lent_done();
   void lent_end() { is_lent.clear(); }  // the slots are the cache's again (their last loads are done)
+  // step 354: the same without a wait. The pairs given are loaded into the lent slots (before
+  // the swaps) and enter the table as a swap's newcomer does, in publish(); until then the
+  // CPU runs them. No load into a lent slot may be in flight
+  void lent_return(const std::vector<Lent>& back);
   // the first part of step(): the forward's M tokens enter the window. For a prompt with lent
   // slots, before refill(); the step() after it then takes 0 tokens
   void tokens_in(int M);
@@ -84,6 +88,7 @@ class ExpertCache {
   void step_layer(int L);
   struct Stats {
     long loads_started = 0, loads_published = 0, rebalances = 0, swaps_planned = 0;
+    long returned = 0, returned_published = 0;  // lent_return: loads started; in the table by now
     long layer_swaps = 0, layer_wanted = 0;  // step_layer: swaps started; those the policy wanted (the rate allows fewer)
     std::vector<long> started_by_die;  // loads_started per die (index into pools); 0 on the fixed die
   };
@@ -98,6 +103,7 @@ class ExpertCache {
   std::vector<ExpertPool*> pools;
   std::vector<std::vector<PairKey>> slot_owner;  // [die][slot]: the pair there, or -1 while loading
   std::vector<int8_t> loading;               // [pair]: a load into a slot is in flight
+  std::vector<int8_t> returning;             // [pair]: that load is lent_return's
   std::vector<int> count;                    // [pair]: uses in the window
   std::vector<int64_t> last_use;             // [pair]: token index of the last use
   std::deque<std::pair<int, std::vector<int>>> hist;  // (tokens, keys) per forward, in the window

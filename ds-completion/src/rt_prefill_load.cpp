@@ -154,6 +154,18 @@ void Runtime::load_end(int L_on, bool adapt) {
       ll.slots[i].key = keys[i];
     }
   }
+  ll.back_waited = !cache || refill_wait;
+  if (!ll.back_waited) {  // step 354: the cache enters them into the table as their loads finish, beside generation
+    std::vector<ExpertCache::Lent> back;
+    back.reserve(ll.slots.size());
+    for (const LayerLoad::Slot& sl : ll.slots) {
+      back.push_back({sl.die, sl.slot, sl.key});
+      if (g_expert_log) g_expert_log->ev("load", sl.die, sl.slot, pairs.layer(sl.key), pairs.expert(sl.key), "back");
+    }
+    cache->lent_return(back);
+    ll.back_ms = ms_since(t0);
+    return;
+  }
   for (size_t i = 0; i < ll.slots.size(); i++) load_start((int)i, hp.n_layer, pairs.layer(ll.slots[i].key), pairs.expert(ll.slots[i].key));
   load_wait(hp.n_layer);
   for (const LayerLoad::Slot& sl : ll.slots) {

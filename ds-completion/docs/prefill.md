@@ -118,7 +118,8 @@ The host waits 2-3 s for them in all at 6,106 and at 30,504 tokens, nearly all o
 layers above 20, which run few tokens (0.3 s before step 347); at 2,000
 tokens 3.5 s of 15 (1.0 before step 224, 1.7
 before step 226, 2.8 before step 227): a faster prompt of that length waits for the bus. The way back
-takes under 1 s. A short prompt waits for the bus: with the cache, the draft and speculation
+takes under 1 s; with the cache the host does not wait for it (step 354: the pairs enter the
+table as their loads finish, in the reply's first tokens; `DS_REFILL_WAIT=1`: it waits). A short prompt waits for the bus: with the cache, the draft and speculation
 (step 232) the loads are a floor of 11.2 s (87 tokens: 11.2 s against 1.5 chunk by chunk),
 and the two paths cross at about 720 tokens. So with `--prefill-load` a prompt of fewer than
 700 tokens runs chunk by chunk (`--prefill-load-min N`; 0: every prompt loads;
@@ -201,8 +202,8 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768 borrowed
   experts back before the first token. The loads run one layer ahead, because 768 slots hold
   two layers; more slots would bank loads in the lower layers, where the loaders are idle,
-  but each borrowed slot is a load on the way back. To try: the way back beside generation
-  (the cache enters experts into the table while it runs; without it that is new), then more
+  but each borrowed slot is a load on the way back. With the cache the way back runs beside
+  generation (step 354); to try: the same without a cache, where it is 0.9 s, and then more
   slots. Whatever shortens the upper layers' compute turns into this wait until then: step
   352 took 1.1 s of compute from a 6,106-token prompt and the prompt gained 0.14 s.
   With the cache on, its own loads between the layers are not part of this wait: 1,600 of

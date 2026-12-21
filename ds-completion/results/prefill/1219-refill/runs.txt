@@ -1,0 +1,55 @@
+# Step 354: with the cache, the borrowed slots' loads at a prompt's end left to the cache (new), against DS_REFILL_WAIT=1 (wait), alternating.
+# scripts/fastest.sh's command (FASTEST) with --chat -n 300 -f <prompt> --log-experts LOG; 60 s between the 30k runs
+# 6k: results/prefill/1201/runs/p20000.txt (6,109 tokens with --chat; the reply ends at 261 tokens); 30k: prompts/ds-completion-readme-ddf9b43.md (30,507 tokens)
+# commit a71be31 + this step's change (the commit that adds this file); the clock set (scripts/set_vega_freq.sh), fans full; 2026-12-19, booted 16:08, the model in the page cache.
+== r6_wait1   output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1283 ms for them; the borrowed pairs back in 722 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952506 of 952632), generation 87.0% (60333 of 69360)
+# prompt: 6109 tokens in 20.98 s = 291.12 t/s; generation: 261 tokens in 7.94 s = 32.88 t/s
+ok: 73458 events; 6019 pairs in the table at the end, 11 loads not finished
+== r6_new1   output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1277 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952490 of 952632), generation 85.9% (58979 of 68640)
+# prompt: 6109 tokens in 20.29 s = 301.04 t/s; generation: 261 tokens in 8.01 s = 32.60 t/s
+ok: 73474 events; 6020 pairs in the table at the end, 12 loads not finished
+== r6_wait2   output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1284 ms for them; the borrowed pairs back in 721 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952504 of 952632), generation 87.0% (59938 of 68880)
+# prompt: 6109 tokens in 20.99 s = 290.99 t/s; generation: 261 tokens in 7.90 s = 33.05 t/s
+ok: 73423 events; 6019 pairs in the table at the end, 14 loads not finished
+== r6_new2   output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1294 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952491 of 952632), generation 86.0% (59038 of 68640)
+# prompt: 6109 tokens in 20.33 s = 300.43 t/s; generation: 261 tokens in 7.98 s = 32.70 t/s
+ok: 73453 events; 6020 pairs in the table at the end, 9 loads not finished
+== r6_wait3   output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1296 ms for them; the borrowed pairs back in 730 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952507 of 952632), generation 87.1% (60605 of 69600)
+# prompt: 6109 tokens in 21.02 s = 290.66 t/s; generation: 261 tokens in 7.95 s = 32.82 t/s
+ok: 73465 events; 6019 pairs in the table at the end, 16 loads not finished
+== r6_new3   output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1280 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952489 of 952632), generation 85.9% (58986 of 68640)
+# prompt: 6109 tokens in 20.32 s = 300.71 t/s; generation: 261 tokens in 7.98 s = 32.70 t/s
+ok: 73487 events; 6020 pairs in the table at the end, 15 loads not finished
+== r30_wait1   output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1116 ms for them; the borrowed pairs back in 726 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026687 of 4026780), generation 87.2% (70738 of 81120)
+# prompt: 30507 tokens in 83.73 s = 364.36 t/s; generation: 300 tokens in 6.95 s = 43.18 t/s
+ok: 76006 events; 5941 pairs in the table at the end, 89 loads not finished
+== r30_new1   output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1103 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026673 of 4026780), generation 86.6% (71894 of 83040)
+# prompt: 30507 tokens in 83.10 s = 367.10 t/s; generation: 300 tokens in 7.06 s = 42.52 t/s
+ok: 76540 events; 6070 pairs in the table at the end, 0 loads not finished
+== r30_wait2   output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1093 ms for them; the borrowed pairs back in 728 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026686 of 4026780), generation 87.2% (70708 of 81120)
+# prompt: 30507 tokens in 83.81 s = 363.99 t/s; generation: 300 tokens in 6.93 s = 43.30 t/s
+ok: 76052 events; 5941 pairs in the table at the end, 91 loads not finished
+== r30_new2   output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1091 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026673 of 4026780), generation 86.5% (71859 of 83040)
+# prompt: 30507 tokens in 83.08 s = 367.20 t/s; generation: 300 tokens in 7.01 s = 42.80 t/s
+ok: 76559 events; 6053 pairs in the table at the end, 0 loads not finished
+# the 768 pairs enter the table 29-756 ms (6k) and 29-726 ms (30k) after the prompt's end, the last after 7 forwards (r6_new1, r30_new1: the logs' "in back" lines against the "prompt-end" mark)
