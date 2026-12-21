@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-18, step 351)
+# How the prompt is processed (2026-12-20, step 356)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-351 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-356 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -149,21 +149,25 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token (traces after step 350, one run each; a layer
-above 20 runs only the prompt's last tokens, so its time is spread over all of them):
+`--prefill-load`, `--canon`, per prompt token (step 356's traces, `results/trace/prefill-356/`,
+one run each; a layer above 20 runs only the prompt's last tokens, so its time is spread over
+all of them):
 
 | | 6,106 tokens | 30,504 tokens |
 |---|---|---|
-| wall (traced) | 3.38 ms | 2.89 ms |
-| die 0's own work | 3.04 | 2.75 |
-| die 0 waiting for the other dies' experts | 0.24 | 0.09 |
-| the host waiting for loads between layers | 0.29 | 0.05 |
-| dies 1-3 busy with experts | 63-66% of the time | 59-62% |
+| wall (traced) | 2.90 ms | 2.43 ms |
+| die 0's own work | 2.48 | 2.25 |
+| die 0 waiting for the other dies' experts | 0.39 | 0.17 |
+| the host waiting for loads between layers | 0.52 | 0.09 |
+| dies 1-3 busy with experts | 70-72% of the time | 69-73% |
 
-- Die 0's work at 30,504 tokens (traced before step 355, which made the indexer's scoring
-  2.4-3.4 times faster): the attention core 0.68, the indexer 0.50, the attention
-  output 0.47, the query 0.23, the shared expert 0.21, the stream mixing 0.20, the compressor
-  0.17. At 6,106: 0.80, 0.30, 0.57, 0.28, 0.26, 0.25, 0.23. The indexer grows with the length.
+- Die 0's work at 30,504 tokens: the attention core 0.67, the attention output 0.47, the
+  query 0.23, the shared expert 0.21, the stream mixing 0.20, the indexer 0.15, the router
+  0.10, the engram layers 0.09, the compressor 0.04. At 6,106: 0.75, 0.54, 0.27, 0.25, 0.24,
+  0.07, 0.12, 0.09, 0.05. The indexer grows with the length.
+- At 30,504 tokens a reader layer is 2.76-2.79 s of die 0's work, and in half of them the
+  busiest die's experts take 2.9-3.1 s: die 0 waits 5.2 s of the prompt for the dies, and
+  in those layers less work on die 0 alone saves nothing.
 - A unit of 256 tokens: die 0's cycle is 28 ms in a reader layer, a die's experts 21 ms on
   average, and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
 - Every token in every layer, before step 347 (step 229's traces, `results/trace/prefill-228/`):
@@ -177,7 +181,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--profile`: one line per chunk, or one for the prompt layer by layer, with die 0's groups.
 - `--trace FILE` and `scripts/trace_prefill.py FILE`: per chunk or per layer, the host, die 0,
   the dies and the loads. Stored traces: `results/trace/prefill/` (chunk by chunk),
-  `results/trace/prefill-228/` (this state; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
+  `results/trace/prefill-356/` (this state; step 228's: `prefill-228/`; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
 - `DS_IDX_CHECK=1`, `DS_CMP_CHECK=1`: the unit's indexer and compressor against the per-token
   kernels ([testing.md](testing.md)).
 - `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any
@@ -185,7 +189,8 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
-- Die 0's wait for the other dies (steps 350, 351): 2.6 s of a 30,504-token prompt. Every
+- Die 0's wait for the other dies (steps 350, 351, 356): 5.2 s of a 30,504-token prompt (2.6 in
+  step 351's traces, whose marks slowed die 0). Every
   layer's last unit waits 20 ms (0.8 s of any prompt: the next layer's first front could run
   beside it); layer 0's experts take longer than die 0's own work there (0.64 s); and in a
   unit where one die has more than about 1.2 times its share die 0 waits for it. Spreading a
@@ -195,11 +200,13 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
   about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows
   could travel as their 1-byte codes.
-- The indexer's scoring at a long context: every query against its 16,000-30,000 keys in
-  layer 20, growing with the square of the length. Since step 355 the kernel is at about a
-  quarter of a die's nominal rate (a slice of 32 queries against 30,504 keys in 2.1 ms); what
-  is left is not to compute most of the scores (a threshold while scoring, with the exact
-  repair), or keys of fewer bytes. The layers have not been traced since that step.
+- The indexer at a long context: 4.6 s of a 30,504-token prompt (step 356): 1.50 s in layer 20
+  (every query against its 16,000-30,000 keys, growing with the square of the length) and
+  0.86 in each of layers 2, 8 and 14. Since step 355 the scoring kernel is at about a quarter
+  of a die's nominal rate, and the scores are about 1.0 s of layer 20 and 0.3 of the others;
+  the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
+  kernel per 32 queries. What is left in the scores is not to compute most of them (a
+  threshold while scoring, with the exact repair), or keys of fewer bytes.
 - The loads, 3-4 s of a prompt of any length (steps 347, 352; plain setting at 6,106 tokens:
   the host waits 3.1 s, and the way back takes 0.9): 0.3 s before layer 0; the layers from
   about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768 borrowed

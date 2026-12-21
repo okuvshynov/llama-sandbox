@@ -14609,3 +14609,75 @@ one at 8%), so what is left in the scoring is not another factor of three.
 | `scripts/check.py speed` | all passed (1,128 s): generation 46.29 t/s against the baseline's 46.58, the same within 2%; the prompt 277.27 t/s at 6,106 tokens and 134.77 at 1,989 against 267.88 and 135.22 (step 354's run: 275.70 and 134.62; the baseline is step 347's). Its prompts are too short to show this step |
 
 **The decision.** Kept. The status's figure at 30,504 tokens is the new one.
+
+## Step 356: the 30,504-token prompt traced after step 355, and the trace's marks only before work
+
+**The question.** Step 355 took 6.4 s off a 30,504-token prompt where the benchmark's rates
+gave about 4 s for the scores. Where did it come from, and what is die 0's work now?
+
+**The runs.** `--canon --prefill-load` on the study30 placement with `--trace`, the prompt
+of 30,504 tokens with main's binary before step 355 and with step 355's, read by
+`scripts/trace_prefill.py`; `results/trace/prefill-356/`.
+
+**Step 355 by layer**, die 0's own work in seconds:
+
+| layer | before | after |
+|---|---|---|
+| 2, 8, 14 (sources, a key per 4 tokens) | 5.42, 5.42, 7.24 | 4.33, 4.33, 6.15 |
+| 20 (the candidate source, a key per token) | 7.20 | 4.84 |
+| 24, 28, 32, 36 (indexers, the last tokens only) | 0.72, 0.54, 0.36, 0.18 | 0.40, 0.30, 0.20, 0.10 |
+
+1.09 s in each of the three sources, 2.36 in layer 20, 0.8 in the four indexers: 6.4 s. My
+4 s had the three sources at a few tenths each. Their slices are of 32 queries against up
+to 7,626 keys, where step 221's kernel ran 0.57e12 multiply-adds a second in the benchmark
+too, so 1.09 s is more than its scores there (0.84 s for 4.8e11 multiply-adds): the old
+kernel was slower in the engine than alone, by what I have not measured.
+
+**What the trace itself cost.** Every reader layer showed 0.18 s of `attn.indexer` and 0.18
+of `attn.compressor`, and a reader does neither. `Runtime::attn_prep` set those two marks
+for every token, and a mark with `--trace` or `--profile` records an event on die 0's
+stream: 512 events a unit and a layer. The traced prompt took 84.48 s where the untraced one
+took 78.42, and the two groups were overstated by 0.11 ms a token each. The marks are now
+set only before work (a source's own token, a query that runs alone). Traced again: 78.76 s,
+the same bytes, the trace file 7.8 MB where it was 108.
+
+**Die 0 now**, per prompt token (the clean traces):
+
+| | 6,106 tokens | 30,504 tokens |
+|---|---|---|
+| wall (traced) | 2.90 ms | 2.43 ms |
+| die 0's own work | 2.48 | 2.25 |
+| die 0 waiting for the other dies' experts | 0.39 | 0.17 |
+| the host waiting for loads between layers | 0.52 | 0.09 |
+| the attention core | 0.75 | 0.67 |
+| the attention output | 0.54 | 0.47 |
+| the query | 0.27 | 0.23 |
+| the shared expert | 0.25 | 0.21 |
+| the stream mixing | 0.24 | 0.20 |
+| the indexer | 0.07 | 0.15 |
+| the router | 0.12 | 0.10 |
+| the engram layers | 0.09 | 0.09 |
+| the compressor | 0.05 | 0.04 |
+
+**What was found.**
+- The indexer is 4.6 s of the 30,504-token prompt (it was 14.6 traced, about 11 without the
+  marks): 0.86 s in each of layers 2, 8 and 14 and 1.50 in layer 20. By the benchmark's
+  rates the scores are about 0.3 s of the first and 1.0 of the second; the rest, about 0.5 s
+  a layer, is the queries' two projections, the top-k and 953 slices' launches.
+- The attention core is the largest group: 1.00 s in each of the 21 full-length layers,
+  20.4 s of 74; then the attention's output projections (0.65 s a layer, 14.3 s).
+- With the marks gone, die 0's wait for the dies is 5.2 s at 30,504 tokens, not 2.6
+  (step 351): a reader layer is 2.76-2.79 s of die 0's work, and in about half of them a die's
+  experts run 2.9-3.1 s (layers 3, 5, 7: 0.43-0.49 s of wait each). The marks had made die
+  0 slow enough to hide it. So in those layers less work on die 0 alone saves nothing more:
+  the layer waits for its busiest die.
+
+| check | result |
+|---|---|
+| `make HIP=1` | no warning |
+| `scripts/tidy.sh` | 0 findings |
+| the two prompts traced before and after the marks' change | the same bytes (30,504 tokens: also step 355's untraced output) |
+| `scripts/check.py default` | all passed (346 s) |
+
+**The decision.** The marks' change kept (no output changes; `--profile` and `--trace`
+alone). `docs/prefill.md`, "Where the time goes now", has this step's table.
