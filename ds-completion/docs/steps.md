@@ -14681,3 +14681,77 @@ the same bytes, the trace file 7.8 MB where it was 108.
 
 **The decision.** The marks' change kept (no output changes; `--profile` and `--trace`
 alone). `docs/prefill.md`, "Where the time goes now", has this step's table.
+
+## Step 357: a token's first output row computed once, not in every thread of the experts' down kernel
+
+**The question.** After step 356 the busiest die's experts set the pace in about half of the
+reader layers of a long prompt. How do the experts' kernels treat a unit's tokens, and is
+there time in them that is not the arithmetic?
+
+**What the kernels do** (`src/fp4_moe.hip`, the placement-invariant ones). A block is a
+(token, expert) pair's rows: every pair reads and decodes the expert's weights for itself,
+whatever other tokens of the unit use the same expert (about 4 per expert on a die). That is
+the next step's subject. This one is smaller: `canon_down_kernel` writes a pair's row at
+`base_t + j`, the count of the pairs of the tokens before it, and computed `base_t` with a
+loop over those tokens in every thread: up to 255 loads before a row's first weight.
+
+**The benchmark.** `tools/bench_expert_tokens.hip` (`bin-hip/bench-expert-tokens`): one die
+with 128 experts, a unit of 256 tokens each routed to 6 of 384 experts, random data; the
+engine's kernels against kernels that take an expert with a group of its tokens per block,
+every output row compared bit for bit. `results/prefill/1220-expert-tokens/`.
+
+| a unit's 525 pairs | gate and up | down | together |
+|---|---|---|---|
+| the engine's kernels before | 10.79 ms | 8.32 ms | 19.24 ms, 36.6 us a pair |
+| with a token's base computed once | 10.87 | 6.04 | 17.06 ms, 32.5 us a pair |
+| an expert with up to 8 of its tokens a block (not in the engine yet) | 6.46 | 3.56 | 10.15 ms, 19.3 us a pair |
+
+The benchmark's pace is the engine's: 39-40 us a pair in step 356's trace.
+
+**The change.** `canon_base_kernel` computes the M bases once into the scratch (a thread a
+token); `canon_down_kernel` reads its token's. The rows are the same.
+
+**The runs.** Main's binary against the changed one, alternating, `scripts/fastest.sh`'s
+settings with `--chat -n 300`, sclk 6, fans full (`runs.txt`).
+
+| | main | the change |
+|---|---|---|
+| the prompt, 6,109 tokens | 20.03, 20.08 s | 19.29, 19.33 s |
+| its reply, 261 tokens | 8.07, 8.04 s | 8.09, 8.11 s |
+| the prompt, 30,507 tokens | 76.52, 76.56 s | 74.10, 74.14 s |
+| its reply, 300 tokens | 6.81, 6.72 s | 6.77, 6.83 s |
+
+The same bytes in all nine runs.
+
+**What was found.** The prompt is 3.7% shorter at 6,109 tokens (0.74 s) and 3.2% at 30,507
+(2.4 s): 304.6 -> 316.3 and 398.6 -> 411.6 t/s. A reply does not change: a step's few tokens
+have small bases.
+
+**Why more than the kernels' 11% of a wait of 5.2 s** (I expected 1 s at 30,507 tokens).
+Traces of both binaries, `--canon --prefill-load` without the cache (`trace-*.txt` beside
+the benchmark): 78.63 -> 76.51 s at 30,504 tokens, 22.06 -> 21.47 s at 6,106.
+
+| per prompt token | 30,504 tokens | 6,106 tokens |
+|---|---|---|
+| die 0's own work | 2.25 -> 2.26 ms | 2.47 -> 2.48 |
+| die 0 waiting for the other dies | 0.17 -> 0.08 | 0.39 -> 0.25 |
+| a die busy with experts | 1.68-1.77 -> 1.51-1.60 | 2.02-2.09 -> 1.82-1.89 |
+| the host waiting for loads | 0.09 -> 0.10 | 0.52 -> 0.55 |
+
+Nothing but the wait moved: 5.2 -> 2.5 s at 30,504 tokens. The wait is not a share of the
+dies' time but the difference of two nearly equal times: in a reader layer die 0 works 2.77 s
+and waited 0.33-0.49 s for its busiest die (layers 3, 5, 7, 9, 11), so that die took about
+3.1-3.25 s, and 11% of that is 0.35 s, most of the wait: those layers now wait 0.13-0.21 s.
+Layer 0 (die 0's own work 2.05 s): 0.64 -> 0.39 s. The loads' wait grew by 0.4 s, the
+layers above 20 computing faster than their loads arrive (step 352).
+
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (351 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (532 s) |
+| `scripts/check.py speed` | all passed (1,135 s): generation 46.19 t/s against the baseline's 46.58, the same within 2%; the prompt 286.31 t/s at 6,106 tokens against step 355's run, 277.27 (+3.3%; the baseline, step 347's, is 267.88) and 135.13 at 1,989 against 135.22 |
+
+**The decision.** Kept. Next: an expert with a group of its tokens per block; with 2.5 s of
+wait left at 30,504 tokens, that is what it can take from the prompt as the work is split now.

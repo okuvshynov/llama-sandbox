@@ -449,8 +449,15 @@ __global__ void canon_act_kernel(const float* __restrict__ gu, ExpertSel sel, in
   }
 }
 
+// base[t] = canon_base(t) for the M tokens, once (step 357: canon_down_kernel made that sum in every
+// thread, up to M - 1 loads before a row's first weight)
+__global__ void canon_base_kernel(ExpertSel sel, int k, int M, int* base) {
+  const int t = blockIdx.x * blockDim.x + threadIdx.x;
+  if (t < M) base[t] = canon_base(sel, k, t);
+}
+
 // one expert's down rows: rows[base_t + j] (no sum)
-__global__ void __launch_bounds__(256) canon_down_kernel(GpuMatrix down, ExpertSel sel, int k, CanonActDev a,
+__global__ void __launch_bounds__(256) canon_down_kernel(GpuMatrix down, ExpertSel sel, int k, CanonActDev a, const int* base,
                                                          float* __restrict__ rows) {
   const int j = blockIdx.y, t = blockIdx.z;
   if (j >= canon_count(sel, k, t)) return;
@@ -464,7 +471,7 @@ __global__ void __launch_bounds__(256) canon_down_kernel(GpuMatrix down, ExpertS
                       down.scales + (size_t)e * down.scales_stride + (size_t)r * nb, nb, a.d0 + ao, a.d1 + ao, a.d2 + ao,
                       a.c + ao / 32, l, v);
   if (row < N && l == 0) {
-    float* y = rows + (size_t)(canon_base(sel, k, t) + j) * N;
+    float* y = rows + (size_t)(base[t] + j) * N;
     for (int i = 0; i < kCanonR; i++) y[row + i] = v[i];
   }
 }
@@ -480,7 +487,7 @@ __global__ void canon_sum_kernel(const float* rows, int k, int E, float* y) {
 
 size_t fp4_moe_canon_rows_scratch_bytes(int E, int F, int k, int M) {
   const size_t mk = (size_t)M * k;
-  return (size_t)M * E * 3 + (size_t)M * E / 32 * 4 + mk * F * 4 * 2 + mk * F * 3 + mk * F / 32 * 4 + 256 * 9;
+  return (size_t)M * E * 3 + (size_t)M * E / 32 * 4 + mk * F * 4 * 2 + mk * F * 3 + mk * F / 32 * 4 + (size_t)M * 4 + 256 * 10;
 }
 
 size_t fp4_moe_canon_scratch_bytes(int E, int F, int k) {
@@ -497,10 +504,12 @@ void fp4_moe_canon_rows(const GpuExperts& ex, const float* x, ExpertSel sel, int
                     (float*)take((size_t)M * E / 32 * 4)};
   float* gu = (float*)take(mk * F * 4 * 2);
   CanonActDev aa = {(int8_t*)take(mk * F), (int8_t*)take(mk * F), (int8_t*)take(mk * F), (float*)take(mk * F / 32 * 4)};
+  int* base = (int*)take((size_t)M * 4);
+  canon_base_kernel<<<cdiv(M, 256), 256, 0, s>>>(sel, k, M, base);
   canon_quant_kernel<<<cdiv(M * E, 256), 256, 0, s>>>(x, xa.d0, xa.d1, xa.d2, xa.c, M * E);
   canon_gate_up_kernel<<<dim3(cdiv(F, 16 * kCanonR), 2 * k, M), 256, 0, s>>>(ex.gate, ex.up, sel, k, xa, gu);
   canon_act_kernel<<<cdiv((int)(mk * F), 256), 256, 0, s>>>(gu, sel, k, limit, F, (int)(mk * F), aa);
-  canon_down_kernel<<<dim3(cdiv(E, 16 * kCanonR), k, M), 256, 0, s>>>(ex.down, sel, k, aa, rows);
+  canon_down_kernel<<<dim3(cdiv(E, 16 * kCanonR), k, M), 256, 0, s>>>(ex.down, sel, k, aa, base, rows);
 }
 
 void fp4_moe_canon(const GpuExperts& ex, const float* x, const int* ids, const float* w, int k, float limit, float* y,

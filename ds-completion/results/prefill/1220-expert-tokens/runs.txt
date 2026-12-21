@@ -1,0 +1,50 @@
+# Step 357: main's binary (b: 51800ea) against the changed down kernel (n), alternating, by results/prefill/1220-index-scores/ab.sh
+# (without its DS_IDX_CHECK run and the 60 s before each 30k run): scripts/fastest.sh's command with --chat -n 300 -f <prompt>;
+# 6: results/prefill/1201/runs/p20000.txt (6,109 tokens), 30: prompts/ds-completion-readme-ddf9b43.md (30,507 tokens).
+# sclk 6 (scripts/set_vega_freq.sh), fans full; 2026-12-20, booted 20:10, the model in the page cache; warm: not a measurement.
+== warm start 22:43:59
+== warm exit 0 output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1428 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952488 of 952632), generation 86.0% (60254 of 70080)
+# prompt: 6109 tokens in 19.28 s = 316.80 t/s; generation: 261 tokens in 8.16 s = 31.97 t/s
+== b6_1 start 22:45:21
+== b6_1 exit 0 output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1332 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952490 of 952632), generation 86.0% (60032 of 69840)
+# prompt: 6109 tokens in 20.03 s = 304.92 t/s; generation: 261 tokens in 8.07 s = 32.33 t/s
+== n6_1 start 22:46:43
+== n6_1 exit 0 output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1439 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952489 of 952632), generation 85.9% (59980 of 69840)
+# prompt: 6109 tokens in 19.29 s = 316.69 t/s; generation: 261 tokens in 8.09 s = 32.25 t/s
+== b6_2 start 22:48:05
+== b6_2 exit 0 output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1333 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952490 of 952632), generation 86.1% (60124 of 69840)
+# prompt: 6109 tokens in 20.08 s = 304.22 t/s; generation: 261 tokens in 8.04 s = 32.45 t/s
+== n6_2 start 22:49:27
+== n6_2 exit 0 output sha256 6e579aca80d261f7
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1443 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (952488 of 952632), generation 85.9% (60007 of 69840)
+# prompt: 6109 tokens in 19.33 s = 316.00 t/s; generation: 261 tokens in 8.11 s = 32.18 t/s
+== b30_1 start 22:51:49
+== b30_1 exit 0 output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1206 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026666 of 4026780), generation 86.0% (71617 of 83280)
+# prompt: 30507 tokens in 76.52 s = 398.70 t/s; generation: 300 tokens in 6.81 s = 44.05 t/s
+== n30_1 start 22:55:06
+== n30_1 exit 0 output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1318 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026665 of 4026780), generation 85.9% (71537 of 83280)
+# prompt: 30507 tokens in 74.10 s = 411.72 t/s; generation: 300 tokens in 6.77 s = 44.33 t/s
+== b30_2 start 22:58:20
+== b30_2 exit 0 output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1193 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026666 of 4026780), generation 86.0% (71228 of 82800)
+# prompt: 30507 tokens in 76.56 s = 398.48 t/s; generation: 300 tokens in 6.72 s = 44.66 t/s
+== n30_2 start 23:01:37
+== n30_2 exit 0 output sha256 19878a6dd3d0cb22
+# prompt loads: 10833 experts into 768 borrowed slots (218.1 GB), the host waited 1297 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used)
+# routed experts on GPUs: the prompt 100.0% (4026666 of 4026780), generation 85.9% (71548 of 83280)
+# prompt: 30507 tokens in 74.14 s = 411.45 t/s; generation: 300 tokens in 6.83 s = 43.92 t/s
+== done 23:03:53
