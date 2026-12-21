@@ -304,6 +304,7 @@ class Runtime {
     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
     bool back_waited = true;              // false: the pairs' loads at the end were left to the cache (step 354)
+    bool home_idle = false;               // the layer whose loads are in the table has no pair on the home die (step 359)
   } ll;
   bool load_begin();            // false: not possible here (no placement, no slots)
   using SlotsByDie = std::vector<std::vector<LayerLoad::Slot>>;  // [index in dies]

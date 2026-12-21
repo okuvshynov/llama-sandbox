@@ -14828,3 +14828,47 @@ experts' kernels for a die that holds none in a prompt, is busy 0.58 ms per toke
 was 0.40: not looked into.
 
 **The decision.** Kept. The status's prompt figures are the new baselines.
+
+## Step 359: a prompt's layer launches no experts' kernels on the home die
+
+**The question.** Step 358's traces had die 0's second stream busy 0.58 ms per prompt token
+(0.40 before it), though in a prompt on the load path the home die holds none of a layer's
+experts (step 219: the loads take them to the other dies). What runs there, and what does
+it cost die 0's own work, which sets the prompt's pace?
+
+**What runs.** `moe_launch` called `fp4_moe_canon_rows` for the home die with every token's
+count 0. The kernels' grids do not depend on the counts: for a unit of 256 tokens the input
+quantized (1.3 M values), the activations of 1,536 unused entries computed and quantized
+(3.5 M values, from zeros), and 466,000 blocks of the gate, up and down kernels started to
+return at once. (Why step 358 took that from 0.40 to 0.58 ms was not found out: the grids
+are the same, and its one new kernel returns in its first lines. The time is the stream's,
+next to the main stream's work on the same die.)
+
+**The change** (`src/rt_prefill_load.cpp`, `src/rt_moe.cpp`). When a layer's loads are put
+in the table (`load_table`, between two layers, nothing in flight), the host's copy of the
+table says whether any of the layer's experts is on the home die; if none (`ll.home_idle`),
+`moe_launch` with `--canon` leaves the home die's launch out. Its event is recorded as
+before, and no row of its place is read: every count is 0. Without `--canon` the home die
+writes a row per token whatever the counts, and nothing changes; outside a prompt on the
+load path nothing changes.
+
+**The runs.** `scripts/ab.py --files`, main's binary against the changed one, three repeats
+in turn (`results/prefill/1221-home-idle/ab.txt`):
+
+| | main | the change | |
+|---|---|---|---|
+| the prompt, 6,109 tokens | 18.41, 18.40, 18.41 s | 18.34, 18.30, 18.33 s | -0.5% |
+| the prompt, 30,507 tokens | 72.46, 72.54, 72.47 s | 71.88, 72.02, 72.02 s | -0.7% |
+| the replies | 32.51 and 44.37 t/s | 32.45 and 44.48 | inside the spread |
+
+The same bytes in all twelve runs. Traced (`trace-n30.txt`, 30,504 tokens): the second
+stream 0.00 ms per token (0.58), die 0's own work 2.24 (2.26), the other lines as in step
+358.
+
+**What was found.** 0.5 s of 72: the second stream's 17 s of busy time were mostly time
+next to the main stream's kernels, not time taken from them. Less than the 2% that
+`check.py speed` can claim; the alternating runs resolve it (spread 0.1-0.2%, no repeat
+overlaps).
+
+**The decision.** Kept: work that computes nothing is gone, and the trace's line for the
+second stream now says what the home die does in a prompt. No baseline moves.
