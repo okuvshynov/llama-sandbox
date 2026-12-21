@@ -300,11 +300,14 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
   // on kv_from's keys; a reader only takes idx_from's selection (the last line).
   if (k.ratio) {
     const int r = k.ratio;
-    mark("attn.compressor");
-    if (k.kv_source && !(cmp_unit && idx_t >= cmp_head)) compress_token(L, cmp_kvn, cmp_sc);  // (else: with the unit, in attention())
+    // (a mark only before work: a unit's tokens pass here 256 times a layer, and an event each
+    // cost a traced 30,504-token prompt 6 s, counted as these two groups; step 356)
+    if (k.kv_source && !(cmp_unit && idx_t >= cmp_head)) {  // (else: with the unit, in attention())
+      mark("attn.compressor");
+      compress_token(L, cmp_kvn, cmp_sc);
+    }
     const int n_comp = (pos + 1) / r;
     K = std::min(hp.idx_topk, n_comp);
-    mark("attn.indexer");
     // README step 74: with every compressed position picked (K == n_comp) and no candidate blocks,
     // the scores are not needed: the picks are 0 .. n_comp-1 whatever they are
     const bool cands = (n_comp + hp.cand_block - 1) / hp.cand_block > hp.cand_topk_blocks;
@@ -323,6 +326,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
       if (!with_cands && idx_cand_from >= 0) throw std::runtime_error("runtime: a query without candidate blocks after one with them");
       tcur[L] = topk_buf.at(L) + (size_t)t * hp.idx_topk;
     } else if (k.index_source && K > 0) {  // Indexer.forward, one query
+      mark("attn.indexer");
       gemv8(w.idx_q_b, qr_t, iq);
       k_rope(iq, hp.idx_heads, hp.idx_dim, RD, w.freqs, pos, false, s);
       k_fq4(iq, hp.idx_heads * hp.idx_dim, false, s);
