@@ -14820,4 +14820,11 @@ sets the pace now, and the three other dies idle more than half of a layer's tim
 | `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (531 s) |
 | `scripts/check.py speed` | all passed (1,521 s): generation 46.88 t/s against the baseline's 46.58, the same within 2%; the prompt 139.60 t/s at 1,989 tokens (+3.2%), 298.28 at 6,106 (+4.4%) and 410.46 at 30,504 (+2.4%) against 135.22, 285.82 and 400.86; with the fastest settings 331.28 t/s at 6,109 tokens and 420.28 at 30,507, the replies 32.18 and 44.51 t/s. The three prompt baselines stored from this run; generation's kept |
 
+**Traced after it** (`--canon --prefill-load`, no cache; `trace-n*.txt`): per prompt token at
+30,504 and 6,106 tokens die 0's own work 2.26 and 2.49 ms (as before), its wait for the dies
+0.02 and 0.09 ms (0.08 and 0.25), a die busy with experts 0.92-0.99 and 1.08-1.19 ms
+(1.51-1.60 and 1.82-1.89): 40-46% of the time. Die 0's second stream, which launches the
+experts' kernels for a die that holds none in a prompt, is busy 0.58 ms per token where it
+was 0.40: not looked into.
+
 **The decision.** Kept. The status's prompt figures are the new baselines.
