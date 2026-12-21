@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-20, step 357)
+# How the prompt is processed (2026-12-21, step 358)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-357 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-358 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -149,28 +149,29 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token (step 357's traces,
-`results/prefill/1220-expert-tokens/trace-n*.txt`, one run each; a layer above 20 runs only the
+`--prefill-load`, `--canon`, per prompt token (step 358's traces,
+`results/prefill/1221-expert-groups/trace-n*.txt`, one run each; a layer above 20 runs only the
 prompt's last tokens, so its time is spread over all of them):
 
 | | 6,106 tokens | 30,504 tokens |
 |---|---|---|
-| wall (traced) | 2.76 ms | 2.35 ms |
-| die 0's own work | 2.48 | 2.26 |
-| die 0 waiting for the other dies' experts | 0.25 | 0.08 |
-| the host waiting for loads between layers | 0.55 | 0.10 |
-| dies 1-3 busy with experts | 66-68% of the time | 65-68% |
+| wall (traced) | 2.61 ms | 2.28 ms |
+| die 0's own work | 2.49 | 2.26 |
+| die 0 waiting for the other dies' experts | 0.09 | 0.02 |
+| the host waiting for loads between layers | 0.56 | 0.11 |
+| dies 1-3 busy with experts | 41-46% of the time | 40-44% |
 
 - Die 0's work at 30,504 tokens: the attention core 0.67, the attention output 0.47, the
   query 0.23, the shared expert 0.21, the stream mixing 0.20, the indexer 0.15, the router
   0.10, the engram layers 0.09, the compressor 0.04. At 6,106: 0.75, 0.54, 0.27, 0.25, 0.24,
   0.07, 0.12, 0.09, 0.05. The indexer grows with the length.
-- At 30,504 tokens a reader layer is 2.77-2.79 s of die 0's work and its busiest die's
-  experts are within a few percent of that: die 0 waits 2.5 s of the prompt for the dies
-  (5.2 before step 357, which made the dies' kernels 11% shorter: the wait is the difference
-  of two nearly equal times). Layer 0 is 0.39 s of it, layers 3, 5, 7 and 11 about 0.2 each.
-- A unit of 256 tokens: die 0's cycle is 28 ms in a reader layer, a die's experts 21 ms on
-  average, and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
+- Die 0's own work sets the pace of every layer up to 20: since step 358 the other dies'
+  experts take less than half of a layer's time, and die 0 waits for them 0.6 s of a
+  30,504-token prompt (5.2 s before step 357, 2.5 before step 358): about 14 ms in every layer,
+  layer 0 too.
+- A unit of 256 tokens: die 0's cycle is 23 ms in a reader layer (step 357's traces); a die's
+  experts about 11 ms since step 358 (an expert's weights decoded once for its tokens of the
+  unit; 17.5 ms before), and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
 - Every token in every layer, before step 347 (step 229's traces, `results/trace/prefill-228/`):
   5.16 ms at 6,106 tokens, die 0's own work 4.43, its wait for the dies 0.61.
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
@@ -190,12 +191,9 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
-- Die 0's wait for the other dies (steps 350, 351, 356, 357): 2.5 s of a 30,504-token prompt. Every
-  layer's last unit waits 20 ms (0.8 s of any prompt: the next layer's first front could run
-  beside it); layer 0's experts take longer than die 0's own work there (0.64 s); and in a
-  unit where one die has more than about 1.2 times its share die 0 waits for it. Spreading a
-  layer's loads by the placement file's counts did not help (step 351): the unevenness is a
-  unit's. A much-used expert on two dies, chosen at the dispatch, would follow a unit.
+- Die 0's wait for the other dies is gone (0.6 s of a 30,504-token prompt after steps 357 and
+  358, about 14 ms a layer). The other three dies
+  are busy 40-46% of the time: part of die 0's dense work could run on them.
 - The engram layers (1 and 14) after step 349: 10.8 ms of die 0 per unit for the projection of
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
   about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows

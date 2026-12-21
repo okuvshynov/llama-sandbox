@@ -17,7 +17,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY = 'results/speed/history.tsv'
-PREFILL = [('p30k', '30,504 tokens'), ('p20000', '6,106 tokens'), ('p6000', '1,989 tokens')]  # the series of the first chart, in their order
+PREFILL = [('p20000', '6,106 tokens'), ('p6000', '1,989 tokens'), ('p30k', '30,504 tokens')]  # the series of the first chart, in their order (a new one last: a series keeps its colour)
 
 
 def git(*args):

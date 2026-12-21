@@ -1,0 +1,28 @@
+# Step 358: main's binary (base: aa592f4) against the per-expert kernels (new), by scripts/ab.py; sclk 6, fans full, the model in the page cache; 2026-12-21.
+# ab.py --bins base=<a worktree of main>/ds-completion/bin-hip/ds-completion,new=bin-hip/ds-completion --files p20000=results/prefill/1201/runs/p20000.txt,p30k=prompts/ds-completion-readme-ddf9b43.md --reps 3 --out DIR commit aa592f4; sclk 6,6,6,6; 2026-12-21 00:39
+run rep 0 p20000       base     rc=0   32.19 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 19.26 s
+run rep 0 p20000       new      rc=0   32.58 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 18.46 s
+run rep 0 p30k         base     rc=0   44.26 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 74.27 s
+run rep 0 p30k         new      rc=0   44.51 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 72.49 s
+run rep 1 p20000       base     rc=0   32.37 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 19.31 s
+run rep 1 p20000       new      rc=0   32.19 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 18.43 s
+run rep 1 p30k         base     rc=0   44.39 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 74.17 s
+run rep 1 p30k         new      rc=0   44.67 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 72.49 s
+run rep 2 p20000       base     rc=0   32.36 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 19.31 s
+run rep 2 p20000       new      rc=0   32.46 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 18.42 s
+run rep 2 p30k         base     rc=0   44.25 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 74.21 s
+run rep 2 p30k         new      rc=0   44.63 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 72.54 s
+
+prompt       build    t/s by repeat                     mean spread  against base
+p20000       base     32.19 32.37 32.36                32.31   0.6%  
+p20000       new      32.58 32.19 32.46                32.41   1.2%  +0.3% (by repeat: +1.2 -0.6 +0.3); same bytes
+p30k         base     44.26 44.39 44.25                44.30   0.3%  
+p30k         new      44.51 44.67 44.63                44.60   0.4%  +0.7% (by repeat: +0.6 +0.6 +0.9); same bytes
+all          base     mean of the prompts 38.30 t/s
+all          new      mean of the prompts 38.51 t/s  +0.5%
+
+prompt       build    the prompt, s by repeat           mean spread  against base
+p20000       base     19.26 19.31 19.31                19.29   0.3%  
+p20000       new      18.46 18.43 18.42                18.44   0.2%  -4.4% (by repeat: -4.2 -4.6 -4.6)
+p30k         base     74.27 74.17 74.21                74.22   0.1%  
+p30k         new      72.49 72.49 72.54                72.51   0.1%  -2.3% (by repeat: -2.4 -2.3 -2.3)

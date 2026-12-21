@@ -1,0 +1,17 @@
+# Step 358: bin-hip/bench-expert-tokens 5 (tools/bench_expert_tokens.hip): one die, 128 experts, a unit of 256 tokens, random data.
+# The commit that adds this file (main aa592f4 + step 358); sclk 6 (scripts/set_vega_freq.sh), fans full; 2026-12-21, booted 2026-12-20 20:10.
+# The best of 5 after one not counted. 'x': the engine's time over the row's. 'the same bits': every output row equals the engine's.
+
+uniform routing: 525 pairs on the die over 128 experts (4.1 tokens an expert, at most 11), 9.9 GB of weights by pair
+  the engine (fp4_moe_canon_rows)                                                                    together   10.98 ms =  20.9 us a pair
+  a pair a block (the engine before step 358)  gate and up   11.11 ms  activation  0.14  down    6.20  together   17.46 ms =  33.3 us a pair  x0.63  525 blocks' groups  the same bits
+  an expert with up to 2 tokens a block        gate and up    7.64 ms  activation  0.15  down    4.21  together   12.00 ms =  22.9 us a pair  x0.92  292 blocks' groups  the same bits
+  an expert with up to 4 tokens a block        gate and up    6.93 ms  activation  0.13  down    3.81  together   10.88 ms =  20.7 us a pair  x1.01  178 blocks' groups  the same bits
+  an expert with up to 8 tokens a block        gate and up    6.48 ms  activation  0.13  down    3.60  together   10.21 ms =  19.5 us a pair  x1.08  132 blocks' groups  the same bits
+
+skewed routing: 513 pairs on the die over 110 experts (4.7 tokens an expert, at most 37), 9.6 GB of weights by pair
+  the engine (fp4_moe_canon_rows)                                                                    together   10.71 ms =  20.9 us a pair
+  a pair a block (the engine before step 358)  gate and up   11.15 ms  activation  0.14  down    6.36  together   17.65 ms =  34.4 us a pair  x0.61  513 blocks' groups  the same bits
+  an expert with up to 2 tokens a block        gate and up    7.45 ms  activation  0.14  down    4.06  together   11.65 ms =  22.7 us a pair  x0.92  283 blocks' groups  the same bits
+  an expert with up to 4 tokens a block        gate and up    6.84 ms  activation  0.13  down    3.83  together   10.81 ms =  21.1 us a pair  x0.99  181 blocks' groups  the same bits
+  an expert with up to 8 tokens a block        gate and up    6.39 ms  activation  0.14  down    3.60  together   10.14 ms =  19.8 us a pair  x1.06  134 blocks' groups  the same bits

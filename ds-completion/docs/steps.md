@@ -14755,3 +14755,76 @@ layers above 20 computing faster than their loads arrive (step 352).
 
 **The decision.** Kept. Next: an expert with a group of its tokens per block; with 2.5 s of
 wait left at 30,504 tokens, that is what it can take from the prompt as the work is split now.
+
+## Step 358: an expert's weights read and decoded once for its tokens of a unit
+
+**The question.** With `--canon` a block of the experts' kernels was one (token, expert)
+pair, which read and decoded the expert's weights for itself (step 357). In a unit of 256
+tokens a die computes about 520 pairs over at most 128 experts, 4 to 5 tokens an expert.
+What is a pair's time when a weight word is read and decoded once for an expert's tokens?
+The idea is FlashInfer's (one decode of a weight row for all of an expert's tokens).
+
+**The benchmark** (`bin-hip/bench-expert-tokens`, step 357's, random data, one die; the
+groups made on the host; `results/prefill/1221-expert-groups/bench.txt`):
+
+| a block | gate and up | down | a unit's 525 pairs | a pair |
+|---|---|---|---|---|
+| a pair | 11.11 ms | 6.20 ms | 17.46 ms | 33.3 us |
+| an expert with up to 2 of its tokens | 7.64 | 4.21 | 12.00 | 22.9 |
+| up to 4 | 6.93 | 3.81 | 10.88 | 20.7 |
+| up to 8 | 6.48 | 3.60 | 10.21 | 19.5 |
+| the engine's function after this step (8, the groups made on the die) | | | 10.98 | 20.9 |
+
+Every output row the same bits. With a skew (an expert with 37 tokens) the same times. Two
+tokens a block halve the weights' reads and decodes and take off 10.5 us of a pair's 33:
+reading and decoding is about 21 us of a pair, the sums with the token's activations about
+12, and at 8 tokens a block what is left is mostly those sums. The 8-token kernels with one
+pair a block are as fast as the old ones (17.96 against 17.65 ms), so one kernel serves a
+unit and a reply's step.
+
+**The change** (`src/fp4_moe.hip`). The launches' grids and the rows' layout are as they
+were: a block is still a pair's, by its token and entry.
+- `canon_groups_kernel`, once per launch on the die: a pair looks at every pair of the
+  launch for those of its expert, and the pairs of an expert form groups of up to 8
+  (`kCanonTB`) in their order. The first of a group is its leader and gets the group's size
+  and its pairs; every other pair gets size 0. No host round trip, no sort: M * k loads a
+  thread, 1,536 for a unit.
+- `canon_gate_up_kernel`, `canon_down_kernel`: a leader's block computes its group (`canon_rows`
+  now takes R rows against up to TB activation vectors: a weight block is decoded once, then
+  met with each vector's digits); another pair's block returns at once. Per (row, token) the
+  sums and their order are the ones of the one-row specification.
+
+**The runs.** `scripts/ab.py --files` (its first use): main's binary against the changed
+one, three repeats in turn, `scripts/fastest.sh`'s settings as a chat turn, 300 tokens of
+reply; `ab.txt`.
+
+| | main | the change | |
+|---|---|---|---|
+| the prompt, 6,109 tokens | 19.26, 19.31, 19.31 s | 18.46, 18.43, 18.42 s | -4.4% |
+| the prompt, 30,507 tokens | 74.27, 74.17, 74.21 s | 72.49, 72.49, 72.54 s | -2.3% |
+| the reply after 6,109 tokens | 32.31 t/s | 32.41 | inside the spread |
+| the reply after 30,507 tokens | 44.30 t/s | 44.60 | +0.7%, each repeat +0.6 to +0.9 |
+
+The same bytes in all twelve runs.
+
+**What was found.** 0.85 s at 6,109 tokens (316.7 -> 331.3 t/s) and 1.7 s at 30,507
+(411.0 -> 420.7 t/s): about what step 357's traces left as die 0's wait for the dies (1.5
+and 2.5 s). The dies' kernels are 1.6 times faster and the prompt 2-4%: die 0's own work
+sets the pace now, and the three other dies idle more than half of a layer's time.
+
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (348 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (531 s) |
+| `scripts/check.py speed` | all passed (1,521 s): generation 46.88 t/s against the baseline's 46.58, the same within 2%; the prompt 139.60 t/s at 1,989 tokens (+3.2%), 298.28 at 6,106 (+4.4%) and 410.46 at 30,504 (+2.4%) against 135.22, 285.82 and 400.86; with the fastest settings 331.28 t/s at 6,109 tokens and 420.28 at 30,507, the replies 32.18 and 44.51 t/s. The three prompt baselines stored from this run; generation's kept |
+
+**Traced after it** (`--canon --prefill-load`, no cache; `trace-n*.txt`): per prompt token at
+30,504 and 6,106 tokens die 0's own work 2.26 and 2.49 ms (as before), its wait for the dies
+0.02 and 0.09 ms (0.08 and 0.25), a die busy with experts 0.92-0.99 and 1.08-1.19 ms
+(1.51-1.60 and 1.82-1.89): 40-46% of the time. Die 0's second stream, which launches the
+experts' kernels for a die that holds none in a prompt, is busy 0.58 ms per token where it
+was 0.40: not looked into.
+
+**The decision.** Kept. The status's prompt figures are the new baselines.

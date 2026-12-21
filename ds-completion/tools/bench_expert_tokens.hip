@@ -1,8 +1,9 @@
 // A die's routed experts for a prompt unit of 256 tokens, placement-invariant numerics (--canon):
-// the engine's kernels, where every (token, expert) pair is a block of its own that reads and
-// decodes the expert's weights, against kernels that take an expert with up to TB of its tokens
-// per block: a weight word is read and decoded once, and meets each token's activations. Every
-// output row is compared bit for bit with the engine's. Random weights and activations; no model.
+// the engine (fp4_moe_canon_rows: an expert with up to kCanonTB of its tokens per block, a weight
+// word read and decoded once for them; step 358) against the same kernels' arithmetic with the
+// groups made on the host: a (token, expert) pair per block, as the engine did before, and 2, 4
+// and 8 tokens. Every output row is compared bit for bit with the engine's. Random weights and
+// activations; no model.
 //
 //   bin-hip/bench-expert-tokens [reps]
 //
@@ -40,71 +41,6 @@ constexpr int kTBMax = 8;
 // tok[g * kTBMax + u], entry tj = token * k + j of the per-token layouts, output row `row`
 struct Groups { const int *expert, *n, *tok, *tj, *row; };
 
-struct CanonW { int wl[4], wh[4]; };  // a block's 32 weights as signed bytes 2 w
-__device__ inline CanonW canon_decode(uint4 w) {
-  const uint32_t wv[4] = {w.x, w.y, w.z, w.w};
-  CanonW d;
-#pragma unroll
-  for (int g = 0; g < 4; g++) {
-    d.wl[g] = canon_w4(wv[g] & 0x0F0F0F0Fu);
-    d.wh[g] = canon_w4((wv[g] >> 4) & 0x0F0F0F0Fu);
-  }
-  return d;
-}
-__device__ inline int canon_dot(const CanonW& w, const CanonX& x) {  // canon_block's sum
-  int P0 = 0, P1 = 0, P2 = 0;
-#pragma unroll
-  for (int g = 0; g < 4; g++) {
-    P0 = __builtin_amdgcn_sdot4(w.wl[g], x.v[0][0][g], P0, false);
-    P0 = __builtin_amdgcn_sdot4(w.wh[g], x.v[0][1][g], P0, false);
-    P1 = __builtin_amdgcn_sdot4(w.wl[g], x.v[1][0][g], P1, false);
-    P1 = __builtin_amdgcn_sdot4(w.wh[g], x.v[1][1][g], P1, false);
-    P2 = __builtin_amdgcn_sdot4(w.wl[g], x.v[2][0][g], P2, false);
-    P2 = __builtin_amdgcn_sdot4(w.wh[g], x.v[2][1][g], P2, false);
-  }
-  return P0 + (P1 << 7) + (P2 << 14);
-}
-
-// canon_rows for n <= TB activation vectors (vector u at element offset off[u] of a): R rows,
-// lane l of 16 per row takes blocks l, l + 16, ...; per (row, vector) canon_rows' arithmetic
-template <int R, int TB>
-__device__ inline void canon_rows_tokens(const uint8_t* __restrict__ wc, const uint8_t* __restrict__ ws, int nb, CanonActDev a,
-                                         const size_t* off, int n, int l, float out[R][TB]) {
-  float acc[R][TB];
-#pragma unroll
-  for (int i = 0; i < R; i++)
-#pragma unroll
-    for (int u = 0; u < TB; u++) acc[i][u] = 0.0f;
-  for (int b = l; b < nb; b += 16) {
-    CanonW w[R];
-    float sc[R];
-#pragma unroll
-    for (int i = 0; i < R; i++) {
-      w[i] = canon_decode(*(const uint4*)(wc + (size_t)i * nb * 16 + (size_t)b * 16));
-      sc[i] = __uint_as_float((uint32_t)ws[(size_t)i * nb + b] << 23);
-    }
-#pragma unroll
-    for (int u = 0; u < TB; u++) {
-      if (u < n) {  // (the same for the whole block)
-        const size_t o = off[u] + (size_t)b * 32;
-        const CanonX x = canon_load(a.d0 + o, a.d1 + o, a.d2 + o);
-        const float c = a.c[o / 32];
-#pragma unroll
-        for (int i = 0; i < R; i++)
-          acc[i][u] = __fadd_rn(acc[i][u], __fmul_rn((float)canon_dot(w[i], x), __fmul_rn(sc[i], c)));
-      }
-    }
-  }
-#pragma unroll
-  for (int i = 0; i < R; i++)
-#pragma unroll
-    for (int u = 0; u < TB; u++) {
-#pragma unroll
-      for (int o = 8; o > 0; o >>= 1) acc[i][u] = __fadd_rn(acc[i][u], __shfl_xor(acc[i][u], o, 16));
-      out[i][u] = acc[i][u];
-    }
-}
-
 template <int TB>
 __global__ void __launch_bounds__(256) gate_up_tokens_kernel(GpuMatrix gate, GpuMatrix up, Groups g, CanonActDev x,
                                                              float* __restrict__ gu) {
@@ -117,7 +53,7 @@ __global__ void __launch_bounds__(256) gate_up_tokens_kernel(GpuMatrix gate, Gpu
 #pragma unroll
   for (int u = 0; u < TB; u++) off[u] = u < n ? (size_t)g.tok[grp * kTBMax + u] * m.K : 0;
   float v[kCanonR][TB];
-  canon_rows_tokens<kCanonR, TB>(m.codes + (size_t)e * m.codes_stride + (size_t)r * (m.K / 2),
+  canon_rows<kCanonR, TB>(m.codes + (size_t)e * m.codes_stride + (size_t)r * (m.K / 2),
                                  m.scales + (size_t)e * m.scales_stride + (size_t)r * nb, nb, x, off, n, l, v);
   if (row < N && l == 0)
 #pragma unroll
@@ -138,7 +74,7 @@ __global__ void __launch_bounds__(256) down_tokens_kernel(GpuMatrix down, Groups
 #pragma unroll
   for (int u = 0; u < TB; u++) off[u] = u < n ? (size_t)g.tj[grp * kTBMax + u] * F : 0;
   float v[kCanonR][TB];
-  canon_rows_tokens<kCanonR, TB>(down.codes + (size_t)e * down.codes_stride + (size_t)r * (F / 2),
+  canon_rows<kCanonR, TB>(down.codes + (size_t)e * down.codes_stride + (size_t)r * (F / 2),
                                  down.scales + (size_t)e * down.scales_stride + (size_t)r * nb, nb, a, off, n, l, v);
   if (row < N && l == 0)
 #pragma unroll
@@ -197,7 +133,7 @@ int main(int argc, char** argv) {
   float* gu = dalloc<float>(mk * F * 2);
   float* rows_ref = dalloc<float>(mk * E);
   float* rows = dalloc<float>(mk * E);
-  int* d_base = dalloc<int>(M);
+  void* scratch = dalloc<char>(fp4_moe_canon_rows_scratch_bytes(E, F, K, M));
 
   auto ms_of = [&](const std::function<void()>& f) {
     CHECK(hipStreamSynchronize(s));
@@ -247,24 +183,16 @@ int main(int argc, char** argv) {
     float* d_w = dput(w);
     const ExpertSel sel{d_ids, d_w, d_count, ST};
 
-    // the engine's kernels, as fp4_moe_canon_rows launches them
+    // the engine: fp4_moe_canon_rows (the groups made on the die, kCanonTB pairs an expert's block)
     Times ref;
     CHECK(hipMemsetAsync(rows_ref, 0, mk * E * 4, s));
     for (int r = 0; r <= reps; r++) {
-      canon_quant_kernel<<<cdiv(M * E, 256), 256, 0, s>>>(x, xa.d0, xa.d1, xa.d2, xa.c, M * E);
-      const double a = ms_of([&] { canon_gate_up_kernel<<<dim3(cdiv(F, 16 * kCanonR), 2 * K, M), 256, 0, s>>>(ex.gate, ex.up, sel, K, xa, gu); });
-      const double b = ms_of([&] { canon_act_kernel<<<cdiv((int)(mk * F), 256), 256, 0, s>>>(gu, sel, K, limit, F, (int)(mk * F), aa); });
-      const double c = ms_of([&] {
-        canon_base_kernel<<<cdiv(M, 256), 256, 0, s>>>(sel, K, M, d_base);
-        canon_down_kernel<<<dim3(cdiv(E, 16 * kCanonR), K, M), 256, 0, s>>>(ex.down, sel, K, aa, d_base, rows_ref);
-      });
-      if (r && a + b + c < ref.all) ref = {a, b, c, a + b + c};
+      const double a = ms_of([&] { fp4_moe_canon_rows(ex, x, sel, K, M, limit, rows_ref, scratch, s); });
+      if (r && a < ref.all) ref.all = a;
     }
     std::vector<float> h_ref((size_t)pairs * E), h((size_t)pairs * E);
     CHECK(hipMemcpy(h_ref.data(), rows_ref, h_ref.size() * 4, hipMemcpyDeviceToHost));
-    printf("  %-44s gate and up %7.2f ms  activation %5.2f  down %7.2f  together %7.2f ms = %5.1f us a pair, %3.0f GB/s\n",
-           "the engine's (a pair a block)", ref.gu, ref.act, ref.down, ref.all, ref.all * 1e3 / pairs,
-           pairs * 1.5 * E * F * (1 + 1.0 / 16) / 1e9 / (ref.all / 1e3));
+    printf("  %-44s %53s together %7.2f ms = %5.1f us a pair\n", "the engine (fp4_moe_canon_rows)", "", ref.all, ref.all * 1e3 / pairs);
 
     auto variant = [&](int TB, bool by_exp, const std::function<void(Groups, int)>& launch_gu, const std::function<void(Groups, int)>& launch_down) {
       // groups of up to TB pairs of an expert; by_exp false: every pair a group of its own, in token order
@@ -304,7 +232,7 @@ int main(int argc, char** argv) {
       for (size_t i = 0; i < h.size(); i++) bad += memcmp(&h[i], &h_ref[i], 4) != 0;
       char nm[64], verdict[64];
       if (by_exp) snprintf(nm, sizeof nm, "an expert with up to %d tokens a block", TB);
-      else snprintf(nm, sizeof nm, "a pair a block, these kernels");
+      else snprintf(nm, sizeof nm, "a pair a block (the engine before step 358)");
       if (bad) snprintf(verdict, sizeof verdict, "%zu of %zu outputs differ", bad, h.size());
       else snprintf(verdict, sizeof verdict, "the same bits");
       printf("  %-44s gate and up %7.2f ms  activation %5.2f  down %7.2f  together %7.2f ms = %5.1f us a pair  x%.2f  %d blocks' groups  %s\n",
@@ -316,10 +244,8 @@ int main(int argc, char** argv) {
           [&](Groups g, int G) { gate_up_tokens_kernel<TB><<<dim3(cdiv(F, 16 * kCanonR), 2, G), 256, 0, s>>>(ex.gate, ex.up, g, xa, gu); }, \
           [&](Groups g, int G) { down_tokens_kernel<TB><<<dim3(cdiv(E, 16 * kCanonR), G), 256, 0, s>>>(ex.down, g, aa, rows); });
     V(1, false)
-    V(1, true)
     V(2, true)
     V(4, true)
-    V(3, true)
     V(8, true)
 #undef V
     CHECK(hipFree(d_ids));

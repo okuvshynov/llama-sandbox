@@ -100,7 +100,7 @@ const S2 = [{label: "held-out prompts, mean", color: "--s1", get: p => p.mean}];
     (lp ? `Latest flags: <span class="mono">${esc(lp.flags.prefill)}</span>. ` : "") +
     "Each point used the prompt path its step was about, so the flags change along the line; hovering a point shows them.";
   document.getElementById("note2").innerHTML = "Mean of the " + DATA.heldout.length + " held-out prompts, 300 generated tokens each (the reasoning prompt up to 500), with the fastest settings for generation" +
-    (lh ? `: <span class="mono">${esc(lh.flags.heldout)}</span>` : "") + ". These settings and the prompt chart's do not run together yet; the long prompts' own generation (the plain loop) is in the table.";
+    (lh ? `: <span class="mono">${esc(lh.flags.heldout)}</span>` : "") + ". The prompt chart's runs are without the cache and the draft; two long prompts with these settings are recorded since step 358 and not drawn here yet. The long prompts' own generation (the plain loop) is in the table.";
   document.getElementById("legend1").innerHTML = S1.map(s => `<span><i style="background:var(${s.color})"></i>${esc(s.label)}</span>`).join("");
 })();
 
