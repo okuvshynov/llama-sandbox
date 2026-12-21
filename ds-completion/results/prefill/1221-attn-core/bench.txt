@@ -1,0 +1,113 @@
+# Step 360: bin-hip/bench-attn-core 20 (tools/bench_attn_core.hip): one die, a unit of 256 tokens in launches of 64, window 128 + 512 compressed keys, random data.
+# The commit that adds this file (main edbee37 + step 360); sclk 6 (scripts/set_vega_freq.sh), fans full; 2026-12-21, booted 2026-12-20 20:10.
+# Two rounds of 20 repeats each after one not counted. 'the engine' is step 360's pair (2 chunks a block, a thread 8 heads); the comparisons' reference is the split kernels.
+# round 0
+the engine: 640 keys                                                        5.88 ms a unit of 256    23.0 us a token
+the engine: window only (128 keys)                                          1.38 ms a unit of 256     5.4 us a token
+the split kernels (steps 227-228): 640 keys                                 8.44 ms a unit of 256    33.0 us a token
+  window only                                                               1.86 ms a unit of 256     7.3 us a token
+  the partial kernel alone, 640 keys                                        7.08 ms a unit of 256    27.6 us a token
+  the combine kernel alone, 640 keys                                        1.30 ms a unit of 256     5.1 us a token
+a token and 8 heads a block, 256 threads: 640 keys                         11.31 ms a unit of 256    44.2 us a token
+  window only                                                               3.09 ms a unit of 256    12.1 us a token
+  scores and softmax only, 640 keys                                         6.42 ms a unit of 256    25.1 us a token
+a token and 8 heads a block, 128 threads: 640 keys                         14.99 ms a unit of 256    58.5 us a token
+  window only                                                               3.32 ms a unit of 256    13.0 us a token
+  scores and softmax only, 640 keys                                         9.34 ms a unit of 256    36.5 us a token
+scores to scratch, a chunk a block (256 threads): 640 keys                  3.49 ms a unit of 256    13.6 us a token
+scores to scratch, 2 chunks a block (512 threads)                           3.25 ms a unit of 256    12.7 us a token
+scores to scratch, 4 chunks a block (1024 threads)                          5.00 ms a unit of 256    19.5 us a token
+P @ V and merge alone, a thread 16 heads (2 blocks a token)                 2.93 ms a unit of 256    11.4 us a token
+P @ V and merge alone, a thread 8 heads (4 blocks a token)                  2.62 ms a unit of 256    10.2 us a token
+P @ V and merge alone, a thread 4 heads (8 blocks a token)                  3.15 ms a unit of 256    12.3 us a token
+both: 1 chunk(s) a block, a thread 16 heads: 640 keys                       6.44 ms a unit of 256    25.2 us a token
+  window only                                                               1.80 ms a unit of 256     7.0 us a token
+both: 1 chunk(s) a block, a thread 8 heads: 640 keys                        6.12 ms a unit of 256    23.9 us a token
+  window only                                                               1.71 ms a unit of 256     6.7 us a token
+both: 1 chunk(s) a block, a thread 4 heads: 640 keys                        6.62 ms a unit of 256    25.9 us a token
+  window only                                                               1.80 ms a unit of 256     7.0 us a token
+both: 2 chunk(s) a block, a thread 16 heads: 640 keys                       6.21 ms a unit of 256    24.3 us a token
+  window only                                                               1.47 ms a unit of 256     5.7 us a token
+both: 2 chunk(s) a block, a thread 8 heads: 640 keys                        5.89 ms a unit of 256    23.0 us a token
+  window only                                                               1.38 ms a unit of 256     5.4 us a token
+both: 2 chunk(s) a block, a thread 4 heads: 640 keys                        6.38 ms a unit of 256    24.9 us a token
+  window only                                                               1.47 ms a unit of 256     5.7 us a token
+both: 4 chunk(s) a block, a thread 16 heads: 640 keys                       8.04 ms a unit of 256    31.4 us a token
+  window only                                                               2.35 ms a unit of 256     9.2 us a token
+both: 4 chunk(s) a block, a thread 8 heads: 640 keys                        7.67 ms a unit of 256    30.0 us a token
+  window only                                                               2.26 ms a unit of 256     8.8 us a token
+both: 4 chunk(s) a block, a thread 4 heads: 640 keys                        8.12 ms a unit of 256    31.7 us a token
+  window only                                                               2.34 ms a unit of 256     9.1 us a token
+# round 1
+the engine: 640 keys                                                        5.89 ms a unit of 256    23.0 us a token
+the engine: window only (128 keys)                                          1.38 ms a unit of 256     5.4 us a token
+the split kernels (steps 227-228): 640 keys                                 8.46 ms a unit of 256    33.1 us a token
+  window only                                                               1.88 ms a unit of 256     7.3 us a token
+  the partial kernel alone, 640 keys                                        7.10 ms a unit of 256    27.7 us a token
+  the combine kernel alone, 640 keys                                        1.32 ms a unit of 256     5.2 us a token
+a token and 8 heads a block, 256 threads: 640 keys                         11.23 ms a unit of 256    43.9 us a token
+  window only                                                               3.09 ms a unit of 256    12.1 us a token
+  scores and softmax only, 640 keys                                         6.45 ms a unit of 256    25.2 us a token
+a token and 8 heads a block, 128 threads: 640 keys                         14.80 ms a unit of 256    57.8 us a token
+  window only                                                               3.32 ms a unit of 256    13.0 us a token
+  scores and softmax only, 640 keys                                         9.19 ms a unit of 256    35.9 us a token
+scores to scratch, a chunk a block (256 threads): 640 keys                  3.49 ms a unit of 256    13.7 us a token
+scores to scratch, 2 chunks a block (512 threads)                           3.25 ms a unit of 256    12.7 us a token
+scores to scratch, 4 chunks a block (1024 threads)                          5.04 ms a unit of 256    19.7 us a token
+P @ V and merge alone, a thread 16 heads (2 blocks a token)                 2.94 ms a unit of 256    11.5 us a token
+P @ V and merge alone, a thread 8 heads (4 blocks a token)                  2.62 ms a unit of 256    10.2 us a token
+P @ V and merge alone, a thread 4 heads (8 blocks a token)                  3.15 ms a unit of 256    12.3 us a token
+both: 1 chunk(s) a block, a thread 16 heads: 640 keys                       6.44 ms a unit of 256    25.2 us a token
+  window only                                                               1.80 ms a unit of 256     7.0 us a token
+both: 1 chunk(s) a block, a thread 8 heads: 640 keys                        6.12 ms a unit of 256    23.9 us a token
+  window only                                                               1.71 ms a unit of 256     6.7 us a token
+both: 1 chunk(s) a block, a thread 4 heads: 640 keys                        6.62 ms a unit of 256    25.9 us a token
+  window only                                                               1.79 ms a unit of 256     7.0 us a token
+both: 2 chunk(s) a block, a thread 16 heads: 640 keys                       6.22 ms a unit of 256    24.3 us a token
+  window only                                                               1.47 ms a unit of 256     5.7 us a token
+both: 2 chunk(s) a block, a thread 8 heads: 640 keys                        5.89 ms a unit of 256    23.0 us a token
+  window only                                                               1.38 ms a unit of 256     5.4 us a token
+both: 2 chunk(s) a block, a thread 4 heads: 640 keys                        6.39 ms a unit of 256    24.9 us a token
+  window only                                                               1.46 ms a unit of 256     5.7 us a token
+both: 4 chunk(s) a block, a thread 16 heads: 640 keys                       7.98 ms a unit of 256    31.2 us a token
+  window only                                                               2.35 ms a unit of 256     9.2 us a token
+both: 4 chunk(s) a block, a thread 8 heads: 640 keys                        7.66 ms a unit of 256    29.9 us a token
+  window only                                                               2.26 ms a unit of 256     8.8 us a token
+both: 4 chunk(s) a block, a thread 4 heads: 640 keys                        8.16 ms a unit of 256    31.9 us a token
+  window only                                                               2.34 ms a unit of 256     9.1 us a token
+  1 chunk(s) a block, a thread 16 heads    640 keys                           0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 16 heads    window only                        0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 16 heads    mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 8 heads     640 keys                           0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 8 heads     window only                        0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 8 heads     mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 4 heads     640 keys                           0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 4 heads     window only                        0 of 8388608 outputs differ from the split kernels'
+  1 chunk(s) a block, a thread 4 heads     mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 16 heads    640 keys                           0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 16 heads    window only                        0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 16 heads    mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 8 heads     640 keys                           0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 8 heads     window only                        0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 8 heads     mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 4 heads     640 keys                           0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 4 heads     window only                        0 of 8388608 outputs differ from the split kernels'
+  2 chunk(s) a block, a thread 4 heads     mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 16 heads    640 keys                           0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 16 heads    window only                        0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 16 heads    mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 8 heads     640 keys                           0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 8 heads     window only                        0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 8 heads     mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 4 heads     640 keys                           0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 4 heads     window only                        0 of 8388608 outputs differ from the split kernels'
+  4 chunk(s) a block, a thread 4 heads     mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  the engine                               640 keys                           0 of 8388608 outputs differ from the split kernels'
+  the engine                               window only                        0 of 8388608 outputs differ from the split kernels'
+  the engine                               mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  8 heads a block, 256 threads             640 keys                           0 of 8388608 outputs differ from the split kernels'
+  8 heads a block, 256 threads             window only                        0 of 8388608 outputs differ from the split kernels'
+  8 heads a block, 256 threads             mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'
+  8 heads a block, 128 threads             640 keys                           0 of 8388608 outputs differ from the split kernels'
+  8 heads a block, 128 threads             window only                        0 of 8388608 outputs differ from the split kernels'
+  8 heads a block, 128 threads             mixed counts, positions from 40    0 of 8388608 outputs differ from the split kernels'

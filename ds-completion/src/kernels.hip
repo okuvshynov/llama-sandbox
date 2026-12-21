@@ -666,6 +666,148 @@ dot[i] = dot[i] + qv.x * kv.x;
   }
 }
 
+// Step 360, a prompt's launches (16 tokens and more): the same outputs, every bit, without the
+// partial outputs. The scores of every chunk first (the exponentials and each chunk's max and sum
+// to scratch memory: 164 KB a token where the partial outputs are 2.6 MB, written and read), then
+// P @ V with the chunks merged in the block. For window + K <= ATT_MAXK keys.
+constexpr int ATT_MAXK = 640, ATT_MAXC = ATT_MAXK / ATT_CHUNK;
+//
+// The scores: attn_partial64_kernel's first half. A block takes CB chunks of a token (CB * 256
+// threads; thread t: key t % (32 CB) of the block against the 8 heads of group t / (32 CB)), so
+// the token's q passes through shared memory n_chunks / CB times.
+// scg [M][64][ATT_MAXK]: the exponentials; mlg [M][64][ATT_MAXC][2]: a chunk's max and sum (part_ml's)
+template <int CB>
+__global__ void __launch_bounds__(CB * 256) attn_scores_kernel(const float* q, const float* ring, int window, int ring_n, int pos0,
+                                                               const float* comp, AttnToks tk, float scale, float* scg, float* mlg) {
+  constexpr int D = 512, DC = 64, NH = 64, HG = 8, KB = CB * ATT_CHUNK;
+  const int z = blockIdx.y, pos = pos0 + z, nk = window + tk.K[z];
+  const int* topk = tk.topk[z];
+  if ((int)blockIdx.x * KB >= nk) return;
+  q += (size_t)z * NH * D;
+  scg += (size_t)z * NH * ATT_MAXK;
+  mlg += (size_t)z * NH * ATT_MAXC * 2;
+  __shared__ float4 qs[NH][DC / 4];
+  const int hg = threadIdx.x / KB, j = blockIdx.x * KB + threadIdx.x % KB, c = j / ATT_CHUNK;
+  bool valid = false;
+  const float* kp = ring;
+  if (j < nk) kp = att_key(j, ring, window, ring_n, pos, comp, topk, D, valid);
+  float dot[HG];
+#pragma unroll
+  for (int i = 0; i < HG; i++) dot[i] = 0.0f;
+  for (int d0 = 0; d0 < D; d0 += DC) {
+    __syncthreads();
+    for (int i = threadIdx.x; i < NH * DC / 4; i += blockDim.x)
+      qs[i / (DC / 4)][i % (DC / 4)] = ((const float4*)(q + (size_t)(i / (DC / 4)) * D + d0))[i % (DC / 4)];
+    __syncthreads();
+    const float4* key = (const float4*)(kp + d0);
+#pragma unroll 4
+    for (int d4 = 0; d4 < DC / 4; d4++) {
+#pragma clang fp contract(off)
+      const float4 kv = key[d4];
+#pragma unroll
+      for (int i = 0; i < HG; i++) {
+        const float4 qv = qs[hg * HG + i][d4];
+        dot[i] = dot[i] + qv.x * kv.x;
+        dot[i] = dot[i] + qv.y * kv.y;
+        dot[i] = dot[i] + qv.z * kv.z;
+        dot[i] = dot[i] + qv.w * kv.w;
+      }
+    }
+  }
+  if (c * ATT_CHUNK >= nk) return;  // (a whole 32-lane group)
+#pragma unroll
+  for (int i = 0; i < HG; i++) {
+    const float v = valid ? dot[i] * scale : -INFINITY;
+    float mx = v;
+#pragma unroll
+    for (int of = 16; of > 0; of >>= 1) mx = fmaxf(mx, __shfl_xor(mx, of, 32));
+    mx = fmaxf(mx, -1e30f);
+    const float e = expf(v - mx);
+    float sum = e;
+#pragma unroll
+    for (int of = 16; of > 0; of >>= 1) sum += __shfl_xor(sum, of, 32);
+    scg[(size_t)(hg * HG + i) * ATT_MAXK + j] = e;
+    if (j % ATT_CHUNK == 0) {
+      mlg[((size_t)(hg * HG + i) * ATT_MAXC + c) * 2 + 0] = mx;
+      mlg[((size_t)(hg * HG + i) * ATT_MAXC + c) * 2 + 1] = sum;
+    }
+  }
+}
+
+// P @ V (attn_partial64_kernel's steps) and the merge (attn_combine_kernel's lines). A block takes a token and 2 PH heads: a thread owns 4 dims (128 threads
+// cover the 512) and PH heads, the block's two halves a group of PH heads each. Per chunk the keys
+// in order, one fused multiply-add a step; the chunk's sum joins the total with its factor.
+template <int PH>
+__global__ void __launch_bounds__(256) attn_pv_kernel(const float* ring, int window, int ring_n, int pos0, const float* comp,
+                                                      AttnToks tk, const float* sinks, const float* scg, const float* mlg, float* o) {
+  constexpr int D = 512, NH = 64, PD = 4, NTD = D / PD, HB = 2 * PH, VB = 8;
+  const int z = blockIdx.y, pos = pos0 + z, nk = window + tk.K[z], h0 = blockIdx.x * HB;
+  const int n_chunks = (nk + ATT_CHUNK - 1) / ATT_CHUNK;
+  const int* topk = tk.topk[z];
+  scg += ((size_t)z * NH + h0) * ATT_MAXK;
+  mlg += ((size_t)z * NH + h0) * ATT_MAXC * 2;
+  o += ((size_t)z * NH + h0) * D;
+  __shared__ const float* kp[ATT_MAXK];
+  __shared__ float fac[HB][ATT_MAXC];
+  __shared__ float den_s[HB];
+  const int tid = threadIdx.x;
+  for (int j = tid; j < nk; j += blockDim.x) {
+    bool v;
+    kp[j] = att_key(j, ring, window, ring_n, pos, comp, topk, D, v);
+  }
+  if (tid < HB) {
+    const float* ml = mlg + (size_t)tid * ATT_MAXC * 2;
+    float M = -1e30f;
+    for (int c = 0; c < n_chunks; c++) M = fmaxf(M, ml[c * 2]);
+    float den = expf(sinks[h0 + tid] - M);
+    for (int c = 0; c < n_chunks; c++) den += ml[c * 2 + 1] * expf(ml[c * 2] - M);
+    for (int c = 0; c < n_chunks; c++) fac[tid][c] = expf(ml[c * 2] - M);
+    den_s[tid] = den;
+  }
+  __syncthreads();
+  const int dd = tid % NTD, g = tid / NTD;
+  const float* sc = scg + (size_t)g * PH * ATT_MAXK;
+  float total[PH][PD];
+#pragma unroll
+  for (int h = 0; h < PH; h++)
+#pragma unroll
+    for (int e = 0; e < PD; e++) total[h][e] = 0.0f;
+  for (int c = 0; c < n_chunks; c++) {
+    const int j0 = c * ATT_CHUNK, n = min(ATT_CHUNK, nk - j0);
+    float acc[PH][PD];
+#pragma unroll
+    for (int h = 0; h < PH; h++)
+#pragma unroll
+      for (int e = 0; e < PD; e++) acc[h][e] = 0.0f;
+    for (int jb = 0; jb < n; jb += VB) {
+      float4 kv[VB];
+#pragma unroll
+      for (int u = 0; u < VB; u++) kv[u] = ((const float4*)kp[j0 + min(jb + u, n - 1)])[dd];
+#pragma unroll
+      for (int u = 0; u < VB; u++) {
+        if (jb + u < n) {
+#pragma unroll
+          for (int h = 0; h < PH; h++) {
+            const float p = sc[(size_t)h * ATT_MAXK + j0 + jb + u];
+            acc[h][0] = fmaf(p, kv[u].x, acc[h][0]);
+            acc[h][1] = fmaf(p, kv[u].y, acc[h][1]);
+            acc[h][2] = fmaf(p, kv[u].z, acc[h][2]);
+            acc[h][3] = fmaf(p, kv[u].w, acc[h][3]);
+          }
+        }
+      }
+    }
+#pragma unroll
+    for (int h = 0; h < PH; h++)
+#pragma unroll
+      for (int e = 0; e < PD; e++) total[h][e] += acc[h][e] * fac[g * PH + h][c];
+  }
+#pragma unroll
+  for (int h = 0; h < PH; h++)
+    ((float4*)(o + (size_t)(g * PH + h) * D))[dd] = make_float4(total[h][0] / den_s[g * PH + h], total[h][1] / den_s[g * PH + h],
+                                                              total[h][2] / den_s[g * PH + h], total[h][3] / den_s[g * PH + h]);
+}
+
 __global__ void attn_combine_kernel(const float* part_o, const float* part_ml, int window, AttnToks tk, int max_chunks,
                                     int n_head, int head_dim, const float* sinks, float* o) {
   const int h = blockIdx.x, z = blockIdx.y;
@@ -702,8 +844,18 @@ void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const floa
   const int max_chunks = cdiv(window + max_k, ATT_CHUNK);
   float* part_o = scratch;                                                // [M][max_chunks][n_head][head_dim]
   float* part_ml = scratch + (size_t)M * max_chunks * n_head * head_dim;  // [M][max_chunks][n_head][2]
-  // README steps 227-228: attn_partial64_kernel from 16 tokens per launch (bench-slices: the faster one from there;
-  // at 8 and below, generation, attn_partial_kernel is). The same bits from both (DS_ATTN_CHECK compares them)
+  // From 16 tokens per launch, a prompt's (step 360): the scores of all chunks, then P @ V with the merge; no partial
+  // outputs (bench-attn-core: 2 chunks a block, a thread 8 heads). The same bits as the kernels below
+  if (n_head == 64 && M >= 16 && window + max_k <= ATT_MAXK) {
+    float* scg = scratch;                                  // [M][64][ATT_MAXK]
+    float* mlg = scratch + (size_t)M * 64 * ATT_MAXK;      // [M][64][ATT_MAXC][2]
+    attn_scores_kernel<2><<<dim3(cdiv(window + max_k, 2 * ATT_CHUNK), M), 512, 0, s>>>(q, ring, window, ring_n, pos0, comp, tk, scale, scg, mlg);
+    attn_pv_kernel<8><<<dim3(64 / 16, M), 256, 0, s>>>(ring, window, ring_n, pos0, comp, tk, sinks, scg, mlg, o);
+    return;
+  }
+  // README steps 227-228: attn_partial64_kernel from 16 tokens per launch with more keys than ATT_MAXK (bench-slices:
+  // the faster one from there; at 8 and below, generation, attn_partial_kernel is). The same bits from both
+  // (DS_ATTN_CHECK compares a launch with one-token launches)
   if (n_head == 64 && M >= 16)
     attn_partial64_kernel<<<dim3(max_chunks, M), 256, 0, s>>>(q, ring, window, ring_n, pos0, comp, tk, scale, part_o, part_ml, max_chunks);
   else

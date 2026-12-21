@@ -14890,3 +14890,76 @@ length, the part that is the level is not known. What sets the level was not fou
 
 **The decision.** Kept: work that computes nothing is gone, and the trace's line for the
 second stream now says what the home die does in a prompt. No baseline moves.
+
+## Step 360: the attention core of a prompt without the partial outputs
+
+**The question.** After step 359 die 0's own work sets the prompt's pace, and the attention
+core is its largest part: 0.67 ms per token at 30,504 tokens, 20 s of 72. In the 19 layers
+that read compressed keys a token has 128 window keys and up to 512 selected ones, 64 heads
+of 512 dims. The core is split-K (steps 6, 227, 228): a block takes a chunk of 32 keys and
+writes its partial output to scratch memory, and a second kernel merges the chunks. That is
+the shape for one token, which has to fill the die; a prompt's launch has 64. What does the
+split cost there, and what is the core without it, the same bits?
+
+**The benchmark** (`bin-hip/bench-attn-core`, new: a unit of 256 tokens in launches of 64,
+640 keys, random data, one die; every variant's 8.4 M outputs compared with the split
+kernels' in three cases: all keys, window only, mixed counts at positions from 40;
+`results/prefill/1221-attn-core/bench.txt`):
+
+| | a token |
+|---|---|
+| the split kernels | 33.1 us (the partial kernel 27.7, the merge 5.2); window only 7.3 |
+| a block = a token and 8 heads, all its keys, one kernel, 256 threads | 43.9 (its scores alone 25.0) |
+| the same, 128 threads | 58.1 (36.0) |
+| the scores of all chunks to scratch, a chunk a block | 13.6 |
+| 2 chunks a block (512 threads) | 12.7 |
+| 4 chunks a block (1,024 threads) | 19.6 |
+| P @ V with the merge in the block, a thread 4 dims and 16 heads (2 blocks a token) | 11.5 |
+| a thread 8 heads (4 blocks a token) | 10.2 |
+| a thread 4 heads (8 blocks a token) | 12.3 |
+| both kernels: 2 chunks a block, a thread 8 heads | 23.0; window only 5.4 |
+
+Every variant: the same bits.
+
+**What did not work, and why.** The first idea was one kernel with a block per token and 8
+heads: q in shared memory once (16 KB), the scores of the token's keys kept in shared memory,
+the chunks' factors, then P @ V with the merge, no scratch at all. It is slower than the
+split kernels (43.9 against 33.1 us), in its scores already: each of a token's keys (1.3 MB)
+is then read from memory by 8 blocks, where a block of the split kernels reads a chunk's 32
+keys once and its 8 groups of threads share them. The scores are bound by the keys' reads,
+not by the arithmetic or by q passing through shared memory. With 128 threads a block
+(more blocks in flight, 4 dims a thread in P @ V) worse again. Of the shapes of the pair
+that was kept: 4 chunks a block (q through shared memory a quarter as often) is 1.5 times
+slower than 2, and a P @ V thread with 16 heads (128 accumulators) or 4 is slower than 8.
+
+**What works.** The partial kernel's score half as it is, writing only the exponentials and
+each chunk's max and sum (164 KB a token where the partial outputs are 2.6 MB, written and
+read back); then a kernel whose block takes a token and 16 heads: the chunks' factors and the
+denominator from the maxima (the merge kernel's lines), per chunk the weighted sum in
+registers (the partial kernel's fused steps), joined to the total with the chunk's factor,
+the chunks in order. Per output the operations and their order are the split kernels'.
+
+**The change** (`src/kernels.hip`). `attn_scores_kernel<2>` and `attn_pv_kernel<8>`;
+`k_attn_decode_m` uses them from 16 tokens a launch with at most 640 keys a token (the
+model's 128 + 512). Generation's launches (8 tokens and fewer) keep `attn_partial_kernel` and
+the merge. `DS_ATTN_CHECK=1` on the 6,106-token prompt: 3,056 launches, 0 of 154,445 tokens
+differ from one-token launches.
+
+**The runs.** `scripts/ab.py --files`, main's binary against the changed one, three repeats
+in turn (`ab.txt`):
+
+| | main | the change | |
+|---|---|---|---|
+| the prompt, 6,109 tokens | 18.32, 18.37, 18.33 s | 17.21, 17.23, 17.23 s | -6.1% |
+| the prompt, 30,507 tokens | 71.95, 71.92, 71.98 s | 66.14, 66.14, 66.14 s | -8.1% |
+| the replies | 32.42 and 44.52 t/s | 32.43 and 44.37 | inside the spread |
+
+The same bytes in all twelve runs: 333 -> 355 t/s at 6,109 tokens, 424 -> 461 at 30,507.
+
+**Traced after it** (`trace-n*.txt`): the attention core 0.47 ms per token at 30,504 tokens
+(0.67) and 0.53 at 6,106 (0.75); die 0's own work 2.05 and 2.26 (2.24 and 2.49); the other
+dies busy 44-50% of the time. The core is now as large as the attention's output
+projections (0.47 and 0.54).
+
+**The decision.** Kept. The benchmark was expected to give 1.3-1.5 times for the core and
+4-6 s at 30,507 tokens: 1.43 times and 5.8 s.
