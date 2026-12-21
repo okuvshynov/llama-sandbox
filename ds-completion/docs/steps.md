@@ -14734,6 +14734,6 @@ it. A reply does not change: a step's few tokens have small bases.
 | `scripts/tidy.sh` | 0 findings |
 | `scripts/check.py default` | all passed (351 s) |
 | `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (532 s) |
-| `scripts/check.py speed` | all passed (1,135 s): generation 46.19 t/s against the baseline's 46.58, the same within 2%; the prompt 286.31 t/s at 6,106 tokens against step 356's 277.27 (+3.3%; the baseline, step 347's, is 267.88) and 135.13 at 1,989 against 135.22 |
+| `scripts/check.py speed` | all passed (1,135 s): generation 46.19 t/s against the baseline's 46.58, the same within 2%; the prompt 286.31 t/s at 6,106 tokens against step 355's run, 277.27 (+3.3%; the baseline, step 347's, is 267.88) and 135.13 at 1,989 against 135.22 |
 
 **The decision.** Kept. Next: an expert with a group of its tokens per block.
