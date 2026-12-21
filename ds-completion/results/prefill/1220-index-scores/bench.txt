@@ -1,0 +1,108 @@
+# Step 355: bin-hip/bench-index-scores 5 (tools/bench_index_scores.hip): the indexer's scoring of a slice of 32 queries, random data, die 0.
+# The commit that adds this file (main c1249a5 + step 355); sclk 6 (scripts/set_vega_freq.sh), fans full; 2026-12-20, booted 20:10.
+# Best of 5 after one launch not counted. 'the same bits': every score equals the one-query kernel's (k_index_scores).
+
+30,504 tokens' end, a key a token (layer 20): 32 queries from position 30472, 30504 keys, 4.00e+09 multiply-adds
+  step 221's kernel                                             7.401 ms   540.0 e9 multiply-adds/s
+  k_index_scores_m (the engine's)                               2.142 ms  1865.5 e9 multiply-adds/s  x3.45  the same bits
+  8 heads a pass, plain sum, 32 queries a block, 256 threads    2.185 ms  1829.3 e9 multiply-adds/s  x3.39  204635 of 975632 scores differ
+  8 heads a pass, 32 queries a block, 256 threads               2.187 ms  1827.2 e9 multiply-adds/s  x3.38  the same bits
+  16 heads a pass, 32 queries a block, 256 threads              2.188 ms  1826.5 e9 multiply-adds/s  x3.38  the same bits
+  8 heads a pass, 32 queries a block, 128 threads               2.270 ms  1760.7 e9 multiply-adds/s  x3.26  the same bits
+  8 heads a pass, 32 queries a block, 64 threads                3.424 ms  1167.1 e9 multiply-adds/s  x2.16  the same bits
+  8 heads a pass, 8 queries a block, 256 threads                2.281 ms  1751.7 e9 multiply-adds/s  x3.24  the same bits
+  16 heads a pass, 8 queries a block, 256 threads               2.274 ms  1757.4 e9 multiply-adds/s  x3.25  the same bits
+  8 heads a pass, 8 queries a block, 128 threads                2.335 ms  1711.2 e9 multiply-adds/s  x3.17  the same bits
+  8 heads a pass, 8 queries a block, 64 threads                 2.852 ms  1400.9 e9 multiply-adds/s  x2.59  the same bits
+  8 heads a pass, 4 queries a block, 256 threads                2.271 ms  1759.9 e9 multiply-adds/s  x3.26  the same bits
+  16 heads a pass, 4 queries a block, 256 threads               2.269 ms  1760.9 e9 multiply-adds/s  x3.26  the same bits
+  8 heads a pass, 4 queries a block, 128 threads                2.301 ms  1736.5 e9 multiply-adds/s  x3.22  the same bits
+  8 heads a pass, 4 queries a block, 64 threads                 2.863 ms  1396.0 e9 multiply-adds/s  x2.59  the same bits
+  8 heads a pass, 2 queries a block, 256 threads                2.515 ms  1588.8 e9 multiply-adds/s  x2.94  the same bits
+  16 heads a pass, 2 queries a block, 256 threads               2.511 ms  1591.2 e9 multiply-adds/s  x2.95  the same bits
+  8 heads a pass, 2 queries a block, 128 threads                2.547 ms  1569.0 e9 multiply-adds/s  x2.91  the same bits
+  8 heads a pass, 2 queries a block, 64 threads                 2.973 ms  1344.3 e9 multiply-adds/s  x2.49  the same bits
+  8 heads a pass, 1 queries a block, 256 threads                3.023 ms  1321.8 e9 multiply-adds/s  x2.45  the same bits
+  16 heads a pass, 1 queries a block, 256 threads               3.022 ms  1322.5 e9 multiply-adds/s  x2.45  the same bits
+  8 heads a pass, 1 queries a block, 128 threads                3.036 ms  1316.4 e9 multiply-adds/s  x2.44  the same bits
+  8 heads a pass, 1 queries a block, 64 threads                 3.455 ms  1156.7 e9 multiply-adds/s  x2.14  the same bits
+  k_candidate_blocks_m (2,048 blocks of 8)                      0.118 ms
+  k_topk_m (512 of each row)                                    0.274 ms
+
+the middle of it: 32 queries from position 15232, 15264 keys, 2.00e+09 multiply-adds
+  step 221's kernel                                             3.723 ms   536.9 e9 multiply-adds/s
+  k_index_scores_m (the engine's)                               1.135 ms  1761.7 e9 multiply-adds/s  x3.28  the same bits
+  8 heads a pass, plain sum, 32 queries a block, 256 threads    1.098 ms  1819.6 e9 multiply-adds/s  x3.39  102172 of 487952 scores differ
+  8 heads a pass, 32 queries a block, 256 threads               1.101 ms  1815.7 e9 multiply-adds/s  x3.38  the same bits
+  16 heads a pass, 32 queries a block, 256 threads              1.102 ms  1814.1 e9 multiply-adds/s  x3.38  the same bits
+  8 heads a pass, 32 queries a block, 128 threads               1.119 ms  1785.7 e9 multiply-adds/s  x3.33  the same bits
+  8 heads a pass, 32 queries a block, 64 threads                2.159 ms   925.9 e9 multiply-adds/s  x1.72  the same bits
+  8 heads a pass, 8 queries a block, 256 threads                1.149 ms  1739.4 e9 multiply-adds/s  x3.24  the same bits
+  16 heads a pass, 8 queries a block, 256 threads               1.147 ms  1742.0 e9 multiply-adds/s  x3.24  the same bits
+  8 heads a pass, 8 queries a block, 128 threads                1.172 ms  1705.1 e9 multiply-adds/s  x3.18  the same bits
+  8 heads a pass, 8 queries a block, 64 threads                 1.464 ms  1365.0 e9 multiply-adds/s  x2.54  the same bits
+  8 heads a pass, 4 queries a block, 256 threads                1.202 ms  1663.2 e9 multiply-adds/s  x3.10  the same bits
+  16 heads a pass, 4 queries a block, 256 threads               1.202 ms  1662.5 e9 multiply-adds/s  x3.10  the same bits
+  8 heads a pass, 4 queries a block, 128 threads                1.225 ms  1631.4 e9 multiply-adds/s  x3.04  the same bits
+  8 heads a pass, 4 queries a block, 64 threads                 1.479 ms  1351.5 e9 multiply-adds/s  x2.52  the same bits
+  8 heads a pass, 2 queries a block, 256 threads                1.254 ms  1594.4 e9 multiply-adds/s  x2.97  the same bits
+  16 heads a pass, 2 queries a block, 256 threads               1.253 ms  1594.5 e9 multiply-adds/s  x2.97  the same bits
+  8 heads a pass, 2 queries a block, 128 threads                1.274 ms  1568.2 e9 multiply-adds/s  x2.92  the same bits
+  8 heads a pass, 2 queries a block, 64 threads                 1.530 ms  1306.4 e9 multiply-adds/s  x2.43  the same bits
+  8 heads a pass, 1 queries a block, 256 threads                1.480 ms  1350.7 e9 multiply-adds/s  x2.52  the same bits
+  16 heads a pass, 1 queries a block, 256 threads               1.481 ms  1349.9 e9 multiply-adds/s  x2.51  the same bits
+  8 heads a pass, 1 queries a block, 128 threads                1.515 ms  1319.2 e9 multiply-adds/s  x2.46  the same bits
+  8 heads a pass, 1 queries a block, 64 threads                 1.743 ms  1146.7 e9 multiply-adds/s  x2.14  the same bits
+  k_topk_m (512 of each row)                                    0.151 ms
+
+30,504 tokens' end, a key per 4 tokens: 32 queries from position 30472, 7626 keys, 9.99e+08 multiply-adds
+  step 221's kernel                                             1.747 ms   571.8 e9 multiply-adds/s
+  k_index_scores_m (the engine's)                               0.653 ms  1529.2 e9 multiply-adds/s  x2.67  the same bits
+  8 heads a pass, plain sum, 32 queries a block, 256 threads    1.091 ms   915.7 e9 multiply-adds/s  x1.60  51324 of 243896 scores differ
+  8 heads a pass, 32 queries a block, 256 threads               1.095 ms   912.1 e9 multiply-adds/s  x1.60  the same bits
+  16 heads a pass, 32 queries a block, 256 threads              1.095 ms   912.3 e9 multiply-adds/s  x1.60  the same bits
+  8 heads a pass, 32 queries a block, 128 threads               1.016 ms   983.5 e9 multiply-adds/s  x1.72  the same bits
+  8 heads a pass, 32 queries a block, 64 threads                1.114 ms   896.8 e9 multiply-adds/s  x1.57  the same bits
+  8 heads a pass, 8 queries a block, 256 threads                0.574 ms  1739.9 e9 multiply-adds/s  x3.04  the same bits
+  16 heads a pass, 8 queries a block, 256 threads               0.574 ms  1740.2 e9 multiply-adds/s  x3.04  the same bits
+  8 heads a pass, 8 queries a block, 128 threads                0.593 ms  1685.6 e9 multiply-adds/s  x2.95  the same bits
+  8 heads a pass, 8 queries a block, 64 threads                 0.873 ms  1144.3 e9 multiply-adds/s  x2.00  the same bits
+  8 heads a pass, 4 queries a block, 256 threads                0.600 ms  1664.6 e9 multiply-adds/s  x2.91  the same bits
+  16 heads a pass, 4 queries a block, 256 threads               0.601 ms  1661.6 e9 multiply-adds/s  x2.91  the same bits
+  8 heads a pass, 4 queries a block, 128 threads                0.616 ms  1620.4 e9 multiply-adds/s  x2.83  the same bits
+  8 heads a pass, 4 queries a block, 64 threads                 0.754 ms  1324.4 e9 multiply-adds/s  x2.32  the same bits
+  8 heads a pass, 2 queries a block, 256 threads                0.650 ms  1537.8 e9 multiply-adds/s  x2.69  the same bits
+  16 heads a pass, 2 queries a block, 256 threads               0.650 ms  1538.1 e9 multiply-adds/s  x2.69  the same bits
+  8 heads a pass, 2 queries a block, 128 threads                0.661 ms  1511.5 e9 multiply-adds/s  x2.64  the same bits
+  8 heads a pass, 2 queries a block, 64 threads                 0.782 ms  1278.1 e9 multiply-adds/s  x2.24  the same bits
+  8 heads a pass, 1 queries a block, 256 threads                0.716 ms  1394.6 e9 multiply-adds/s  x2.44  the same bits
+  16 heads a pass, 1 queries a block, 256 threads               0.715 ms  1396.6 e9 multiply-adds/s  x2.44  the same bits
+  8 heads a pass, 1 queries a block, 128 threads                0.716 ms  1395.7 e9 multiply-adds/s  x2.44  the same bits
+  8 heads a pass, 1 queries a block, 64 threads                 0.873 ms  1144.7 e9 multiply-adds/s  x2.00  the same bits
+  k_topk_m (512 of each row)                                    0.095 ms
+
+6,106 tokens' end, a key per 4 tokens: 32 queries from position 6074, 1526 keys, 2.00e+08 multiply-adds
+  step 221's kernel                                             0.350 ms   570.1 e9 multiply-adds/s
+  k_index_scores_m (the engine's)                               0.147 ms  1354.8 e9 multiply-adds/s  x2.38  the same bits
+  8 heads a pass, plain sum, 32 queries a block, 256 threads    1.089 ms   183.2 e9 multiply-adds/s  x0.32  10239 of 48712 scores differ
+  8 heads a pass, 32 queries a block, 256 threads               1.095 ms   182.1 e9 multiply-adds/s  x0.32  the same bits
+  16 heads a pass, 32 queries a block, 256 threads              1.098 ms   181.6 e9 multiply-adds/s  x0.32  the same bits
+  8 heads a pass, 32 queries a block, 128 threads               1.000 ms   199.5 e9 multiply-adds/s  x0.35  the same bits
+  8 heads a pass, 32 queries a block, 64 threads                1.085 ms   184.0 e9 multiply-adds/s  x0.32  the same bits
+  8 heads a pass, 8 queries a block, 256 threads                0.291 ms   686.4 e9 multiply-adds/s  x1.20  the same bits
+  16 heads a pass, 8 queries a block, 256 threads               0.291 ms   684.7 e9 multiply-adds/s  x1.20  the same bits
+  8 heads a pass, 8 queries a block, 128 threads                0.265 ms   753.0 e9 multiply-adds/s  x1.32  the same bits
+  8 heads a pass, 8 queries a block, 64 threads                 0.288 ms   693.2 e9 multiply-adds/s  x1.22  the same bits
+  8 heads a pass, 4 queries a block, 256 threads                0.158 ms  1258.9 e9 multiply-adds/s  x2.21  the same bits
+  16 heads a pass, 4 queries a block, 256 threads               0.159 ms  1257.5 e9 multiply-adds/s  x2.21  the same bits
+  8 heads a pass, 4 queries a block, 128 threads                0.163 ms  1226.2 e9 multiply-adds/s  x2.15  the same bits
+  8 heads a pass, 4 queries a block, 64 threads                 0.172 ms  1157.3 e9 multiply-adds/s  x2.03  the same bits
+  8 heads a pass, 2 queries a block, 256 threads                0.169 ms  1183.6 e9 multiply-adds/s  x2.08  the same bits
+  16 heads a pass, 2 queries a block, 256 threads               0.168 ms  1187.9 e9 multiply-adds/s  x2.08  the same bits
+  8 heads a pass, 2 queries a block, 128 threads                0.171 ms  1168.3 e9 multiply-adds/s  x2.05  the same bits
+  8 heads a pass, 2 queries a block, 64 threads                 0.173 ms  1153.1 e9 multiply-adds/s  x2.02  the same bits
+  8 heads a pass, 1 queries a block, 256 threads                0.149 ms  1341.7 e9 multiply-adds/s  x2.35  the same bits
+  16 heads a pass, 1 queries a block, 256 threads               0.149 ms  1343.4 e9 multiply-adds/s  x2.36  the same bits
+  8 heads a pass, 1 queries a block, 128 threads                0.148 ms  1346.5 e9 multiply-adds/s  x2.36  the same bits
+  8 heads a pass, 1 queries a block, 64 threads                 0.183 ms  1092.8 e9 multiply-adds/s  x1.92  the same bits
+  k_topk_m (512 of each row)                                    0.073 ms

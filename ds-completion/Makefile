@@ -56,7 +56,7 @@ ifeq ($(HIP),1)
 PRODUCT += $(BIN)/ds-completion
 TESTS  += $(BIN)/ds-test $(BIN)/test-topk
 TOOLS  += $(BIN)/bench-fp8 $(BIN)/bench-kernels $(BIN)/bench-fp4-moe $(BIN)/bench-expert-pool $(BIN)/bench-expert-load \
-          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-wave-slots
+          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-wave-slots $(BIN)/bench-index-scores
 endif
 
 all: product tests tools
@@ -104,6 +104,10 @@ $(BIN)/bench-row-stride: tools/bench_row_stride.hip
 $(BIN)/bench-wave-slots: tools/bench_wave_slots.hip
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_wave_slots.hip
+
+$(BIN)/bench-index-scores: tools/bench_index_scores.hip src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
+	@mkdir -p $(BIN)
+	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_index_scores.hip src/kernels.hip
 
 $(BIN)/bench-loader-exit: tools/bench_loader_exit.cpp src/mxfp4.h
 	@mkdir -p $(BIN)

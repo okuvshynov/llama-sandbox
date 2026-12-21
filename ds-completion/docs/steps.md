@@ -14530,3 +14530,75 @@ the reply's end, 2.1% of a request at 6,109 tokens.
 
 **The decision.** Kept. What a prompt still waits for with these settings is the upper
 layers' loads, 1.1-1.3 s. The plain loop's way back (0.9 s) is as it was.
+
+## Step 355: the indexer's scores from a tile of keys held in registers
+
+**The question.** At 30,504 tokens the indexer's scoring is what is left of layer 20's extra
+time (step 348): every query against 16,000-30,000 keys, 4,096 multiply-adds a key. The
+kernel (step 221's) gives a block one query and a tile of 64 keys, copies both to shared
+memory, and reads both operands of every multiply-add from there: the pattern step 227 took
+out of the attention's core. A look at another library's kernels for this model (FlashInfer,
+CUDA) showed the other split: a tile of keys against several queries, the keys read once.
+How far is the kernel from what a die can do, and does that split give the same bits?
+
+**The benchmark.** `tools/bench_index_scores.hip` (`bin-hip/bench-index-scores`): a slice of
+32 queries on random data, die 0 alone, every variant's scores compared bit for bit with the
+one-query kernel's rows; `results/prefill/1220-index-scores/bench.txt`.
+
+| a slice of 32 queries | step 221's kernel | the new one | |
+|---|---|---|---|
+| 30,504 keys (layer 20 at the prompt's end) | 7.40 ms | 2.14 ms | x3.45 |
+| 15,264 keys | 3.72 ms | 1.14 ms | x3.28 |
+| 7,626 keys (a key per 4 tokens, the same prompt) | 1.75 ms | 0.65 ms | x2.67 |
+| 1,526 keys (a key per 4 tokens, 6,106 tokens) | 0.35 ms | 0.15 ms | x2.38 |
+
+Step 221's kernel makes 0.54e12 multiply-adds a second at every size; the new one 1.35 to
+1.87e12. What follows the scores is small beside them: the top-k of the largest slice 0.27
+ms, its candidate blocks 0.12 ms.
+
+**The change** (`index_scores_m_kernel`, `src/kernels.hip`). A block takes a tile of 256
+keys against several queries, one after another. A thread has one key: it reads it once
+into registers (32 loads of four dims), and makes its dot products with 8 heads at a time,
+the heads' q from shared memory four dims a load. That is 0.25 loads for a multiply-add
+where the old kernel had 2. The bits are kept by keeping the order: per (query, head, key)
+the same chain of fused multiply-adds over the dims; then the heads' sum in the tree the old
+kernel's shuffles made. One detail of that tree had to be written out: the compiler fuses
+the first addition (head h with head h + 16) with head h's product. With a plain sum 21% of
+the scores differed in the last bit.
+
+Queries a block: with all 32 in a block a short context leaves the die idle (6 blocks for
+1,526 keys: 1.09 ms, three times slower than the old kernel), and one query a block reads
+every key from memory once per query (3.2 ms at 30,504 keys against 2.2). `k_index_scores_m`
+takes a quarter of the number of tiles, at least 1 and at most the slice: about 128 blocks.
+
+What did not work (`bench-first.txt`, the benchmark's first form): two or four keys a
+thread, read again for every group of heads, which has fewer loads for a multiply-add
+(0.09-0.16): 0.6 to 1.9 times the old kernel's speed at 30,504 keys and slower than it at
+every shorter size. And blocks of 64 threads: 2.9-3.8 ms where 256 threads take 2.2.
+
+**The runs.** Main's binary against the new one, alternating, `scripts/fastest.sh`'s
+settings with `--chat -n 300` (`ab.sh` and `runs.txt` beside the benchmark), sclk 6, fans
+full, the model in the page cache.
+
+| | main | the new kernel |
+|---|---|---|
+| the prompt, 6,109 tokens | 20.29, 20.26 s | 20.03, 20.04 s |
+| its reply, 261 tokens | 8.01, 8.06 s | 8.04, 8.02 s |
+| the prompt, 30,507 tokens | 82.94, 83.03 s | 76.64, 76.53 s |
+| its reply, 300 tokens | 7.08, 7.07 s | 6.79, 6.80 s |
+
+The outputs are the same bytes in all nine runs. Without the cache (`--canon --prefill-load`
+on the study30 placement, the status's setting, a run each): 30,504 tokens in 84.82 s with
+main's binary and 78.42 s with the new one, 359.6 -> 389.0 t/s, the same bytes. The 30,507-token prompt with
+`DS_IDX_CHECK=1`: 127,285 queries of prompt units against one-query launches (21,956 with
+candidate blocks), 0 selections or masks differ.
+
+**What was found.** The 30,507-token prompt is 6.4 s shorter (7.7%: 367.6 -> 398.3 t/s), more
+than the benchmark's rates give for the scores alone (about 4 s over the eight indexer
+layers). The 6,109-token prompt 0.24 s (1.2%), inside what the speed check can claim but the
+same in both pairs. A reply after 30,507 tokens is 4% faster (42.4 -> 44.2 t/s): its verify
+steps score their tokens against 30,000 keys too. The new kernel is at about a quarter of a
+die's nominal rate for 32-bit multiply-adds (my estimate from the die's 14 TFLOPS; the old
+one at 8%), so what is left in the scoring is not another factor of three.
+
+**The decision.** Kept. The status's figure at 30,504 tokens is the new one.

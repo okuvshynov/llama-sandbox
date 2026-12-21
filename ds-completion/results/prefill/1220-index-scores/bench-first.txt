@@ -1,0 +1,66 @@
+# Step 355: the benchmark's first form, before the kernel was chosen: the variants that keep 2 or 4 keys per thread and read them
+# again for each group of heads ('keys reread'), against 1 key kept in registers; all queries of the slice in one block.
+# Here the reference of the comparison and of the 'x' column is step 221's kernel, and the heads' sum is plain: its first
+# addition not fused with a product as the compiler does in that kernel, hence the differing scores (21%).
+# main c1249a5 + the tool at that point (not committed in that form); sclk 6, fans full; 2026-12-20, booted 20:10.
+
+30,504 tokens' end, a key a token (layer 20): 32 queries from position 30472, 30504 keys, 4.00e+09 multiply-adds
+  k_index_scores_m (the engine's)                               7.398 ms   540.1 e9 multiply-adds/s
+  1 keys x 8 heads, fma, keys kept, 256 threads                 2.169 ms  1842.4 e9 multiply-adds/s  x3.41  204635 of 975632 scores differ
+  1 keys x 8 heads, mul+add, keys kept, 256 threads            58.081 ms    68.8 e9 multiply-adds/s  x0.13  787913 of 975632 scores differ
+  1 keys x 16 heads, fma, keys kept, 256 threads                2.168 ms  1843.7 e9 multiply-adds/s  x3.41  204635 of 975632 scores differ
+  1 keys x 8 heads, fma, keys kept, 64 threads                  3.406 ms  1173.3 e9 multiply-adds/s  x2.17  204635 of 975632 scores differ
+  1 keys x 16 heads, fma, keys kept, 64 threads                 3.423 ms  1167.5 e9 multiply-adds/s  x2.16  204635 of 975632 scores differ
+  2 keys x 8 heads, fma, keys reread, 256 threads               7.120 ms   561.2 e9 multiply-adds/s  x1.04  204635 of 975632 scores differ
+  4 keys x 8 heads, fma, keys reread, 256 threads              11.868 ms   336.7 e9 multiply-adds/s  x0.62  204635 of 975632 scores differ
+  4 keys x 8 heads, fma, keys reread, 64 threads                7.054 ms   566.5 e9 multiply-adds/s  x1.05  204635 of 975632 scores differ
+  2 keys x 16 heads, fma, keys reread, 256 threads              3.839 ms  1040.9 e9 multiply-adds/s  x1.93  204635 of 975632 scores differ
+  4 keys x 16 heads, fma, keys reread, 64 threads               4.354 ms   917.8 e9 multiply-adds/s  x1.70  204635 of 975632 scores differ
+  2 keys x 8 heads, fma, keys kept, 64 threads                  5.342 ms   748.0 e9 multiply-adds/s  x1.38  204635 of 975632 scores differ
+  k_candidate_blocks_m (2,048 blocks of 8)                      0.120 ms
+  k_topk_m (512 of each row)                                    0.275 ms
+
+the middle of it: 32 queries from position 15232, 15264 keys, 2.00e+09 multiply-adds
+  k_index_scores_m (the engine's)                               3.731 ms   535.7 e9 multiply-adds/s
+  1 keys x 8 heads, fma, keys kept, 256 threads                 1.099 ms  1818.8 e9 multiply-adds/s  x3.40  102172 of 487952 scores differ
+  1 keys x 8 heads, mul+add, keys kept, 256 threads            29.191 ms    68.5 e9 multiply-adds/s  x0.13  394049 of 487952 scores differ
+  1 keys x 16 heads, fma, keys kept, 256 threads                1.093 ms  1829.4 e9 multiply-adds/s  x3.42  102172 of 487952 scores differ
+  1 keys x 8 heads, fma, keys kept, 64 threads                  2.146 ms   931.4 e9 multiply-adds/s  x1.74  102172 of 487952 scores differ
+  1 keys x 16 heads, fma, keys kept, 64 threads                 2.158 ms   926.2 e9 multiply-adds/s  x1.73  102172 of 487952 scores differ
+  2 keys x 8 heads, fma, keys reread, 256 threads               5.654 ms   353.5 e9 multiply-adds/s  x0.66  102172 of 487952 scores differ
+  4 keys x 8 heads, fma, keys reread, 256 threads               9.844 ms   203.0 e9 multiply-adds/s  x0.38  102172 of 487952 scores differ
+  4 keys x 8 heads, fma, keys reread, 64 threads                4.778 ms   418.3 e9 multiply-adds/s  x0.78  102172 of 487952 scores differ
+  2 keys x 16 heads, fma, keys reread, 256 threads              2.718 ms   735.4 e9 multiply-adds/s  x1.37  102172 of 487952 scores differ
+  4 keys x 16 heads, fma, keys reread, 64 threads               3.826 ms   522.4 e9 multiply-adds/s  x0.98  102172 of 487952 scores differ
+  2 keys x 8 heads, fma, keys kept, 64 threads                  2.693 ms   742.1 e9 multiply-adds/s  x1.39  102172 of 487952 scores differ
+  k_topk_m (512 of each row)                                    0.155 ms
+
+30,504 tokens' end, a key per 4 tokens: 32 queries from position 30472, 7626 keys, 9.99e+08 multiply-adds
+  k_index_scores_m (the engine's)                               1.748 ms   571.7 e9 multiply-adds/s
+  1 keys x 8 heads, fma, keys kept, 256 threads                 1.090 ms   916.3 e9 multiply-adds/s  x1.60  51324 of 243896 scores differ
+  1 keys x 8 heads, mul+add, keys kept, 256 threads            25.049 ms    39.9 e9 multiply-adds/s  x0.07  197043 of 243896 scores differ
+  1 keys x 16 heads, fma, keys kept, 256 threads                1.090 ms   916.2 e9 multiply-adds/s  x1.60  51324 of 243896 scores differ
+  1 keys x 8 heads, fma, keys kept, 64 threads                  1.109 ms   901.0 e9 multiply-adds/s  x1.58  51324 of 243896 scores differ
+  1 keys x 16 heads, fma, keys kept, 64 threads                 1.114 ms   896.4 e9 multiply-adds/s  x1.57  51324 of 243896 scores differ
+  2 keys x 8 heads, fma, keys reread, 256 threads               5.327 ms   187.5 e9 multiply-adds/s  x0.33  51324 of 243896 scores differ
+  4 keys x 8 heads, fma, keys reread, 256 threads               9.377 ms   106.5 e9 multiply-adds/s  x0.19  51324 of 243896 scores differ
+  4 keys x 8 heads, fma, keys reread, 64 threads                4.298 ms   232.5 e9 multiply-adds/s  x0.41  51324 of 243896 scores differ
+  2 keys x 16 heads, fma, keys reread, 256 threads              2.483 ms   402.4 e9 multiply-adds/s  x0.70  51324 of 243896 scores differ
+  4 keys x 16 heads, fma, keys reread, 64 threads               3.645 ms   274.1 e9 multiply-adds/s  x0.48  51324 of 243896 scores differ
+  2 keys x 8 heads, fma, keys kept, 64 threads                  2.584 ms   386.7 e9 multiply-adds/s  x0.68  51324 of 243896 scores differ
+  k_topk_m (512 of each row)                                    0.096 ms
+
+6,106 tokens' end, a key per 4 tokens: 32 queries from position 6074, 1526 keys, 2.00e+08 multiply-adds
+  k_index_scores_m (the engine's)                               0.349 ms   571.2 e9 multiply-adds/s
+  1 keys x 8 heads, fma, keys kept, 256 threads                 1.091 ms   182.9 e9 multiply-adds/s  x0.32  10239 of 48712 scores differ
+  1 keys x 8 heads, mul+add, keys kept, 256 threads            13.947 ms    14.3 e9 multiply-adds/s  x0.03  39290 of 48712 scores differ
+  1 keys x 16 heads, fma, keys kept, 256 threads                1.091 ms   182.9 e9 multiply-adds/s  x0.32  10239 of 48712 scores differ
+  1 keys x 8 heads, fma, keys kept, 64 threads                  1.080 ms   184.8 e9 multiply-adds/s  x0.32  10239 of 48712 scores differ
+  1 keys x 16 heads, fma, keys kept, 64 threads                 1.085 ms   183.9 e9 multiply-adds/s  x0.32  10239 of 48712 scores differ
+  2 keys x 8 heads, fma, keys reread, 256 threads               4.508 ms    44.3 e9 multiply-adds/s  x0.08  10239 of 48712 scores differ
+  4 keys x 8 heads, fma, keys reread, 256 threads               6.887 ms    29.0 e9 multiply-adds/s  x0.05  10239 of 48712 scores differ
+  4 keys x 8 heads, fma, keys reread, 64 threads                3.656 ms    54.6 e9 multiply-adds/s  x0.10  10239 of 48712 scores differ
+  2 keys x 16 heads, fma, keys reread, 256 threads              1.943 ms   102.7 e9 multiply-adds/s  x0.18  10239 of 48712 scores differ
+  4 keys x 16 heads, fma, keys reread, 64 threads               3.416 ms    58.4 e9 multiply-adds/s  x0.10  10239 of 48712 scores differ
+  2 keys x 8 heads, fma, keys kept, 64 threads                  2.481 ms    80.4 e9 multiply-adds/s  x0.14  10239 of 48712 scores differ
+  k_topk_m (512 of each row)                                    0.073 ms
