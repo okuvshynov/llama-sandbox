@@ -14870,5 +14870,23 @@ next to the main stream's kernels, not time taken from them. Less than the 2% th
 `check.py speed` can claim; the alternating runs resolve it (spread 0.1-0.2%, no repeat
 overlaps).
 
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (347 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (533 s) |
+| `scripts/check.py speed`, first run | failed on one line (1,521 s): the prompt of 1,989 tokens 135.54 t/s against the baseline's 139.60 (-2.9%, both repeats); generation 46.65 t/s against 46.58, the prompt 296.82 at 6,106 tokens and 411.92 at 30,504, the same within 2% |
+| `scripts/check.py speed`, again | all passed (1,522 s): generation 46.86 t/s against 46.58; the prompt 139.57 t/s at 1,989 tokens, 300.01 at 6,106 (+0.6%) and 413.62 at 30,504 (+0.8%) against 139.60, 298.28 and 410.46, the same within 2%; with the fastest settings 334.02 and 424.24 t/s, the replies 32.56 and 44.51 t/s |
+
+**The line that failed** is not this change. Main's binary and this one in turn on the
+1,989-token prompt with the check's settings (`p6000.txt`): 140.68, 139.88, 140.10, 138.96
+t/s and 140.06, 139.61, 140.23, 139.20; right after the 30k prompt, the check's order,
+139.76, 138.72 and 139.20, 139.90. The prompt has two levels in `results/speed/history.tsv`:
+about 135 t/s in most runs of the check and 137.7-139.6 in four (39db1aa, a19c72a, step
+358's run, whose 139.60 is the baseline, and this step's second run), both repeats of a
+run on the same level, 0.4 s of the prompt's 14.3 apart. Of step 358's +3.2% at this
+length, the part that is the level is not known. What sets the level was not found.
+
 **The decision.** Kept: work that computes nothing is gone, and the trace's line for the
 second stream now says what the home die does in a prompt. No baseline moves.
