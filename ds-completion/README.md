@@ -12,7 +12,7 @@ many users at once.
 New to the code: [docs/start-here.md](docs/start-here.md), two pages. How to build and run it:
 [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-12-12, step 327)
+## Status (2026-12-21, step 360)
 
 The one place for today's numbers: the other documents link here. `scripts/check.py unit`
 compares the speeds below with the speed check's baselines (`tests/status_check.py`).
@@ -61,10 +61,10 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
   reasoning and the text as they are generated (step 161). `GET /metrics` has counters and
   gauges in the Prometheus format (step 165).
 - **Checks:** `scripts/check.py` in four sizes: `unit` (30 s, no model), `default` (~5 min),
-  `speed` (21-41 min), `complete` (~72 min) (steps 186-190; [docs/testing.md](docs/testing.md));
+  `speed` (30-50 min), `complete` (~72 min) (steps 186-190; [docs/testing.md](docs/testing.md));
   clang-tidy with 0 findings (step 269).
-- **Depends on** llama.cpp for the tokenizer and the GGUF reader, and in the reference path
-  ggml: upstream, at one commit of its main branch (steps 168, 270); ROCm 6.3.4; Python's
+- **Depends on** llama.cpp for the tokenizer, the GGUF reader and ggml's
+  tensor types (no ggml graph is built or computed): upstream, at one commit of its main branch (steps 168, 270); ROCm 6.3.4; Python's
   standard library for the server.
 - **One machine, one sequence at a time, text only.**
 
@@ -90,6 +90,7 @@ build, check and start it, the limits).
 
 | | |
 |---|---|
+| [docs/attempts.md](docs/attempts.md) | how a weaker model is set to work on a task here, and how its path is read |
 | [docs/experts.md](docs/experts.md) | where the routed experts are and how they move: startup, a prompt's loads, the adaptive cache in generation |
 | [docs/running.md](docs/running.md) | every option, which settings suit which job, the model in the page cache or on huge pages |
 | [docs/steps.md](docs/steps.md) | the lab notebook: every step in order, what was done, measured and decided. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |

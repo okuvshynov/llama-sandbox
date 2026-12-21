@@ -3,7 +3,7 @@
 README step 152. One engine process, loaded once, answers one request after another. A
 request's reply is what a single run of that prompt prints (`tests/requests_test.py`
 checks that): it runs on an empty context, or goes on from the last request's context where
-that changes nothing but the time ("A kept context" below, step 158). It is the engine's side of a server: a front
+that changes nothing but the time ("A kept context" below, step 158; one exception there, step 343). It is the engine's side of a server: a front
 that speaks HTTP renders the prompt, starts the engine as a child and parses the reply.
 
     bin-hip/ds-completion -m $M --rt $F8 [--placement .. --cache-loads .. --dspark $D --spec --canon ..] --requests
@@ -80,7 +80,7 @@ After a request the context holds its prompt and the reply's tokens that were ru
 model: all of them but the last one of a reply cut by `n`, and never the end of sequence. If
 the next prompt's tokens start with all of these and have more, only the others are run
 (`kept=N`); any other prompt returns to the saved point below, or starts on an empty context
-(`kept=0`). The reply does not depend
+(`kept=0`). With the one exception below, the reply does not depend
 on which happened: a position's state is the same however the tokens before it were split
 into forwards (checked: the same request with `keep=0`, greedy and sampled).
 
@@ -117,7 +117,7 @@ another conversation with the same system prompt and tools.
 - There is one point. Two groups of conversations with two system prompts, taking turns, end
   each other's point every time.
 
-A reply never depends on any of this.
+A reply does not depend on any of this (the exception: a context of the model's own tokens, above).
 
 ## What the engine says about its choice
 
@@ -157,7 +157,7 @@ call's arguments written out again, the reasoning left out), or another request 
 
     error <message>
 
-in place of a reply, for a request with a value out of range (`n` below 1, `temp`, `top_p`), an empty prompt or one too long
+in place of a reply, for a request with a value out of range (`n` below 1, `temp`, `top_p`), a `spans` list that cannot be read or a span that is not a special token, an empty prompt or one too long
 for `--max-ctx`; the engine then reads the next request. If the header itself cannot be
 followed (an unknown first word, a field that is unknown or not a number, no `bytes=`), the message ends with
 `; closing` and the engine exits, since it cannot know where the next request starts, or

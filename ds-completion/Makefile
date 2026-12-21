@@ -4,7 +4,7 @@
 # src/ is the engine (the files that need ROCm are compiled only with HIP=1); apps/, tests/ and tools/ the programs.
 #
 #   make          CPU build -> bin/
-#   make HIP=1    also the own GPU runtime (hip/, ROCm 6.3.4, gfx906) -> bin-hip/
+#   make HIP=1    also the own GPU runtime (src/*.hip, ROCm 6.3.4, gfx906) -> bin-hip/
 #   make product, make tests, make tools (each also with HIP=1): one group of programs, below
 # Both link llama.cpp's CPU build (build/, static libraries); ggml's own GPU backend is not used.
 LLAMA_CPP ?= $(HOME)/projects/llama.cpp

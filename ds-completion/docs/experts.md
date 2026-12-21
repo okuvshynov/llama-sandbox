@@ -1,6 +1,6 @@
 # Where the experts are, and how they move
 
-A description of the code as it is (2026-12-19, step 352), for the fastest settings
+A description of the code as it is (2026-12-21, step 360), for the fastest settings
 (`scripts/fastest.sh`: a placement, the adaptive cache with `--cache-wait`, the draft and
 speculation, `--canon`, `--prefill-load`) and one request: a long prompt, then generated tokens.
 The reasons and the measurements are in [steps.md](steps.md); the prompt's path as a whole is
@@ -71,7 +71,8 @@ that is being written, and for the time of a load the pair that left runs on the
 
 The prompt runs layer by layer: every token through layer 0, then through layer 1. A layer
 needs all of its 384 pairs many times over, so for the time it runs they are all on dies 1-3,
-and die 0 does the dense work alone.
+and die 0 does the dense work alone: for a layer none of whose pairs it holds it launches
+no expert kernel (step 359).
 
 1. **Slots are borrowed** (`load_begin`). The cache lends 768 slots on dies 1-3: those of its
    least used pairs (`ExpertCache::lend`). These pairs leave the table. (Without a cache: the

@@ -1,4 +1,4 @@
-# ds-completion: overview (2026-12-12)
+# ds-completion: overview (2026-12-21)
 
 A ~20-minute read: what was built, how it works, what we measured, what we learned, and what
 is next, as things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
@@ -7,7 +7,7 @@ is next, as things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). 
 
 ## 1. Goal and scope
 
-Text completion with **DeepSeek-V4.1-Flash-1017** on one Mac Pro 2019, as fast as the machine
+Text completion with **DeepSeek-V4.1-Flash** (its release 1214, the default since step 335, and 1017; `DS_RELEASE`) on one Mac Pro 2019, as fast as the machine
 allows, with **outputs that match the official reference implementation**. One machine is the whole scope.
 
 - Priorities, in order: correctness, code clarity, performance.
@@ -21,7 +21,7 @@ allows, with **outputs that match the official reference implementation**. One m
 | | |
 |---|---|
 | model | 40 layers, hidden 5120; MoE with 384 routed experts (top-6) + 1 shared; compressed sparse attention with an indexer; hyper-connections (4 copies); engram n-gram memory (189 GB table) in 2 layers |
-| weights | GGUF (UD-Q8_K_XL, 474 GiB = 508 GB), lossless against the official 1017 release: experts mxfp4 (269 GB), dense weights fp8 expanded to bf16 |
+| weights | GGUF (UD-Q8_K_XL, 474 GiB = 508 GB), lossless against the official release (1214: 314 comparisons by HTTP ranges, none differs, step 334; 1017 the same way before it): experts mxfp4 (269 GB), dense weights fp8 expanded to bf16 |
 | machine | Xeon W-3245 (16 cores, AVX-512), 755 GB RAM (~112 GB/s), 2x Radeon Pro Vega II Duo = 4 GPU dies, 32 GB HBM each (gfx906: no fp8, no bf16 math, no matrix cores) |
 
 ## 2. Results
@@ -86,7 +86,9 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   token inside the chunk. Every result bit-identical to token by token. With `--prefill-load`
   (README steps 215-233): layer by layer, each layer's experts loaded onto dies 1-3 before it
   runs, no expert on the CPU; the layers above the last source of compressed KV (layer 20) run
-  the prompt's last tokens only (step 347) ([prefill.md](prefill.md)).
+  the prompt's last tokens only (step 347). Die 0 then does the dense work alone and sets the
+  prompt's pace; dies 1-3 run the experts, an expert's weights decoded once for its tokens of a
+  unit (step 358) ([prefill.md](prefill.md)).
 - **Speculative decoding** (`src/dspark.cpp`, `Runtime::verify/commit`): the release's DSpark
   draft (3 small layers reading the main model's layers 37-39, 8.0 GB on GPU 0) guesses the
   next 5 tokens, 3-8 ms per step. The main model then runs [last token, guesses] as one chunk:
@@ -110,7 +112,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 ## 4. How correctness is kept
 
 - **Python reference** (`ref/ds_ref.py`): the official implementation, run on the CPU with the
-  1017 weights (from the GGUF, verified lossless), in three variants: as released, fp32, and
+  release's weights (from the GGUF, verified lossless), in three variants: as released, fp32, and
   fp32 without fake quantization. It records every layer's intermediates ("goldens").
 - **`ds-test`**: feeds each layer the reference's own input and compares its outputs, for the
   runtime (`--runtime`, with or without `--placement`); `--e2e` compares
@@ -195,7 +197,7 @@ accepted draft and one more.
 ## 7. What is next
 
 The list with each item's status is [docs/plan.md](plan.md); this is what is open in it at
-step 331, largest first. Nothing here is decided beyond what the plan says.
+step 360, largest first. Nothing here is decided beyond what the plan says.
 
 1. **The CPU's experts at the start of a reply.** The largest measured gap: +24% on the held-out
    mean with the right experts on the dies from the first token (step 325, a bound). Open, not
@@ -205,7 +207,8 @@ step 331, largest first. Nothing here is decided beyond what the plan says.
    items 17, 18: planned; step 76's first try gave +0.6%). Fusing the small kernels is not
    planned (step 324: 1-4% by estimate).
 3. **The prompt** (plan item 37, in progress): with `--prefill-load` die 0's dense work is the
-   limit; what is open is the list at the end of [prefill.md](prefill.md).
+   limit and the other three dies are idle half of the time (step 360); what is open is the
+   list at the end of [prefill.md](prefill.md).
 4. **The load** (plan item 36): the model on huge pages is an option (step 323); whether it
    becomes the default, and the pool reserved at boot, is open.
 5. **The code's hard places** (plan item 38, in progress): the list of places readers found hard to
@@ -290,9 +293,9 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/rt_moe.cpp` | a layer's experts: `moe_launch` (the router, the dispatch to the dies and the CPU, the dies' experts, the shared expert) and `moe_finish` (the CPU's experts, the copies back, the sum); the CPU's experts (`cpu_experts`), the dies' rows back to the home die (`dies_copy_back`, `dies_gather`, with the table of who issues which copy) and what a `--trace` and a `--profile` report are functions of their own below (steps 279, 283-285) |
 | `src/rt_prefill.cpp` | the prompt: `prefill` chooses the path, chunk by chunk (`prefill_chunk`) or layer by layer (`prefill_layers`: the layers and the loads between them; `prompt_layer`: the order of the units' fronts and backs in one layer; `unit_front`, `unit_back`, `unit_fetch`: one unit in one layer, with what a token carries between layers in host memory); docs/prefill.md (steps 277, 286-289) |
 | `src/rt_prefill_load.cpp` | the prompt's loads (`--prefill-load`): a layer's missing experts into borrowed slots before the layer runs, the slots given back at the prompt's end (`Runtime::load_*`; step 276) |
-| `src/kernels.{h,hip}` | the runtime's kernels (norms, attention, indexer, hyper-connections, router, dispatch) |
+| `src/kernels.{h,hip}` | the runtime's kernels (norms, attention: split by chunks of keys for a token or a few, scores then weighted sum for a prompt's launches, step 360; indexer, hyper-connections, router, dispatch) |
 | `src/fp8_gemv.{h,hip}` | exact fp8 x fp8 GEMV |
-| `src/fp4_moe.{h,hip}` | exact fp4 routed-expert kernel (4 launches) |
+| `src/fp4_moe.{h,hip}` | the exact fp4 routed-expert kernels: the fast ones, and `--canon`'s (`fp4_moe_canon_rows`: a block takes an expert with up to 8 of its tokens, steps 357-358) |
 | `src/expert_pool.{h,hip}` | expert slots per die, placement reading and assignment |
 | `src/expert_cache.{h,cpp}` | the adaptive cache: which experts to swap in and out, from recent use |
 | `src/expert_loader.{h,cpp}` | the background loads into pool slots, one thread per die |
@@ -310,7 +313,7 @@ Also the product's: `scripts/serve.sh` and `scripts/chat.sh` (the two ways to st
 |---|---|
 | `tests/ds_test.cpp` | per-layer and end-to-end tests against the goldens |
 | `tests/test_fakequant.cpp`, `tests/test_topk.cpp` | the host rounding functions (`src/fakequant.cpp`) and the indexer's selection against the reference's, bit for bit |
-| `tests/data/e2e/`, `tests/data/fq/` | what the checks compare with, in git: golden sets cut to tokens and logits with the expected hashes (`ref/trim_golden.py`, step 187); the rounding test's vectors; `tests/data/cases/expected.json`, the expected token ids of `tests/cases_check.py` (steps 188, 205-206); `tests/data/speed/baseline.tsv` |
+| `tests/data/e2e/`, `tests/data/fq/` | what the checks compare with, in git: golden sets cut to tokens and logits with the expected hashes (`ref/trim_golden.py`, step 187); the rounding test's vectors; `tests/data/cases/expected.json`, the expected token ids of `tests/cases_check.py` (steps 188, 205-206); `tests/data/speed/baseline.tsv` and `prefill.tsv`, the speed check's baselines |
 | `tests/*_check.py` | the checks `scripts/check.py` runs that are more than one command: one interactive session in a fresh process, and the prompt's tokens of `--chat`, `--think`, `-i` and a raw prompt for a user's text that spells special tokens (`outputs_check.py`, step 340; until step 206 also the product's outputs in one load, now cases), tokens per second for generation and the prompt, and the table of them by commit (`speed_check.py`, steps 190 and 225), sessions (`sessions_check.py`), a matrix against stored records (`matrix_check.py`; by hand since step 207), one run against a hash (`record_check.py`) (steps 188, 190) |
 | `tests/engine.py`, `tests/cases_check.py`, `tests/data/cases/` | checks as a table of cases: one `--requests` engine per configuration takes the cases one after another, each reply against stored token ids (step 205); `default`'s product outputs are its cases (step 206), the sampling matrices of `complete` (step 207) and the sessions' single runs (step 208); `engine.py` is what such checks share |
 | `ref/` | the Python reference, golden export, weight checks, logits comparison |

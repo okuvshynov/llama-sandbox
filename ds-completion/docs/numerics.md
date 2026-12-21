@@ -29,7 +29,7 @@ powers of two (e8m0 / ue8m0), applied in fp32, also exactly.
 | operation | weights | activations | multiply | accumulate |
 |---|---|---|---|---|
 | dense linears (attention q / kv / out, shared expert, engram, indexer q) | fp8 e4m3, ue8m0 scale per 32x32 block | fake-quantized to e4m3, ue8m0 scale per 32 | fp16 pairs via `v_dot2_f32_f16`, exact | fp32 per 32-block, then x both scales; fp32 across blocks and lanes |
-| routed experts, GPU (`hip/fp4_moe.hip`) | fp4 e2m1, e8m0 scale per 32 | e4m3, ue8m0 scale per 32 | fp16 pairs via `v_dot2_f32_f16`, exact | fp32, as above |
+| routed experts, GPU (`src/fp4_moe.hip`) | fp4 e2m1, e8m0 scale per 32 | e4m3, ue8m0 scale per 32 | fp16 pairs via `v_dot2_f32_f16`, exact | fp32, as above |
 | routed experts, CPU (`src/cpu_moe.cpp`, AVX-512) | e2m1 decoded to fp32 by a 16-entry lookup | e4m3 values as fp32 | fp32 FMA (exact: tiny mantissas) | fp32 |
 | hyper-connection mixes, router | fp32 | fp32, not quantized | fp32 FMA | fp32; split-K partials summed in a fixed order |
 | compressor, indexer keys | bf16 in the file, converted to fp32 at load | fp32 | fp32 FMA | fp32 |
@@ -46,7 +46,7 @@ q/k (fp4, e8m0 per 32).
 The table above describes the fast expert kernels: the GPU's and the CPU's each exact in their
 products, but summing in different orders, so an expert's output bits depend on where it runs.
 With `--canon` (README steps 28, 31, 80) both sides use one canonical accumulation
-(`src/canon_dot.cpp` on the CPU, the matching kernel in `hip/fp4_moe.hip`): the same bits on any
+(`src/canon_dot.cpp` on the CPU, the matching kernel in `src/fp4_moe.hip`): the same bits on any
 die and on the CPU. That is what lets the adaptive cache move experts while decoding, speculation
 match plain decoding under it (and what let two machines print one machine's bytes, README step
 111); it is the

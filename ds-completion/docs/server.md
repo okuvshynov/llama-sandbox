@@ -94,7 +94,7 @@ With `stream: true` the reply comes as it is generated (step 161):
 - `ping` every `--ping` seconds (default 10) while nothing else is sent: the prompt running,
   a request waiting for the engine, a tool call being written.
 - The reasoning as `thinking_delta` events and the text as `text_delta` events, as the engine
-  makes the tokens (a verify step's tokens come together, 38-60 tokens a second).
+  makes the tokens (a verify step's tokens come together; the speed: the status in README.md).
 - **Tool calls at the end, whole.** A call can only be parsed when the reply is complete, so
   from the first characters of the tool block on nothing is sent until the reply ends; then
   each call as one `tool_use` block with its input in one `input_json_delta`. A long call (a

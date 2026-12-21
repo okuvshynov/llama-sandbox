@@ -1,4 +1,4 @@
-# Prompt processing on two long prompts, the fastest prompt path (README step 225): `tests/speed_check.py`
+# Prompt processing on three long prompts, the fastest prompt path (README step 225): `tests/speed_check.py`
 # runs it after the held-out prompts. --prefill-load with the adaptive cache (step 230) leaves generation slower, so
 # these are still the plain loop's runs: their generation speed is the plain loop's.
 set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
