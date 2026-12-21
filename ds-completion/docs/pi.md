@@ -35,7 +35,7 @@ Three parts, which need not be on one machine:
        ~/projects/llama-sandbox/ds-completion/scripts/serve.sh                      # the 1214 release
        DS_RELEASE=1017 ~/projects/llama-sandbox/ds-completion/scripts/serve.sh      # or the 1017 release
 
-   What it starts, written out: the server starts the engine itself; everything after `--` is
+   What it starts, written out (the script adds `--max-ctx 262144` and the logs' files): the server starts the engine itself; everything after `--` is
    the engine's command.
 
        cd ~/projects/llama-sandbox/ds-completion
@@ -167,12 +167,12 @@ second one says `(1565 kept)` or a number near it.
 
 ## What to expect
 
-- **Reasoning and text appear as they are generated** (step 161; 38-60 tokens per second).
+- **Reasoning and text appear as they are generated** (step 161; the speed: the status in README.md).
   **A tool call appears when it is complete:** while the model writes one (a file's contents
   in a `write`, for example) nothing arrives, and pi shows its working indicator.
 - **The first request of the first two conversations takes ~15 s before any reply** (~30 s
   for the very first after the server's start): pi's system prompt and tools are ~1,500
-  tokens, processed at ~100 tokens per second. A longer `AGENTS.md` or more tools add to it.
+  tokens, and a prompt of that length waits mostly for its experts' loads. A longer `AGENTS.md` or more tools add to it.
   From the third conversation on they are taken from a saved point (step 160) and the reply
   starts within a second, as long as the system prompt and tools stay the same (the same
   directory, the same `AGENTS.md`) and so does `--thinking`: with reasoning the prompt starts
@@ -207,7 +207,7 @@ second one says `(1565 kept)` or a number near it.
 | `the prompt is N tokens; --max-ctx is 65536` | the conversation outgrew the context: compact it in pi (`/compact`) or raise both limits |
 | every request `(0 kept)` | something else uses the server between pi's requests; or the server is older than step 158. The engine's `# context: they part at token N: ...` line in the server's log shows where the prompt and the context part (step 164) |
 | much slower than above | a cold page cache after a reboot (section 1, item 3) |
-| `malloc_consolidate(): invalid chunk size` when the server stops | a known abort at the engine's exit (steps 91, 93); nothing is lost |
+| `malloc_consolidate(): invalid chunk size` when the server stops | a known abort at the engine's exit (steps 93, 96); nothing is lost |
 
 To see exactly what pi sent and what the model wrote, start the server with `--dump DIR`:
 one JSON file per request with the request, the rendered prompt, the raw reply and the message.

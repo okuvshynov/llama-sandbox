@@ -62,6 +62,10 @@ not for timings.
 |---|---|---|---|---|
 | `DS_ATTN_DUMP` | a path, written | `bench-slices` writes the attention core's results of three passes; the files of two runs are compared with `cmp` | 227 | `tools/bench_slices.cpp` |
 | `DS_ATTN_PER` | a number (default 8) | with `DS_ATTN_DUMP`: tokens per launch | 227 | `tools/bench_slices.cpp` |
+| `DS_BOOT_SYS` | a path (default `/sys`) | another tree in place of `/sys` for the boot scripts, for their test (`tests/boot_test.py`) | commit 81e1272 | `scripts/boot/fans.sh`, `scripts/boot/gpu-clock.sh` |
+| `DS_BOOT_WAIT` | a number of seconds (default 60 for the fans, 30 for the clock) | how long a boot script waits for its device's files to appear | commit 81e1272 | `scripts/boot/fans.sh`, `scripts/boot/gpu-clock.sh` |
+| `DS_ENCODING_DIR` | a path | the directory of the release's `encoding.py` for the reference tokenizer's cases (default: the 1214 release's `official/encoding`) | 338 | `ref/tokenize_cases.py` |
+| `DS_TOKENIZER` | a path | the `tokenizer.json` those cases read (default `~/llms/ds-flash/tokenizer.json`) | 338 | `ref/tokenize_cases.py` |
 | `DS_BIN` | a path | the request test's header cases against another `ds-completion` (default `bin-hip/ds-completion`) | 183 | `tests/requests_test.py` |
 | `DS_LOGS` | a path | where `scripts/serve.sh` makes its directory of logs per start (default `~/ds-serve-logs`) | 167 | `scripts/serve.sh` |
 | `DS_MODEL` | a path | the model's first shard somewhere else, such as the copy on huge pages (default: the one in `~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/`) | 323 | `tests/engine.py`, `scripts/model-files.sh`, `scripts/run_matrix.py` |

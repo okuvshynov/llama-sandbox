@@ -161,7 +161,7 @@ DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
 `DS_RELEASE` gives the server the release's `encoding.py` and the model's name in replies
 (`--encoding`, `--model-name` to say them outright). `scripts/serve.sh` is this command with every log kept in a new directory under
 `~/ds-serve-logs/` per start, and `--max-ctx 262144`. It prints `listening 8080` when the model
-is loaded (~2.5 min). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
+is loaded (about two minutes; the start's times are in the status of README.md). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
 any API key, or the [pi](https://github.com/earendil-works/pi) coding harness
 ([docs/pi.md](docs/pi.md)). One request at a time; no authentication, so a private network
 only. What it reads of a request, what it refuses, the logs and the metrics:
@@ -194,7 +194,7 @@ cache.
 - `-i` sessions: one line per turn, no system prompt, no tool calls.
 - Context: 65,536 tokens by default (prompt + generation), up to the model's
   1,048,576 with `--max-ctx N` (~6.4 KB of GPU 0 memory per position). A 30k-token prompt takes
-  1.5 min with `--prefill-load` and 5-7.5 min in chunks.
+  a little over a minute with `--prefill-load` (its speed: the status in README.md) and 5-7.5 min in chunks.
 - The dense part uses one GPU; the others only hold experts with `--placement`.
 - At exit the process sometimes aborts (signal 6, exit code 134) inside the GPU runtime's
   shutdown, after `main` has returned: the output and the timing lines are complete by then

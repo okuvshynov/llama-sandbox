@@ -10,7 +10,7 @@ differs between the two releases is in its "The two releases".
 ## Which settings for which job
 
 **Long generation** (reasoning, long answers): speculative decoding + the adaptive expert cache.
-The fastest setting; a long reasoning run gains most (57.0 t/s on the held-out long proof). The
+The fastest setting; a long reasoning run gains most. The
 cache first registers the experts' memory with the GPUs, in the background (a minute to five
 from the page cache, half a minute from huge pages: both below; generation runs at the static
 placement's speed meanwhile), so it pays off for runs of a few minutes or more:
@@ -77,7 +77,7 @@ the model on huge pages without a command typed after a reboot:
     sudo scripts/boot/install.sh                    # installs; in effect from the next boot
     sudo scripts/boot/install.sh --remove
 
-`--fans P` (a percentage, 100 unless given), `--sclk L` (6), `--release R` or `--model FILE`,
+`--fans P` (a percentage, 100 unless given), `--sclk L` (6), `--release R` or `--model FILE`, `--user U` (who owns the copy and runs it; who called sudo unless given),
 and `--no-fans`, `--no-clock`, `--no-model` for a part left out. What it installs:
 
 | | how | where its values are |
@@ -121,8 +121,8 @@ Options:
   one (the default, `--temp 0`). The model card's settings are `--temp 1 --top-p 0.95`. One seed
   gives one output, whatever the placement (with `--canon`) and with or without `--spec`. README steps 148-151.
 - neither: the prompt is raw text after BOS.
-- `--requests` (in place of a prompt): prompts from stdin, one after another, each
-  with the reply of an empty context; the reply's tokens as lines on stdout. For a server's front. The
+- `--requests` (in place of a prompt): prompts from stdin, one after another; a request goes on from the context the engine
+  kept when its prompt starts with it, and from an empty one otherwise; the reply's tokens as lines on stdout. For a server's front. The
   protocol: `docs/requests.md`. README steps 152, 158.
   `python3 server/ds_server.py [--port 8080] -- <this command with --requests>` puts an HTTP server
   with the Anthropic Messages API in front of it (`docs/server.md`, README step 153).
