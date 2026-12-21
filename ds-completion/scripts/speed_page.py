@@ -17,7 +17,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY = 'results/speed/history.tsv'
-PREFILL = [('p20000', '6,106 tokens'), ('p6000', '1,989 tokens')]  # the series of the first chart, in their order
+PREFILL = [('p30k', '30,504 tokens'), ('p20000', '6,106 tokens'), ('p6000', '1,989 tokens')]  # the series of the first chart, in their order
 
 
 def git(*args):
@@ -39,7 +39,7 @@ def main():
             rows.append(dict(zip(cols, f + [''] * (len(cols) - len(f)))))
     points = {}
     for r in sorted(rows, key=lambda r: r['date']):  # a later run of the same commit and prompt replaces an earlier one
-        p = points.setdefault(r['commit'], {'commit': r['commit'], 'prefill': {}, 'heldout': {}, 'flags': {}, 'date': {}})
+        p = points.setdefault(r['commit'], {'commit': r['commit'], 'prefill': {}, 'heldout': {}, 'long': {}, 'flags': {}, 'date': {}})  # (long: in the data, not drawn yet)
         num = lambda s: float(s) if s else None
         p[r['set']][r['prompt']] = {'tokens': int(r['prompt_tokens']), 'prefill': num(r['prefill_tps']), 'decode': num(r['decode_tps'])}
         p['flags'][r['set']] = r['flags']

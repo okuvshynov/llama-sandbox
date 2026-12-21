@@ -1,0 +1,4 @@
+# name|file|tokens to generate|the prompt's file, as tests/data/speed/prefill-prompts.txt; with --chat (long.matrix) 6,109 and 30,507 tokens.
+# Their outputs: results/1214/ref/prefill/fastest-chat-<name>.out
+p20000|file|300|results/prefill/1201/runs/p20000.txt
+p30k|file|300|prompts/ds-completion-readme-ddf9b43.md
