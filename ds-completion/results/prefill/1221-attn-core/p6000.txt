@@ -1,0 +1,7 @@
+# Step 360: the 1,989-token prompt (results/prefill/1201/runs/p6000.txt), main's binary (base: edbee37) and the step's (new: f28d143) in turn, right after check.py speed had it at 136.23 t/s against the baseline's 139.60: bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --canon --prefill-load -n 128 -f <prompt>; the md5 of the output, the prompt's time; sclk 6, 2026-12-21 12:45.
+rep 0 base rc=0 5162ae48 prompt: 1989 tokens in 14.68 s = 135.52 t/s
+rep 0 new rc=0 5162ae48 prompt: 1989 tokens in 14.68 s = 135.53 t/s
+rep 1 base rc=0 5162ae48 prompt: 1989 tokens in 14.68 s = 135.48 t/s
+rep 1 new rc=0 5162ae48 prompt: 1989 tokens in 14.67 s = 135.57 t/s
+rep 2 base rc=0 5162ae48 prompt: 1989 tokens in 14.68 s = 135.45 t/s
+rep 2 new rc=0 5162ae48 prompt: 1989 tokens in 14.69 s = 135.43 t/s

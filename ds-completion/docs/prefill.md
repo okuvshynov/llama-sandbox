@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-21, step 358)
+# How the prompt is processed (2026-12-21, step 360)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-358 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-360 for the rest); what is planned is
 in [plan.md](plan.md), item 37.
 
 ## The task
@@ -39,7 +39,7 @@ computes one half's CPU experts, die 0 runs the other half's front (step 38). Pe
 have a region per half (`set_half`).
 
 The fp8 matrices take a unit's tokens in one launch each (`fp8_gemm`; since step 226 the
-matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs up to 64 tokens per launch (step 227; 8 before, and in generation) and the indexer 32 queries per
+matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs up to 64 tokens per launch (step 227; 8 before, and in generation), the scores of a token's chunks of keys first and then the weighted sum with the chunks merged in the block (step 360: no partial outputs through memory) and the indexer 32 queries per
 launch (step 221; a query reads only the keys of its own position, and a block of the scoring kernel takes a tile of keys against several of the queries, step 355; past 16,384 compressed positions with its candidate blocks, step 348); the compressor does the
 groups that lie inside the unit in one launch per kernel (step 222), and token by token the
 few tokens that complete a group begun before it.
@@ -149,22 +149,22 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token (step 358's traces,
-`results/prefill/1221-expert-groups/trace-n*.txt`, one run each; a layer above 20 runs only the
+`--prefill-load`, `--canon`, per prompt token (step 360's traces,
+`results/prefill/1221-attn-core/trace-n*.txt`, one run each; a layer above 20 runs only the
 prompt's last tokens, so its time is spread over all of them):
 
 | | 6,106 tokens | 30,504 tokens |
 |---|---|---|
-| wall (traced) | 2.61 ms | 2.28 ms |
-| die 0's own work | 2.49 | 2.26 |
-| die 0 waiting for the other dies' experts | 0.09 | 0.02 |
-| the host waiting for loads between layers | 0.56 | 0.11 |
-| dies 1-3 busy with experts | 41-46% of the time | 40-44% |
+| wall (traced) | 2.37 ms | 2.08 ms |
+| die 0's own work | 2.26 | 2.05 |
+| die 0 waiting for the other dies' experts | 0.08 | 0.02 |
+| the host waiting for loads between layers | 0.64 | 0.12 |
+| dies 1-3 busy with experts | 45-50% of the time | 44-48% |
 
-- Die 0's work at 30,504 tokens: the attention core 0.67, the attention output 0.47, the
+- Die 0's work at 30,504 tokens: the attention output 0.47, the attention core 0.47, the
   query 0.23, the shared expert 0.21, the stream mixing 0.20, the indexer 0.15, the router
-  0.10, the engram layers 0.09, the compressor 0.04. At 6,106: 0.75, 0.54, 0.27, 0.25, 0.24,
-  0.07, 0.12, 0.09, 0.05. The indexer grows with the length.
+  0.10, the engram layers 0.09, the compressor 0.04. At 6,106: 0.54, 0.53, 0.27, 0.24, 0.24,
+  0.07, 0.12, 0.09, 0.04. The indexer grows with the length.
 - Die 0's own work sets the pace of every layer up to 20: since step 358 the other dies'
   experts take less than half of a layer's time, and die 0 waits for them 0.6 s of a
   30,504-token prompt (5.2 s before step 357, 2.5 before step 358): about 14 ms in every layer,
