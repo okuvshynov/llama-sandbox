@@ -1,0 +1,21 @@
+# Step 357: bin-hip/bench-expert-tokens 5 (tools/bench_expert_tokens.hip) before the step's change of canon_down_kernel: one die,
+# 128 experts, a unit of 256 tokens, random data. main 51800ea + the tool; sclk 6 (scripts/set_vega_freq.sh), fans full; 2026-12-20, booted 20:10.
+# The best of 5 after one not counted. 'x': against the engine's kernels of the same routing.
+
+uniform routing: 525 pairs on the die over 128 experts (4.1 tokens an expert, at most 11), 9.9 GB of weights by pair
+  the engine's (a pair a block)                gate and up   10.79 ms  activation  0.13  down    8.32  together   19.24 ms =  36.6 us a pair, 513 GB/s
+  a pair a block, these kernels                gate and up   11.48 ms  activation  0.14  down    6.52  together   18.13 ms =  34.5 us a pair  x1.06  525 blocks' groups  the same bits
+  an expert with up to 1 tokens a block        gate and up   11.43 ms  activation  0.14  down    6.28  together   17.85 ms =  34.0 us a pair  x1.08  525 blocks' groups  the same bits
+  an expert with up to 2 tokens a block        gate and up    7.67 ms  activation  0.15  down    4.16  together   11.98 ms =  22.8 us a pair  x1.61  292 blocks' groups  the same bits
+  an expert with up to 4 tokens a block        gate and up    6.91 ms  activation  0.14  down    3.83  together   10.88 ms =  20.7 us a pair  x1.77  178 blocks' groups  the same bits
+  an expert with up to 3 tokens a block        gate and up    7.14 ms  activation  0.14  down    3.81  together   11.09 ms =  21.1 us a pair  x1.73  216 blocks' groups  the same bits
+  an expert with up to 8 tokens a block        gate and up    6.44 ms  activation  0.13  down    3.56  together   10.14 ms =  19.3 us a pair  x1.90  132 blocks' groups  the same bits
+
+skewed routing: 513 pairs on the die over 110 experts (4.7 tokens an expert, at most 37), 9.6 GB of weights by pair
+  the engine's (a pair a block)                gate and up   11.39 ms  activation  0.14  down    8.25  together   19.78 ms =  38.6 us a pair, 487 GB/s
+  a pair a block, these kernels                gate and up   11.25 ms  activation  0.14  down    6.34  together   17.74 ms =  34.6 us a pair  x1.12  513 blocks' groups  the same bits
+  an expert with up to 1 tokens a block        gate and up   11.17 ms  activation  0.14  down    6.16  together   17.47 ms =  34.1 us a pair  x1.13  513 blocks' groups  the same bits
+  an expert with up to 2 tokens a block        gate and up    7.55 ms  activation  0.15  down    4.08  together   11.79 ms =  23.0 us a pair  x1.68  283 blocks' groups  the same bits
+  an expert with up to 4 tokens a block        gate and up    6.84 ms  activation  0.13  down    3.78  together   10.75 ms =  21.0 us a pair  x1.84  181 blocks' groups  the same bits
+  an expert with up to 3 tokens a block        gate and up    7.05 ms  activation  0.14  down    3.82  together   11.01 ms =  21.5 us a pair  x1.80  218 blocks' groups  the same bits
+  an expert with up to 8 tokens a block        gate and up    6.37 ms  activation  0.14  down    3.60  together   10.10 ms =  19.7 us a pair  x1.96  134 blocks' groups  the same bits

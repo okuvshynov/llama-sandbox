@@ -14681,3 +14681,51 @@ the same bytes, the trace file 7.8 MB where it was 108.
 
 **The decision.** The marks' change kept (no output changes; `--profile` and `--trace`
 alone). `docs/prefill.md`, "Where the time goes now", has this step's table.
+
+## Step 357: a token's first output row computed once, not in every thread of the experts' down kernel
+
+**The question.** After step 356 the busiest die's experts set the pace in about half of the
+reader layers of a long prompt. How do the experts' kernels treat a unit's tokens, and is
+there time in them that is not the arithmetic?
+
+**What the kernels do** (`src/fp4_moe.hip`, the placement-invariant ones). A block is a
+(token, expert) pair's rows: every pair reads and decodes the expert's weights for itself,
+whatever other tokens of the unit use the same expert (about 4 per expert on a die). That is
+the next step's subject. This one is smaller: `canon_down_kernel` writes a pair's row at
+`base_t + j`, the count of the pairs of the tokens before it, and computed `base_t` with a
+loop over those tokens in every thread: up to 255 loads before a row's first weight.
+
+**The benchmark.** `tools/bench_expert_tokens.hip` (`bin-hip/bench-expert-tokens`): one die
+with 128 experts, a unit of 256 tokens each routed to 6 of 384 experts, random data; the
+engine's kernels against kernels that take an expert with a group of its tokens per block,
+every output row compared bit for bit. `results/prefill/1220-expert-tokens/`.
+
+| a unit's 525 pairs | gate and up | down | together |
+|---|---|---|---|
+| the engine's kernels before | 10.79 ms | 8.32 ms | 19.24 ms, 36.6 us a pair |
+| with a token's base computed once | 10.87 | 6.04 | 17.06 ms, 32.5 us a pair |
+| an expert with up to 8 of its tokens a block (not in the engine yet) | 6.46 | 3.56 | 10.15 ms, 19.3 us a pair |
+
+The benchmark's pace is the engine's: 39-40 us a pair in step 356's trace.
+
+**The change.** `canon_base_kernel` computes the M bases once into the scratch (a thread a
+token); `canon_down_kernel` reads its token's. The rows are the same.
+
+**The runs.** Main's binary against the changed one, alternating, `scripts/fastest.sh`'s
+settings with `--chat -n 300`, sclk 6, fans full (`runs.txt`).
+
+| | main | the change |
+|---|---|---|
+| the prompt, 6,109 tokens | 20.03, 20.08 s | 19.29, 19.33 s |
+| its reply, 261 tokens | 8.07, 8.04 s | 8.09, 8.11 s |
+| the prompt, 30,507 tokens | 76.52, 76.56 s | 74.10, 74.14 s |
+| its reply, 300 tokens | 6.81, 6.72 s | 6.77, 6.83 s |
+
+The same bytes in all nine runs.
+
+**What was found.** The prompt is 3.7% shorter at 6,109 tokens (0.74 s) and 3.2% at 30,507
+(2.4 s): 304.6 -> 316.3 and 398.6 -> 411.6 t/s. More than I expected (1 s at 30,507) from
+die 0's 5.2 s of wait for the dies: the dies' kernels 11% shorter take off nearly half of
+it. A reply does not change: a step's few tokens have small bases.
+
+**The decision.** Kept. Next: an expert with a group of its tokens per block.
