@@ -14724,9 +14724,26 @@ settings with `--chat -n 300`, sclk 6, fans full (`runs.txt`).
 The same bytes in all nine runs.
 
 **What was found.** The prompt is 3.7% shorter at 6,109 tokens (0.74 s) and 3.2% at 30,507
-(2.4 s): 304.6 -> 316.3 and 398.6 -> 411.6 t/s. More than I expected (1 s at 30,507) from
-die 0's 5.2 s of wait for the dies: the dies' kernels 11% shorter take off nearly half of
-it. A reply does not change: a step's few tokens have small bases.
+(2.4 s): 304.6 -> 316.3 and 398.6 -> 411.6 t/s. A reply does not change: a step's few tokens
+have small bases.
+
+**Why more than the kernels' 11% of a wait of 5.2 s** (I expected 1 s at 30,507 tokens).
+Traces of both binaries, `--canon --prefill-load` without the cache (`trace-*.txt` beside
+the benchmark): 78.63 -> 76.51 s at 30,504 tokens, 22.06 -> 21.47 s at 6,106.
+
+| per prompt token | 30,504 tokens | 6,106 tokens |
+|---|---|---|
+| die 0's own work | 2.25 -> 2.26 ms | 2.47 -> 2.48 |
+| die 0 waiting for the other dies | 0.17 -> 0.08 | 0.39 -> 0.25 |
+| a die busy with experts | 1.68-1.77 -> 1.51-1.60 | 2.02-2.09 -> 1.82-1.89 |
+| the host waiting for loads | 0.09 -> 0.10 | 0.52 -> 0.55 |
+
+Nothing but the wait moved: 5.2 -> 2.5 s at 30,504 tokens. The wait is not a share of the
+dies' time but the difference of two nearly equal times: in a reader layer die 0 works 2.77 s
+and waited 0.33-0.49 s for its busiest die (layers 3, 5, 7, 9, 11), so that die took about
+3.1-3.25 s, and 11% of that is 0.35 s, most of the wait: those layers now wait 0.13-0.21 s.
+Layer 0 (die 0's own work 2.05 s): 0.64 -> 0.39 s. The loads' wait grew by 0.4 s, the
+layers above 20 computing faster than their loads arrive (step 352).
 
 | check | result |
 |---|---|
@@ -14736,4 +14753,5 @@ it. A reply does not change: a step's few tokens have small bases.
 | `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (532 s) |
 | `scripts/check.py speed` | all passed (1,135 s): generation 46.19 t/s against the baseline's 46.58, the same within 2%; the prompt 286.31 t/s at 6,106 tokens against step 355's run, 277.27 (+3.3%; the baseline, step 347's, is 267.88) and 135.13 at 1,989 against 135.22 |
 
-**The decision.** Kept. Next: an expert with a group of its tokens per block.
+**The decision.** Kept. Next: an expert with a group of its tokens per block; with 2.5 s of
+wait left at 30,504 tokens, that is what it can take from the prompt as the work is split now.
