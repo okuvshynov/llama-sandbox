@@ -348,55 +348,79 @@ __device__ inline CanonX canon_load(const int8_t* d0, const int8_t* d1, const in
   return x;
 }
 
-// one block's exact sum: 16 code bytes against the digits of its 32 activations
-__device__ inline int canon_block(uint4 w, const CanonX& x) {
+// a block's 32 weights as signed bytes 2 w: [low / high nibbles][4 x 4 bytes]
+struct CanonW { int wl[4], wh[4]; };
+__device__ inline CanonW canon_decode(uint4 w) {
   const uint32_t wv[4] = {w.x, w.y, w.z, w.w};
-  const int* a0 = x.v[0][0]; const int* b0 = x.v[0][1];
-  const int* a1 = x.v[1][0]; const int* b1 = x.v[1][1];
-  const int* a2 = x.v[2][0]; const int* b2 = x.v[2][1];
+  CanonW d;
+#pragma unroll
+  for (int g = 0; g < 4; g++) {
+    d.wl[g] = canon_w4(wv[g] & 0x0F0F0F0Fu);
+    d.wh[g] = canon_w4((wv[g] >> 4) & 0x0F0F0F0Fu);
+  }
+  return d;
+}
+
+// one block's exact sum: its 32 weights against the digits of its 32 activations
+__device__ inline int canon_dot(const CanonW& w, const CanonX& x) {
   int P0 = 0, P1 = 0, P2 = 0;
 #pragma unroll
   for (int g = 0; g < 4; g++) {
-    const int wl = canon_w4(wv[g] & 0x0F0F0F0Fu), wh = canon_w4((wv[g] >> 4) & 0x0F0F0F0Fu);
-    P0 = __builtin_amdgcn_sdot4(wl, a0[g], P0, false);
-    P0 = __builtin_amdgcn_sdot4(wh, b0[g], P0, false);
-    P1 = __builtin_amdgcn_sdot4(wl, a1[g], P1, false);
-    P1 = __builtin_amdgcn_sdot4(wh, b1[g], P1, false);
-    P2 = __builtin_amdgcn_sdot4(wl, a2[g], P2, false);
-    P2 = __builtin_amdgcn_sdot4(wh, b2[g], P2, false);
+    P0 = __builtin_amdgcn_sdot4(w.wl[g], x.v[0][0][g], P0, false);
+    P0 = __builtin_amdgcn_sdot4(w.wh[g], x.v[0][1][g], P0, false);
+    P1 = __builtin_amdgcn_sdot4(w.wl[g], x.v[1][0][g], P1, false);
+    P1 = __builtin_amdgcn_sdot4(w.wh[g], x.v[1][1][g], P1, false);
+    P2 = __builtin_amdgcn_sdot4(w.wl[g], x.v[2][0][g], P2, false);
+    P2 = __builtin_amdgcn_sdot4(w.wh[g], x.v[2][1][g], P2, false);
   }
   return P0 + (P1 << 7) + (P2 << 14);
 }
 
-// R consecutive rows (codes stride K/2, scales stride nb), lane l (of 16 per row): blocks l,
-// l + 16, ...; then the xor tree. The R rows share each activation load; every row's
-// arithmetic is the one-row specification.
-template <int R>
-__device__ inline void canon_rows(const uint8_t* __restrict__ wc, const uint8_t* __restrict__ ws, int nb,
-                                  const int8_t* d0, const int8_t* d1, const int8_t* d2, const float* c, int l,
-                                  float* out) {
-  float acc[R];
+struct CanonActDev { int8_t *d0, *d1, *d2; float* c; };
+
+// R consecutive rows (codes stride K/2, scales stride nb) against n <= TB activation vectors
+// (vector u at element offset off[u] of a), lane l (of 16 per row): blocks l, l + 16, ...; then
+// the xor tree. A weight block is read and decoded once for the n vectors (step 358), and the R
+// rows share each activation load; per (row, vector) the arithmetic is the one-row specification.
+template <int R, int TB>
+__device__ inline void canon_rows(const uint8_t* __restrict__ wc, const uint8_t* __restrict__ ws, int nb, CanonActDev a,
+                                  const size_t* off, int n, int l, float out[R][TB]) {
+  float acc[R][TB];
 #pragma unroll
-  for (int i = 0; i < R; i++) acc[i] = 0.0f;
+  for (int i = 0; i < R; i++)
+#pragma unroll
+    for (int u = 0; u < TB; u++) acc[i][u] = 0.0f;
   for (int b = l; b < nb; b += 16) {
-    const CanonX x = canon_load(d0 + b * 32, d1 + b * 32, d2 + b * 32);
+    CanonW w[R];
+    float sc[R];
 #pragma unroll
     for (int i = 0; i < R; i++) {
-      const int S = canon_block(*(const uint4*)(wc + (size_t)i * nb * 16 + (size_t)b * 16), x);
-      const float scale = __fmul_rn(__uint_as_float((uint32_t)ws[(size_t)i * nb + b] << 23), c[b]);
-      acc[i] = __fadd_rn(acc[i], __fmul_rn((float)S, scale));
+      w[i] = canon_decode(*(const uint4*)(wc + (size_t)i * nb * 16 + (size_t)b * 16));
+      sc[i] = __uint_as_float((uint32_t)ws[(size_t)i * nb + b] << 23);
+    }
+#pragma unroll
+    for (int u = 0; u < TB; u++) {
+      if (u < n) {  // (the same for the whole block of threads; a break here keeps the loop from being unrolled)
+        const size_t o = off[u] + (size_t)b * 32;
+        const CanonX x = canon_load(a.d0 + o, a.d1 + o, a.d2 + o);
+        const float c = a.c[o / 32];
+#pragma unroll
+        for (int i = 0; i < R; i++)
+          acc[i][u] = __fadd_rn(acc[i][u], __fmul_rn((float)canon_dot(w[i], x), __fmul_rn(sc[i], c)));
+      }
     }
   }
 #pragma unroll
-  for (int i = 0; i < R; i++) {
+  for (int i = 0; i < R; i++)
 #pragma unroll
-    for (int o = 8; o > 0; o >>= 1) acc[i] = __fadd_rn(acc[i], __shfl_xor(acc[i], o, 16));
-    out[i] = acc[i];
-  }
+    for (int u = 0; u < TB; u++) {
+#pragma unroll
+      for (int o = 8; o > 0; o >>= 1) acc[i][u] = __fadd_rn(acc[i][u], __shfl_xor(acc[i][u], o, 16));
+      out[i][u] = acc[i][u];
+    }
 }
-constexpr int kCanonR = 2;  // rows per lane group
-
-struct CanonActDev { int8_t *d0, *d1, *d2; float* c; };
+constexpr int kCanonR = 2;   // rows per lane group
+constexpr int kCanonTB = 8;  // pairs of one expert per block (bench-expert-tokens: 19 us a pair for a unit, 21 with 4)
 
 // Chunks: token t = blockIdx.z uses sel's entries j < count_t (expert ids / slots, weights). Its
 // rows land at (base_t + j), base_t = the counts of the tokens before it: the rows are compact.
@@ -407,22 +431,61 @@ __device__ inline int canon_base(const ExpertSel& sel, int k, int t) {
   return b;
 }
 
-__global__ void __launch_bounds__(256) canon_gate_up_kernel(GpuMatrix gate, GpuMatrix up, ExpertSel sel, int k, CanonActDev x,
-                                                            float* __restrict__ gu) {
-  const int j = blockIdx.y >> 1, t = blockIdx.z;
-  if (j >= canon_count(sel, k, t)) return;
+// Step 358: the pairs (token t, entry j: pair t * k + j) of one expert in groups of up to kCanonTB,
+// in the pairs' order. The first pair of a group is its leader: n[leader] = the group's size,
+// tj[leader][u] = its pairs; n is 0 for every other pair and for an unused entry. A pair looks at
+// every pair of the launch for its expert's: M * k loads a thread, once per launch.
+struct CanonGroups { int* n; int* tj; };
+__global__ void canon_groups_kernel(ExpertSel sel, int k, int M, CanonGroups g) {
+  const int p = blockIdx.x * blockDim.x + threadIdx.x, t = p / k, j = p - t * k;
+  if (p >= M * k) return;
+  if (j >= canon_count(sel, k, t)) {
+    g.n[p] = 0;
+    return;
+  }
+  const int e = sel.ids[t * sel.stride + j];
+  int r = 0, total = 0, leader = p;  // r: its expert's pairs before p
+  for (int u = 0; u < M; u++) {
+    const int c = canon_count(sel, k, u);
+    for (int i = 0; i < c; i++)
+      if (sel.ids[u * sel.stride + i] == e) {
+        const int q = u * k + i;
+        if (q < p) {
+          if (r % kCanonTB == 0) leader = q;
+          r++;
+        }
+        total++;
+      }
+  }
+  if (r % kCanonTB == 0) leader = p;
+  g.tj[leader * kCanonTB + r % kCanonTB] = p;
+  g.n[p] = leader == p ? min(kCanonTB, total - r) : 0;
+}
+
+// A block: R rows of a group's expert against the group's tokens; the block of a pair that leads
+// no group has nothing to do.
+__global__ void __launch_bounds__(256) canon_gate_up_kernel(GpuMatrix gate, GpuMatrix up, ExpertSel sel, int k, CanonGroups g,
+                                                            CanonActDev x, float* __restrict__ gu) {
+  const int p = blockIdx.z * k + (blockIdx.y >> 1), n = g.n[p];
+  if (n == 0) return;
   const GpuMatrix& m = (blockIdx.y & 1) ? up : gate;
   const int N = m.N, nb = m.K / 32, lane = threadIdx.x & 63, l = lane % 16;
   const int row = ((blockIdx.x * 4 + (threadIdx.x >> 6)) * 4 + lane / 16) * kCanonR;  // N % kCanonR == 0
   const int r = row < N ? row : N - kCanonR;
-  const int e = sel.ids[t * sel.stride + j];
-  const size_t xo = (size_t)t * m.K;
-  float v[kCanonR];
-  canon_rows<kCanonR>(m.codes + (size_t)e * m.codes_stride + (size_t)r * (m.K / 2),
-                      m.scales + (size_t)e * m.scales_stride + (size_t)r * nb, nb, x.d0 + xo, x.d1 + xo, x.d2 + xo,
-                      x.c + xo / 32, l, v);
+  const int e = sel.ids[blockIdx.z * sel.stride + (blockIdx.y >> 1)];
+  size_t off[kCanonTB];
+#pragma unroll
+  for (int u = 0; u < kCanonTB; u++) off[u] = u < n ? (size_t)(g.tj[p * kCanonTB + u] / k) * m.K : 0;
+  float v[kCanonR][kCanonTB];
+  canon_rows<kCanonR, kCanonTB>(m.codes + (size_t)e * m.codes_stride + (size_t)r * (m.K / 2),
+                                m.scales + (size_t)e * m.scales_stride + (size_t)r * nb, nb, x, off, n, l, v);
   if (row < N && l == 0)
-    for (int i = 0; i < kCanonR; i++) gu[((size_t)t * 2 * k + blockIdx.y) * N + row + i] = v[i];
+#pragma unroll
+    for (int u = 0; u < kCanonTB; u++)
+      if (u < n) {
+        float* y = gu + ((size_t)g.tj[p * kCanonTB + u] * 2 + (blockIdx.y & 1)) * N + row;
+        for (int i = 0; i < kCanonR; i++) y[i] = v[i][u];
+      }
 }
 
 // w_j * silu(min(gate, lim)) * clamp(up, +-lim) (canon_math.h), then act_quant into digits;
@@ -456,24 +519,29 @@ __global__ void canon_base_kernel(ExpertSel sel, int k, int M, int* base) {
   if (t < M) base[t] = canon_base(sel, k, t);
 }
 
-// one expert's down rows: rows[base_t + j] (no sum)
-__global__ void __launch_bounds__(256) canon_down_kernel(GpuMatrix down, ExpertSel sel, int k, CanonActDev a, const int* base,
-                                                         float* __restrict__ rows) {
-  const int j = blockIdx.y, t = blockIdx.z;
-  if (j >= canon_count(sel, k, t)) return;
+// a group's down rows: pair (t, j)'s at rows[base_t + j] (no sum)
+__global__ void __launch_bounds__(256) canon_down_kernel(GpuMatrix down, ExpertSel sel, int k, CanonGroups g, CanonActDev a,
+                                                         const int* base, float* __restrict__ rows) {
+  const int p = blockIdx.z * k + blockIdx.y, n = g.n[p];
+  if (n == 0) return;
   const int N = down.N, F = down.K, nb = F / 32, lane = threadIdx.x & 63, l = lane % 16;
   const int row = ((blockIdx.x * 4 + (threadIdx.x >> 6)) * 4 + lane / 16) * kCanonR;
   const int r = row < N ? row : N - kCanonR;
-  const int e = sel.ids[t * sel.stride + j];
-  const size_t ao = ((size_t)t * k + j) * F;
-  float v[kCanonR];
-  canon_rows<kCanonR>(down.codes + (size_t)e * down.codes_stride + (size_t)r * (F / 2),
-                      down.scales + (size_t)e * down.scales_stride + (size_t)r * nb, nb, a.d0 + ao, a.d1 + ao, a.d2 + ao,
-                      a.c + ao / 32, l, v);
-  if (row < N && l == 0) {
-    float* y = rows + (size_t)(base[t] + j) * N;
-    for (int i = 0; i < kCanonR; i++) y[row + i] = v[i];
-  }
+  const int e = sel.ids[blockIdx.z * sel.stride + blockIdx.y];
+  size_t off[kCanonTB];
+#pragma unroll
+  for (int u = 0; u < kCanonTB; u++) off[u] = u < n ? (size_t)g.tj[p * kCanonTB + u] * F : 0;
+  float v[kCanonR][kCanonTB];
+  canon_rows<kCanonR, kCanonTB>(down.codes + (size_t)e * down.codes_stride + (size_t)r * (F / 2),
+                                down.scales + (size_t)e * down.scales_stride + (size_t)r * nb, nb, a, off, n, l, v);
+  if (row < N && l == 0)
+#pragma unroll
+    for (int u = 0; u < kCanonTB; u++)
+      if (u < n) {
+        const int tj = g.tj[p * kCanonTB + u];
+        float* y = rows + (size_t)(base[tj / k] + tj % k) * N + row;
+        for (int i = 0; i < kCanonR; i++) y[i] = v[i][u];
+      }
 }
 
 // y = ((0 + rows[0]) + rows[1]) + ... (expert order, as CpuMoeKernel::forward_canon)
@@ -487,7 +555,7 @@ __global__ void canon_sum_kernel(const float* rows, int k, int E, float* y) {
 
 size_t fp4_moe_canon_rows_scratch_bytes(int E, int F, int k, int M) {
   const size_t mk = (size_t)M * k;
-  return (size_t)M * E * 3 + (size_t)M * E / 32 * 4 + mk * F * 4 * 2 + mk * F * 3 + mk * F / 32 * 4 + (size_t)M * 4 + 256 * 10;
+  return (size_t)M * E * 3 + (size_t)M * E / 32 * 4 + mk * F * 4 * 2 + mk * F * 3 + mk * F / 32 * 4 + (size_t)M * 4 + mk * 4 * (1 + kCanonTB) + 256 * 12;
 }
 
 size_t fp4_moe_canon_scratch_bytes(int E, int F, int k) {
@@ -505,11 +573,13 @@ void fp4_moe_canon_rows(const GpuExperts& ex, const float* x, ExpertSel sel, int
   float* gu = (float*)take(mk * F * 4 * 2);
   CanonActDev aa = {(int8_t*)take(mk * F), (int8_t*)take(mk * F), (int8_t*)take(mk * F), (float*)take(mk * F / 32 * 4)};
   int* base = (int*)take((size_t)M * 4);
+  const CanonGroups g = {(int*)take(mk * 4), (int*)take(mk * 4 * kCanonTB)};
   canon_base_kernel<<<cdiv(M, 256), 256, 0, s>>>(sel, k, M, base);
+  canon_groups_kernel<<<cdiv((int)mk, 256), 256, 0, s>>>(sel, k, M, g);
   canon_quant_kernel<<<cdiv(M * E, 256), 256, 0, s>>>(x, xa.d0, xa.d1, xa.d2, xa.c, M * E);
-  canon_gate_up_kernel<<<dim3(cdiv(F, 16 * kCanonR), 2 * k, M), 256, 0, s>>>(ex.gate, ex.up, sel, k, xa, gu);
+  canon_gate_up_kernel<<<dim3(cdiv(F, 16 * kCanonR), 2 * k, M), 256, 0, s>>>(ex.gate, ex.up, sel, k, g, xa, gu);
   canon_act_kernel<<<cdiv((int)(mk * F), 256), 256, 0, s>>>(gu, sel, k, limit, F, (int)(mk * F), aa);
-  canon_down_kernel<<<dim3(cdiv(E, 16 * kCanonR), k, M), 256, 0, s>>>(ex.down, sel, k, aa, base, rows);
+  canon_down_kernel<<<dim3(cdiv(E, 16 * kCanonR), k, M), 256, 0, s>>>(ex.down, sel, k, g, aa, base, rows);
 }
 
 void fp4_moe_canon(const GpuExperts& ex, const float* x, const int* ids, const float* w, int k, float limit, float* y,

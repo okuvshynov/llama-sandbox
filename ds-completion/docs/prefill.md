@@ -169,8 +169,9 @@ prompt's last tokens, so its time is spread over all of them):
   experts are within a few percent of that: die 0 waits 2.5 s of the prompt for the dies
   (5.2 before step 357, which made the dies' kernels 11% shorter: the wait is the difference
   of two nearly equal times). Layer 0 is 0.39 s of it, layers 3, 5, 7 and 11 about 0.2 each.
-- A unit of 256 tokens: die 0's cycle is 28 ms in a reader layer, a die's experts 21 ms on
-  average, and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
+- A unit of 256 tokens: die 0's cycle is 23 ms in a reader layer (step 357's traces); a die's
+  experts about 11 ms since step 358 (an expert's weights decoded once for its tokens of the
+  unit; 17.5 ms before), and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
 - Every token in every layer, before step 347 (step 229's traces, `results/trace/prefill-228/`):
   5.16 ms at 6,106 tokens, die 0's own work 4.43, its wait for the dies 0.61.
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
