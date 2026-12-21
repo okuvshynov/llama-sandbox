@@ -69,7 +69,12 @@ void Runtime::moe_launch(int L, int M) {
       CHECK(hipStreamWaitEvent(s_local, ev_dispatched, 0));
       hipEvent_t tr_a = nullptr;
       if (!trace_path.empty()) CHECK(hipEventRecord(tr_a = trace_ev(i), s_local));
-      if (opt.canon)
+      // (step 359) a prompt's layer with none of its pairs here (the loads took them, step 219): every
+      // count is 0 and no row would be read; the kernels still quantized x and the activations of
+      // M * k entries and started a block per entry and group of rows, next to die 0's own work
+      if (opt.canon && ll.home_idle)
+        ;
+      else if (opt.canon)
         fp4_moe_canon_rows(d.pool.view, xin, sel(d_moe.lists, i), KE, M, hp.swiglu_clamp[L], place_rows(i), d.scratch, s_local);
       else
         fp4_moe_chunk(d.pool.view, xin, sel(d_moe.lists, i), KE, M, hp.swiglu_clamp[L], d.y_home, d.scratch, s_local);

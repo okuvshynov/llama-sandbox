@@ -119,7 +119,19 @@ void Runtime::load_wait(int tag) {
 }
 
 void Runtime::load_table(int L, bool on) {
-  if (L < 0 || L >= n_run || ll.held[L].empty()) return;
+  if (L < 0 || L >= n_run) return;
+  // (step 359) the layer that is on with no pair on the home die: moe_launch leaves its launch out
+  auto home_has_none = [&] {
+    for (int e = 0; e < hp.n_expert; e++) {
+      const TableEntry at = h_table[pairs.key(L, e)];
+      if (on_die(at) && is_home(dies[entry_die(at)])) return false;
+    }
+    return true;
+  };
+  if (ll.held[L].empty()) {
+    ll.home_idle = on && home_has_none();
+    return;
+  }
   for (const LayerLoad::Held& hd : ll.held[L]) {
     h_table[hd.key] = on ? table_entry(ll.slots[hd.slot].die, ll.slots[hd.slot].slot) : hd.was;
     if (g_expert_log) {  // (a home die's pair: its own slot keeps it while it runs from the borrowed one)
@@ -133,6 +145,7 @@ void Runtime::load_table(int L, bool on) {
     if (!on) ll.free.push_back(hd.slot);
   }
   if (!on) ll.held[L].clear();
+  ll.home_idle = on && home_has_none();
   upload_table(L);
 }
 

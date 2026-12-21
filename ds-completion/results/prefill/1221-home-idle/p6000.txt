@@ -1,0 +1,18 @@
+# Step 359: the 1,989-token prompt (results/prefill/1201/runs/p6000.txt), main's binary (base: dbd00cd) and the step's (new: 72df6ae) in turn: bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --canon --prefill-load -n 128 -f <prompt>; the md5 of the output, the prompt's time; sclk 6, 2026-12-21. After check.py speed had this prompt at 135.54 t/s against the baseline's 139.60.
+rep 0 base rc=0 5162ae48 prompt: 1989 tokens in 14.14 s = 140.68 t/s
+rep 0 new rc=0 5162ae48 prompt: 1989 tokens in 14.20 s = 140.06 t/s
+rep 1 base rc=0 5162ae48 prompt: 1989 tokens in 14.22 s = 139.88 t/s
+rep 1 new rc=0 5162ae48 prompt: 1989 tokens in 14.25 s = 139.61 t/s
+rep 2 base rc=0 5162ae48 prompt: 1989 tokens in 14.20 s = 140.10 t/s
+rep 2 new rc=0 5162ae48 prompt: 1989 tokens in 14.18 s = 140.23 t/s
+rep 3 base rc=0 5162ae48 prompt: 1989 tokens in 14.31 s = 138.96 t/s
+rep 3 new rc=0 5162ae48 prompt: 1989 tokens in 14.29 s = 139.20 t/s
+# the same right after the 30,504-token prompt (the check's order), each binary twice
+new ds-completion-readme-ddf9b43.md rc=0 f9697e47 prompt: 30504 tokens in 73.75 s = 413.64 t/s
+new p6000.txt rc=0 5162ae48 prompt: 1989 tokens in 14.29 s = 139.20 t/s
+base ds-completion-readme-ddf9b43.md rc=0 f9697e47 prompt: 30504 tokens in 74.32 s = 410.46 t/s
+base p6000.txt rc=0 5162ae48 prompt: 1989 tokens in 14.23 s = 139.76 t/s
+new ds-completion-readme-ddf9b43.md rc=0 f9697e47 prompt: 30504 tokens in 73.75 s = 413.60 t/s
+new p6000.txt rc=0 5162ae48 prompt: 1989 tokens in 14.22 s = 139.90 t/s
+base ds-completion-readme-ddf9b43.md rc=0 f9697e47 prompt: 30504 tokens in 74.35 s = 410.29 t/s
+base p6000.txt rc=0 5162ae48 prompt: 1989 tokens in 14.34 s = 138.72 t/s

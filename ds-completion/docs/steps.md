@@ -14828,3 +14828,65 @@ experts' kernels for a die that holds none in a prompt, is busy 0.58 ms per toke
 was 0.40: not looked into.
 
 **The decision.** Kept. The status's prompt figures are the new baselines.
+
+## Step 359: a prompt's layer launches no experts' kernels on the home die
+
+**The question.** Step 358's traces had die 0's second stream busy 0.58 ms per prompt token
+(0.40 before it), though in a prompt on the load path the home die holds none of a layer's
+experts (step 219: the loads take them to the other dies). What runs there, and what does
+it cost die 0's own work, which sets the prompt's pace?
+
+**What runs.** `moe_launch` called `fp4_moe_canon_rows` for the home die with every token's
+count 0. The kernels' grids do not depend on the counts: for a unit of 256 tokens the input
+quantized (1.3 M values), the activations of 1,536 unused entries computed and quantized
+(3.5 M values, from zeros), and 466,000 blocks of the gate, up and down kernels started to
+return at once. (Why step 358 took that from 0.40 to 0.58 ms was not found out: the grids
+are the same, and its one new kernel returns in its first lines. The time is the stream's,
+next to the main stream's work on the same die.)
+
+**The change** (`src/rt_prefill_load.cpp`, `src/rt_moe.cpp`). When a layer's loads are put
+in the table (`load_table`, between two layers, nothing in flight), the host's copy of the
+table says whether any of the layer's experts is on the home die; if none (`ll.home_idle`),
+`moe_launch` with `--canon` leaves the home die's launch out. Its event is recorded as
+before, and no row of its place is read: every count is 0. Without `--canon` the home die
+writes a row per token whatever the counts, and nothing changes; outside a prompt on the
+load path nothing changes.
+
+**The runs.** `scripts/ab.py --files`, main's binary against the changed one, three repeats
+in turn (`results/prefill/1221-home-idle/ab.txt`):
+
+| | main | the change | |
+|---|---|---|---|
+| the prompt, 6,109 tokens | 18.41, 18.40, 18.41 s | 18.34, 18.30, 18.33 s | -0.5% |
+| the prompt, 30,507 tokens | 72.46, 72.54, 72.47 s | 71.88, 72.02, 72.02 s | -0.7% |
+| the replies | 32.51 and 44.37 t/s | 32.45 and 44.48 | inside the spread |
+
+The same bytes in all twelve runs. Traced (`trace-n30.txt`, 30,504 tokens): the second
+stream 0.00 ms per token (0.58), die 0's own work 2.24 (2.26), the other lines as in step
+358.
+
+**What was found.** 0.5 s of 72: the second stream's 17 s of busy time were mostly time
+next to the main stream's kernels, not time taken from them. Less than the 2% that
+`check.py speed` can claim; the alternating runs resolve it (spread 0.1-0.2%, no repeat
+overlaps).
+
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (347 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (533 s) |
+| `scripts/check.py speed`, first run | failed on one line (1,521 s): the prompt of 1,989 tokens 135.54 t/s against the baseline's 139.60 (-2.9%, both repeats); generation 46.65 t/s against 46.58, the prompt 296.82 at 6,106 tokens and 411.92 at 30,504, the same within 2% |
+| `scripts/check.py speed`, again | all passed (1,522 s): generation 46.86 t/s against 46.58; the prompt 139.57 t/s at 1,989 tokens, 300.01 at 6,106 (+0.6%) and 413.62 at 30,504 (+0.8%) against 139.60, 298.28 and 410.46, the same within 2%; with the fastest settings 334.02 and 424.24 t/s, the replies 32.56 and 44.51 t/s |
+
+**The line that failed** is not this change. Main's binary and this one in turn on the
+1,989-token prompt with the check's settings (`p6000.txt`): 140.68, 139.88, 140.10, 138.96
+t/s and 140.06, 139.61, 140.23, 139.20; right after the 30k prompt, the check's order,
+139.76, 138.72 and 139.20, 139.90. The prompt has two levels in `results/speed/history.tsv`:
+about 135 t/s in most runs of the check and 137.7-139.6 in four (39db1aa, a19c72a, step
+358's run, whose 139.60 is the baseline, and this step's second run), both repeats of a
+run on the same level, 0.4 s of the prompt's 14.3 apart. Of step 358's +3.2% at this
+length, the part that is the level is not known. What sets the level was not found.
+
+**The decision.** Kept: work that computes nothing is gone, and the trace's line for the
+second stream now says what the home die does in a prompt. No baseline moves.
