@@ -1,5 +1,5 @@
-# tests/speed_check.py --store: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; a prompt within 2% of its baseline keeps it; commit 2c01efd; 2026-12-21
+# tests/speed_check.py --store: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; a prompt within 2% of its baseline keeps it; commit f28d143; 2026-12-21
 # sclk [6, 6, 6, 6]
-p20000 298.280
-p30k 410.460
+p20000 312.773
+p30k 446.340
 p6000 139.596

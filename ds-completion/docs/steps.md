@@ -14961,5 +14961,21 @@ The same bytes in all twelve runs: 333 -> 355 t/s at 6,109 tokens, 424 -> 461 at
 dies busy 44-50% of the time. The core is now as large as the attention's output
 projections (0.47 and 0.54).
 
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (348 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (533 s) |
+| `scripts/check.py speed` | failed on one line (1,506 s): the prompt of 1,989 tokens 136.23 t/s against the baseline's 139.60 (-2.4%). Generation 46.63 t/s against 46.58, the same within 2%; the prompt 312.77 t/s at 6,106 tokens (+4.9%) and 446.34 at 30,504 (+8.7%) against 298.28 and 410.46; with the fastest settings 355.46 t/s at 6,109 tokens and 460.34 at 30,507, the replies 32.32 and 43.86 t/s; all 24 outputs the stored bytes. The baselines at 6,106 and 30,504 tokens stored from this run; generation's and the 1,989-token prompt's kept |
+
+**The line that failed** is step 359's: the 1,989-token prompt on the lower of its two levels.
+Main's binary and this one in turn right after the check (`p6000.txt`): 135.52, 135.48,
+135.45 t/s and 135.53, 135.57, 135.43, where the same pair of binaries' predecessors gave
+140 in the morning (step 359). So the level belongs to the machine's state at the time and
+not to a process or a binary, and this step does nothing at that length (the loads set its
+time). Its baseline, 139.60, is the upper level: the check fails there whenever the
+machine is on the lower one. Not decided here.
+
 **The decision.** Kept. The benchmark was expected to give 1.3-1.5 times for the core and
 4-6 s at 30,507 tokens: 1.43 times and 5.8 s.
