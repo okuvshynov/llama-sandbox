@@ -14601,4 +14601,11 @@ steps score their tokens against 30,000 keys too. The new kernel is at about a q
 die's nominal rate for 32-bit multiply-adds (my estimate from the die's 14 TFLOPS; the old
 one at 8%), so what is left in the scoring is not another factor of three.
 
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (348 s) |
+| `scripts/check.py speed` | all passed (1,128 s): generation 46.29 t/s against the baseline's 46.58, the same within 2%; the prompt 277.27 t/s at 6,106 tokens and 134.77 at 1,989 against 267.88 and 135.22 (step 354's run: 275.70 and 134.62; the baseline is step 347's). Its prompts are too short to show this step |
+
 **The decision.** Kept. The status's figure at 30,504 tokens is the new one.
