@@ -167,7 +167,8 @@ prompt's last tokens, so its time is spread over all of them):
   0.07, 0.12, 0.09, 0.05. The indexer grows with the length.
 - Die 0's own work sets the pace of every layer up to 20: since step 358 the other dies'
   experts take less than half of a layer's time, and die 0 waits for them 0.6 s of a
-  30,504-token prompt (5.2 s before step 357, 2.5 before step 358), 0.4 of it in layer 0.
+  30,504-token prompt (5.2 s before step 357, 2.5 before step 358): about 14 ms in every layer,
+  layer 0 too.
 - A unit of 256 tokens: die 0's cycle is 23 ms in a reader layer (step 357's traces); a die's
   experts about 11 ms since step 358 (an expert's weights decoded once for its tokens of the
   unit; 17.5 ms before), and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
@@ -190,8 +191,8 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 ## Open
 
-- Die 0's wait for the other dies: 0.6 s of a 30,504-token prompt after steps 357 and 358
-  (layer 0's experts take longer than die 0's own work there: 0.4 s). The other three dies
+- Die 0's wait for the other dies is gone (0.6 s of a 30,504-token prompt after steps 357 and
+  358, about 14 ms a layer). The other three dies
   are busy 40-46% of the time: part of die 0's dense work could run on them.
 - The engram layers (1 and 14) after step 349: 10.8 ms of die 0 per unit for the projection of
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
