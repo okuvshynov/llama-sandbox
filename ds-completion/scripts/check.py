@@ -3,8 +3,9 @@
 
   scripts/check.py unit        no model files, under a minute
   scripts/check.py default     unit, then the checks with the model: after every change
-  scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on two long ones; a line per prompt
-                               into results/speed/history.tsv (21-41 min, by how long a start waits)
+  scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on three long ones (to 30,504
+                               tokens), and two of them with the fastest settings (recorded); a line per prompt into results/speed/history.tsv
+                               (30-50 min, by how long a start waits)
   scripts/check.py complete    default, then everything else with a verdict, then speed (72 min right after a boot, step 210)
   scripts/check.py default|speed|complete --store    the same, and what the checks gave becomes what is expected
 
@@ -17,8 +18,9 @@ tests/data/cases/expected.json, and a second engine a long prompt with its exper
 prompt's tokens of --chat, --think, -i and a raw prompt for a text that spells special tokens (tests/outputs_check.py, step 340).
 speed (step 190; tests/speed_check.py) is the measurement the documents quote: each held-out
 prompt in a fresh process, twice, the second repeat's mean against tests/data/speed/baseline.tsv.
-Since step 225 also the prompt's speed: two long prompts with --prefill-load, twice, each against
-tests/data/speed/prefill.tsv; and every prompt's second repeat goes into results/speed/history.tsv,
+Since step 225 also the prompt's speed: three long prompts with --prefill-load, twice, each against
+tests/data/speed/prefill.tsv; then two of them as chat turns with the fastest settings, once, recorded
+(tests/data/speed/long.matrix); and every prompt's last repeat goes into results/speed/history.tsv,
 the table by commit that scripts/speed_page.py makes a page of.
 complete (step 190) adds what default leaves out: the logits at 20,000 tokens;
 the request test in both modes; six sessions; more cases (steps 205, 207, 208: on default's
@@ -113,7 +115,7 @@ SESSION = ('session: one interactive session in a fresh process, and a user\'s t
 TOKENS = ('tokens: a prompt\'s ids against the reference tokenizer\'s, with and without spans', [PY, 'tests/tokenize_check.py'], [MODEL],
           'its output shows the prompt and where the ids part; src/prompt_tokens.cpp')
 DEFAULT = UNIT + [TOKENS] + LOGITS + [cases('default'), SESSION]
-SPEED = [('speed: the held-out prompts and two long prompts in fresh processes, twice', [PY, 'tests/speed_check.py'], FULL,
+SPEED = [('speed: the held-out prompts and the long prompts in fresh processes', [PY, 'tests/speed_check.py'], FULL,
           'its output has each prompt against its baseline and says how to look further')]
 PROD = ['bin-hip/ds-completion', '-m', MODEL, '--rt', F8, '--placement', 'placements/study30.txt', '--canon']
 CACHE = ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']

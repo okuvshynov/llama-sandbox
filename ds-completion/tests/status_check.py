@@ -30,8 +30,8 @@ def main():
     want = [
         ('the held-out mean and range', r'\*\*Speed:\*\* ([0-9.]+) t/s mean \(([0-9]+)-([0-9]+)\)',
          (f'{mean:.1f}', f'{min(gen.values()):.0f}', f'{max(gen.values()):.0f}'), 'tests/data/speed/baseline.tsv'),
-        ('the prompt with --prefill-load at 1,989 and 6,106 tokens', r'([0-9]+) t/s with `--canon` at 1,989 tokens and ([0-9]+) at 6,106',
-         (f'{pre["p6000"]:.0f}', f'{pre["p20000"]:.0f}'), 'tests/data/speed/prefill.tsv'),
+        ('the prompt with --prefill-load at 1,989, 6,106 and 30,504 tokens', r'([0-9]+) t/s with `--canon` at 1,989 tokens, ([0-9]+) at 6,106 and ([0-9]+) at 30,504',
+         (f'{pre["p6000"]:.0f}', f'{pre["p20000"]:.0f}', f'{pre.get("p30k", 0):.0f}'), 'tests/data/speed/prefill.tsv'),
     ]
     failed = 0
     for what, pattern, expected, source in want:

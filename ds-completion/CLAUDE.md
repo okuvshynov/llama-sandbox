@@ -23,7 +23,7 @@ where an expert runs. The rest: `docs/testing.md` section 2.
     make HIP=1 product            # only ds-completion and fp8pack: about three times faster
     scripts/check.py unit         # no model files, 30 s
     scripts/check.py default      # ~5 min, needs the model and the GPUs: after every change
-    scripts/check.py speed        # 21-41 min: for a change about speed
+    scripts/check.py speed        # 30-50 min: for a change about speed
     scripts/check.py complete     # ~72 min: before anything is called done
     scripts/tidy.sh               # clang-tidy; 0 findings is the state to keep
 

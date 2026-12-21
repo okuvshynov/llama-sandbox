@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "label": {"config": "load", "prompt": "p30k", "rep": "1"},
+  "args": {"mode": "raw", "effort": 75, "n": 128, "threads": 16, "runtime": true, "canon": true, "spec": false,
+           "placement": "placements/study30.txt", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 30504, "hash": "fnv1a64:57a49ac7636c31d7"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": null,
+  "experts": {"gpu_uses": 3998312, "cpu_uses": 1786, "dies": [0, 1, 2, 3], "placed": [1201, 1765, 1765, 1765],
+               "cache": null},
+  "output": {"tokens": 12, "hash": "fnv1a64:041ed0402dd43b84"},
+  "counters": {"load_s": 9.666, "prompt_s": 76.0736, "prompt_tps": 400.980, "gen_tokens": 12, "gen_s": 0.7299, "gen_tps": 16.441}
+}
