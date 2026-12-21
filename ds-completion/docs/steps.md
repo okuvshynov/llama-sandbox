@@ -14672,5 +14672,12 @@ the same bytes, the trace file 7.8 MB where it was 108.
   0 slow enough to hide it. So in those layers less work on die 0 alone saves nothing more:
   the layer waits for its busiest die.
 
+| check | result |
+|---|---|
+| `make HIP=1` | no warning |
+| `scripts/tidy.sh` | 0 findings |
+| the two prompts traced before and after the marks' change | the same bytes (30,504 tokens: also step 355's untraced output) |
+| `scripts/check.py default` | all passed (346 s) |
+
 **The decision.** The marks' change kept (no output changes; `--profile` and `--trace`
 alone). `docs/prefill.md`, "Where the time goes now", has this step's table.
