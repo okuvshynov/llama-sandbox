@@ -14812,4 +14812,12 @@ The same bytes in all twelve runs.
 and 2.5 s). The dies' kernels are 1.6 times faster and the prompt 2-4%: die 0's own work
 sets the pace now, and the three other dies idle more than half of a layer's time.
 
-**The decision.** Kept.
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (348 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` (every prompt on the load path) | all passed (531 s) |
+| `scripts/check.py speed` | all passed (1,521 s): generation 46.88 t/s against the baseline's 46.58, the same within 2%; the prompt 139.60 t/s at 1,989 tokens (+3.2%), 298.28 at 6,106 (+4.4%) and 410.46 at 30,504 (+2.4%) against 135.22, 285.82 and 400.86; with the fastest settings 331.28 t/s at 6,109 tokens and 420.28 at 30,507, the replies 32.18 and 44.51 t/s. The three prompt baselines stored from this run; generation's kept |
+
+**The decision.** Kept. The status's prompt figures are the new baselines.
