@@ -1,0 +1,26 @@
+# engine.sh: old = step 226's kernel (DS_FP8_AHEAD=0), new = step 363's; canon = --canon --prefill-load, fast = without --canon; commit 71e7a6b; sclk 6,6,6,6 (manual); fans at about 94% of their highest speed; 2026-12-22.
+# numerics, prompt (p6000: 1,989 tokens, p20000: 6,106), repeat (0: the first after a reboot, not counted), kernel; the last column: md5 of the reply.
+# Back to back, always old first: the new kernel started hotter. The fast p30k pair is not a comparison (die 0 at 99 C, its clock lowered: power.txt). cool.txt has the fair pairs.
+canon p6000 0 new exit 0 prompt: 1989 tokens in 13.71 s = 145.13 t/s | the host waited 6321 ms | a0f862ec
+canon p6000 1 old exit 0 prompt: 1989 tokens in 13.63 s = 145.92 t/s | the host waited 6025 ms | a0f862ec
+canon p6000 1 new exit 0 prompt: 1989 tokens in 13.77 s = 144.40 t/s | the host waited 6355 ms | a0f862ec
+canon p20000 1 old exit 0 prompt: 6106 tokens in 18.85 s = 323.85 t/s | the host waited 3533 ms | 138f4727
+canon p20000 1 new exit 0 prompt: 6106 tokens in 18.25 s = 334.61 t/s | the host waited 3543 ms | 138f4727
+canon p30k 1 old exit 0 prompt: 30504 tokens in 64.34 s = 474.12 t/s | the host waited 3150 ms | f9697e47
+canon p30k 1 new exit 0 prompt: 30504 tokens in 61.74 s = 494.09 t/s | the host waited 3265 ms | f9697e47
+canon p6000 2 old exit 0 prompt: 1989 tokens in 13.65 s = 145.73 t/s | the host waited 6055 ms | a0f862ec
+canon p6000 2 new exit 0 prompt: 1989 tokens in 13.67 s = 145.55 t/s | the host waited 6273 ms | a0f862ec
+canon p20000 2 old exit 0 prompt: 6106 tokens in 18.76 s = 325.43 t/s | the host waited 3451 ms | 138f4727
+canon p20000 2 new exit 0 prompt: 6106 tokens in 18.25 s = 334.57 t/s | the host waited 3495 ms | 138f4727
+canon p30k 2 old exit 0 prompt: 30504 tokens in 64.51 s = 472.89 t/s | the host waited 3230 ms | f9697e47
+canon p30k 2 new exit 0 prompt: 30504 tokens in 61.74 s = 494.06 t/s | the host waited 3284 ms | f9697e47
+fast p6000 1 old exit 0 prompt: 1989 tokens in 13.84 s = 143.75 t/s | the host waited 4622 ms | 2b3f4f0f
+fast p6000 1 new exit 0 prompt: 1989 tokens in 13.71 s = 145.09 t/s | the host waited 4364 ms | 2b3f4f0f
+fast p20000 1 old exit 0 prompt: 6106 tokens in 20.78 s = 293.87 t/s | the host waited 2673 ms | f6c2ef3b
+fast p20000 1 new exit 0 prompt: 6106 tokens in 21.25 s = 287.38 t/s | the host waited 2643 ms | f6c2ef3b
+fast p6000 2 old exit 0 prompt: 1989 tokens in 13.89 s = 143.17 t/s | the host waited 4711 ms | 2b3f4f0f
+fast p6000 2 new exit 0 prompt: 1989 tokens in 13.81 s = 144.03 t/s | the host waited 4502 ms | 2b3f4f0f
+fast p20000 2 old exit 0 prompt: 6106 tokens in 20.82 s = 293.25 t/s | the host waited 2701 ms | f6c2ef3b
+fast p20000 2 new exit 0 prompt: 6106 tokens in 21.29 s = 286.78 t/s | the host waited 2668 ms | f6c2ef3b
+fast p30k 1 old exit 0 prompt: 30504 tokens in 73.21 s = 416.66 t/s | the host waited 2574 ms | f9697e47
+fast p30k 1 new exit 0 prompt: 30504 tokens in 76.25 s = 400.07 t/s | the host waited 2496 ms | f9697e47
