@@ -324,6 +324,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   if (const char* e = getenv("DS_PREFILL_MARGIN")) prefill_margin = std::max(0, atoi(e));
   engram_one = env_has("DS_ENGRAM_ONE");
   refill_wait = env_has("DS_REFILL_WAIT");
+  if (const char* v = getenv("DS_LOAD_COST")) load_shared_cost = atof(v);
   cmp_check = env_has("DS_CMP_CHECK");
   mem_mark("activations and scratch (sized for 512-token chunks)");
   // the sequence state, zeroed (masked-out slots must hold finite values: 0 x NaN would leak)

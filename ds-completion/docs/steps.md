@@ -14981,3 +14981,90 @@ see until what sets the level is known.
 
 **The decision.** Kept. The benchmark was expected to give 1.3-1.5 times for the core and
 4-6 s at 30,507 tokens: 1.43 times and 5.8 s.
+
+## Step 361: a layer's loads shared out by the time they take on each die
+
+**The question.** A prompt waits 3.5-3.9 s for its loads, whatever its length. The arrows of a
+trace (pull request 191) say which die a layer waited for: GPU 3 or 2, almost never GPU 1,
+whose loader was idle in 1.4 s of 3.8. Why, and what does the prompt gain when a layer's three
+dies end together?
+
+**What the traces of the engine before show** (`results/prefill/1221-load-shares/loads.txt`):
+- Without the cache about every third layer was uneven: 77 / 88 / 106 loads (layer 39). A load
+  took the free slot at the front of one queue, and the slots came back to it in a
+  layer's order, not in the dies' turn.
+- An equal count is not an equal time. The two cards have a bus link each. GPUs 2 and 3
+  share one; GPU 1 shares the other with GPU 0, which loads nothing in a prompt. A load took
+  1.86 ms on GPU 1 and 2.84-2.88 on GPUs 2 and 3 with the cache (direct loads), 3.14 and
+  3.48-3.54 without (the CPU copies an expert into a pinned buffer first).
+
+Expected: 0.6 s of a prompt, the sum over the layers of what the last die takes more than the
+three would together.
+
+**The change** (`Runtime::load_submit`, `load_cost`). Each load goes to the die that would be
+done with it first, of those with a free slot: the least sum of costs so far in the layer. A
+load costs 1 on a die with a link to itself and more on one that shares it. The costs are
+constants and not measured in the run: where an expert runs must not change from run to run,
+as without `--canon` the output depends on it. `DS_LOAD_COST=X` sets the second.
+
+**The cost** (`sweep.txt`; 6,106 / 6,109 tokens, two repeats in turn, the same bytes in all 18
+runs), the prompt in seconds:
+
+| cost on GPUs 2 and 3 | `--canon --prefill-load` | the fastest settings |
+|---|---|---|
+| main | 19.57, 19.49 | 17.24, 17.22 |
+| 1 (equal counts) | 19.31, 19.31 | 17.27, 17.23 |
+| 1.15 / 1.25 | 19.12, 19.11 | 16.94, 16.92 |
+| 1.3 / 1.5 | 19.46, 19.43 | 16.73, 16.71 |
+| 1.75 | | 16.80, 16.78 |
+
+1.15 and 1.5: near the ratios of the loads' times above, 1.12 and 1.54. Equal counts alone give
+0.2 s without the cache, whose layers were uneven, and nothing with it.
+
+**The slots.** A load can only go where a slot is free: 768 are borrowed, about 256 a die, and
+two layers use them at a time (one runs, one loads). A replay of the rule on the traces'
+counts: without the cache every load finds its die; with it 434 of 10,833 do not, in
+layers 1, 3 and 5, where two layers of 384 loads fill all the slots. No layer waits there. After it
+GPU 1 has about 25 slots free. The cache lends its least used experts, wherever they are, so
+the split over the dies is the prompt's; "# prompt loads:" now prints it.
+
+**The runs.** `scripts/ab.py --files`, main's binary against the changed one, two repeats in
+turn (`ab.txt`):
+
+| | main | the change | |
+|---|---|---|---|
+| the prompt, 6,109 tokens | 17.20, 17.24 s | 16.72, 16.70 s | -3.0% |
+| the prompt, 30,507 tokens | 66.20, 66.18 s | 65.77, 65.77 s | -0.6% |
+| the replies | 32.43 and 44.04 t/s | 32.30 and 44.55 | -0.4%, +1.2%: not claimed, two repeats |
+
+The same bytes in all eight runs. Traced (`trace-*.txt`):
+
+| | 6,106 tokens | 30,504 | 6,109, the cache |
+|---|---|---|---|
+| the host's wait for loads | 3.78 -> 3.26 s | 3.51 -> 2.89 | 1.82 -> 1.24 |
+| GPU 1's loader idle in it | 1.40 -> 0.17 s | 1.36 -> 0.29 | 0.82 -> 0.09 |
+| GPU 1 busy with experts | 45 -> 51% | 44 -> 49% | 46 -> 51% |
+| die 0 waiting for the other dies, ms a token | 0.08 -> 0.09 | 0.02 -> 0.02 | 0.09 -> 0.09 |
+
+The speed check had the 1,989-token prompt 8.2% over its baseline: 1.1 s, more than was
+expected. In turn with main's binary, three times each (`p6000.txt`): 14.30, 14.32, 14.37 ->
+13.37, 13.35, 13.23 s, 7.0%, the same bytes. The host's wait for loads went from 6.75-6.78 to
+5.67-5.80 s, the same second. It waits longer than the long prompts do, so more of its layers must
+wait, those below 20 too; it was not traced.
+The rest of the 8.2% is this prompt's two levels (main is at 138-139 t/s here, the baseline of
+136.23 was stored at the lower one).
+
+**What was found.** About half a second of a prompt of 6,000 tokens and more, as expected, and a
+second at 2,000. GPU 1 now also
+computes more of the experts, and nothing waits for it. What is left of the unevenness is
+0.12 s; the rest of the wait is the loads themselves.
+
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (379 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all passed (520 s) |
+| `scripts/check.py speed` | all passed (1,697 s): generation 46.97 t/s against 46.58, the same within 2%; the prompt 147.39 / 319.81 / 449.69 t/s at 1,989 / 6,106 / 30,504 tokens against 136.23 / 312.77 / 446.34; the fastest settings 365.21 and 463.57, the replies 32.00 and 44.33 |
+
+**The decision.** Kept.
