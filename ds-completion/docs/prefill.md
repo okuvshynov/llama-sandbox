@@ -39,8 +39,9 @@ The host issues `front(L, A) front(L, B) back(L, A) front(L+1, A) back(L, B) ...
 computes one half's CPU experts, die 0 runs the other half's front (step 38). Per-token buffers
 have a region per half (`set_half`).
 
-The fp8 matrices take a unit's tokens in one launch each (`fp8_gemm`; since step 226 the
-matrices with 64-lane rows on step 104's layout, tiles of 8 inputs). Within a front the attention's core runs up to 64 tokens per launch (step 227; 8 before, and in generation), the scores of a token's chunks of keys first and then the weighted sum with the chunks merged in the block (step 360: no partial outputs through memory) and the indexer 32 queries per
+The fp8 matrices take a unit's tokens in one launch each (`fp8_gemm`; the
+matrices with 64-lane rows in tiles of 16 inputs, the weights and inputs requested a step ahead
+of their use, step 363). Within a front the attention's core runs up to 64 tokens per launch (step 227; 8 before, and in generation), the scores of a token's chunks of keys first and then the weighted sum with the chunks merged in the block (step 360: no partial outputs through memory) and the indexer 32 queries per
 launch (step 221; a query reads only the keys of its own position, and a block of the scoring kernel takes a tile of keys against several of the queries, step 355; past 16,384 compressed positions with its candidate blocks, step 348); the compressor does the
 groups that lie inside the unit in one launch per kernel (step 222), and token by token the
 few tokens that complete a group begun before it.

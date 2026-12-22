@@ -69,5 +69,9 @@ void fp8_gemm_cfg(const uint8_t* w, const uint8_t* w_scale, int N, int K, int ro
 // instance or the shape does not allow it; nothing launched.
 bool fp8_gemm_virt(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
                    float* y, hipStream_t stream, int phys, int r, int mt, int w_stride = 0);
+// 64-lane rows, tiles of 16 inputs, the weights and inputs requested a step ahead (step 363): fp8_gemm's
+// choice for them. False: the shape does not allow it (K a multiple of 1024, 32 rows in one group); nothing launched.
+bool fp8_gemm_ahead(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
+                    float* y, hipStream_t stream, int w_stride = 0);
 void fp8_gemm(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
               float* y, hipStream_t stream, int w_stride = 0);

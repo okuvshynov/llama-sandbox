@@ -1,6 +1,7 @@
 #include <stdexcept>
 #include <string>
 #include "fp8_gemv.h"
+#include "env.h"
 
 #include <cstdlib>
 
@@ -510,6 +511,121 @@ bool fp8_gemm_virt(const uint8_t* w, const uint8_t* w_scale, int N, int K, int r
   return false;
 }
 
+// Step 363. A prompt unit's inputs over 64-lane rows: fp8_gemm_virt_kernel's sums (32 physical lanes, 2
+// rows per lane group), in a shape that waits less for memory:
+//   - blocks of 8 waves, so 32 rows share a decoded input tile, and tiles of 16 inputs, so a pass over
+//     the weights serves 16; a tile is 512 codes of K, or two blocks would not fit a CU's shared memory;
+//   - a step's weights are requested one step ahead and a tile's inputs one tile ahead (held in
+//     registers), so they arrive while the waves compute;
+//   - the empty asm statements end what may be reordered: without them the compiler moves the shared
+//     memory's reads of all inputs to the front, needs over 128 registers and spills (8 times slower:
+//     tests/kernel_regs_check.py looks for that).
+// Every result is bit-identical to a one-input call: the same steps per specification lane in
+// increasing order, the same tree. K a multiple of 1024, a block's 32 rows in one group.
+constexpr int AH_NT = 512, AH_P = 32, AH_R = 2, AH_MT = 16, AH_KT = 512, AH_ROWS = AH_NT / AH_P * AH_R;
+__global__ void __launch_bounds__(AH_NT) fp8_gemm_ahead_kernel(const uint8_t* __restrict__ w, const uint8_t* __restrict__ ws,
+                                                               int N, int K, int ST, int rpg, int M, const uint8_t* __restrict__ xq,
+                                                               const float* __restrict__ xs, float* __restrict__ y) {
+  constexpr int NT = AH_NT, P = AH_P, R = AH_R, MT = AH_MT, KT = AH_KT, V = 64 / P;
+  static_assert(KT == P * 16 && MT * (KT / 16) == NT);  // one step per lane in a tile; one read of 16 codes per thread fills it
+  __shared__ uint4 xlo[MT][KT / 16], xhi[MT][KT / 16];
+  __shared__ float st[MT][KT / 32];
+  const int tid = threadIdx.x, l = tid % P;
+  const int row0 = (blockIdx.x * (NT / P) + tid / P) * R;
+  const bool live = row0 < N;
+  const int r0 = live ? row0 : N - R;
+  const int g = (blockIdx.x * AH_ROWS) / rpg;
+  const int K_total = K * (N / rpg);
+  const int m0 = blockIdx.y * MT, mc = min(MT, M - m0);
+  const uint8_t* wr = w + (size_t)r0 * ST;
+  const uint8_t* sr = ws + (size_t)(r0 / 32) * (K / 32);
+  const uint8_t* xg = xq + (size_t)m0 * K_total + (size_t)g * K;
+  const float* xsg = xs + (size_t)m0 * (K_total / 32) + (size_t)g * (K / 32);
+  float acc[V][R][MT];
+#pragma unroll
+  for (int s = 0; s < V; s++)
+#pragma unroll
+    for (int i = 0; i < R; i++)
+#pragma unroll
+      for (int m = 0; m < MT; m++) acc[s][i][m] = 0.0f;
+
+  // this thread's part of a tile: 16 codes of one input, and one scale (the first half of the threads)
+  const int xm = tid / (KT / 16), xj = tid % (KT / 16), sm = tid / (KT / 32), sj = tid % (KT / 32);
+  uint4 x_next, w_next[R];
+  float xs_next;
+  uint32_t ws_next;
+  auto request_x = [&](int k0) {
+    x_next = xm < mc ? *(const uint4*)(xg + (size_t)xm * K_total + k0 + xj * 16) : make_uint4(0, 0, 0, 0);
+    xs_next = sm < mc ? xsg[(size_t)sm * (K_total / 32) + k0 / 32 + sj] : 0.0f;
+  };
+  auto request_w = [&](int k) {
+#pragma unroll
+    for (int i = 0; i < R; i++) w_next[i] = *(const uint4*)(wr + (size_t)i * ST + k);
+    ws_next = sr[k / 32];
+  };
+  request_x(0);
+  request_w(l * 16);
+  for (int kk = 0; kk < K; kk += V * KT) {
+#pragma unroll
+    for (int s = 0; s < V; s++) {  // a tile is one step of the specification lanes s * P ... s * P + P - 1
+      const int k0 = kk + s * KT;
+      uint32_t hd[8];
+      decode16(x_next, hd);
+      __syncthreads();
+      xlo[xm][xj] = make_uint4(hd[0], hd[1], hd[2], hd[3]);
+      xhi[xm][xj] = make_uint4(hd[4], hd[5], hd[6], hd[7]);
+      if (sm < MT) st[sm][sj] = xs_next;
+      __syncthreads();
+      // after the last tile the last one again: a read nobody uses
+      request_x(min(k0 + KT, K - KT));
+      asm volatile("" : : : "memory");
+      const float wscale = __uint_as_float(ws_next << 23) * 65536.0f;
+      uint32_t hw[R][8];
+#pragma unroll
+      for (int i = 0; i < R; i++) decode16(w_next[i], hw[i]);
+      asm volatile("" : : "v"(hw[0][0]) : "memory");
+      request_w(min(k0 + l * 16 + KT, K - 16));
+      asm volatile("" : : : "memory");
+#pragma unroll
+      for (int m = 0; m < MT; m++) {
+        const uint4 a = xlo[m][l], b = xhi[m][l];
+        const uint32_t hx[8] = {a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w};
+        const float sc = wscale * st[m][l / 2];
+#pragma unroll
+        for (int i = 0; i < R; i++) {
+          float p = 0.0f;
+#pragma unroll
+          for (int e = 0; e < 8; e++) p = dot2(hw[i][e], hx[e], p);
+          acc[s][i][m] += p * sc;
+        }
+        if (m % 8 == 7) {
+#pragma unroll
+          for (int f = m - 7; f <= m; f++)
+#pragma unroll
+            for (int i = 0; i < R; i++) asm volatile("" : "+v"(acc[s][i][f]) : : "memory");
+        }
+      }
+    }
+  }
+#pragma unroll
+  for (int i = 0; i < R; i++)
+#pragma unroll
+    for (int m = 0; m < MT; m++) {
+      float v = acc[0][i][m] + acc[1][i][m];  // the tree's level 32 lanes apart
+#pragma unroll
+      for (int o = P / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      if (live && l == 0 && m < mc) y[(size_t)(m0 + m) * N + row0 + i] = v;
+    }
+}
+
+bool fp8_gemm_ahead(const uint8_t* w, const uint8_t* w_scale, int N, int K, int rows_per_group, Fp8Act x, int M,
+                    float* y, hipStream_t stream, int w_stride) {
+  if (fp8_lpr(N, K) != 64 || K % 1024 || rows_per_group % AH_ROWS) return false;
+  const dim3 grid((N + AH_ROWS - 1) / AH_ROWS, (M + AH_MT - 1) / AH_MT);
+  fp8_gemm_ahead_kernel<<<grid, AH_NT, 0, stream>>>(w, w_scale, N, K, w_stride ? w_stride : K, rows_per_group, M, x.q, x.s, y);
+  return true;
+}
+
 template <int LPR, int R>
 static void launch_r(const uint8_t* w, const uint8_t* ws, int N, int K, int ST, int rpg, Fp8Act x, int M, float* y,
                      hipStream_t stream) {
@@ -586,7 +702,11 @@ void fp8_gemm_cfg(const uint8_t* w, const uint8_t* w_scale, int N, int K, int ro
   // built-in choice (results/prefill/bench-fp8-gemm*.txt): 64-lane rows 2 rows x 8 inputs; 8- and
   // 16-lane rows 2 x 16 at 3 blocks per CU
   if (r == 0 && mt == 0) {
-    // 64-lane rows: on 32 physical lanes, 2 rows, tiles of 8 (README step 226; bench-fp8 --gemm-virt). The same bits.
+    // 64-lane rows: step 363's kernel, or (DS_FP8_AHEAD=0) step 226's at 32 physical lanes, 2 rows, tiles
+    // of 8 (bench-fp8 --gemm-virt). The same bits.
+    static const bool ahead = env_int("DS_FP8_AHEAD", 1) != 0;
+    // Below 64 inputs its large blocks are too few to fill the die on the small matrices.
+    if (ahead && M >= 64 && fp8_gemm_ahead(w, w_scale, N, K, rows_per_group, x, M, y, stream, w_stride)) return;
     if (lpr == 64 && fp8_gemm_virt(w, w_scale, N, K, rows_per_group, x, M, y, stream, 32, 2, 8, w_stride)) return;
     r = 2;
     mt = lpr == 64 ? 8 : 16;

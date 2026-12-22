@@ -1,0 +1,13 @@
+# Clocks per instruction of a compute unit full of waves (rate.hip); commit 3df8a28 + step 363's change; sclk 6,6,6,6 (manual); 2026-12-22, booted 08:09.
+# v_dot2_f32_f16 runs at the full rate, chained or not: the kernel is not bound by it.
+v_fmac_f32 (4 bytes)               chains 1: 2.631 ms, 1.03 clocks per instruction at 1608 MHz
+v_fmac_f32 (4 bytes)               chains 4: 2.691 ms, 1.06 clocks per instruction at 1608 MHz
+v_fma_f32 (8 bytes)                chains 1: 2.642 ms, 1.04 clocks per instruction at 1608 MHz
+v_fma_f32 (8 bytes)                chains 4: 2.697 ms, 1.06 clocks per instruction at 1608 MHz
+v_dot2_f32_f16                     chains 1: 2.642 ms, 1.04 clocks per instruction at 1608 MHz
+v_dot2_f32_f16                     chains 2: 2.659 ms, 1.04 clocks per instruction at 1608 MHz
+v_dot2_f32_f16                     chains 4: 2.697 ms, 1.06 clocks per instruction at 1608 MHz
+v_dot2, v_mul alternating          chains 4: 2.684 ms, 1.05 clocks per instruction at 1608 MHz
+v_fma_mix_f32                      chains 4: 2.698 ms, 1.06 clocks per instruction at 1608 MHz
+v_perm_b32                         chains 4: 2.643 ms, 1.04 clocks per instruction at 1608 MHz
+v_mul_f32                          chains 4: 2.634 ms, 1.03 clocks per instruction at 1608 MHz
