@@ -57,7 +57,8 @@ struct RtOptions {
   // lend the slots, and the prompt's most used experts fill them at the end
   bool prefill_load = false;
   // step 347, with prefill_load: a layer above the last source of compressed KV runs the prompt's
-  // last tokens only (Runtime::prompt_first_token); what the sequence keeps is the same bits
+  // last tokens only (Runtime::prompt_first_token), and that source only its compressor for the
+  // tokens before its own last ones (step 362); what the sequence keeps is the same bits
   bool prefill_skip_upper = true;
   std::string expert_log;  // --log-experts FILE: every load and table change of the routed experts (src/expert_log.h)
   // with prefill_load: a prompt of fewer tokens runs chunk by chunk (README step 232: the loads
@@ -282,10 +283,12 @@ class Runtime {
     int L;           // the layer in work
     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
   };
-  int prompt_first_token(const PromptPass& p, int L) const;  // the first token layer L must run (step 347)
+  int prompt_first_token(const PromptPass& p, int L) const;  // the first token layer L must run, a kv source in full (steps 347, 362)
   int prompt_margin(const PromptPass& p) const;  // the tokens at the prompt's end the draft or the cache reads (step 352)
   void unit_at(const PromptUnit& u);
   void unit_fetch(const PromptPass& p, int k);
+  void unit_take(const PromptUnit& u);
+  void unit_compress(const PromptPass& p, int k);  // in place of a front and a back: only the compressor (step 362)
   void unit_front(PromptPass& p, int k);
   void unit_back(const PromptPass& p, int k);
   void prompt_layer(PromptPass& p);  // every unit through layer p.L
@@ -527,6 +530,8 @@ class Runtime {
   // the chunk's M tokens are at positions pos .. pos + M - 1; per-token buffers are [M][...]
   void attention(int L, const float* xin, float* out, int M = 1);
   void compress_token(int L, const float* cmp_kvn, const float* cmp_sc);  // the token at pos, a kv source
+  void compress_project(int L, const float* xin, int M);
+  void compress_only(int L, const float* xin, int M);  // a kv source's compressed KV without its attention (step 362)
   void compress_unit(int L, int p0, int t0, int M);                        // tokens t0 .. M - 1 of a unit (README step 222)
   void compress_unit_check(int L, int p0, int t0, int M);
   void idx_unit_check(int L, const float* xin, int p0, int t0, int n, bool cands);            // DS_IDX_CHECK, called by attention()

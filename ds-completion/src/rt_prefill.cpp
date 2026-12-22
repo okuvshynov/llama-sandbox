@@ -176,21 +176,41 @@ void Runtime::unit_fetch(const PromptPass& p, int k) {
   CHECK(hipEventRecord(carry.ev_in[sl], carry.st));
 }
 
+// the unit's stream and pre-mix from its slot's stage into the per-token buffers
+void Runtime::unit_take(const PromptUnit& u) {
+  const int HC = hp.hc_mult, sl = u.slot;
+  CHECK(hipStreamWaitEvent(s, carry.ev_in[sl], 0));
+  CHECK(hipMemcpyAsync(h, carry.in[sl], (size_t)u.n * hp.n_embd * HC * 4, hipMemcpyDeviceToDevice, s));
+  CHECK(hipMemcpyAsync(pre, carry.pre_in[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
+}
+
+// step 362: a unit whose results in the last kv source no layer reads (prompt_first_token): its
+// input, the attention's norm and the compressor. It has no back: the carry keeps the layer's input
+void Runtime::unit_compress(const PromptPass& p, int k) {
+  const PromptUnit& u = p.units[k];
+  unit_at(u);
+  unit_take(u);
+  CHECK(hipEventRecord(carry.ev_taken[u.slot], s));
+  unit_fetch(p, k + 2);
+  cur_layer = p.L;
+  cur_part = 0;
+  mark("hc");
+  k_hc_pre_norm(h, pre, W[p.L].attn_norm, hp.n_embd, hp.rms_eps, x, s, u.n);
+  compress_only(p.L, x, u.n);
+}
+
 // the front: the unit's input from the carry (the stream, the pre-mix, the selection and the
 // candidate blocks of the layers before), an engram layer's rows, block_pre; then what this
 // layer gives the layers after it (its selection, its candidate blocks) into the carry
 void Runtime::unit_front(PromptPass& p, int k) {
   const PromptUnit& u = p.units[k];
-  const int L = p.L, HC = hp.hc_mult;
+  const int L = p.L;
   const LayerKind& kind = m.layers[L].kind;
-  const size_t hb = (size_t)hp.n_embd * HC;
   const size_t cand_nb = cand_keep ? (size_t)opt.max_ctx / hp.cand_block + 1 : 0;
   unit_at(u);
   const int tb = u.base();
   const int sl = u.slot;  // the unit's rows are in its slot's stage (unit_fetch)
-  CHECK(hipStreamWaitEvent(s, carry.ev_in[sl], 0));
-  CHECK(hipMemcpyAsync(h, carry.in[sl], (size_t)u.n * hb * 4, hipMemcpyDeviceToDevice, s));
-  CHECK(hipMemcpyAsync(pre, carry.pre_in[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
+  unit_take(u);
   if (kind.ratio && !kind.index_source) {  // the selection of the index source it uses
     const int src = kind.idx_from;
     int* rows = topk_buf.at(src) + (size_t)tb * hp.idx_topk;
@@ -272,6 +292,9 @@ void Runtime::unit_back(const PromptPass& p, int k) {
 // number), s(L + 1) must not be before that, and s(L) = T - D - window * (n_layer - L).
 // The tokens run before the first right one have a short window behind them (the ring's older
 // slots: earlier tokens' rows or zeros, finite either way) and results nobody reads.
+// The last kv source (step 362) has the same s(L): the tokens before it run its compressor alone
+// (unit_compress), as only its compressed KV and index keys are read from them.
+
 // D of prompt_first_token (step 352): the prompt's last tokens that something other than the
 // next token's attention reads after the prompt
 int Runtime::prompt_margin(const PromptPass& p) const {
@@ -289,13 +312,14 @@ int Runtime::prompt_margin(const PromptPass& p) const {
   return D;
 }
 
+// The first token layer L must run (a kv source: in full), s(L) above
 int Runtime::prompt_first_token(const PromptPass& p, int L) const {
   if (!p.load || !opt.prefill_skip_upper) return 0;
   int last_src = -1;
   for (int sL : hp.kv_source_layers) last_src = std::max(last_src, sL);
-  if (last_src < 0 || L <= last_src) return 0;
+  if (last_src < 0 || L < last_src) return 0;
   for (int e : hp.engram_layers)
-    if (e > last_src) return 0;  // (an engram layer's history is built from the prompt's first token)
+    if (e >= last_src) return 0;  // (an engram layer's history is built from the prompt's first token)
   const int T = (int)p.toks.size();
   return std::max(0, T - prompt_margin(p) - hp.window * (hp.n_layer - L));
 }
@@ -315,17 +339,25 @@ void Runtime::prompt_layer(PromptPass& p) {
   half_h2[0] = half_h2[1] = h2;
   p.hs.clear();  // an engram layer: the history up to each token
   if (kind.engram >= 0) p.hs = tokens_;
-  auto timed = [&](bool front, int k) {  // --trace: the host's side of a unit's front or back
+  auto on_track = [&](const char* what, int k, const char* did, Clock::time_point ta) {  // --trace: the host's side of a unit
+    if (!trace_path.empty())
+      trace_host((what + std::to_string(L) + (p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) + did).c_str(), ta, Clock::now(), 3);
+  };
+  auto timed = [&](bool front, int k) {
     const auto ta = Clock::now();
     if (front) unit_front(p, k);
     else unit_back(p, k);
-    if (!trace_path.empty())
-      trace_host(((front ? "front L" : "back L") + std::to_string(L) + (p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) +
-                  (front ? " (issue)" : " (experts, issue)")).c_str(), ta, Clock::now(), 3);
+    on_track(front ? "front L" : "back L", k, front ? " (issue)" : " (experts, issue)", ta);
   };
   int k0 = 0;  // step 347: the unit of the first token this layer must run
   for (const int t_first = prompt_first_token(p, L); k0 + 1 < U && p.units[k0].t0 + p.units[k0].n <= t_first;) k0++;
-  for (int k = k0; k < k0 + 2; k++) unit_fetch(p, k);  // the first unit of each slot
+  const int k_in = kind.kv_source ? 0 : k0;  // step 362: a kv source compresses the units before it too
+  for (int k = k_in; k < k_in + 2; k++) unit_fetch(p, k);  // the first unit of each slot
+  for (int k = k_in; k < k0; k++) {
+    const auto ta = Clock::now();
+    unit_compress(p, k);
+    on_track("compressor L", k, " (issue)", ta);
+  }
   timed(true, k0);
   for (int k = k0; k < U; k++) {
     if (k + 1 < U) timed(true, k + 1);

@@ -15068,3 +15068,71 @@ computes more of the experts, and nothing waits for it. What is left of the unev
 | `scripts/check.py speed` | all passed (1,697 s): generation 46.97 t/s against 46.58, the same within 2%; the prompt 147.39 / 319.81 / 449.69 t/s at 1,989 / 6,106 / 30,504 tokens against 136.23 / 312.77 / 446.34; the fastest settings 365.21 and 463.57, the replies 32.00 and 44.33 |
 
 **The decision.** Kept.
+
+## Step 362: of the last KV source, only the compressor for a prompt's tokens far from its end
+
+**The question.** Step 347 left layer 20 running every prompt token in full, because it is a kv
+source: every layer above it reads the compressed KV it builds. But what those layers read of a
+token far from the prompt's end is only that. Another engine for this model (basalt, for NVIDIA
+cards) stops such tokens after layer 20's compressor. How much of our prompt is the rest?
+
+**What is read of layer 20 for such a token.** Its compressed KV and index keys, by every later
+query. Not its output: layer 21 starts at token T - D - 128 x 19. Not its window KV, beyond the
+127 tokens before the first that must be right. Not its selection or its candidate blocks: they
+are a token's own, used by the same token in the layers above, which do not run it. The
+compressor's input is the layer's normed input alone. So step 347's rule holds for layer 20 as
+for a layer above it: from s(20) = T - D - 128 x 20 on in full, and before that the compressor.
+
+**The change** (`src/rt_prefill.cpp`, `src/rt_attn.cpp`). `prompt_first_token` gives s(L) for the
+last kv source too. In a kv source `prompt_layer` runs the units before it through
+`unit_compress`: the unit's stream and pre-mix, the attention's norm and `compress_only` (the
+projections, the group's pooling, the compressed KV and the index keys: the functions
+`attention()` uses). Nothing goes back to the carry. The layers below 20 run every token as before.
+The layer's experts are all loaded still. `DS_PREFILL_ALL_LAYERS=1` turns this off with step 347's skip.
+
+**What was expected.** From step 361's traces, layer 20 takes 4.24 s at 30,504 tokens and 0.66 s
+at 6,106: about 3.5 s (5%) and 0.35 s (2%) less. Nothing at 1,989 tokens, which are all inside
+the last 2,560.
+
+**The check.** `ds-test --e2e` on `readme20k-s` (20,000 tokens, then eight decoded one by one;
+`--placement placements/study30.txt --prefill-load --canon`):
+
+| run | the logits file |
+|---|---|
+| every token in every layer (`DS_PREFILL_ALL_LAYERS=1`) | sha256 `13e7e61b...`, step 347's |
+| the change | the same bytes |
+| the change with `DS_CMP_CHECK=1` | the same bytes; 320 units of the compressor against its tokens one by one, 0 differ |
+| layer 20 in full from T - D - 1,216 only (a temporary build) | stops: layer 21 finds no selection for its first tokens |
+
+The last row: a bound too short for layer 20 does not pass in silence.
+
+**The runs.** `scripts/ab.py --files`, main's binary against the changed one, two repeats in turn
+(`results/prefill/1222-source-layer/ab.txt`; the fastest settings, as a chat turn), and the
+1,989-token prompt three times each (`p6000.txt`, the plain setting):
+
+| the prompt | main | the change | |
+|---|---|---|---|
+| 1,989 tokens | 13.74, 13.69, 13.67 s | 13.81, 13.68, 13.80 s | the same (+0.5%, inside the noise) |
+| 6,109 tokens | 16.73, 16.73 s | 16.44, 16.43 s | -1.8% |
+| 30,507 tokens | 65.71, 65.76 s | 62.40, 62.34 s | -5.1% |
+
+The replies are the same bytes, at the same speed (+0.2% and -0.5%). Traced, the plain setting
+(`trace-after-*.txt`, against step 361's):
+
+| | 6,106 tokens | 30,504 |
+|---|---|---|
+| layer 20 | 0.66 -> 0.34 s | 4.24 -> 0.75 |
+| the host's wait for loads | 3.26 -> 3.43 s | 2.89 -> 3.11 |
+
+**What was found.** The expected gain. The loads take back about 0.2 s: layer 20 was the last
+long layer, and the loaders ran ahead in it. The saving grows with the length, as layer 20 had
+the indexer's most expensive queries (1.50 s at 30,504 tokens, with the square of the length).
+
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
+| `scripts/check.py unit` | all passed (33 s) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default`, on both prompt paths, and `speed` | in the pull request |
+
+**The decision.** Kept, on by default with `--prefill-load`.
