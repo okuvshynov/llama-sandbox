@@ -15233,3 +15233,34 @@ count of spills from the built object (`tests/kernel_regs_check.py`).
 | `scripts/check.py speed` | all passed (1,488 s): generation 46.90 t/s against 46.58, the same within 2%; the prompt 144.85 / 335.59 / 493.84 t/s at 1,989 / 6,106 / 30,504 tokens against 144.42 / 325.71 / 473.37; the fastest settings 383.39 and 511.92 (372.24 and 489.41 after step 362) |
 
 **The decision.** Kept, the default from 64 inputs up.
+
+## Step 364: fewer loads for the layers above 20, a model
+
+**The question** (the person's). The layers below 20 run the whole prompt and need nearly all of
+their experts. The layers above run only its last tokens (steps 347, 352), and a prompt of fewer than 700
+tokens is faster without loads (step 232). So should the upper layers load all of their experts?
+
+**How.** No run: the routing log of the 6,106-token prompt and the traced times of step 363's layers
+in a model of layers 22 to 39 (`results/prefill/1222-upper-loads/`: `upper_loads.py` has the rules, `upper-loads.txt` the
+output). It gives 34.2% of the uses off the dies where step 211 measured 34.0%, and the ends of the three
+traced prompts within 0.06 s.
+
+**What was found.** A layer above 20 runs 128 tokens more than the one above it, in whole units: 2,522 in layer 21, 730
+in 35, 218 in 39. A layer's loads take 0.30 s; the CPU would take 0.77 s for layer 21, 0.23 for
+35 and 0.08 for 39. So the CPU alone pays only in the last five layers or so, at the 700 tokens of
+step 232. But 38% of the experts loaded for layers 22 to 39 are never used. Which ones is not known in time (a
+layer's routing needs the layer before); the placement's order is a guess that helps: load the
+first part of the missing experts by it, and leave what the router asks of the rest to the CPU.
+
+| seconds saved | the host's wait after layer 21 | no loads in layers 35-39 | a share loaded, 90% in layer 22 to 40% in 39 |
+|---|---|---|---|
+| 6,106 tokens, plain | 3.0 | 0.2-0.4 | 1.8 (10%) |
+| 30,504 tokens, plain | 2.8 | 0.2-0.4 | 1.5 (2.5%) |
+| 30,507 tokens, the cache, huge pages | 0.8 | -0.9 to -0.6 | 0.3 (0.5%; 100% to 70%) |
+
+**What it does not say.** One prompt, routed by release 1017, whose last tokens stand for the longer
+prompt's too; the CPU's cost per pair is step 211's; the shares are the best for this same prompt, so
+a real gain is likely smaller.
+
+**The decision.** Not built; in the backlog (`docs/prefill.md`, "Open"). First, the same model for a
+prompt of 1,000 to 3,000 tokens, where every layer waits for its loads.

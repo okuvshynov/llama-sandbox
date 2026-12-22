@@ -236,6 +236,12 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   about 3.3 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit) on the main
   stream (`hc` in a trace), up to 0.8 s of a 30,504-token prompt: the copy could go ahead on the stream of the units' other
   rows, or the rows travel as their 1-byte codes.
+- The loads of the layers above 20, which run only the prompt's last tokens: 38% of the experts loaded for
+  layers 22 to 39 are never used. Load the likely part by the placement's order, a smaller
+  share the higher the layer, and leave the rest to the CPU: by a model (step 364) about 1.8 s
+  at 6,106 tokens and 1.5 at 30,504 without the cache, 0.3 with it on huge pages. The path can
+  already run an expert on the CPU (`--prefill-layers` does), so the change is in which loads a layer
+  submits. To model first: a prompt of 1,000 to 3,000 tokens, where every layer waits for its loads.
 - The indexer at a long context: about 3.3 s of a 30,504-token prompt, 0.86 s in each of layers
   2, 8 and 14 (layer 20's 1.50 s went with step 362, which runs only its last tokens' queries).
   Since step 355 the scoring kernel is at about a quarter of a die's nominal rate, and the scores

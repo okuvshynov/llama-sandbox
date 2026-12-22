@@ -1,0 +1,83 @@
+# results/prefill/1222-upper-loads/upper_loads.py data/prefill/p20000.route (release 1017's routing, 2026-12-01); a model on traces of commit 71e7a6b, sclk 6; run at 028f4ab, 2026-12-22
+# 6106 tokens; uses not on a die, the whole prompt: 0.342 (step 211 measured 0.340)
+
+== plain-30k: the last layer ends at 60.98 s traced, 60.94 in the model; the host waits 2.77 s after layer 21
+layer tokens  experts used  not on a die, used   CPU s   traced run s
+   21   2522           287                 165   0.765          0.225
+   22   2522           288                 169   0.826          0.204
+   23   2266           330                 196   0.608          0.204
+   24   2266           255                 155   0.604          0.357
+   25   2010           223                 134   0.457          0.185
+   26   2010           263                 159   0.454          0.162
+   27   1754           293                 167   0.445          0.164
+   28   1754           266                 165   0.471          0.274
+   29   1498           266                 162   0.295          0.146
+   30   1498           268                 168   0.378          0.123
+   31   1242           259                 162   0.392          0.122
+   32   1242           267                 152   0.305          0.188
+   33    986           261                 153   0.313          0.101
+   34    986           257                 163   0.294          0.081
+   35    730           255                 158   0.228          0.079
+   36    730           257                 163   0.296          0.102
+   37    474           226                 137   0.181          0.060
+   38    474           214                 115   0.194          0.039
+   39    218           207                 106   0.075          0.036
+of the missing experts of layers 22-39, never used: 38%
+no loads from layer K on, s saved (CPU beside die 0 .. after it):
+  30: -0.01..-0.64  31: 0.13..-0.43  32: 0.26..-0.22  33: 0.23..-0.09  34: 0.36..0.10  35: 0.40..0.19  36: 0.35..0.20  37: 0.35..0.27  38: 0.29..0.24  39: 0.22..0.19
+the same share loaded in each, the rest on the CPU after die 0, s saved:  90%: +0.49  80%: +0.88  70%: +1.08  60%: +0.96  50%: +0.53  40%: +0.01  30%: -0.81
+the share falling with the layer: best 1.54 s, 90% at layer 22 to 40% at 39
+
+== plain-6k: the last layer ends at 17.18 s traced, 17.12 in the model; the host waits 3.03 s after layer 21
+layer tokens  experts used  not on a die, used   CPU s   traced run s
+   21   2522           287                 165   0.765          0.225
+   22   2522           288                 169   0.826          0.200
+   23   2266           330                 196   0.608          0.203
+   24   2266           255                 155   0.604          0.242
+   25   2010           223                 134   0.457          0.189
+   26   2010           263                 159   0.454          0.164
+   27   1754           293                 167   0.445          0.162
+   28   1754           266                 165   0.471          0.188
+   29   1498           266                 162   0.295          0.147
+   30   1498           268                 168   0.378          0.124
+   31   1242           259                 162   0.392          0.125
+   32   1242           267                 152   0.305          0.129
+   33    986           261                 153   0.313          0.101
+   34    986           257                 163   0.294          0.081
+   35    730           255                 158   0.228          0.079
+   36    730           257                 163   0.296          0.072
+   37    474           226                 137   0.181          0.059
+   38    474           214                 115   0.194          0.038
+   39    218           207                 106   0.075          0.036
+of the missing experts of layers 22-39, never used: 38%
+no loads from layer K on, s saved (CPU beside die 0 .. after it):
+  30: -0.01..-0.56  31: 0.13..-0.34  32: 0.26..-0.13  33: 0.29..-0.00  34: 0.36..0.13  35: 0.40..0.22  36: 0.35..0.23  37: 0.38..0.30  38: 0.29..0.24  39: 0.22..0.19
+the same share loaded in each, the rest on the CPU after die 0, s saved:  90%: +0.54  80%: +1.00  70%: +1.24  60%: +1.16  50%: +0.76  40%: +0.24  30%: -0.57
+the share falling with the layer: best 1.78 s, 90% at layer 22 to 40% at 39
+
+== huge-30k: the last layer ends at 59.88 s traced, 59.88 in the model; the host waits 0.84 s after layer 21
+layer tokens  experts used  not on a die, used   CPU s   traced run s
+   21   2778           288                 166   0.824          0.257
+   22   2778           292                 172   0.890          0.231
+   23   2522           332                 198   0.685          0.234
+   24   2522           264                 160   0.655          0.412
+   25   2266           232                 142   0.525          0.211
+   26   2266           270                 164   0.527          0.189
+   27   2010           296                 169   0.514          0.190
+   28   2010           272                 166   0.543          0.326
+   29   1754           282                 176   0.354          0.172
+   30   1754           278                 173   0.457          0.147
+   31   1498           266                 166   0.473          0.148
+   32   1498           277                 160   0.375          0.239
+   33   1242           268                 158   0.407          0.126
+   34   1242           269                 171   0.363          0.104
+   35    986           268                 169   0.307          0.105
+   36    986           273                 173   0.402          0.149
+   37    730           260                 166   0.280          0.095
+   38    730           257                 144   0.293          0.070
+   39    474           254                 139   0.139          0.069
+of the missing experts of layers 22-39, never used: 33%
+no loads from layer K on, s saved (CPU beside die 0 .. after it):
+  30: -1.84..-2.70  31: -1.51..-2.29  32: -1.20..-1.88  33: -1.09..-1.57  34: -0.76..-1.16  35: -0.55..-0.88  36: -0.42..-0.68  37: -0.23..-0.39  38: -0.08..-0.17  39: 0.06..0.00
+the same share loaded in each, the rest on the CPU after die 0, s saved:  90%: +0.14  80%: -0.03  70%: -0.37  60%: -0.95  50%: -1.68  40%: -2.45  30%: -3.45
+the share falling with the layer: best 0.33 s, 100% at layer 22 to 70% at 39
