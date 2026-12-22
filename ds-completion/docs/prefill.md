@@ -2,7 +2,8 @@
 
 A short description of the code as it is. The measurements and the reasons are in
 [steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-360 for the rest); what is planned is
-in [plan.md](plan.md), item 37.
+in [plan.md](plan.md), item 37. What each of steps 347-360 gave, in one table:
+[prefill-improvements.md](prefill-improvements.md).
 
 ## The task
 
