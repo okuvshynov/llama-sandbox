@@ -126,8 +126,7 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
 Per prompt 10,833 loads and 768 on the way back, 218 GB over the bus, whatever the length.
 The host waits 2.9-3.3 s for them in all at 30,504 and at 6,106 tokens, 1.2 with the cache (step 361's traces), nearly all of it in the
 layers above 20, which run few tokens (0.3 s before step 347); at 2,000
-tokens 3.5 s of 15 (1.0 before step 224, 1.7
-before step 226, 2.8 before step 227): a faster prompt of that length waits for the bus. The way back
+tokens 5.7-5.8 s of 13.3 without the cache: a faster prompt of that length waits for the bus. The way back
 takes under 1 s; with the cache the host does not wait for it (step 354: the pairs enter the
 table as their loads finish, in the reply's first tokens; `DS_REFILL_WAIT=1`: it waits). A short prompt waits for the bus: with the cache, the draft and speculation
 (step 232) the loads are a floor of 11.2 s (87 tokens: 11.2 s against 1.5 chunk by chunk),
@@ -250,5 +249,5 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   load for generation (it starts cold after a long prompt).
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
 - The attention core's scores: 12.7 of the core's 23 us a token at 640 keys, bound by the reads of the keys and not by the arithmetic (step 360: a block that reads a token's keys for 8 heads only is slower). (The query's second matrix: measured in step 229, nothing to take.)
-- The loads at about 2,000 tokens: the host waits 3.5 s of 15.0 for them (1.0 s with the cache's direct loads).
+- The loads at about 2,000 tokens: the host waits 5.7-5.8 s of 13.3 for them without the cache (step 361).
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

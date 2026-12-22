@@ -15046,7 +15046,16 @@ The same bytes in all eight runs. Traced (`trace-*.txt`):
 | GPU 1 busy with experts | 45 -> 51% | 44 -> 49% | 46 -> 51% |
 | die 0 waiting for the other dies, ms a token | 0.08 -> 0.09 | 0.02 -> 0.02 | 0.09 -> 0.09 |
 
-**What was found.** About half a second of a prompt of any length, as expected. GPU 1 now also
+The speed check had the 1,989-token prompt 8.2% over its baseline: 1.1 s, more than was
+expected. In turn with main's binary, three times each (`p6000.txt`): 14.30, 14.32, 14.37 ->
+13.37, 13.35, 13.23 s, 7.0%, the same bytes. The host's wait for loads went from 6.75-6.78 to
+5.67-5.80 s, the same second. It waits longer than the long prompts do, so more of its layers must
+wait, those below 20 too; it was not traced.
+The rest of the 8.2% is this prompt's two levels (main is at 138-139 t/s here, the baseline of
+136.23 was stored at the lower one).
+
+**What was found.** About half a second of a prompt of 6,000 tokens and more, as expected, and a
+second at 2,000. GPU 1 now also
 computes more of the experts, and nothing waits for it. What is left of the unevenness is
 0.12 s; the rest of the wait is the loads themselves.
 
@@ -15054,6 +15063,8 @@ computes more of the experts, and nothing waits for it. What is left of the unev
 |---|---|
 | `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, on both prompt paths, and `speed` | in the pull request |
+| `scripts/check.py default` | all passed (379 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all passed (520 s) |
+| `scripts/check.py speed` | all passed (1,697 s): generation 46.97 t/s against 46.58, the same within 2%; the prompt 147.39 / 319.81 / 449.69 t/s at 1,989 / 6,106 / 30,504 tokens against 136.23 / 312.77 / 446.34; the fastest settings 365.21 and 463.57, the replies 32.00 and 44.33 |
 
 **The decision.** Kept.

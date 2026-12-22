@@ -1,0 +1,7 @@
+# Step 361: the 1,989-token prompt (results/prefill/1201/runs/p6000.txt), main's binary (main: 0184f43) and the step's (new: c16db71) in turn: bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --canon --prefill-load -f p6000.txt -n 8; sclk 6, fans full, the model in the page cache; 2026-12-22.
+main-1 rc=0 4c0fa4d3 # prompt: 1989 tokens in 14.30 s = 139.04 t/s; generation: 8 tokens in 0.35 s = 22.73 t/s  the host waited 6745 ms for loads
+new-1 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.37 s = 148.78 t/s; generation: 8 tokens in 0.35 s = 22.79 t/s  the host waited 5800 ms for loads
+main-2 rc=0 4c0fa4d3 # prompt: 1989 tokens in 14.32 s = 138.89 t/s; generation: 8 tokens in 0.35 s = 22.77 t/s  the host waited 6765 ms for loads
+new-2 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.35 s = 148.97 t/s; generation: 8 tokens in 0.35 s = 22.83 t/s  the host waited 5765 ms for loads
+main-3 rc=0 4c0fa4d3 # prompt: 1989 tokens in 14.37 s = 138.43 t/s; generation: 8 tokens in 0.35 s = 22.85 t/s  the host waited 6777 ms for loads
+new-3 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.23 s = 150.32 t/s; generation: 8 tokens in 0.35 s = 22.92 t/s  the host waited 5668 ms for loads
