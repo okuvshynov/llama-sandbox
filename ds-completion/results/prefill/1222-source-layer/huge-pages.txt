@@ -1,0 +1,8 @@
+# Step 362: the second machine, the model on huge pages: scripts/fastest.sh's settings with --chat, run by hand (issue 188, the comments of 2026-12-22); sclk 6. "192" is step 361's engine, "193" this step's.
+# prompts/ds-completion-readme-ddf9b43.md (30,507 tokens), -n 300:
+192: prompt 65.19 65.24 65.23 s; generation 44.25 44.19 44.27 t/s
+193: prompt 61.76 61.74 61.77 s; generation 44.22 44.21 44.41 t/s
+# 193, a prompt of 6,109 tokens, one run each: DS_LOAD_COST, the prompt, the host's wait for loads, generation (261 tokens)
+1.25          16.45 s  1490 ms  32.32 t/s
+1.5 (default) 16.27 s  1281 ms  32.28 t/s
+1.75          16.35 s  1214 ms  32.39 t/s

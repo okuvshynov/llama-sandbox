@@ -15128,11 +15128,18 @@ The replies are the same bytes, at the same speed (+0.2% and -0.5%). Traced, the
 long layer, and the loaders ran ahead in it. The saving grows with the length, as layer 20 had
 the indexer's most expensive queries (1.50 s at 30,504 tokens, with the square of the length).
 
+**On the second machine**, the model on huge pages (`huge-pages.txt`, run by hand; issue 188):
+65.22 -> 61.76 s at 30,507 tokens (-5.3%; three runs each). Step 361's `DS_LOAD_COST` there, one
+run each at 6,109 tokens: 16.45 / 16.27 / 16.35 s with 1.25 / 1.5 / 1.75, the order of step
+361's sweep. So the default of 1.5 holds with huge pages too.
+
 | check | result |
 |---|---|
 | `make && make HIP=1` | no new warning (the two known occupancy notes of `fp8_gemv.hip`) |
 | `scripts/check.py unit` | all passed (33 s) |
 | `scripts/tidy.sh` | 0 findings |
-| `scripts/check.py default`, on both prompt paths, and `speed` | in the pull request |
+| `scripts/check.py default` | all passed (362 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all passed (520 s) |
+| `scripts/check.py speed` | all passed (1,683 s): generation 46.90 t/s against 46.58, the same within 2%; the prompt 150.70 / 327.43 / 474.02 t/s at 1,989 / 6,106 / 30,504 tokens against 136.23 / 312.77 / 446.34 (stored before step 361); the fastest settings 371.85 and 489.15, the replies 32.18 and 44.59 |
 
 **The decision.** Kept, on by default with `--prefill-load`.
