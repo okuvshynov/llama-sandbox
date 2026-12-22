@@ -32,6 +32,7 @@ void Runtime::moe_launch(int L, int M) {
   // split every token's experts by where they live, and stage the lists + x to the host in one
   // copy (the CPU and the other dies read it there)
   const int n_dies = (int)dies.size();
+  if (cur_half >= 0) trace_half_unit[cur_half] = trace_units++;
   mark("ffn.dispatch");
   // a short forward (decode, verify): see below. Its lists go next to x (README step 97), so one
   // copy stages both; moe_finish moves the pointers back
@@ -82,7 +83,7 @@ void Runtime::moe_launch(int L, int M) {
       if (tr_a) {
         hipEvent_t tr_b = trace_ev(i);
         CHECK(hipEventRecord(tr_b, s_local));
-        die_trace[i].spans.push_back({L, tr_a, tr_b, "", cur_half});
+        die_trace[i].spans.push_back({L, tr_a, tr_b, "", cur_half, DieTrace::experts, i, -1, 0});
       }
       continue;
     }
@@ -91,9 +92,10 @@ void Runtime::moe_launch(int L, int M) {
     const float* dx = (const float*)(d.d_in + moe_lists_bytes);
     // (by value: a deferred launch runs when the buffers are the other half's)
     auto issue = [this, i, L, M, KE, E, sel, dl, dx, n_early, lists_bytes, short_bytes, d_in = d.d_in, d_y = d.d_y, h_y = d.h_y,
-                  h_lists = h_moe.lists, h_x = h_moe.x, staged = ev_staged, early = early_gather, half = cur_half] {
+                  h_lists = h_moe.lists, h_x = h_moe.x, staged = ev_staged, early = early_gather, half = cur_half, unit = trace_unit()] {
       Die& d = dies[i];
       use(d);
+      const double issued = trace_path.empty() ? 0 : trace_us();
       CHECK(hipStreamWaitEvent(d.st, staged, 0));
       hipEvent_t tr_a = nullptr;
       if (!trace_path.empty()) CHECK(hipEventRecord(tr_a = trace_ev(i), d.st));
@@ -117,7 +119,7 @@ void Runtime::moe_launch(int L, int M) {
       if (tr_a) {  // copy in and the kernel (fast: and the copy back)
         hipEvent_t tr_b = trace_ev(i);
         CHECK(hipEventRecord(tr_b, d.st));
-        die_trace[i].spans.push_back({L, tr_a, tr_b, "", half});
+        die_trace[i].spans.push_back({L, tr_a, tr_b, "", half, DieTrace::experts, i, unit, issued});
       }
       use_home();
     };
@@ -321,8 +323,17 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
       Die& d = dies[i];
       if (!d.st) continue;
       use(d);
+      const bool tr = !trace_path.empty() && n_rows[i];
+      const double issued = tr ? trace_us() : 0;
       if (rows_side) CHECK(hipStreamWaitEvent(d.st, d.taken, 0));  // (step 350) the unit before has left h_y
+      hipEvent_t tr_a = nullptr;
+      if (tr) CHECK(hipEventRecord(tr_a = trace_ev(i), d.st));
       if (n_rows[i]) CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)n_rows[i] * E * 4, hipMemcpyDeviceToHost, d.st));
+      if (tr) {
+        hipEvent_t tr_b = trace_ev(i);
+        CHECK(hipEventRecord(tr_b, d.st));
+        die_trace[i].spans.push_back({cur_layer, tr_a, tr_b, "", cur_half, DieTrace::rows_out, i, trace_unit(), issued});
+      }
       CHECK(hipEventRecord(d.done, d.st));
       use_home();
       d.copy_back_issued();  // (runs the next unit's experts, if moe_launch held them)
@@ -386,8 +397,17 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
     std::sort(order.begin(), order.end(), [&](int a, int b) { return n_rows[a] != n_rows[b] ? n_rows[a] < n_rows[b] : a < b; });
     CHECK(hipStreamWaitEvent(s_gather, ev_combined, 0));
     for (const int i : order) {
+      const bool tr = !trace_path.empty() && n_rows[i];
+      const double issued = tr ? trace_us() : 0;
       CHECK(hipStreamWaitEvent(s_gather, dies[i].done, 0));
+      hipEvent_t tr_a = nullptr;
+      if (tr) CHECK(hipEventRecord(tr_a = trace_ev(gather_trace), s_gather));
       if (n_rows[i]) CHECK(hipMemcpyAsync(place_rows(i), dies[i].h_y, (size_t)n_rows[i] * E * 4, hipMemcpyHostToDevice, s_gather));
+      if (tr) {
+        hipEvent_t tr_b = trace_ev(gather_trace);
+        CHECK(hipEventRecord(tr_b, s_gather));
+        gather_trace.spans.push_back({cur_layer, tr_a, tr_b, "", cur_half, DieTrace::rows_in, i, trace_unit(), issued});
+      }
       CHECK(hipEventRecord(dies[i].taken, s_gather));
     }
     CHECK(hipEventRecord(ev_rows_home, s_gather));
@@ -414,7 +434,7 @@ void Runtime::trace_dies_experts(int L, int M) {
   for (int i = 0; i < n_dies; i++) {
     std::vector<DieTrace::Span>& sps = die_trace[i].spans;
     size_t si = sps.size();
-    while (si > 0 && (sps[si - 1].L != L || sps[si - 1].half != cur_half)) si--;
+    while (si > 0 && (sps[si - 1].kind != DieTrace::experts || sps[si - 1].L != L || sps[si - 1].half != cur_half)) si--;
     if (si == 0) continue;
     std::set<int> slots;
     int pairs = 0;

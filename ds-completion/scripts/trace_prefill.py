@@ -23,6 +23,9 @@ A prompt processed layer by layer (--prefill-layers, --prefill-load; README step
 then the totals. With --prefill-load: the host's wait for each layer's loads, and per die the
 loads (the loader thread's view: from taking a request to its copies and unpack done).
 
+With --canon, last: which of its inputs each kind of block started after (its "held by", from
+Runtime::trace_deps), in how many blocks, and by how much the others were ready before it.
+
   scripts/trace_prefill.py TRACE.json[.gz] [--layers] [--chunk N] [--each]
 """
 import argparse, gzip, json, re
@@ -84,7 +87,7 @@ for ci, c in enumerate(chunks):
     print(f'  die 0  its own work {pc(work)}   waiting for the CPU experts {pc(wc)}   for the other dies {pc(wg)}   idle or outside the groups {pc(w - work - wc - wg)}')
     print('         ' + '  '.join(f'{k} {s(v):.2f}' for k, v in sorted(g0.items(), key=lambda kv: -kv[1])))
     for tid in sorted(t for t in names if 10 <= t < 20):
-        sp = [e for e in inn if e['tid'] == tid]
+        sp = [e for e in inn if e['tid'] == tid and e['name'].startswith('experts')]  # (not the rows' copies to the host)
         busy = sum(e['dur'] for e in sp)
         pairs = sum(e.get('args', {}).get('pairs', 0) for e in sp)
         print(f'  {names[tid]:32s} busy {pc(busy)}   {pairs:6d} pairs' + (f'  {busy / pairs:5.1f} us per pair' if pairs else ''))
@@ -140,5 +143,18 @@ if load_wait:
         if ld:
             busy, sp = sum(e['dur'] for e in ld), ld[-1]['ts'] + ld[-1]['dur'] - ld[0]['ts']
             print(f'  {names[tid]:36s} {len(ld)} loads, {s(busy):.2f} s in loads over {s(sp):.2f} s ({busy / len(ld) / 1e3:.2f} ms per load)')
+held = defaultdict(lambda: defaultdict(int))  # kind of block -> input -> blocks it was the last input of
+early = defaultdict(lambda: defaultdict(list))  # kind of block -> input -> us it was ready before the block's start
+for e in ev:
+    d = e.get('args', {})
+    if 'held by' in d:
+        held[strip(e['name'])][d['held by']] += 1
+        for k, v in d['ready us before the start'].items():
+            early[strip(e['name'])][k].append(v)
+if held:
+    print('  what a block started after: its last input, in % of the blocks (median ms each input was ready before the start)')
+    for kind, by in held.items():
+        print(f'    {kind:18s} ' + '   '.join(f'{k} {100 * by[k] / sum(by.values()):.0f}% ({sorted(v)[len(v) // 2] / 1e3:.2f})'
+                                              for k, v in sorted(early[kind].items(), key=lambda kv: -by[kv[0]])))
 if tot["cpu pairs"] + tot["gpu pairs"]:
   print(f'  pairs on the CPU: {int(tot["cpu pairs"])} of {int(tot["cpu pairs"] + tot["gpu pairs"])} ({100 * tot["cpu pairs"] / (tot["cpu pairs"] + tot["gpu pairs"]):.1f}%)')

@@ -193,6 +193,9 @@ class Runtime {
   // A prompt chunk (README step 212): its two halves are named in every span ("attn.core L5 A",
   // "layer 5 A front" / "back", "experts L5 B", "CPU experts L5 A"), and the host's row has the
   // chunk and, per layer and half, the calls that issue its front and its back.
+  // A prompt's units with --canon also have their dependencies (trace_deps, rt_trace.cpp): an
+  // arrow from the block that made something to the block that waited for it, and on that block
+  // which of its inputs was ready last.
   void set_trace(const std::string& path);
   void trace_host(const char* name, Clock::time_point a, Clock::time_point b, int tid, const std::string& args = "");
   // routing log (scripts/route_stats.py reads it): opens `path` and appends one record per token
@@ -582,6 +585,7 @@ class Runtime {
   // layer's front, block_pre; 1 = its back, block_post), or -1 outside the two halves
   std::vector<int> mark_part;
   int cur_part = 0;
+  std::vector<int> mark_unit;  // the unit of each mark (trace): trace_unit() then
   std::vector<double> mark_host;  // host time each mark was issued, us since trace_epoch (trace; README step 65)
   // host-bound estimate (trace, generation): time in groups whose next group started on the GPU
   // within 30 us of being issued (the GPU had run dry), by that next group's name; the lag histogram
@@ -599,8 +603,12 @@ class Runtime {
   std::vector<TraceEv> trace_evs;
   // host time of the step's first mark on die 0: issued at step_t0_us, but it may run later. In
   // generation each layer's wait for the staged lists bounds it from above (the host wakes just
-  // after the GPU passes tr_staged); the smallest bound of the step is used (else the issue time)
+  // after the GPU passes tr_staged); the smallest bound of the step is used (else the issue time).
+  // A prompt's step has a better one, home_base: in chunks the host comes to every staged block
+  // late, from the CPU's experts, and die 0's row stood 14-24 ms after the other dies'
   double step_t0_us = 0, step_anchor_us = 0;
+  hipEvent_t home_base = nullptr;  // on the main stream at the step's start, waited for
+  double home_base_us = -1;        // the host's time then; -1: not a prompt's step
   hipEvent_t tr_staged = nullptr;
   hipEvent_t tr_staged_half[2] = {nullptr, nullptr};  // a prompt chunk's halves: one each, as ev_staged (step 212)
   hipEvent_t tr_stg() const { return cur_half >= 0 ? tr_staged_half[cur_half] : tr_staged; }
@@ -612,11 +620,34 @@ class Runtime {
     double base_us = 0;
     std::vector<hipEvent_t> pool;
     size_t used = 0;
-    struct Span { int L; hipEvent_t a, b; std::string args; int half = -1; };  // args: the die's experts and pairs
+    // experts: a die's experts of a layer (args: how many, and pairs), on its stream.
+    // rows_out: their rows copied to the host, on the same stream. rows_in: those rows copied
+    // into the home die, on the gather stream. The last two: a prompt's units with --canon
+    enum Kind { experts, rows_out, rows_in };
+    struct Span {
+      int L;
+      hipEvent_t a, b;
+      std::string args;
+      int half = -1;
+      Kind kind = experts;
+      int die = -1, unit = -1;  // unit: trace_unit()
+      double issued_us = 0;     // when the host put it on the stream
+    };
     std::vector<Span> spans;
   };
   std::vector<DieTrace> die_trace;  // per die
-  hipEvent_t trace_ev(int die);    // an event from the die's pool (current device = its)
+  DieTrace gather_trace;            // the gather stream (rows_in); placed by the home die's marks
+  hipEvent_t trace_ev(DieTrace& t);  // an event from t's pool (current device = its)
+  hipEvent_t trace_ev(int die) { return trace_ev(die_trace[die]); }
+  // a prompt's units in the order of their launches, counted from the step's start: a half's
+  // is the one it last launched (moe_launch); -1 outside the halves
+  int trace_units = 0, trace_half_unit[2] = {-1, -1};
+  int trace_unit() const { return cur_half < 0 ? -1 : trace_half_unit[cur_half]; }
+  // a block of the trace as trace_deps sees it: its place in trace_evs
+  struct TraceBlock { size_t ev; int unit, die; DieTrace::Kind kind; double issued_us; };
+  struct TraceFlow { const char* name; size_t from, to; };  // an arrow between two of trace_evs
+  std::vector<TraceFlow> trace_flows;
+  void trace_deps(const std::vector<TraceBlock>& blocks, const std::vector<size_t>& mark_ev);
   void trace_step_begin();
   void trace_step_end();
   void trace_write();
