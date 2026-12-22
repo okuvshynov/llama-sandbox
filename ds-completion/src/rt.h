@@ -645,8 +645,18 @@ class Runtime {
   int trace_unit() const { return cur_half < 0 ? -1 : trace_half_unit[cur_half]; }
   // a block of the trace as trace_deps sees it: its place in trace_evs
   struct TraceBlock { size_t ev; int unit, die; DieTrace::Kind kind; double issued_us; };
-  struct TraceFlow { const char* name; size_t from, to; };  // an arrow between two of trace_evs
+  // an arrow between two of trace_evs; leaves: when it leaves the first (its end, or before)
+  struct TraceFlow { const char* name; size_t from, to; double leaves; };
   std::vector<TraceFlow> trace_flows;
+  // an input of a block. from: the block of trace_evs that made it, or -1 (no arrow)
+  struct TraceInput { std::string name; double ready; long from; const char* arrow; };
+  void trace_inputs(size_t to, const std::vector<TraceInput>& in);  // the arrows, and "held by"
+  // a prompt's loads (--prefill-load): the loads of layer L, submitted together (submit: that
+  // block), and the layer that waited for them (user), which came after another (before)
+  struct LoadGroup { int L; long submit = -1, user = -1, before = -1; };
+  std::vector<LoadGroup> trace_load_groups;
+  int trace_load_group = -1;  // of the loads being submitted
+  void trace_loads(const std::vector<ExpertLoader::LoadSpan>& loads);
   void trace_deps(const std::vector<TraceBlock>& blocks, const std::vector<size_t>& mark_ev);
   void trace_step_begin();
   void trace_step_end();

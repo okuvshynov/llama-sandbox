@@ -189,7 +189,9 @@ bool ExpertLoader::wait_direct() {
   return registered;
 }
 
-void ExpertLoader::submit(const Request& r) {
+void ExpertLoader::submit(const Request& req) {
+  Request r = req;
+  r.submitted = Clock::now();
   if (workers.empty())
     for (int d = 0; d < (int)pools.size(); d++) workers.emplace_back([this, d] { work(d); });
   {
@@ -242,7 +244,7 @@ void ExpertLoader::work_loop(int d) {
     if (g_expert_log) g_expert_log->ev("done", d, r.slot, r.layer, r.expert);
     std::lock_guard<std::mutex> lk(mu);
     done.push_back(r);
-    if (trace_on) spans.push_back({d, r.layer, r.expert, ta, Clock::now()});
+    if (trace_on) spans.push_back({d, r.layer, r.expert, ta, Clock::now(), r.group, r.submitted});
   }
   // one thread at a time (README step 96): on stop every die's thread gets here at once
   std::lock_guard<std::mutex> lk(free_mu);

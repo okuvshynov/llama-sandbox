@@ -23,8 +23,10 @@ A prompt processed layer by layer (--prefill-layers, --prefill-load; README step
 then the totals. With --prefill-load: the host's wait for each layer's loads, and per die the
 loads (the loader thread's view: from taking a request to its copies and unpack done).
 
-With --canon, last: which of its inputs each kind of block started after (its "held by", from
-Runtime::trace_deps), in how many blocks, and by how much the others were ready before it.
+With --prefill-load, while the host waited for a layer's loads: each die's time without one.
+Last: which of its inputs each kind of block started after (its "held by", from
+Runtime::trace_deps and trace_loads), in how many blocks, and by how much the others were ready
+before it. (A load has this only when it is a die's first for a layer; the units' with --canon.)
 
   scripts/trace_prefill.py TRACE.json[.gz] [--layers] [--chunk N] [--each]
 """
@@ -62,7 +64,8 @@ if quiet:
 _print = print
 def print(*x, **k):  # (the per-chunk blocks: not in the one-line-per-layer form)
     if not quiet or k.pop('always', False): _print(*x, **k)
-load_wait = {int(re.search(r'layer (\d+)', e['name'])[1]): e['dur'] for e in ev if e['tid'] == STEPS and e['name'].startswith('waiting for the loads')}
+waits = [e for e in ev if e['tid'] == STEPS and e['name'].startswith('waiting for the loads')]
+load_wait = {int(re.search(r'layer (\d+)', e['name'])[1]): e['dur'] for e in waits}
 for ci, c in enumerate(chunks):
     t0, t1 = c['ts'], c['ts'] + c['dur']
     n = int(re.search(r'(\d+) tokens', c['name'])[1])
@@ -142,15 +145,20 @@ if load_wait:
         ld = [e for e in ev if e['tid'] == tid and e['name'].startswith('load ')]
         if ld:
             busy, sp = sum(e['dur'] for e in ld), ld[-1]['ts'] + ld[-1]['dur'] - ld[0]['ts']
-            print(f'  {names[tid]:36s} {len(ld)} loads, {s(busy):.2f} s in loads over {s(sp):.2f} s ({busy / len(ld) / 1e3:.2f} ms per load)')
+            idle = 0.0  # in the host's waits, this die's time without a load
+            for w in waits:
+                a0, a1 = w['ts'], w['ts'] + w['dur']
+                idle += w['dur'] - sum(max(0.0, min(a1, e['ts'] + e['dur']) - max(a0, e['ts'])) for e in ld)
+            print(f'  {names[tid]:36s} {len(ld)} loads, {s(busy):.2f} s in loads over {s(sp):.2f} s ({busy / len(ld) / 1e3:.2f} ms per load); idle in {s(idle):.2f} s of the host\'s wait')
 held = defaultdict(lambda: defaultdict(int))  # kind of block -> input -> blocks it was the last input of
 early = defaultdict(lambda: defaultdict(list))  # kind of block -> input -> us it was ready before the block's start
 for e in ev:
     d = e.get('args', {})
     if 'held by' in d:
-        held[strip(e['name'])][d['held by']] += 1
+        kind = re.sub(r' L?\d+.*$', '', e['name']) if e['tid'] == STEPS or e['tid'] >= 20 else strip(e['name'])  # "prompt layer", "load"
+        held[kind][d['held by']] += 1
         for k, v in d['ready us before the start'].items():
-            early[strip(e['name'])][k].append(v)
+            early[kind][k].append(v)
 if held:
     print('  what a block started after: its last input, in % of the blocks (median ms each input was ready before the start)')
     for kind, by in held.items():

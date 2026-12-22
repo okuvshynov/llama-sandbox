@@ -194,10 +194,13 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   input that was ready 10 ms before did not hold the block, arrow or not. Two inputs have no
   arrow: "own stream" (the block before it on the same row: a stream runs in order, whether or
   not the second needs the first) and "issued by the host". `scripts/trace_prefill.py` ends with
-  the shares of each. The arrows: die 0's dispatch -> a die's experts -> (their rows to the host)
-  -> the rows into die 0 (the gather stream's row) -> the sum; and the two buffers that a unit
-  leaves to the next one. Not there yet: the units' own copies (`LayerCarry`), the loads, the
-  CPU's experts and generation. Two dies' times agree to some tens of microseconds, no better.
+  the shares of each. The arrows, with `--canon`: die 0's dispatch -> a die's experts -> (their
+  rows to the host) -> the rows into die 0 (the gather stream's row) -> the sum; and the two
+  buffers that a unit leaves to the next one. With the loads: "submit the loads of layer L" ->
+  the first of them on each die, and each die's last one -> "prompt layer L" (a layer waits for
+  all of its loads; a die serves its own in order, so the last stands for them). Not there yet:
+  the units' own copies (`LayerCarry`), the CPU's experts and generation. Two dies' times agree
+  to some tens of microseconds, no better.
 - `DS_IDX_CHECK=1`, `DS_CMP_CHECK=1`: the unit's indexer and compressor against the per-token
   kernels ([testing.md](testing.md)).
 - `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any

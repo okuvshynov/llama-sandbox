@@ -375,6 +375,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   const bool load = opt.prefill_load && load_begin();
   p.load = load;
   if (load) load_submit(0);
+  long ev_before = -1;  // --trace: the layer before, a block of trace_evs
   for (int L = 0; L < n_run; L++) {
     if (g_expert_log) g_expert_log->mark("layer", L, T);
     if (load) {  // between two layers: nothing is in flight on any die
@@ -406,7 +407,17 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       sum.gpu_experts += last.gpu_experts, sum.cpu_experts += last.cpu_experts;
     }
     trace_step_end();
-    if (!trace_path.empty()) trace_host(("prompt layer " + std::to_string(L) + ": " + std::to_string(T) + " tokens").c_str(), t0, Clock::now(), 3);
+    if (!trace_path.empty()) {
+      trace_host(("prompt layer " + std::to_string(L) + ": " + std::to_string(T) + " tokens").c_str(), t0, Clock::now(), 3);
+      const long ev = (long)trace_evs.size() - 1;
+      for (size_t g = trace_load_groups.size(); load && g-- > 0;)  // its loads: of the last two groups
+        if (trace_load_groups[g].L == L) {
+          trace_load_groups[g].user = ev;
+          trace_load_groups[g].before = L > 0 ? ev_before : -1;
+          break;
+        }
+      ev_before = ev;
+    }
   }
   chunked = false;
   if (load) {
