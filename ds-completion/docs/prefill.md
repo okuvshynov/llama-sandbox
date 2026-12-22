@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-21, step 361)
+# How the prompt is processed (2026-12-22, step 363)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-361 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-363 for the rest); what is planned is
 in [plan.md](plan.md), item 37. What each of steps 347-360 gave, in one table:
 [prefill-improvements.md](prefill-improvements.md).
 
@@ -163,22 +163,22 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token (step 362's traces,
-`results/prefill/1222-source-layer/`, one run each; a layer from 20 up runs only the
+`--prefill-load`, `--canon`, per prompt token (step 363's traces,
+`results/prefill/1222-fp8-ahead/`, one run each from a cool start; a layer from 20 up runs only the
 prompt's last tokens in full, so its time is spread over all of them):
 
 | | 6,106 tokens | 30,504 tokens |
 |---|---|---|
-| wall (traced) | 2.33 ms | 1.97 ms |
-| die 0's own work | 2.21 | 1.94 |
+| wall (traced) | 2.24 ms | 1.87 ms |
+| die 0's own work | 2.11 | 1.85 |
 | die 0 waiting for the other dies' experts | 0.09 | 0.02 |
-| the host waiting for loads between layers | 0.56 | 0.10 |
-| dies 1-3 busy with experts | 46-50% of the time | 44-49% |
+| the host waiting for loads between layers | 0.54 | 0.10 |
+| dies 1-3 busy with experts | 48-53% of the time | 46-51% |
 
-- Die 0's work at 30,504 tokens: the attention output 0.45, the attention core 0.45, the
-  query 0.22, the shared expert 0.20, the stream mixing 0.19, the indexer 0.11, the router
-  0.09, the engram layers 0.09, the compressor 0.05. At 6,106: 0.53, 0.52, 0.26, 0.23, 0.24,
-  0.06, 0.11, 0.09, 0.05. The indexer grows with the length.
+- Die 0's work at 30,504 tokens: the attention output 0.39, the attention core 0.45, the
+  query 0.21, the shared expert 0.18, the stream mixing 0.19, the indexer 0.11, the router
+  0.09, the engram layers 0.08, the compressor 0.05. At 6,106: 0.47, 0.52, 0.25, 0.22, 0.24,
+  0.06, 0.12, 0.08, 0.05. The indexer grows with the length.
 - Die 0's own work sets the pace of every layer below 20: since step 358 the other dies'
   experts take less than half of a layer's time, and die 0 waits for them 0.6 s of a
   30,504-token prompt (5.2 s before step 357, 2.5 before step 358): about 14 ms in every layer,
@@ -226,8 +226,11 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   for the routed ones. The largest: the units of a layer in turn on two dies, a layer's dense
   weights loaded there as its experts are; whether a layer's units depend on each other only
   through state that is made from the layer's input is to be checked first.
-- The attention's output projections: as large as the core since step 360 (0.47 ms a token at
-  30,504 tokens), and not measured alone at a unit's size since step 226.
+- The fp8 kernel of step 363 waits less for memory, but by its count of instructions the
+  arithmetic is still under two thirds of its time. Without `--canon` it makes a prompt 2.5% slower,
+  the cause not known.
+- Heat: a 30,504-token prompt with `--canon` ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or
+  a longer one, can lower its clock (step 363); not logged at 60,000 tokens.
 - The engram layers (1 and 14) after step 349: 10.8 ms of die 0 per unit for the projection of
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
   about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows

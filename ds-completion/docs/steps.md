@@ -15143,3 +15143,86 @@ run each at 6,109 tokens: 16.45 / 16.27 / 16.35 s with 1.25 / 1.5 / 1.75, the or
 | `scripts/check.py speed` | all passed (1,683 s): generation 46.90 t/s against 46.58, the same within 2%; the prompt 150.70 / 327.43 / 474.02 t/s at 1,989 / 6,106 / 30,504 tokens against 136.23 / 312.77 / 446.34 (stored before step 361); the fastest settings 371.85 and 489.15, the replies 32.18 and 44.59 |
 
 **The decision.** Kept, on by default with `--prefill-load`.
+
+## Step 363: the prompt's fp8 matrices with their memory requested ahead
+
+**The question.** The attention's output projections were as large a part of die 0's work in a
+prompt as the attention core (0.45 ms a token at 30,504 tokens), and had not been measured alone at
+a unit's size since step 226. What bounds them?
+
+**What it was not** (`results/prefill/1222-fp8-ahead/search.txt`; every shape's outputs compared
+bit for bit):
+
+| the idea | what was measured |
+|---|---|
+| the bytes read: 16 inputs a pass over the weights, not 8 | half the passes, no gain (output A 2,707 us against 2,470) |
+| the shared memory's banks: its words laid out by lane | no gain (with the weights' loads off, where both need the same registers: 2,428 us against 2,367 on output B) |
+| the dot product's rate | full: one clock per `v_dot2_f32_f16`, chained or not (`rate.txt`) |
+| fewer registers a wave, for more waves | slower |
+
+By its count of instructions the arithmetic is about half of the kernel's time (output B: 1.44 of
+3.04 ms). With the weights' loads and the refills of the input tile off, 37% of the time goes. So
+the waves wait for memory to answer, not for its bandwidth.
+
+**What hid this.** Most of the first shapes were 2-15 times slower, for a reason that is not the
+shape: the compiler moves the shared memory's reads of all inputs to the front, runs out of
+registers and spills them to memory, with the right bits and no warning. An empty `asm` statement
+after every few inputs, which nothing may be moved across, ends that. Step 226's "sharp optimum"
+(tiles of 6 and 12 inputs 15-35% slower, 16 nearly 2x) may be partly this; it was not looked at.
+
+**The change** (`fp8_gemm_ahead_kernel`, `src/fp8_gemv.hip`). A step's weights are requested one step
+ahead and a tile's inputs one tile ahead, held in registers; blocks of 512 threads, so 32 rows share
+a decoded tile; tiles of 16 inputs and 512 codes. It needs these together: the same shape without
+the early loads is 5,846 us for the output's two matrices in the engine's order, with them 4,844,
+step 226's kernel 5,886. The order of additions is step 226's, so the bits are. Used from 64 inputs up (below,
+its blocks are too few for the small matrices); `DS_FP8_AHEAD=0`: step 226's kernel everywhere.
+
+| us per call, 256 inputs, real weights (`bench-fp8.txt`) | before | now | |
+|---|---|---|---|
+| attention output A (8,192 x 4,096) | 2,617 | 2,236 | -15% |
+| attention output B (5,120 x 8,192) | 3,027 | 2,436 | -20% |
+| engram (25,600 x 6,144) | 11,533 | 9,623 | -17% |
+| shared expert gate, up (2,304 x 5,120) | 820 | 743 | -9% |
+| query A, key/value | 459, 185 | 416, 168 | -9% |
+
+**In the engine** (one binary, `DS_FP8_AHEAD=0` against the default; `--prefill-load`, the replies the
+same bytes in every pair). Each run from a die 0 at 50 C, half of the pairs with the new kernel first (`cool.txt`):
+
+| | before | now | |
+|---|---|---|---|
+| 6,106 tokens, `--canon` | 18.77 s | 18.23 | -2.9% |
+| 30,504 tokens, `--canon` | 64.47 | 61.68 | -4.3% |
+| 6,106 tokens, without `--canon` | 20.84, 20.70 | 21.30, 21.30 | **+2.5%** |
+
+Back to back (`engine.txt`) the same with `--canon`: -3.0% and -4.2%, two pairs each. At 1,989 tokens
+nothing changes, with or without `--canon`: the host waits 6 of 13.7 s for the loads.
+On the second machine, on huge pages with the fastest settings (`huge-pages.txt`): 61.76 -> 59.61 s at
+30,507 tokens (-3.5%), three runs each.
+
+Traced at 30,504 tokens (`trace-before-30k.txt`, `trace-after-30k.txt`): the attention output 0.45 -> 0.39 ms
+a token, the shared expert 0.20 -> 0.18, the engram 0.09 -> 0.08; a reader layer 2.51 -> 2.38 s.
+
+**Without `--canon` it is slower, and why is not known.** Not heat (the same start, a lower peak).
+Kept all the same: every setting in use has `--canon`.
+
+**Heat, found on the way.** A first trace had the equal layers 3 to 19 go from 2.39 to 2.62 s: a run
+at the end of many. From a cool start they are 2.38 s throughout. Logged (`power.txt`): with `--canon` a
+30,504-token prompt ends with die 0 at 89-91 C with either kernel, its clock steady; without `--canon`, started
+warm, die 0 reached 99 C (limit 100) and lowered its clock from 1,590 to 1,400-1,450 MHz, with either
+kernel. So a comparison of long prompts back to back also compares temperatures: `cool.sh` waits
+for 50 C, and stops the engine at 95.
+
+**A risk, and its check.** The kernel uses all 128 registers a block of this size may have. A
+compiler that needs one more spills: 8 times slower, the same bits, no warning. `unit` now reads the
+count of spills from the built object (`tests/kernel_regs_check.py`).
+
+| check | result |
+|---|---|
+| `make && make HIP=1` | no new warning |
+| `scripts/check.py unit` | all passed (85 s, beside tidy) |
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py default` | all passed (362 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | running |
+| `scripts/check.py speed` | running |
+
+**The decision.** Kept, the default from 64 inputs up.

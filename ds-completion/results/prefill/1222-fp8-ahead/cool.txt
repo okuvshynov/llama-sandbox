@@ -1,0 +1,9 @@
+# cool.sh: every engine started with die 0's junction at about 50 C, the new kernel first in half of the pairs; commit 71e7a6b; sclk 6,6,6,6 (manual); fans at about 94% of their highest speed; 2026-12-22.
+fast-6k-new: start 50 C (after 86 s), highest 75 C | prompt: 6106 tokens in 21.30 s | 9ffbf431
+fast-6k-old: start 50 C (after 22 s), highest 78 C | prompt: 6106 tokens in 20.84 s | 9ffbf431
+canon-30k-new: start 50 C (after 24 s), highest 89 C | prompt: 30504 tokens in 61.68 s | 2c2ebd74
+canon-30k-old: start 50 C (after 54 s), highest 91 C | prompt: 30504 tokens in 64.47 s | 2c2ebd74
+fast-6k-old: start 50 C (after 64 s), highest 78 C | prompt: 6106 tokens in 20.70 s | 9ffbf431
+fast-6k-new: start 50 C (after 24 s), highest 73 C | prompt: 6106 tokens in 21.30 s | 9ffbf431
+canon-6k-new: start 50 C (after 18 s), highest 77 C | prompt: 6106 tokens in 18.23 s | 9ffbf431
+canon-6k-old: start 51 C (after 8 s), highest 77 C | prompt: 6106 tokens in 18.77 s | 9ffbf431
