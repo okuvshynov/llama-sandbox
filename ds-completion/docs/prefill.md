@@ -187,6 +187,17 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 - `--trace FILE` and `scripts/trace_prefill.py FILE`: per chunk or per layer, the host, die 0,
   the dies and the loads. Stored traces: `results/trace/prefill/` (chunk by chunk),
   `results/trace/prefill-356/` (step 356's, the newest kept whole; of the steps since, the reader's tables: `results/prefill/1220-expert-tokens/`, `1221-expert-groups/`, `1221-home-idle/`, `1221-attn-core/`; step 228's: `prefill-228/`; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
+- A trace of a prompt with `--canon` shows what depends on what. Click a block: an arrow comes
+  from each block it waited for, and one goes to each block that waited for it. Blocks that are
+  only next to each other in time have none. The block's arguments say how long before its start
+  each input was ready ("ready us before the start"), and which was the last ("held by"): an
+  input that was ready 10 ms before did not hold the block, arrow or not. Two inputs have no
+  arrow: "own stream" (the block before it on the same row: a stream runs in order, whether or
+  not the second needs the first) and "issued by the host". `scripts/trace_prefill.py` ends with
+  the shares of each. The arrows: die 0's dispatch -> a die's experts -> (their rows to the host)
+  -> the rows into die 0 (the gather stream's row) -> the sum; and the two buffers that a unit
+  leaves to the next one. Not there yet: the units' own copies (`LayerCarry`), the loads, the
+  CPU's experts and generation. Two dies' times agree to some tens of microseconds, no better.
 - `DS_IDX_CHECK=1`, `DS_CMP_CHECK=1`: the unit's indexer and compressor against the per-token
   kernels ([testing.md](testing.md)).
 - `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any

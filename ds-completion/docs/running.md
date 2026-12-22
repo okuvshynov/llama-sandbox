@@ -148,7 +148,8 @@ Options:
 - `--profile`: a per-step time breakdown, the CPU's misses per layer and what they cost (README
   step 50).
 - `--trace FILE`: a Chrome trace of every step and every prompt chunk (open in ui.perfetto.dev; README steps 51,
-  212; `scripts/trace_critpath.py` reads a verify step from it, `scripts/trace_prefill.py` a prompt chunk).
+  212; `scripts/trace_critpath.py` reads a verify step from it, `scripts/trace_prefill.py` a prompt chunk). A prompt with `--canon` has arrows between the
+  blocks that depend on each other ([docs/prefill.md](prefill.md), "Looking at it").
 - Time per kernel on the device, HIP call counts, memory copies: AMD's `rocprofv3` in front of the
   command ([docs/rocprof.md](rocprof.md), README steps 140-141). It slows generation by 21-26%;
   with hardware counters (`--pmc`) to 4-7 t/s.

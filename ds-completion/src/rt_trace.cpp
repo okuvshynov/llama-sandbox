@@ -7,6 +7,10 @@
 
 #include "rt_internal.h"
 
+#include <cstring>
+
+static constexpr int kTraceGather = 5;  // the gather stream's row in a trace (1-3: host, die 0, steps; 10+, 20+: the dies)
+
 void Runtime::mem_mark(const char* phase) {
   std::vector<size_t> used;
   int cur;
@@ -86,6 +90,7 @@ void Runtime::set_trace(const std::string& path) {
   trace_epoch = Clock::now();
   if (cache && cache->loader_ptr()) cache->loader_ptr()->trace_on = true;  // README step 86
   CHECK(hipEventCreate(&tr_staged));
+  CHECK(hipEventCreate(&home_base));
   for (hipEvent_t& e : tr_staged_half) CHECK(hipEventCreate(&e));
   die_trace.resize(dies.size());
   for (size_t i = 0; i < dies.size(); i++) {
@@ -102,8 +107,7 @@ void Runtime::trace_host(const char* name, Clock::time_point a, Clock::time_poin
   trace_evs.push_back({name, tid, trace_us(a), std::chrono::duration<double, std::micro>(b - a).count(), args});
 }
 
-hipEvent_t Runtime::trace_ev(int die) {
-  DieTrace& t = die_trace[die];
+hipEvent_t Runtime::trace_ev(DieTrace& t) {
   if (t.used == t.pool.size()) {
     hipEvent_t e;
     CHECK(hipEventCreate(&e));
@@ -118,6 +122,9 @@ hipEvent_t Runtime::trace_ev(int die) {
 void Runtime::trace_step_begin() {
   if (trace_path.empty()) return;
   step_anchor_us = 1e300;
+  trace_units = 0;
+  gather_trace.used = 0;
+  gather_trace.spans.clear();
   for (size_t i = 0; i < die_trace.size(); i++) {
     DieTrace& t = die_trace[i];
     t.used = 0;
@@ -131,6 +138,12 @@ void Runtime::trace_step_begin() {
     die_trace[i].base_us = trace_us();
   }
   CHECK(hipSetDevice(opt.gpu));
+  home_base_us = -1;
+  if (in_prefill) {  // (generation has the staged blocks for it, and no wait of the host is added there)
+    CHECK(hipEventRecord(home_base, s));
+    CHECK(hipEventSynchronize(home_base));
+    home_base_us = trace_us();
+  }
 }
 
 // at a step's end (its events have completed): die 0's groups per layer, the dies' expert spans
@@ -138,6 +151,11 @@ void Runtime::trace_step_end() {
   if (trace_path.empty() || marks.empty()) return;
   // each group ends where the next begins, so a layer's span (its groups in a row; the prompt's
   // two halves interleave, giving two per layer) contains them exactly and Perfetto nests them
+  if (home_base_us >= 0) {
+    float a;
+    CHECK(hipEventElapsedTime(&a, home_base, marks[0].second));
+    step_anchor_us = std::min(step_anchor_us, home_base_us + a * 1000.0);
+  }
   const double t0 = step_anchor_us < 1e299 ? step_anchor_us : step_t0_us;
   std::vector<double> at(marks.size());
   for (size_t i = 0; i < marks.size(); i++) {
@@ -162,6 +180,7 @@ void Runtime::trace_step_end() {
         hb_by_next[marks[i + 1].first] += dur;
       }
     }
+  std::vector<size_t> mark_ev(marks.size(), 0);  // each group's block in trace_evs
   for (size_t i = 0; i + 1 < marks.size(); i++) {
     const int L = mark_layer[i], P = mark_part[i];
     // a prompt chunk's half (README step 212): its front and its back of a layer are a span each
@@ -173,21 +192,103 @@ void Runtime::trace_step_end() {
     }
     std::string name = marks[i].first;
     if (L >= 0) name += " L" + std::to_string(L) + half;
+    mark_ev[i] = trace_evs.size();
     trace_evs.push_back({name, 2, at[i], at[i + 1] - at[i], ""});
   }
-  for (size_t i = 0; i < die_trace.size(); i++) {
-    DieTrace& t = die_trace[i];
-    CHECK(hipSetDevice(dies[i].dev));
+  std::vector<TraceBlock> blocks;
+  auto add_spans = [&](const DieTrace& t, hipEvent_t base, double base_us, int tid) {  // (current device = the stream's)
     for (const DieTrace::Span& sp : t.spans) {
       float a, d;
       CHECK(hipEventSynchronize(sp.b));
-      CHECK(hipEventElapsedTime(&a, t.base, sp.a));
+      CHECK(hipEventElapsedTime(&a, base, sp.a));
       CHECK(hipEventElapsedTime(&d, sp.a, sp.b));
-      trace_evs.push_back({"experts L" + std::to_string(sp.L) + (sp.half < 0 ? "" : sp.half ? " B" : " A"), 10 + (int)i,
-                           t.base_us + a * 1000.0, d * 1000.0, sp.args});
+      std::string name = sp.kind == DieTrace::experts    ? "experts"
+                         : sp.kind == DieTrace::rows_out ? "rows to the host"
+                                                         : "rows of GPU " + std::to_string(dies[sp.die].dev);
+      name += " L" + std::to_string(sp.L) + (sp.half < 0 ? "" : sp.half ? " B" : " A");
+      if (sp.unit >= 0) blocks.push_back({trace_evs.size(), sp.unit, sp.die, sp.kind, sp.issued_us});
+      trace_evs.push_back({name, tid, base_us + a * 1000.0, d * 1000.0, sp.args});
     }
+  };
+  for (size_t i = 0; i < die_trace.size(); i++) {
+    CHECK(hipSetDevice(dies[i].dev));
+    add_spans(die_trace[i], die_trace[i].base, die_trace[i].base_us, 10 + (int)i);
   }
   CHECK(hipSetDevice(opt.gpu));
+  add_spans(gather_trace, marks[0].second, t0, kTraceGather);
+  if (!blocks.empty()) trace_deps(blocks, mark_ev);
+}
+
+// The dependencies of a prompt's units, as the streams' waits in rt_moe.cpp state them (without
+// --canon only the first: the rows then travel inside the experts' block and die 0's wait):
+//   die 0's dispatch (its last work: the lists and x into host memory) -> a die's experts
+//   the rows of the unit before, taken from a die's host buffer        -> the die's rows to the host
+//   a die's rows to the host                                           -> those rows into die 0
+//   die 0's sum of the unit before (the rows' buffer is one)           -> the first rows into die 0
+//   the last rows into die 0                                           -> die 0's sum ("ffn.add")
+// Each is an arrow. A block also waits for two things that are not arrows: the block before it on
+// its stream (a stream runs in order, whether or not the data is needed) and the host putting it
+// there. The block's args say how long before its start each of them was ready, and "held by" is
+// the one that was ready last: what the block started after, where an arrow alone only says what
+// it needs. Times of two dies are on one scale to some tens of microseconds, so an input can seem
+// ready a little after the start.
+void Runtime::trace_deps(const std::vector<TraceBlock>& blocks, const std::vector<size_t>& mark_ev) {
+  struct Input { const char* name; double ready; long from; };  // from: a block of trace_evs, or -1 (no arrow)
+  auto end_of = [&](size_t ev) { return trace_evs[ev].ts + trace_evs[ev].dur; };
+  auto depends = [&](size_t to, const std::vector<Input>& in) {
+    const double start = trace_evs[to].ts;
+    const Input* last = &in[0];
+    std::string ready;
+    char num[32];
+    for (const Input& i : in) {
+      if (i.ready > last->ready) last = &i;
+      snprintf(num, sizeof num, "\":%.1f", start - i.ready);
+      ready += std::string(ready.empty() ? "\"" : ",\"") + i.name + num;
+      if (i.from >= 0) trace_flows.push_back({i.name, (size_t)i.from, to});
+    }
+    std::string& args = trace_evs[to].args;
+    args += std::string(args.empty() ? "" : ",") + "\"held by\":\"" + last->name + "\",\"ready us before the start\":{" + ready + "}";
+  };
+  // the units' blocks: die 0's by its marks, the dies' and the gather stream's
+  std::map<int, size_t> dispatch, sum;           // [unit] a mark
+  std::map<std::pair<int, int>, size_t> out, in;  // [unit, die] a block of trace_evs
+  std::map<int, size_t> last_in;                 // [unit]
+  for (size_t i = 0; i + 1 < marks.size(); i++) {
+    if (mark_unit[i] < 0) continue;
+    if (!strcmp(marks[i].first, "ffn.dispatch")) dispatch[mark_unit[i]] = i;
+    if (!strcmp(marks[i].first, "ffn.add")) sum[mark_unit[i]] = i;
+  }
+  for (const TraceBlock& b : blocks) {
+    if (b.kind == DieTrace::rows_out) out[{b.unit, b.die}] = b.ev;
+    if (b.kind == DieTrace::rows_in) in[{b.unit, b.die}] = b.ev, last_in[b.unit] = b.ev;  // (in the stream's order)
+  }
+  const TraceBlock* prev = nullptr;
+  for (const TraceBlock& b : blocks) {  // stream by stream, in order
+    std::vector<Input> need;
+    if (b.kind == DieTrace::experts) {
+      if (auto it = dispatch.find(b.unit); it != dispatch.end()) need.push_back({"staged by die 0", end_of(mark_ev[it->second]), (long)mark_ev[it->second]});
+    } else if (b.kind == DieTrace::rows_out) {
+      if (auto it = in.find({b.unit - 1, b.die}); it != in.end()) need.push_back({"host buffer free", end_of(it->second), (long)it->second});
+    } else {
+      if (auto it = out.find({b.unit, b.die}); it != out.end()) need.push_back({"the die's rows", end_of(it->second), (long)it->second});
+      const bool first = !prev || trace_evs[prev->ev].tid != trace_evs[b.ev].tid || prev->unit != b.unit;
+      if (auto it = sum.find(b.unit - 1); first && it != sum.end())
+        need.push_back({"die 0's rows buffer free", end_of(mark_ev[it->second]), (long)mark_ev[it->second]});
+    }
+    if (prev && trace_evs[prev->ev].tid == trace_evs[b.ev].tid) need.push_back({"own stream", end_of(prev->ev), -1});
+    need.push_back({"issued by the host", b.issued_us, -1});
+    depends(b.ev, need);
+    prev = &b;
+  }
+  for (const auto& [unit, i] : sum) {
+    auto it = last_in.find(unit);
+    if (it == last_in.end() || i == 0) continue;
+    // (the group before the sum is die 0's wait: its stream was free when that began)
+    const bool waits = !strcmp(marks[i - 1].first, "ffn.wait_for_gpu_experts");
+    depends(mark_ev[i], {{"the last rows", end_of(it->second), (long)it->second},
+                         {"own stream", waits ? trace_evs[mark_ev[i - 1]].ts : trace_evs[mark_ev[i]].ts, -1},
+                         {"issued by the host", mark_host[i], -1}});
+  }
 }
 
 void Runtime::trace_write() {
@@ -201,6 +302,7 @@ void Runtime::trace_write() {
   meta(1, "host thread", true);
   meta(3, "steps (host)");
   meta(2, "GPU " + std::to_string(opt.gpu) + " main stream (dense part)");
+  if (!gather_trace.pool.empty()) meta(kTraceGather, "GPU " + std::to_string(opt.gpu) + " rows from the other dies (gather stream)");
   for (size_t i = 0; i < dies.size(); i++)
     meta(10 + (int)i, "GPU " + std::to_string(dies[i].dev) + (dies[i].st ? " experts" : " experts (second stream)"));
   if (cache && cache->loader_ptr()) {  // README step 86: the cache's background loads, per die
@@ -219,9 +321,26 @@ void Runtime::trace_write() {
     fprintf(f, ",\n{\"name\":\"%s\",\"ph\":\"X\",\"pid\":1,\"tid\":%d,\"ts\":%.1f,\"dur\":%.1f%s%s%s}", e.name.c_str(), e.tid, a,
             b - a, e.args.empty() ? "" : ",\"args\":{", e.args.c_str(), e.args.empty() ? "" : "}");
   }
+  // the arrows (flow events): each end inside its block, 0.1 us from the edge, so that the viewer
+  // finds the block; the start never after the end (two dies' clocks). An arrow that would leave
+  // its first block for that is left out and counted: the clocks are wrong then, not by a little
+  size_t left_out = 0;
+  for (size_t i = 0; i < trace_flows.size(); i++) {
+    const TraceFlow& w = trace_flows[i];
+    const TraceEv &from = trace_evs[w.from], &to = trace_evs[w.to];
+    const double b = std::round(to.ts * 10) / 10 + 0.1;
+    const double a = std::min(b, std::round((from.ts + from.dur) * 10) / 10 - 0.1);
+    if (a < from.ts) {
+      left_out++;
+      continue;
+    }
+    fprintf(f, ",\n{\"name\":\"%s\",\"cat\":\"dep\",\"ph\":\"s\",\"id\":%zu,\"pid\":1,\"tid\":%d,\"ts\":%.1f}", w.name, i + 1, from.tid, a);
+    fprintf(f, ",\n{\"name\":\"%s\",\"cat\":\"dep\",\"ph\":\"f\",\"bp\":\"e\",\"id\":%zu,\"pid\":1,\"tid\":%d,\"ts\":%.1f}", w.name, i + 1, to.tid, b);
+  }
   fprintf(f, "\n]}\n");
   fclose(f);
-  fprintf(stderr, "# trace: %zu events in %s (open in ui.perfetto.dev)\n", trace_evs.size(), trace_path.c_str());
+  fprintf(stderr, "# trace: %zu events and %zu arrows in %s (open in ui.perfetto.dev)\n", trace_evs.size(), trace_flows.size() - left_out, trace_path.c_str());
+  if (left_out) fprintf(stderr, "# trace: %zu arrows left out: they would end before their block began (the dies' clocks disagree)\n", left_out);
   if (gen_gpu_us > 0) {  // README step 65
     fprintf(stderr, "# GPU 0 issue-to-start lag per group (generation): <0 %ld, 0-30 us %ld, 30-100 %ld, 100-300 %ld, 300-1000 %ld, >1 ms %ld\n",
             lag_hist[0], lag_hist[1], lag_hist[2], lag_hist[3], lag_hist[4], lag_hist[5]);
@@ -251,6 +370,8 @@ void Runtime::mark(const char* group) {
   mark_layer[marks.size() - 1] = cur_layer;
   if (mark_part.size() < marks.size()) mark_part.resize(marks.size());
   mark_part[marks.size() - 1] = cur_half < 0 ? -1 : cur_half * 2 + cur_part;
+  if (mark_unit.size() < marks.size()) mark_unit.resize(marks.size());
+  mark_unit[marks.size() - 1] = trace_unit();
   if (!trace_path.empty()) {
     if (mark_host.size() < marks.size()) mark_host.resize(marks.size());
     mark_host[marks.size() - 1] = trace_us();
