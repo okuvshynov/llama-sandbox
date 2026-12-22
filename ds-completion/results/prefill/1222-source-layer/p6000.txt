@@ -1,0 +1,7 @@
+# Step 362: the 1,989-token prompt (results/prefill/1201/runs/p6000.txt), main's binary and the step's in turn: bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --canon --prefill-load -f p6000.txt -n 8; sclk 6, fans full, the model in the page cache; 2026-12-22.
+main-1 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.74 s = 144.79 t/s; generation: 8 tokens in 0.36 s = 22.52 t/s 
+new-1 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.81 s = 144.01 t/s; generation: 8 tokens in 0.35 s = 22.55 t/s 
+main-2 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.69 s = 145.27 t/s; generation: 8 tokens in 0.35 s = 22.65 t/s 
+new-2 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.68 s = 145.41 t/s; generation: 8 tokens in 0.36 s = 22.40 t/s 
+main-3 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.67 s = 145.46 t/s; generation: 8 tokens in 0.35 s = 22.54 t/s 
+new-3 rc=0 4c0fa4d3 # prompt: 1989 tokens in 13.80 s = 144.12 t/s; generation: 8 tokens in 0.35 s = 22.59 t/s 

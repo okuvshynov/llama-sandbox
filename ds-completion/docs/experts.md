@@ -96,7 +96,8 @@ no expert kernel (step 359).
    come back.)
 
 Per prompt, whatever its length: 10,833 loads and 768 at the end, 218 GB over the bus. A
-layer above 20 runs only the prompt's last tokens (step 347) but loads all its pairs.
+layer from 20 up runs its experts only for the prompt's last tokens (steps 347, 362) but loads
+all its pairs.
 
 ### 3. Generation
 

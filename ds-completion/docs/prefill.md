@@ -122,6 +122,10 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
   token far from the end leaves nothing in those layers that is read after the prompt: the
   compressed KV is layer 20's, and a layer's window reaches 127 tokens back. The logits and the
   reply are the same bytes. `DS_PREFILL_ALL_LAYERS=1`: every token in every layer.
+- Step 362: layer 20 itself runs the units before its own T - D - 128 x 20 through the
+  compressor alone (`Runtime::unit_compress`): the hyper-connection's mix and norm of the
+  layer's input, the compressor's projections, the compressed KV and the index keys. No
+  attention, no indexer, no experts, and nothing written back to the carry.
 
 Per prompt 10,833 loads and 768 on the way back, 218 GB over the bus, whatever the length.
 The host waits 2.9-3.3 s for them in all at 30,504 and at 6,106 tokens, 1.2 with the cache (step 361's traces), nearly all of it in the
@@ -158,23 +162,23 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token (step 360's traces,
-`results/prefill/1221-attn-core/trace-n*.txt`, one run each; a layer above 20 runs only the
-prompt's last tokens, so its time is spread over all of them):
+`--prefill-load`, `--canon`, per prompt token (step 362's traces,
+`results/prefill/1222-source-layer/`, one run each; a layer from 20 up runs only the
+prompt's last tokens in full, so its time is spread over all of them):
 
 | | 6,106 tokens | 30,504 tokens |
 |---|---|---|
-| wall (traced) | 2.37 ms | 2.08 ms |
-| die 0's own work | 2.26 | 2.05 |
-| die 0 waiting for the other dies' experts | 0.08 | 0.02 |
-| the host waiting for loads between layers | 0.64 | 0.12 |
-| dies 1-3 busy with experts | 45-50% of the time | 44-48% |
+| wall (traced) | 2.33 ms | 1.97 ms |
+| die 0's own work | 2.21 | 1.94 |
+| die 0 waiting for the other dies' experts | 0.09 | 0.02 |
+| the host waiting for loads between layers | 0.56 | 0.10 |
+| dies 1-3 busy with experts | 46-50% of the time | 44-49% |
 
-- Die 0's work at 30,504 tokens: the attention output 0.47, the attention core 0.47, the
-  query 0.23, the shared expert 0.21, the stream mixing 0.20, the indexer 0.15, the router
-  0.10, the engram layers 0.09, the compressor 0.04. At 6,106: 0.54, 0.53, 0.27, 0.24, 0.24,
-  0.07, 0.12, 0.09, 0.04. The indexer grows with the length.
-- Die 0's own work sets the pace of every layer up to 20: since step 358 the other dies'
+- Die 0's work at 30,504 tokens: the attention output 0.45, the attention core 0.45, the
+  query 0.22, the shared expert 0.20, the stream mixing 0.19, the indexer 0.11, the router
+  0.09, the engram layers 0.09, the compressor 0.05. At 6,106: 0.53, 0.52, 0.26, 0.23, 0.24,
+  0.06, 0.11, 0.09, 0.05. The indexer grows with the length.
+- Die 0's own work sets the pace of every layer below 20: since step 358 the other dies'
   experts take less than half of a layer's time, and die 0 waits for them 0.6 s of a
   30,504-token prompt (5.2 s before step 357, 2.5 before step 358): about 14 ms in every layer,
   layer 0 too.
@@ -227,11 +231,10 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
   about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows
   could travel as their 1-byte codes.
-- The indexer at a long context: 4.6 s of a 30,504-token prompt (step 356): 1.50 s in layer 20
-  (every query against its 16,000-30,000 keys, growing with the square of the length) and
-  0.86 in each of layers 2, 8 and 14. Since step 355 the scoring kernel is at about a quarter
-  of a die's nominal rate, and the scores are about 1.0 s of layer 20 and 0.3 of the others;
-  the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
+- The indexer at a long context: about 3.3 s of a 30,504-token prompt, 0.86 s in each of layers
+  2, 8 and 14 (layer 20's 1.50 s went with step 362, which runs only its last tokens' queries).
+  Since step 355 the scoring kernel is at about a quarter of a die's nominal rate, and the scores
+  are about 0.3 s of a layer; the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
   kernel per 32 queries. What is left in the scores is not to compute most of them (a
   threshold while scoring, with the exact repair), or keys of fewer bytes.
 - The loads, 3-3.5 s of a prompt of any length (the three dies end together since step 361; steps 347, 352: plain setting at 6,106 tokens

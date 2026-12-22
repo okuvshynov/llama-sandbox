@@ -42,10 +42,8 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   att_K.assign(M, 0);
   att_topk.assign(M, nullptr);
   const float* comp = kind.ratio ? S[kind.kv_from].comp : nullptr;
-  if (kind.ratio && kind.kv_source) {  // README step 97: the compressor's projections for the whole chunk, each weight
-    mark("attn.compressor");            // read once (every row the one-token kernel's, bit for bit)
-    k_gemv_f32_m(w.cmp_kv, HD, E, xin, M, cmp_kvn, partial, s, f32_row_stride(E));
-    if (kind.ratio > 1) k_gemv_f32_m(w.cmp_gate, HD, E, xin, M, cmp_sc, partial, s, f32_row_stride(E));
+  if (kind.ratio && kind.kv_source) {
+    compress_project(L, xin, M);
     if (verifying && kind.ratio > 1) {  // every chunk position's two rows, for commit (chunk index = position - verify_p0)
       float* rows = cmp_rows.at(L);
       CHECK(hipMemcpyAsync(rows, cmp_kvn, (size_t)M * HD * 4, hipMemcpyDeviceToDevice, s));
@@ -123,6 +121,33 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   gemv8(w.out_a, B, oa, hp.o_lora, M);  // block-diagonal over the 8 groups
   quant(oa, hp.o_groups * hp.o_lora, B, M);
   gemv8(w.out_b, B, out, 0, M);
+}
+
+// the compressor's projections of a chunk's tokens, each weight read once (README step 97; every
+// row the one-token kernel's, bit for bit)
+void Runtime::compress_project(int L, const float* xin, int M) {
+  const LayerW& w = W[L];
+  const int HD = hp.head_dim, E = hp.n_embd;
+  mark("attn.compressor");
+  k_gemv_f32_m(w.cmp_kv, HD, E, xin, M, cmp_kvn, partial, s, f32_row_stride(E));
+  if (m.layers[L].kind.ratio > 1) k_gemv_f32_m(w.cmp_gate, HD, E, xin, M, cmp_sc, partial, s, f32_row_stride(E));
+}
+
+// Step 362: of a kv source's attention only what later tokens read through the compressed KV: a
+// unit's compressed rows, index keys and group state, the bits attention() leaves. No query runs
+// and no window row is written.
+void Runtime::compress_only(int L, const float* xin, int M) {
+  const int HD = hp.head_dim, r = m.layers[L].kind.ratio, p0 = pos;
+  const int head = std::min(M, (r - p0 % r) % r);  // these complete a group begun earlier, one by one
+  compress_project(L, xin, M);
+  for (int t = 0; t < head; t++) {
+    pos = p0 + t;
+    compress_token(L, cmp_kvn + (size_t)t * HD, cmp_sc + (size_t)t * HD);
+  }
+  pos = p0;
+  if (head == M) return;
+  compress_unit(L, p0, head, M);
+  if (cmp_check) compress_unit_check(L, p0, head, M);
 }
 
 // DS_IDX_CHECK (README step 221): the n queries of a unit from token t0 again, each alone with
