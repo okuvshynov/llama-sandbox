@@ -15173,8 +15173,8 @@ after every few inputs, which nothing may be moved across, ends that. Step 226's
 **The change** (`fp8_gemm_ahead_kernel`, `src/fp8_gemv.hip`). A step's weights are requested one step
 ahead and a tile's inputs one tile ahead, held in registers; blocks of 512 threads, so 32 rows share
 a decoded tile; tiles of 16 inputs and 512 codes. It needs these together: the same shape without
-the early loads is 5,846 us for the output's two matrices in the engine's order, with them 4,844,
-step 226's kernel 5,886. The order of additions is step 226's, so the bits are. Used from 64 inputs up (below,
+the early loads is 5,834 us for the output's two matrices in the engine's order, with them 4,861,
+step 226's kernel 5,896 (`bench-fp8-tiles.txt`; the engine's own build of it 4,934). The order of additions is step 226's, so the bits are. Used from 64 inputs up (below,
 its blocks are too few for the small matrices); `DS_FP8_AHEAD=0`: step 226's kernel everywhere.
 
 | us per call, 256 inputs, real weights (`bench-fp8.txt`) | before | now | |
@@ -15202,6 +15202,13 @@ On the second machine, on huge pages with the fastest settings (`huge-pages.txt`
 Traced at 30,504 tokens (`trace-before-30k.txt`, `trace-after-30k.txt`): the attention output 0.45 -> 0.39 ms
 a token, the shared expert 0.20 -> 0.18, the engram 0.09 -> 0.08; a reader layer 2.51 -> 2.38 s.
 
+The second machine's trace (`trace-huge-pages-30k.txt`, with the cache) has the same dense work, 53.7 s against
+53.6 in layers 0 to 19, and 1.2 s of waiting for loads against 3.1.
+
+**Found in the traces: layer 14**, 5.16 s against a reader's 2.38. It is an engram layer (the projection 1.15 s, the rows' copy
+from the host 0.4) and a kv source (the indexer 0.86, the compressor 0.37). The copy is on the main stream, 3.3 ms a unit,
+and the trace counts it as `hc`: up to 0.8 s of the prompt over layers 1 and 14.
+
 **Without `--canon` it is slower, and why is not known.** Not heat (the same start, a lower peak).
 Kept all the same: every setting in use has `--canon`.
 
@@ -15222,7 +15229,7 @@ count of spills from the built object (`tests/kernel_regs_check.py`).
 | `scripts/check.py unit` | all passed (85 s, beside tidy) |
 | `scripts/tidy.sh` | 0 findings |
 | `scripts/check.py default` | all passed (362 s) |
-| `DS_PREFILL_LOAD=1 scripts/check.py default` | running |
-| `scripts/check.py speed` | running |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all passed (514 s) |
+| `scripts/check.py speed` | all passed (1,488 s): generation 46.90 t/s against 46.58, the same within 2%; the prompt 144.85 / 335.59 / 493.84 t/s at 1,989 / 6,106 / 30,504 tokens against 144.42 / 325.71 / 473.37; the fastest settings 383.39 and 511.92 (372.24 and 489.41 after step 362) |
 
 **The decision.** Kept, the default from 64 inputs up.

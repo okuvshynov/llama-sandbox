@@ -231,10 +231,11 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   the cause not known.
 - Heat: a 30,504-token prompt with `--canon` ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or
   a longer one, can lower its clock (step 363); not logged at 60,000 tokens.
-- The engram layers (1 and 14) after step 349: 10.8 ms of die 0 per unit for the projection of
+- The engram layers (1 and 14): 9.6 ms of die 0 per unit for the projection of
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
-  about 3.5 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit); the rows
-  could travel as their 1-byte codes.
+  about 3.3 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit) on the main
+  stream (`hc` in a trace), up to 0.8 s of a 30,504-token prompt: the copy could go ahead on the stream of the units' other
+  rows, or the rows travel as their 1-byte codes.
 - The indexer at a long context: about 3.3 s of a 30,504-token prompt, 0.86 s in each of layers
   2, 8 and 14 (layer 20's 1.50 s went with step 362, which runs only its last tokens' queries).
   Since step 355 the scoring kernel is at about a quarter of a die's nominal rate, and the scores
