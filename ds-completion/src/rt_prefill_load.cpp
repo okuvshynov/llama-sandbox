@@ -82,14 +82,19 @@ void Runtime::load_start(int i, int tag, int layer, int expert) {
   ll.waiting[tag]++;
   const LayerLoad::Slot& sl = ll.slots[i];
   if (g_expert_log) g_expert_log->ev("load", sl.die, sl.slot, layer, expert, tag == hp.n_layer ? "back" : "prompt");
-  if (cache) cache->lent_load(sl.die, sl.slot, layer, expert);  // one loader for both (step 231)
-  else ll.loader->submit({sl.die, sl.slot, layer, expert});
+  if (cache) cache->lent_load(sl.die, sl.slot, layer, expert, trace_load_group);  // one loader for both (step 231)
+  else ll.loader->submit({sl.die, sl.slot, layer, expert, false, trace_load_group});
 }
 
 void Runtime::load_submit(int L) {
   if (L >= n_run || !m.layers[L].gate_exps) return;
   const int X = hp.n_expert;
   const bool others = has_other_dies();
+  const auto t0 = Clock::now();
+  if (!trace_path.empty()) {
+    trace_load_group = (int)trace_load_groups.size();
+    trace_load_groups.push_back({L});
+  }
   for (int e = 0; e < X; e++) {
     const int was = h_table[pairs.key(L, e)];
     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
@@ -103,6 +108,11 @@ void Runtime::load_submit(int L) {
     ll.held[L].push_back({pairs.key(L, e), i, was});
     load_start(i, L, L, e);
     ll.loads++;
+  }
+  if (!trace_path.empty()) {
+    trace_host(("submit the loads of layer " + std::to_string(L)).c_str(), t0, Clock::now(), 3);
+    trace_load_groups[trace_load_group].submit = (long)trace_evs.size() - 1;
+    trace_load_group = -1;
   }
 }
 
@@ -189,4 +199,5 @@ void Runtime::load_end(int L_on, bool adapt) {
   if (cache) cache->lent_end();
   upload_table();
   ll.back_ms = ms_since(t0);
+  trace_host("the borrowed slots' experts back (loads)", t0, Clock::now(), 3);
 }

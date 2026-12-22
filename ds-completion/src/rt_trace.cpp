@@ -233,22 +233,9 @@ void Runtime::trace_step_end() {
 // it needs. Times of two dies are on one scale to some tens of microseconds, so an input can seem
 // ready a little after the start.
 void Runtime::trace_deps(const std::vector<TraceBlock>& blocks, const std::vector<size_t>& mark_ev) {
-  struct Input { const char* name; double ready; long from; };  // from: a block of trace_evs, or -1 (no arrow)
   auto end_of = [&](size_t ev) { return trace_evs[ev].ts + trace_evs[ev].dur; };
-  auto depends = [&](size_t to, const std::vector<Input>& in) {
-    const double start = trace_evs[to].ts;
-    const Input* last = &in[0];
-    std::string ready;
-    char num[32];
-    for (const Input& i : in) {
-      if (i.ready > last->ready) last = &i;
-      snprintf(num, sizeof num, "\":%.1f", start - i.ready);
-      ready += std::string(ready.empty() ? "\"" : ",\"") + i.name + num;
-      if (i.from >= 0) trace_flows.push_back({i.name, (size_t)i.from, to});
-    }
-    std::string& args = trace_evs[to].args;
-    args += std::string(args.empty() ? "" : ",") + "\"held by\":\"" + last->name + "\",\"ready us before the start\":{" + ready + "}";
-  };
+  auto input = [&](const char* name, size_t from) { return TraceInput{name, end_of(from), (long)from, name}; };
+  auto no_arrow = [](const char* name, double ready) { return TraceInput{name, ready, -1, nullptr}; };
   // the units' blocks: die 0's by its marks, the dies' and the gather stream's
   std::map<int, size_t> dispatch, sum;           // [unit] a mark
   std::map<std::pair<int, int>, size_t> out, in;  // [unit, die] a block of trace_evs
@@ -264,20 +251,19 @@ void Runtime::trace_deps(const std::vector<TraceBlock>& blocks, const std::vecto
   }
   const TraceBlock* prev = nullptr;
   for (const TraceBlock& b : blocks) {  // stream by stream, in order
-    std::vector<Input> need;
+    std::vector<TraceInput> need;
     if (b.kind == DieTrace::experts) {
-      if (auto it = dispatch.find(b.unit); it != dispatch.end()) need.push_back({"staged by die 0", end_of(mark_ev[it->second]), (long)mark_ev[it->second]});
+      if (auto it = dispatch.find(b.unit); it != dispatch.end()) need.push_back(input("staged by die 0", mark_ev[it->second]));
     } else if (b.kind == DieTrace::rows_out) {
-      if (auto it = in.find({b.unit - 1, b.die}); it != in.end()) need.push_back({"host buffer free", end_of(it->second), (long)it->second});
+      if (auto it = in.find({b.unit - 1, b.die}); it != in.end()) need.push_back(input("host buffer free", it->second));
     } else {
-      if (auto it = out.find({b.unit, b.die}); it != out.end()) need.push_back({"the die's rows", end_of(it->second), (long)it->second});
+      if (auto it = out.find({b.unit, b.die}); it != out.end()) need.push_back(input("the die's rows", it->second));
       const bool first = !prev || trace_evs[prev->ev].tid != trace_evs[b.ev].tid || prev->unit != b.unit;
-      if (auto it = sum.find(b.unit - 1); first && it != sum.end())
-        need.push_back({"die 0's rows buffer free", end_of(mark_ev[it->second]), (long)mark_ev[it->second]});
+      if (auto it = sum.find(b.unit - 1); first && it != sum.end()) need.push_back(input("die 0's rows buffer free", mark_ev[it->second]));
     }
-    if (prev && trace_evs[prev->ev].tid == trace_evs[b.ev].tid) need.push_back({"own stream", end_of(prev->ev), -1});
-    need.push_back({"issued by the host", b.issued_us, -1});
-    depends(b.ev, need);
+    if (prev && trace_evs[prev->ev].tid == trace_evs[b.ev].tid) need.push_back(no_arrow("own stream", end_of(prev->ev)));
+    need.push_back(no_arrow("issued by the host", b.issued_us));
+    trace_inputs(b.ev, need);
     prev = &b;
   }
   for (const auto& [unit, i] : sum) {
@@ -285,9 +271,58 @@ void Runtime::trace_deps(const std::vector<TraceBlock>& blocks, const std::vecto
     if (it == last_in.end() || i == 0) continue;
     // (the group before the sum is die 0's wait: its stream was free when that began)
     const bool waits = !strcmp(marks[i - 1].first, "ffn.wait_for_gpu_experts");
-    depends(mark_ev[i], {{"the last rows", end_of(it->second), (long)it->second},
-                         {"own stream", waits ? trace_evs[mark_ev[i - 1]].ts : trace_evs[mark_ev[i]].ts, -1},
-                         {"issued by the host", mark_host[i], -1}});
+    trace_inputs(mark_ev[i], {input("the last rows", it->second),
+                              no_arrow("own stream", waits ? trace_evs[mark_ev[i - 1]].ts : trace_evs[mark_ev[i]].ts),
+                              no_arrow("issued by the host", mark_host[i])});
+  }
+}
+
+// a block's inputs: their arrows, and in its args when each was ready and which was the last
+void Runtime::trace_inputs(size_t to, const std::vector<TraceInput>& in) {
+  const double start = trace_evs[to].ts;
+  const TraceInput* last = &in[0];
+  std::string ready;
+  char num[32];
+  for (const TraceInput& i : in) {
+    if (i.ready > last->ready) last = &i;
+    snprintf(num, sizeof num, "\":%.1f", start - i.ready);
+    ready += (ready.empty() ? "\"" : ",\"") + i.name + num;
+    if (i.from >= 0) trace_flows.push_back({i.arrow, (size_t)i.from, to, i.ready});
+  }
+  std::string& args = trace_evs[to].args;
+  args += std::string(args.empty() ? "" : ",") + "\"held by\":\"" + last->name + "\",\"ready us before the start\":{" + ready + "}";
+}
+
+// The loads into the trace, and what depends on what among a prompt's:
+//   the host's submission of a layer's loads -> each die's first of them
+//   each die's last of them                  -> the layer ("prompt layer L")
+// A layer waits for all of its loads, about 285: a die serves its own in order, so its last one
+// stands for them. The other input of a die's first load is its queue (the load before it), of a
+// layer the layer before it; neither is an arrow.
+void Runtime::trace_loads(const std::vector<ExpertLoader::LoadSpan>& loads) {
+  std::map<std::pair<int, int>, size_t> last;  // [group, die] its last load
+  std::vector<long> prev(dies.size(), -1);     // [die] the load before
+  auto end_of = [&](long ev) { return trace_evs[ev].ts + trace_evs[ev].dur; };
+  for (const ExpertLoader::LoadSpan& l : loads) {
+    const size_t ev = trace_evs.size();
+    trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);
+    if (l.group >= 0 && !last.count({l.group, l.die})) {
+      std::vector<TraceInput> need = {{"submitted by the host", trace_us(l.submitted), trace_load_groups[l.group].submit, "submitted"}};
+      if (prev[l.die] >= 0) need.push_back({"own queue", end_of(prev[l.die]), -1, nullptr});
+      trace_inputs(ev, need);
+    }
+    if (l.group >= 0) last[{l.group, l.die}] = ev;
+    prev[l.die] = (long)ev;
+  }
+  for (size_t g = 0; g < trace_load_groups.size(); g++) {
+    const LoadGroup& lg = trace_load_groups[g];
+    if (lg.user < 0) continue;  // (a prompt stopped before the layer ran)
+    std::vector<TraceInput> need;
+    for (int i = 0; i < (int)dies.size(); i++)
+      if (auto it = last.find({(int)g, i}); it != last.end())
+        need.push_back({"the loads on GPU " + std::to_string(dies[i].dev), end_of((long)it->second), (long)it->second, "loaded"});
+    if (lg.before >= 0) need.push_back({"the layer before", end_of(lg.before), -1, nullptr});
+    if (!need.empty()) trace_inputs(lg.user, need);
   }
 }
 
@@ -307,13 +342,11 @@ void Runtime::trace_write() {
     meta(10 + (int)i, "GPU " + std::to_string(dies[i].dev) + (dies[i].st ? " experts" : " experts (second stream)"));
   if (cache && cache->loader_ptr()) {  // README step 86: the cache's background loads, per die
     for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " cache loads (host view)");
-    for (const ExpertLoader::LoadSpan& l : cache->loader_ptr()->take_trace())
-      trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);
+    trace_loads(cache->loader_ptr()->take_trace());
   }
   if (ll.loader) {  // README step 216: the prompt's loads, per die (with a cache they are the cache loader's, above: step 231)
     for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " prompt loads (host view)");
-    for (const ExpertLoader::LoadSpan& l : ll.loader->take_trace())
-      trace_host(("load L" + std::to_string(l.layer) + " e" + std::to_string(l.expert)).c_str(), l.a, l.b, 20 + l.die);
+    trace_loads(ll.loader->take_trace());
   }
   // start and end rounded to 0.1 us each, so a span that ends where its parent ends still nests
   for (const TraceEv& e : trace_evs) {
@@ -329,7 +362,7 @@ void Runtime::trace_write() {
     const TraceFlow& w = trace_flows[i];
     const TraceEv &from = trace_evs[w.from], &to = trace_evs[w.to];
     const double b = std::round(to.ts * 10) / 10 + 0.1;
-    const double a = std::min(b, std::round((from.ts + from.dur) * 10) / 10 - 0.1);
+    const double a = std::min(b, std::round(w.leaves * 10) / 10 - 0.1);
     if (a < from.ts) {
       left_out++;
       continue;

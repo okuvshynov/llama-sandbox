@@ -68,7 +68,7 @@ class ExpertCache {
   void lent_holds(int die, int slot, PairKey key) { slot_owner[die][slot] = key; }  // key: the pair, or -1
   // README step 231: the prompt's loads go through the cache's loader (one stream per die, the
   // direct path), before its swaps. The finished ones into lent slots, since the last call
-  void lent_load(int die, int slot, int layer, int expert) { loader->submit({die, slot, layer, expert, true}); }
+  void lent_load(int die, int slot, int layer, int expert, int group) { loader->submit({die, slot, layer, expert, true, group}); }
   std::vector<ExpertLoader::Request> lent_done();
   void lent_end() { is_lent.clear(); }  // the slots are the cache's again (their last loads are done)
   // step 354: the same without a wait. The pairs given are loaded into the lent slots (before

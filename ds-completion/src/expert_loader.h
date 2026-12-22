@@ -66,6 +66,8 @@ class ExpertLoader {
     // served before the requests that are not (README step 231: a prompt's loads before the
     // cache's swaps, one queue and one stream per die)
     bool urgent = false;
+    int group = -1;                    // --trace: the loads of one layer of a prompt (Runtime::LoadGroup)
+    Clock::time_point submitted = {};  // set by submit()
   };
   // direct: register the expert tensors on a background thread and use the direct path once
   // they are (pinned until then); false: always pinned
@@ -78,8 +80,8 @@ class ExpertLoader {
   std::vector<Request> take_done();
   bool direct_ready() const { return registered.load(); }
   // --trace (README step 86): each served load, its die and host times from taking it to its
-  // copies and unpack completing (collected only once trace_on is set)
-  struct LoadSpan { int die, layer, expert; Clock::time_point a, b; };
+  // copies and unpack completing (collected only once trace_on is set); a die's are in order
+  struct LoadSpan { int die, layer, expert; Clock::time_point a, b; int group; Clock::time_point submitted; };
   std::atomic<bool> trace_on{false};
   std::vector<LoadSpan> take_trace();
 
