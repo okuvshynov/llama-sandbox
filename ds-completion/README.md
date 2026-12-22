@@ -99,6 +99,7 @@ build, check and start it, the limits).
 | [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, what is open, the code map |
 | [docs/timing.md](docs/timing.md) | where the time goes in generation, in the prompt, in a request and at the start |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed today: chunk by chunk, layer by layer, with the experts loaded |
+| [docs/prefill-improvements.md](docs/prefill-improvements.md) | a record (2026-12-21): what made long prompts faster in steps 347-360, a table with each commit and its result |
 | [docs/numerics.md](docs/numerics.md) | operand types, how they map to the GPUs, accumulation |
 | [docs/plan.md](docs/plan.md) | what is open: the items not done, the plans in progress, the ideas, the places of the code readers found hard to follow |
 | [docs/process.md](docs/process.md) | how the work was approached: the method in ten rules, who did what, the mistakes and how they were caught |
