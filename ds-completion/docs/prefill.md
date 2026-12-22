@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-21, step 360)
+# How the prompt is processed (2026-12-21, step 361)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-360 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-361 for the rest); what is planned is
 in [plan.md](plan.md), item 37. What each of steps 347-360 gave, in one table:
 [prefill-improvements.md](prefill-improvements.md).
 
@@ -106,6 +106,13 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
 - Between two layers, when nothing is in flight: the last layer's loaded experts leave the
   table (die 0's point at die 0 again) and free their slots; the host waits for this layer's loads; they enter the table; the
   next layer's loads start, and run while this layer computes.
+- A layer's loads are shared out over dies 1-3 by time (step 361): each goes to the die that would
+  be done with it first, of those with a free slot. A load costs 1 on die 1, which has its card's
+  bus link to itself, and more on dies 2 and 3, which share one: 1.5 for the cache's direct
+  loads, 1.15 for the others, which the CPU copies first (`Runtime::load_cost`; constants, so
+  that an expert's place does not change from run to run). About 111 / 74 / 74 of 260 with the
+  cache. The slots allow it but where two layers fill all 768 (with the cache, in layers
+  1, 3 and 5; no layer waits there). The prompt's line "# prompt loads:" has the slots by die.
 - At the end, or at a stop, the 768 borrowed experts are loaded back.
 - Step 347: a layer above the last kv source (layer 20) runs the prompt's last tokens only,
   from T - D - 128 (40 - L) on (`Runtime::prompt_first_token`). D is what something other
@@ -117,7 +124,7 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
   reply are the same bytes. `DS_PREFILL_ALL_LAYERS=1`: every token in every layer.
 
 Per prompt 10,833 loads and 768 on the way back, 218 GB over the bus, whatever the length.
-The host waits 3.5-3.9 s for them in all at 30,504 and at 6,106 tokens (step 360's traces; 2-3 s in step 352's: a layer that computes faster waits longer for the next one's loads), nearly all of it in the
+The host waits 2.9-3.3 s for them in all at 30,504 and at 6,106 tokens, 1.2 with the cache (step 361's traces), nearly all of it in the
 layers above 20, which run few tokens (0.3 s before step 347); at 2,000
 tokens 3.5 s of 15 (1.0 before step 224, 1.7
 before step 226, 2.8 before step 227): a faster prompt of that length waits for the bus. The way back
@@ -228,7 +235,7 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
   kernel per 32 queries. What is left in the scores is not to compute most of them (a
   threshold while scoring, with the exact repair), or keys of fewer bytes.
-- The loads, 3.5-4 s of a prompt of any length (22% of a 6,106-token prompt since step 360; steps 347, 352: plain setting at 6,106 tokens
+- The loads, 3-3.5 s of a prompt of any length (the three dies end together since step 361; steps 347, 352: plain setting at 6,106 tokens
   the host waited 3.1 s, and the way back takes 0.9): 0.3 s before layer 0; the layers from
   about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768 borrowed
   experts back before the first token. The loads run one layer ahead, because 768 slots hold

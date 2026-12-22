@@ -62,7 +62,7 @@ bool Runtime::load_begin() {
     }
   }
   if (ll.slots.empty()) return false;
-  ll.free.clear();
+  ll.free.assign(dies.size(), {});
   ll.tag.assign(ll.slots.size(), -1);
   ll.waiting.assign(hp.n_layer + 1, 0);
   ll.held.assign(hp.n_layer, {});
@@ -71,7 +71,7 @@ bool Runtime::load_begin() {
   for (size_t i = 0; i < ll.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
     h_table[ll.slots[i].key] = kOnCpu;
     if (g_expert_log) g_expert_log->ev("out", ll.slots[i].die, ll.slots[i].slot, pairs.layer(ll.slots[i].key), pairs.expert(ll.slots[i].key), "lend");
-    ll.free.push_back((int)i);
+    ll.free[ll.slots[i].die].push_back((int)i);
   }
   upload_table();
   return true;
@@ -86,6 +86,20 @@ void Runtime::load_start(int i, int tag, int layer, int expert) {
   else ll.loader->submit({sl.die, sl.slot, layer, expert, false, trace_load_group});
 }
 
+// Step 361. The machine's two cards have two dies each (devices 0 and 1, 2 and 3) behind one bus
+// link. Die 0 takes no loads when there are other dies, so die 1 has its link to itself, and dies 2
+// and 3 share theirs: their loads take longer. The two factors are the best of a sweep: direct
+// loads are bound by the link; the others are first copied by the CPU, which hides a part of it.
+// Constants, not times measured in the run: where an expert runs must not change from run to run,
+// as without --canon the output depends on it.
+double Runtime::load_cost(int die) const {
+  bool shared = false;
+  for (const LayerLoad::Slot& sl : ll.slots) shared |= sl.die != die && dies[sl.die].dev / 2 == dies[die].dev / 2;
+  if (!shared) return 1.0;
+  if (load_shared_cost > 0) return load_shared_cost;
+  return cache && cache->loader_ptr()->direct_ready() ? 1.5 : 1.15;
+}
+
 void Runtime::load_submit(int L) {
   if (L >= n_run || !m.layers[L].gate_exps) return;
   const int X = hp.n_expert;
@@ -95,16 +109,22 @@ void Runtime::load_submit(int L) {
     trace_load_group = (int)trace_load_groups.size();
     trace_load_groups.push_back({L});
   }
+  std::vector<double> cost(dies.size()), busy(dies.size(), 0);  // of a load on each die; of the loads it has been given here
+  for (int d = 0; d < (int)dies.size(); d++) cost[d] = load_cost(d);
   for (int e = 0; e < X; e++) {
     const int was = h_table[pairs.key(L, e)];
     // on a die already: stays, unless it is the home die's and the prompt takes those too (step 219)
     if (on_die(was) && !(opt.prefill_load_home && others && is_home(dies[entry_die(was)]))) continue;
-    if (ll.free.empty()) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
+    int die = -1;  // the die that would be done with it first, of those with a free slot (step 361)
+    for (int d = 0; d < (int)dies.size(); d++)
+      if (!ll.free[d].empty() && (die < 0 || busy[d] + cost[d] < busy[die] + cost[die])) die = d;
+    if (die < 0) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
       ll.short_of++;
       continue;
     }
-    const int i = ll.free.front();
-    ll.free.pop_front();
+    busy[die] += cost[die];
+    const int i = ll.free[die].front();
+    ll.free[die].pop_front();
     ll.held[L].push_back({pairs.key(L, e), i, was});
     load_start(i, L, L, e);
     ll.loads++;
@@ -152,7 +172,7 @@ void Runtime::load_table(int L, bool on) {
       if (!on && on_die(hd.was)) g_expert_log->ev("in", entry_die(hd.was), entry_slot(hd.was), Lk, ek, "home");
     }
     if (cache) cache->lent_holds(ll.slots[hd.slot].die, ll.slots[hd.slot].slot, on ? hd.key : -1);  // its uses are counted
-    if (!on) ll.free.push_back(hd.slot);
+    if (!on) ll.free[ll.slots[hd.slot].die].push_back(hd.slot);
   }
   if (!on) ll.held[L].clear();
   ll.home_idle = on && home_has_none();

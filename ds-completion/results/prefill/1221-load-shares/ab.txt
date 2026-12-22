@@ -1,0 +1,24 @@
+# Step 361: main's binary (main: 0184f43) against the loads by cost (new), by scripts/ab.py; sclk 6, fans full, the model in the page cache; 2026-12-21.
+# ab.py --bins main=<a build of 0184f43>,new=<this step's build> --files p20000=results/prefill/1201/runs/p20000.txt,p30k=prompts/ds-completion-readme-ddf9b43.md --reps 2 --out DIR; commit 07d1b13; sclk 6,6,6,6; 2026-12-21 23:23
+run rep 0 p20000       main     rc=0   32.37 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 17.20 s
+run rep 0 p20000       new      rc=0   32.23 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 16.72 s
+run rep 0 p30k         main     rc=0   44.09 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 66.20 s
+run rep 0 p30k         new      rc=0   44.47 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 65.77 s
+run rep 1 p20000       main     rc=0   32.49 t/s  1.95 tokens/step  out 72e01968  the prompt: 6109 tokens in 17.24 s
+run rep 1 p20000       new      rc=0   32.38 t/s  1.93 tokens/step  out 72e01968  the prompt: 6109 tokens in 16.70 s
+run rep 1 p30k         main     rc=0   43.99 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 66.18 s
+run rep 1 p30k         new      rc=0   44.64 t/s  4.23 tokens/step  out 388e67b1  the prompt: 30507 tokens in 65.77 s
+
+prompt       build    t/s by repeat                     mean spread  against main
+p20000       main     32.37 32.49                      32.43   0.4%  
+p20000       new      32.23 32.38                      32.30   0.5%  -0.4% (by repeat: -0.4 -0.3); same bytes
+p30k         main     44.09 43.99                      44.04   0.2%  
+p30k         new      44.47 44.64                      44.55   0.4%  +1.2% (by repeat: +0.9 +1.5); same bytes
+all          main     mean of the prompts 38.23 t/s
+all          new      mean of the prompts 38.43 t/s  +0.5%
+
+prompt       build    the prompt, s by repeat           mean spread  against main
+p20000       main     17.20 17.24                      17.22   0.2%  
+p20000       new      16.72 16.70                      16.71   0.1%  -3.0% (by repeat: -2.8 -3.1)
+p30k         main     66.20 66.18                      66.19   0.0%  
+p30k         new      65.77 65.77                      65.77   0.0%  -0.6% (by repeat: -0.6 -0.6)

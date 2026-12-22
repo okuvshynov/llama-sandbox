@@ -1,0 +1,20 @@
+# Step 361: the cost of a load on GPUs 2 and 3 swept (main: 0184f43's engine; the numbers: DS_LOAD_COST of a trial build); results/prefill/1201/runs/p20000.txt, in turn; sclk 6, fans full, the model in the page cache; 2026-12-21.
+# plain: --canon --prefill-load -n 8; cache: scripts/fastest.sh's settings with --chat -n 40. Columns: mode, cost, repeat, the prompt, md5 of the output, the host's wait for loads.
+plain main 1 tokens in 19.57 s = 312.03 t/s; gen 9476feea waited 3935 ms for them;
+plain 1.0 1 tokens in 19.31 s = 316.29 t/s; gen 9476feea waited 3652 ms for them;
+plain 1.15 1 tokens in 19.12 s = 319.31 t/s; gen 9476feea waited 3431 ms for them;
+plain 1.3 1 tokens in 19.46 s = 313.79 t/s; gen 9476feea waited 3765 ms for them;
+plain main 2 tokens in 19.49 s = 313.33 t/s; gen 9476feea waited 3925 ms for them;
+plain 1.0 2 tokens in 19.31 s = 316.20 t/s; gen 9476feea waited 3683 ms for them;
+plain 1.15 2 tokens in 19.11 s = 319.58 t/s; gen 9476feea waited 3458 ms for them;
+plain 1.3 2 tokens in 19.43 s = 314.22 t/s; gen 9476feea waited 3717 ms for them;
+cache main 1 tokens in 17.24 s = 354.39 t/s; gen 515cc432 waited 1867 ms for them;
+cache 1.0 1 tokens in 17.27 s = 353.77 t/s; gen 515cc432 waited 1814 ms for them;
+cache 1.25 1 tokens in 16.94 s = 360.65 t/s; gen 515cc432 waited 1478 ms for them;
+cache 1.5 1 tokens in 16.73 s = 365.25 t/s; gen 515cc432 waited 1271 ms for them;
+cache 1.75 1 tokens in 16.78 s = 364.17 t/s; gen 515cc432 waited 1263 ms for them;
+cache main 2 tokens in 17.22 s = 354.79 t/s; gen 515cc432 waited 1857 ms for them;
+cache 1.0 2 tokens in 17.23 s = 354.61 t/s; gen 515cc432 waited 1805 ms for them;
+cache 1.25 2 tokens in 16.92 s = 361.15 t/s; gen 515cc432 waited 1484 ms for them;
+cache 1.5 2 tokens in 16.71 s = 365.68 t/s; gen 515cc432 waited 1270 ms for them;
+cache 1.75 2 tokens in 16.80 s = 363.63 t/s; gen 515cc432 waited 1245 ms for them;

@@ -84,7 +84,7 @@ no expert kernel (step 359).
      done, which the prompt does not read again (`step_layer`);
    - the host waits until layer L's loads are done (`load_wait`), and they enter the table;
    - layer L+1's loads are submitted (`load_submit`): every pair of L+1 that is not on dies
-     1-3, die 0's included, about 285 of 384, to free slots in the dies' turn. They run while
+     1-3, die 0's included, about 285 of 384, to free slots, each to the die that would be done with it first (step 361). They run while
      layer L computes.
 3. **The loads share the loaders** with the cache's swaps: one queue per die, the prompt's
    loads first (`urgent`).

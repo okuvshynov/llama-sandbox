@@ -297,7 +297,7 @@ class Runtime {
     struct Slot { int die, slot; PairKey key; };  // key: the pair the slot holds between prompts
     std::vector<Slot> slots;
     std::map<TableEntry, int> index;      // a slot as table_entry(die, slot) -> its index in slots
-    std::deque<int> free;
+    std::vector<std::deque<int>> free;    // [index in dies]
     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
     struct Held { PairKey key; int slot; TableEntry was; };  // slot: an index in slots; was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot on the home die)
@@ -318,6 +318,7 @@ class Runtime {
   // there is a cache; load_wait(tag) returns when every load started under that tag is done
   void load_start(int i, int tag, int layer, int expert);
   void load_submit(int L);      // start the loads of layer L's missing experts
+  double load_cost(int die) const;  // a load's time on that die, 1 for a die with a bus link to itself (step 361)
   void load_wait(int tag);
   void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
   // everything back as load_begin found it (L_on: the layer in the table, or -1). adapt, with a
@@ -471,6 +472,7 @@ class Runtime {
   int idx_cand_from = -1;  // of those, the first whose query has candidate blocks (step 348; -1: none); all after it have
   bool engram_one = false;  // DS_ENGRAM_ONE: the engram gate one token per launch, as before step 349
   bool refill_wait = false;  // DS_REFILL_WAIT: with a cache, a prompt ends when its borrowed slots hold experts again (before step 354)
+  double load_shared_cost = 0;  // DS_LOAD_COST=X: load_cost of a die that shares its card's link (tests; 0: the measured ones)
   int prefill_margin = -1;  // DS_PREFILL_MARGIN=N: prompt_margin is N (tests; 512 is what it was before step 352)
   bool idx_cands_unit = true;  // false (DS_IDX_CANDS_ONE): a query with candidate blocks runs alone, as before step 348
   std::map<int, int*> topk_buf;  // [index source] its selection buffers, [kChunk][idx_topk]

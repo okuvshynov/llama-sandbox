@@ -456,11 +456,17 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     for (auto& [g, ms] : groups) fprintf(stderr, " %s %.0f", g.c_str(), ms);
     fprintf(stderr, "\n");
   }
-  if (load)
-    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%.1f GB), the host waited %.0f ms for them; %s %.0f ms%s%s\n",
-            ll.loads, ll.slots.size(), (ll.loads + ll.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, ll.wait_ms,
+  if (load) {
+    std::vector<int> lent(dies.size(), 0);  // the borrowed slots by die: a layer's loads can only be shared out as they allow
+    for (const LayerLoad::Slot& sl : ll.slots) lent[sl.die]++;
+    std::string by;
+    for (size_t d = 0; d < dies.size(); d++)
+      if (lent[d]) by += (by.empty() ? "" : ", ") + std::to_string(lent[d]) + " on GPU " + std::to_string(dies[d].dev);
+    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%s; %.1f GB), the host waited %.0f ms for them; %s %.0f ms%s%s\n",
+            ll.loads, ll.slots.size(), by.c_str(), (ll.loads + ll.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, ll.wait_ms,
             ll.back_waited ? "the borrowed pairs back in" : "the borrowed slots' loads left to the cache in", ll.back_ms,
             cache ? (" (" + std::to_string(ll.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
             ll.short_of ? (std::string("; ") + std::to_string(ll.short_of) + " pairs found no free slot").c_str() : "");
+  }
   return true;
 }
