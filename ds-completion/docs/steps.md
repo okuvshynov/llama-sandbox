@@ -15371,3 +15371,11 @@ most), none of them enough to change an accepted guess.
 
 **The decision.** Kept. Nothing in the engine runs the fast expert kernel any more, on the GPUs or, since step 366, on the CPU: both
 can go with the unused branches.
+
+**Checks** (dfe21dd):
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
+| `scripts/check.py default` | pass (436 s) |
+| `scripts/check.py speed` | pass (2,735 s): generation 47.04 t/s (+1.0% against the baseline; 47.03 in step 366's run), the prompt 146.16 at 1,989 tokens (+1.2%), 335.25 at 6,106 (-1.1%), 493.87 at 30,504 (-0.5%), all the same within 2%; 24 of 24 outputs the stored bytes |
