@@ -1,0 +1,38 @@
+# results/prefill/1222-load-ahead/load_ahead.py; a model on traces of commit 71e7a6b, sclk 6; run at 95a4b72+this step, 2026-12-22
+# loads of a prompt in the model: 10860 (measured: 10833)
+
+== plain-30k: the wait after layer 21 is 2.77 s traced, 2.43 in the model
+slots                                         s saved  wait after 21  to load back  that takes, s
+72 more, from free memory (0.75 -> 0.3 GB)       0.08           2.35           768           0.90
+1,024 borrowed                                   0.13           2.29          1024           1.20
+1,536 borrowed                                   0.40           2.00          1536           1.80
+2,304 borrowed                                   0.80           1.58          2304           2.70
+3,072 borrowed                                   1.20           1.16          3072           3.60
+768, and 384 of finished layers                  0.42           2.00          1152           1.35
+768, and 768 of finished layers                  0.85           1.58          1536           1.80
+768, and 1,536 of finished layers                1.69           0.73          2304           2.70
+768, and all of finished layers                  2.43           0.00          3779           4.43
+
+== plain-6k: the wait after layer 21 is 3.03 s traced, 2.71 in the model
+slots                                         s saved  wait after 21  to load back  that takes, s
+72 more, from free memory (0.75 -> 0.3 GB)       0.08           2.63           768           0.90
+1,024 borrowed                                   0.13           2.57          1024           1.20
+1,536 borrowed                                   0.40           2.29          1536           1.80
+2,304 borrowed                                   0.80           1.87          2304           2.70
+3,072 borrowed                                   1.20           1.45          3072           3.60
+768, and 384 of finished layers                  0.42           2.29          1152           1.35
+768, and 768 of finished layers                  0.85           1.87          1536           1.80
+768, and 1,536 of finished layers                1.69           1.02          2304           2.70
+768, and all of finished layers                  2.50           0.22          3779           4.43
+
+== huge-30k: the wait after layer 21 is 0.84 s traced, 0.62 in the model
+slots                                         s saved  wait after 21  to load back  that takes, s
+72 more, from free memory (0.75 -> 0.3 GB)       0.06           0.57           768           0.90
+1,024 borrowed                                   0.13           0.48          1024           1.20
+1,536 borrowed                                   0.40           0.21          1536           1.80
+2,304 borrowed                                   0.59           0.00          2304           2.70
+3,072 borrowed                                   0.58           0.00          3072           3.60
+768, and 384 of finished layers                  0.29           0.33          1152           1.35
+768, and 768 of finished layers                  0.59           0.03          1536           1.80
+768, and 1,536 of finished layers                0.62           0.00          2304           2.70
+768, and all of finished layers                  0.62           0.00          3779           4.43
