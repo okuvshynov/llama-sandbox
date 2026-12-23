@@ -299,8 +299,9 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 
 **C. Tuning speculation**
 - The draft-length rule refits its verify-cost line online, so with the cache it already sees
-  cheaper verifies. Its starting guess is outdated (52 + 28 n ms, where a step now takes about
-  32.5 + 9.6 n): issue #204; whether the backoff still pays is open too.
+  cheaper verifies. Its prior (52 + 28 n ms, weight 3 steps) now fades 0.9 per step (step 370;
+  issue #204): +3.8% on the held-out mean with the fastest settings, static without the cache
+  -0.4% (inside noise; zh-travel -3.6%). Whether the backoff still pays is open too.
 - A tiny tree (top-2 at the first draft slot): the sandbox's offline study (`dspark-tree`, on
   V4-Flash) found trees buy little (+0.2 accepted tokens for one extra draft token, +0.7 for 25x
   the budget), so only the smallest trees are worth a test.

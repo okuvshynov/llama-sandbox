@@ -1,0 +1,87 @@
+# results/draft-prior/replay.py results/draft-prior/logs/fast results/draft-prior/logs/static; commit 88d5041+changes; sclk 6,6,6,6; 2026-12-23 09:40
+# results/draft-prior/logs/fast
+prompt       variant    steps changed          chosen n (0..5) pred t/s  log t/s
+tcp-udp      old_fixed    115       4 0:7 1:43 2:33 3:24 4:5 5:3    44.63    45.12
+tcp-udp      new_fixed    115      72 0:0 1:21 2:31 3:35 4:17 5:11    46.92    45.12
+tcp-udp      old_fade97   115      42 0:4 1:30 2:32 3:32 4:12 5:5    45.60    45.12
+tcp-udp      old_fade09   115      64 0:3 1:16 2:40 3:32 4:16 5:8    46.26    45.12
+tcp-udp      new_fade09   115      77 0:0 1:15 2:35 3:39 4:17 5:9    46.68    45.12
+py-lru       old_fixed     75       0 0:4 1:8 2:13 3:10 4:7 5:33    53.79    53.69
+py-lru       new_fixed     75      26 0:0 1:3 2:7 3:16 4:12 5:37    55.15    53.69
+py-lru       old_fade97    75       4 0:3 1:7 2:14 3:11 4:7 5:33    54.01    53.69
+py-lru       old_fade09    75      10 0:2 1:8 2:11 3:10 4:9 5:35    54.37    53.69
+py-lru       new_fade09    75      23 0:0 1:3 2:9 3:15 4:12 5:36    55.02    53.69
+cpp-matrix   old_fixed     71       0 0:0 1:2 2:12 3:7 4:12 5:38    55.97    54.23
+cpp-matrix   new_fixed     71      17 0:0 1:1 2:8 3:9 4:14 5:39    56.92    54.23
+cpp-matrix   old_fade97    71       3 0:0 1:3 2:13 3:5 4:12 5:38    55.90    54.23
+cpp-matrix   old_fade09    71       5 0:0 1:3 2:12 3:6 4:11 5:39    56.07    54.23
+cpp-matrix   new_fade09    71      13 0:0 1:1 2:8 3:9 4:12 5:41    56.80    54.23
+sql-report   old_fixed     75       4 0:2 1:4 2:4 3:16 4:17 5:32    47.89    48.37
+sql-report   new_fixed     75      29 0:0 1:1 2:10 3:12 4:21 5:31    48.87    48.37
+sql-report   old_fade97    75       5 0:2 1:4 2:5 3:17 4:17 5:30    47.87    48.37
+sql-report   old_fade09    75      11 0:3 1:2 2:6 3:15 4:17 5:32    48.10    48.37
+sql-report   new_fade09    75      19 0:0 1:1 2:5 3:15 4:20 5:34    48.89    48.37
+geometry     old_fixed     91       1 0:1 1:14 2:11 3:15 4:13 5:37    55.91    55.63
+geometry     new_fixed     91      38 0:0 1:0 2:11 3:20 4:15 5:45    58.48    55.63
+geometry     old_fade97    91      19 0:0 1:11 2:10 3:14 4:14 5:42    56.73    55.63
+geometry     old_fade09    91      27 0:0 1:8 2:11 3:16 4:10 5:46    57.17    55.63
+geometry     new_fade09    91      39 0:0 1:1 2:11 3:19 4:13 5:47    58.26    55.63
+zh-travel    old_fixed    129       5 0:40 1:52 2:29 3:5 4:3 5:0    38.73    38.12
+zh-travel    new_fixed    129     102 0:0 1:41 2:46 3:24 4:15 5:3    42.23    38.12
+zh-travel    old_fade97   129      84 0:11 1:44 2:41 3:19 4:9 5:5    41.61    38.12
+zh-travel    old_fade09   129      88 0:7 1:41 2:42 3:21 4:13 5:5    41.86    38.12
+zh-travel    new_fade09   129     102 0:1 1:41 2:42 3:25 4:15 5:5    42.22    38.12
+ja-email     old_fixed     67       3 0:32 1:26 2:5 3:4 4:0 5:0    34.64    35.21
+ja-email     new_fixed     67      57 0:1 1:26 2:23 3:11 4:4 5:2    38.14    35.21
+ja-email     old_fade97    67      30 0:14 1:33 2:13 3:3 4:2 5:2    37.29    35.21
+ja-email     old_fade09    67      45 0:4 1:34 2:18 3:6 4:3 5:2    37.95    35.21
+ja-email     new_fade09    67      55 0:2 1:28 2:20 3:11 4:4 5:2    38.15    35.21
+summary-json old_fixed     25       0  0:2 1:1 2:5 3:7 4:4 5:6    51.54    53.17
+summary-json new_fixed     25       8  0:2 1:2 2:5 3:5 4:3 5:8    51.51    53.17
+summary-json old_fade97    25       1  0:2 1:2 2:4 3:7 4:4 5:6    51.49    53.17
+summary-json old_fade09    25       2  0:3 1:1 2:4 3:6 4:5 5:6    51.54    53.17
+summary-json new_fade09    25       5  0:4 1:1 2:4 3:6 4:4 5:6    50.97    53.17
+
+# results/draft-prior/logs/static
+prompt       variant    steps changed          chosen n (0..5) pred t/s  log t/s
+tcp-udp      old_fixed    110       2 0:15 1:37 2:31 3:21 4:5 5:1    32.95    33.26
+tcp-udp      new_fixed    110      45 0:1 1:33 2:34 3:28 4:10 5:4    32.53    33.26
+tcp-udp      old_fade97   110      16 0:9 1:39 2:30 3:24 4:6 5:2    32.87    33.26
+tcp-udp      old_fade09   110      20 0:8 1:35 2:35 3:24 4:5 5:3    32.84    33.26
+tcp-udp      new_fade09   110      30 0:6 1:32 2:35 3:28 4:5 5:4    32.70    33.26
+py-lru       old_fixed     83       2 0:5 1:16 2:18 3:15 4:6 5:23    33.59    33.45
+py-lru       new_fixed     83      27 0:1 1:11 2:14 3:21 4:9 5:27    32.81    33.45
+py-lru       old_fade97    83       6 0:4 1:18 2:16 3:15 4:7 5:23    33.58    33.45
+py-lru       old_fade09    83      11 0:5 1:15 2:16 3:17 4:7 5:23    33.56    33.45
+py-lru       new_fade09    83      20 0:2 1:12 2:15 3:21 4:10 5:23    33.09    33.45
+cpp-matrix   old_fixed     74       0 0:0 1:6 2:15 3:15 4:11 5:27    33.03    32.54
+cpp-matrix   new_fixed     74      13 0:1 1:3 2:15 3:16 4:12 5:27    32.88    32.54
+cpp-matrix   old_fade97    74       3 0:0 1:6 2:15 3:15 4:12 5:26    33.05    32.54
+cpp-matrix   old_fade09    74       7 0:1 1:5 2:16 3:14 4:14 5:24    33.06    32.54
+cpp-matrix   new_fade09    74      13 0:1 1:4 2:13 3:16 4:13 5:27    32.87    32.54
+sql-report   old_fixed     92       0 0:5 1:26 2:22 3:14 4:11 5:14    31.45    31.14
+sql-report   new_fixed     92      28 0:2 1:27 2:14 3:17 4:11 5:21    30.81    31.14
+sql-report   old_fade97    92       6 0:6 1:26 2:21 3:16 4:9 5:14    31.47    31.14
+sql-report   old_fade09    92       6 0:6 1:26 2:21 3:16 4:9 5:14    31.47    31.14
+sql-report   new_fade09    92      16 0:6 1:23 2:16 3:17 4:12 5:18    30.86    31.14
+geometry     old_fixed     95       0 0:0 1:21 2:21 3:15 4:13 5:25    34.91    35.16
+geometry     new_fixed     95      39 0:0 1:6 2:21 3:23 4:16 5:29    34.64    35.16
+geometry     old_fade97    95       3 0:0 1:20 2:21 3:15 4:14 5:25    34.90    35.16
+geometry     old_fade09    95      10 0:0 1:18 2:20 3:18 4:12 5:27    34.90    35.16
+geometry     new_fade09    95      26 0:0 1:9 2:22 3:22 4:15 5:27    34.79    35.16
+zh-travel    old_fixed    134       3 0:22 1:59 2:33 3:17 4:3 5:0    23.51    22.55
+zh-travel    new_fixed    134      77 0:6 1:37 2:42 3:32 4:11 5:6    22.75    22.55
+zh-travel    old_fade97   134      14 0:15 1:61 2:36 3:18 4:4 5:0    23.49    22.55
+zh-travel    old_fade09   134      19 0:15 1:58 2:37 3:20 4:4 5:0    23.48    22.55
+zh-travel    new_fade09   134      30 0:13 1:55 2:35 3:23 4:6 5:2    23.25    22.55
+ja-email     old_fixed     91       0 0:18 1:47 2:20 3:5 4:1 5:0    21.08    22.18
+ja-email     new_fixed     91      62 0:2 1:30 2:34 3:16 4:8 5:1    19.95    22.18
+ja-email     old_fade97    91       1 0:18 1:46 2:21 3:5 4:1 5:0    21.08    22.18
+ja-email     old_fade09    91       1 0:18 1:46 2:21 3:5 4:1 5:0    21.08    22.18
+ja-email     new_fade09    91      13 0:15 1:41 2:25 3:9 4:1 5:0    20.78    22.18
+summary-json old_fixed     23       0  0:0 1:0 2:3 3:6 4:6 5:8    38.17    38.88
+summary-json new_fixed     23       8  0:0 1:2 2:3 3:6 4:6 5:6    38.08    38.88
+summary-json old_fade97    23       1  0:0 1:0 2:4 3:5 4:6 5:8    38.17    38.88
+summary-json old_fade09    23       2  0:0 1:1 2:3 3:6 4:5 5:8    38.16    38.88
+summary-json new_fade09    23       8  0:0 1:3 2:3 3:5 4:5 5:7    37.95    38.88
+

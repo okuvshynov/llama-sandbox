@@ -1,0 +1,17 @@
+# results/draft-prior/measure.sh, commit 88d5041, sclk 6,6,6,6, 2026-12-23T09:08:39-05:00
+fast tcp-udp: 44.19 t/s, 2.46 tokens per step, 1.46 accepted, verify cost fit 26.5 + 14.2 n ms, exit 0
+static tcp-udp: 32.25 t/s, 2.21 tokens per step, 1.21 accepted, verify cost fit 33.9 + 20.1 n ms, exit 0
+fast py-lru: 52.10 t/s, 3.80 tokens per step, 2.84 accepted, verify cost fit 53.8 + 4.7 n ms, exit 0
+static py-lru: 32.83 t/s, 3.41 tokens per step, 2.44 accepted, verify cost fit 39.8 + 22.8 n ms, exit 0
+fast cpp-matrix: 53.74 t/s, 4.23 tokens per step, 3.24 accepted, verify cost fit 70.7 + 0.8 n ms, exit 0
+static cpp-matrix: 32.33 t/s, 4.05 tokens per step, 3.07 accepted, verify cost fit 48.5 + 20.8 n ms, exit 0
+fast sql-report: 47.91 t/s, 3.85 tokens per step, 2.83 accepted, verify cost fit 59.9 + 3.9 n ms, exit 0
+static sql-report: 30.99 t/s, 3.09 tokens per step, 2.08 accepted, verify cost fit 36.0 + 23.2 n ms, exit 0
+fast geometry: 55.13 t/s, 3.80 tokens per step, 2.80 accepted, verify cost fit 58.8 + 2.4 n ms, exit 0
+static geometry: 35.03 t/s, 3.68 tokens per step, 2.68 accepted, verify cost fit 46.1 + 17.8 n ms, exit 0
+fast zh-travel: 36.02 t/s, 1.63 tokens per step, 0.62 accepted, verify cost fit 28.8 + 15.8 n ms, exit 0
+static zh-travel: 22.30 t/s, 1.88 tokens per step, 0.87 accepted, verify cost fit 49.9 + 23.1 n ms, exit 0
+fast ja-email: 32.46 t/s, 1.28 tokens per step, 0.29 accepted, verify cost fit 31.1 + 20.0 n ms, exit 0
+static ja-email: 21.65 t/s, 1.81 tokens per step, 0.82 accepted, verify cost fit 52.6 + 26.7 n ms, exit 0
+fast summary-json: 51.95 t/s, 3.81 tokens per step, 2.81 accepted, verify cost fit 42.2 + 10.4 n ms, exit 0
+static summary-json: 38.73 t/s, 4.48 tokens per step, 3.48 accepted, verify cost fit 58.2 + 14.1 n ms, exit 0

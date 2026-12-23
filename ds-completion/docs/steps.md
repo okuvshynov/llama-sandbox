@@ -15452,3 +15452,83 @@ this change alone: steps 365 to 367 and the removals lie between the two builds.
 | `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
 | `scripts/check.py default` | pass (436 s) |
 | `scripts/check.py speed` | pass (2,731 s): generation 46.94 t/s (+0.8% against the baseline), the prompt 145.43 at 1,989 tokens (+0.7%), 336.50 at 6,106 (-0.7%), 501.41 at 30,504 (+1.1%), all the same within 2%; as chat turns with the fastest settings, one run each: 387.56 at 6,109 tokens and 518.54 at 30,507; 24 of 24 outputs the stored bytes |
+
+## Step 370: the draft-length rule's prior fades as the run's own steps come in
+
+**The question** (issue #204). The rule that chooses how many of the draft's 5 guesses to verify
+fits the verify time as a line a + b n to the run's own steps (weight 0.97 per step) plus a
+fixed prior, 52 + 28 n ms with a total weight of 3 steps. The prior was measured at sclk 2
+without the cache and never fades: the steps' decayed weights sum to ~33, so it keeps ~10% of
+the weight however long the reply is. Today's fastest settings measure about 32.5 + 9.6 n ms.
+Does the stale prior make drafts too short, mostly in short, well-predicted replies, and what
+does the static placement without the cache lose if it goes?
+
+**Look first** (`results/draft-prior/`: `measure.sh` and `logs/`, `replay.py` and `replay.txt`).
+The 8 held-out prompts with `--spec-log` on 88d5041, the fastest settings and the static
+placement without the cache, replayed offline with several priors:
+
+- the fixed old prior keeps the fitted slope near its 28 ms/draft: with the cache ja-email's
+  fit is 31.2 + 20.0 n and the rule chooses n = 0 on 126 of its 161 verify steps (94 plain
+  steps), zh-travel 93 of 184 (55 plain), tcp-udp 26 of 137 (15 plain);
+- today's measured line (32.5 + 9.6 n) in place of the old one, fixed, changes 17-102 steps per
+  prompt: predicted +4.0% on the fast mean but -1.7% on the static mean (the static line is
+  about 35-50 + 20 n, so the new slope under-drafts the cost of extra guesses);
+- fading the old prior, its weight decaying 0.9 per step, leaves the static prediction
+  unchanged (-0.05%) and predicts +2.7% on the fast mean; the run's own steps take over;
+- the issue's summary-json guess is not explained by the prior: even with the prompt's own
+  verify line (36.5 + 10.3 n) the rule chooses 5 drafts on 8 of its 25 drafting steps (the
+  confidence head's expected tokens do not justify more), and always 5 predicts 48.9 t/s
+  against the logged run's 53.2 over the same steps. Its low confidence, not the prior, is
+  what keeps the drafts short there.
+
+**The change** (`apps/ds_completion.cpp`): the prior keeps its line (52 + 28 n ms) and its
+weight of 3 steps at the start, and its weight decays 0.9 per step with the observations: 1.05
+after 10 steps, 0.21 after 25. The backoff and `--spec-n` are unchanged. Draft length changes
+the speed only; the replies are the same bytes.
+
+**The runs** (`results/draft-prior/ab-fast.txt`, `ab-static.txt`: `scripts/ab.py` with the new
+`--static`, the 8 held-out prompts, 3 repeats, base the worktree of 88d5041 against the new
+build; raw runs in `data/draft-prior/`):
+
+| prompt | fastest base | fastest new | | static base | static new | |
+|---|---|---|---|---|---|---|
+| tcp-udp | 43.61 | 47.08 | +8.0% | 32.27 | 33.16 | +2.8% |
+| py-lru | 51.16 | 51.34 | +0.4% | 32.60 | 32.43 | -0.5% |
+| cpp-matrix | 54.52 | 53.35 | -2.1% | 32.57 | 32.79 | +0.7% |
+| sql-report | 47.61 | 48.06 | +1.0% | 31.08 | 31.02 | -0.2% |
+| geometry | 55.87 | 55.56 | -0.6% | 35.22 | 34.92 | -0.8% |
+| zh-travel | 35.99 | 38.86 | +8.0% | 22.46 | 21.65 | -3.6% |
+| ja-email | 32.41 | 41.63 | +28.4% | 21.88 | 22.00 | +0.5% |
+| summary-json | 51.78 | 51.43 | -0.7% | 37.53 | 36.67 | -2.2% |
+| **mean** | **46.62** | **48.41** | **+3.8%** | **30.70** | **30.58** | **-0.4%** |
+
+- **Fastest settings: +3.8% on the mean**, with ja-email +28.4%, tcp-udp and zh-travel +8.0%
+  in every repeat, outside the repeats' spread (0.1-1.8%). On ja-email the fit goes from
+  31.2 + 20.0 n to 31.8 + 7.9 n, the verify steps from 161 to 89 (plain steps 94 to 4) and
+  tokens per step 1.28 to 2.31; on zh-travel 184 to 134 steps, 1.63 to 2.24 tokens per step;
+  on tcp-udp 122 to 102, 2.46 to 2.94.
+- **One prompt loses on the fastest settings:** cpp-matrix -2.1% in all three repeats. The
+  old prior's high slope made n = 1 look nearly as costly as n = 5 (fit 76.6 - 0.1 n), so the
+  rule stayed at 5; the run's own slope (2.7 ms/draft) now makes n = 1 and 2 worth choosing on
+  some steps, 67 steps to 71 and 4.48 to 4.23 tokens per step. geometry (-0.6%) and
+  summary-json (-0.7%) are inside their spread.
+- **Static placement without the cache: -0.4% on the mean**, inside the repeats' spread:
+  zh-travel is 3.6% slower in all three repeats (its fitted slope goes from 23.1 to 19.9
+  ms/draft and the rule verifies more guesses: 160 to 154 steps, 1.86 to 1.95 tokens per
+  step), summary-json -2.2% (one base repeat was 39.03 against 36.8; the other two are -0.3%
+  and -0.6%). tcp-udp +2.8% and cpp-matrix +0.7%. Every output of both sets is the same bytes.
+
+**The decision.** Kept: the prior fades 0.9 per step. It removes the prior's hold on the
+fitted slope once the run's own steps say the cost is lower, which is where the cache's cheap
+verifies are; the static setting, whose line is close to the prior's, moves -0.4% on the mean.
+The regressions are reported, not hidden: cpp-matrix -2.1% on the fastest settings and
+zh-travel -3.6% on the static placement. What the issue guessed about summary-json is not
+this change: its confidence head, not the prior, keeps its drafts short. Whether the backoff
+still pays is still open.
+
+**Checks** (code commit, pending speed):
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
+| `scripts/check.py default` | pass (364 s) |
