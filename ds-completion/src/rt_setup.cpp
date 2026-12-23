@@ -257,11 +257,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   oa = dalloc<float>((size_t)C * hp.o_groups * hp.o_lora);
   y = dalloc<float>((size_t)C * E);
   ysh = dalloc<float>((size_t)C * E);
-  yr = dalloc<float>((size_t)C * E);
-  if (opt.canon) {
-    canon_rows = dalloc<float>((size_t)(kMoeMaxDies + 1) * C * hp.n_expert_used * E);
-    canon_where = dalloc<int>((size_t)C * kMoeIdStride);
-  }
+  canon_rows = dalloc<float>((size_t)(kMoeMaxDies + 1) * C * hp.n_expert_used * E);
+  canon_where = dalloc<int>((size_t)C * kMoeIdStride);
   logits_d = dalloc<float>((size_t)DSpark::kMaxChunk * hp.n_vocab);  // only verify chunks get logits
   next_d = dalloc<int>(DSpark::kMaxChunk);  // their argmax (README step 88)
   partial = dalloc<float>((size_t)kSplitMax * std::max(hp.n_vocab, 32768));
@@ -346,7 +343,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
       S[L].idx_k = dalloc<float>((size_t)opt.max_ctx / r * hp.idx_dim);
     }
   }
-  CHECK(hipHostMalloc(&h_yr, (size_t)C * (opt.canon ? hp.n_expert_used : 1) * E * 4, 0));  // canon: the CPU's rows
+  CHECK(hipHostMalloc(&h_yr, (size_t)C * hp.n_expert_used * E * 4, 0));  // the CPU's rows
   {  // k_copy16 reads pinned buffers by their host pointers (README step 84): they must be the device's too
     void* dp = nullptr;
     CHECK(hipHostGetDevicePointer(&dp, h_yr, 0));
@@ -369,12 +366,12 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
 
   // the per-token buffers, for addressing half a chunk (set_half); h / h2 are kept per half
   {
-    const int KE = hp.n_expert_used, rows = opt.canon ? KE : 1;
+    const int KE = hp.n_expert_used;
     auto add = [&](void* p, size_t bytes) { tok_ptrs.push_back({(void**)p, bytes}); };
     for (float** p : {&pre, &a_pre, &a_post, &f_pre, &f_post}) add(p, (size_t)HC * 4);
     for (float** p : {&a_comb, &f_comb}) add(p, (size_t)HC * HC * 4);
     add(&mixes, (size_t)(2 + HC) * HC * 4);
-    for (float** p : {&x, &y, &ysh, &yr}) add(p, (size_t)E * 4);
+    for (float** p : {&x, &y, &ysh}) add(p, (size_t)E * 4);
     for (float** p : {&t1, &qr}) add(p, (size_t)hp.q_lora * 4);
     for (float** p : {&q, &o}) add(p, (size_t)NH * HD * 4);
     add(&kvv, (size_t)HD * 4);
@@ -389,14 +386,13 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     add(&h_moe.lists, (size_t)kMoeListStride * sizeof(MoeList));
     add(&d_moe.x, (size_t)E * 4);
     add(&h_moe.x, (size_t)E * 4);
-    add(&h_yr, (size_t)rows * E * 4);
-    add(&canon_rows, (size_t)KE * E * 4);  // null without --canon (skipped)
+    add(&h_yr, (size_t)KE * E * 4);
+    add(&canon_rows, (size_t)KE * E * 4);
     add(&canon_where, (size_t)kMoeIdStride * 4);
     add(&d_route, (size_t)hp.n_layer * 16 * 4);  // null unless --log-routing
     for (Die& d : dies) {
-      add(&d.y_home, (size_t)E * 4);
-      add(&d.d_y, (size_t)rows * E * 4);
-      add(&d.h_y, (size_t)rows * E * 4);
+      add(&d.d_y, (size_t)KE * E * 4);
+      add(&d.h_y, (size_t)KE * E * 4);
     }
     if (dspark) add(&dspark->hid_chunk, dspark->target_layers.size() * (size_t)E * 4);
     // half 0 uses the events above, half 1 its own
@@ -428,9 +424,8 @@ void Runtime::setup_experts() {
     Die& d = dies[i];
     d.dev = opt.moe_dies[i];
     use(d);
-    CHECK(hipMalloc(&d.scratch, opt.canon ? fp4_moe_canon_rows_scratch_bytes(E, F, kMoeMaxK, kChunk)
-                                          : fp4_moe_scratch_bytes(E, F, kMoeMaxK, kChunk)));
-    const size_t y_rows = (size_t)kChunk * (opt.canon ? kMoeMaxK : 1);  // canon: one row per expert
+    CHECK(hipMalloc(&d.scratch, fp4_moe_canon_rows_scratch_bytes(E, F, kMoeMaxK, kChunk)));
+    const size_t y_rows = (size_t)kChunk * kMoeMaxK;  // one row per expert
     if (!is_home(d)) {
       CHECK(hipStreamCreateWithFlags(&d.st, hipStreamNonBlocking));
       CHECK(hipEventCreateWithFlags(&d.done, hipEventDisableTiming));
@@ -441,7 +436,6 @@ void Runtime::setup_experts() {
       CHECK(hipHostMalloc(&d.h_y, y_rows * E * 4, 0));
     }
     use_home();
-    d.y_home = dalloc<float>((size_t)kChunk * E);
   }
   CHECK(hipStreamCreateWithFlags(&s_local, hipStreamNonBlocking));
   CHECK(hipEventCreateWithFlags(&ev_dispatched, hipEventDisableTiming));
@@ -622,7 +616,6 @@ Runtime::~Runtime() {
       (void)hipStreamDestroy(d.st);
     }
     (void)hipSetDevice(opt.gpu);
-    (void)hipFree(d.y_home);
   }
   fatal_phase("runtime: the home die's streams, events and buffers");
   (void)hipSetDevice(opt.gpu);
@@ -658,7 +651,7 @@ Runtime::~Runtime() {
     for (float* p : {st.win, st.cmp_kv, st.cmp_score, st.comp, st.idx_k}) if (p) (void)hipFree(p);
   for (void* p : {(void*)h, (void*)h2, (void*)pre, (void*)a_pre, (void*)a_post, (void*)a_comb, (void*)f_pre, (void*)f_post,
                   (void*)f_comb, (void*)mixes, (void*)x, (void*)t1, (void*)qr, (void*)q, (void*)kvv, (void*)o, (void*)oa,
-                  (void*)y, (void*)ysh, (void*)yr, (void*)canon_rows, (void*)canon_where, (void*)logits_d, (void*)next_d, (void*)partial, (void*)A.q, (void*)A.s, (void*)B.q, (void*)B.s, (void*)cmp_kvn,
+                  (void*)y, (void*)ysh, (void*)canon_rows, (void*)canon_where, (void*)logits_d, (void*)next_d, (void*)partial, (void*)A.q, (void*)A.s, (void*)B.q, (void*)B.s, (void*)cmp_kvn,
                   (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)lat_m, (void*)ik_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)cand_bscore_m, (void*)cand_bidx_m, (void*)idx_check_keep, (void*)gate, (void*)up,
                   (void*)act, (void*)router_logits, (void*)d_moe.lists, (void*)rw, (void*)rids, (void*)att_scratch, (void*)erows, (void*)ekv, (void*)iota,
                   fp8_buf, (void*)freqs_buf})
