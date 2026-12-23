@@ -15439,4 +15439,16 @@ The ranges do not overlap, and every reply is the same bytes. One traced pair at
 3.41 and layer 14 4.75 instead of 5.16 at 30,504 tokens (0.08 s less each at 6,106); the layers beside them
 the same to 5 ms. The host takes the same 5.5-6.8 ms to read a unit's rows, now while the GPU computes.
 
+**On huge pages, with the fastest settings** (the person's runs on the second machine, issue 188): 30,507 tokens in
+58.65, 58.71 and 58.64 s, 520 t/s, against 59.56, 59.66 and 59.60 with step 363's build: 0.94 s, 1.6%. Not a pair of
+this change alone: steps 365 to 367 and the removals lie between the two builds. Generation after it 44.5 t/s (44.4 before).
+
 **The decision.** Kept. What is left of the engram layers is the projection, 9.6 ms of die 0 a unit.
+
+**Checks** (ca456d3):
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
+| `scripts/check.py default` | pass (436 s) |
+| `scripts/check.py speed` | pass (2,731 s): generation 46.94 t/s (+0.8% against the baseline), the prompt 145.43 at 1,989 tokens (+0.7%), 336.50 at 6,106 (-0.7%), 501.41 at 30,504 (+1.1%), all the same within 2%; as chat turns with the fastest settings, one run each: 387.56 at 6,109 tokens and 518.54 at 30,507; 24 of 24 outputs the stored bytes |

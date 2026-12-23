@@ -585,3 +585,16 @@ abc4ecf	2026-12-22T20:46:27-05:00	6,6,6,6	long	--dspark --spec --canon --cache-l
 0a9cec5	2026-12-22T23:53:11-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	149.73	128	21.67
 0a9cec5	2026-12-22T23:58:06-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --chat	p20000	6109	383.47	261	32.55
 0a9cec5	2026-12-22T23:58:06-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --chat	p30k	30507	510.91	300	44.65
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25	40.23	300	53.88
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55	41.63	350	55.78
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31	36.53	206	32.74
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27	42.19	300	52.32
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49	43.57	300	48.29
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91	61.94	103	52.53
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20	32.88	300	44.26
+ca456d3	2026-12-23T00:42:03-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17	26.18	300	35.74
+ca456d3	2026-12-23T01:16:55-05:00	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	336.50	128	23.07
+ca456d3	2026-12-23T01:16:55-05:00	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	501.41	12	16.74
+ca456d3	2026-12-23T01:16:55-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	145.43	128	21.45
+ca456d3	2026-12-23T01:21:49-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --chat	p20000	6109	387.56	261	32.48
+ca456d3	2026-12-23T01:21:49-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --chat	p30k	30507	518.54	300	44.73
