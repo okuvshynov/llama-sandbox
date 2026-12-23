@@ -199,7 +199,7 @@ accepted draft and one more.
 ## 7. What is next
 
 The list with each item's status is [docs/plan.md](plan.md); this is what is open in it at
-step 368, largest first. Nothing here is decided beyond what the plan says.
+step 369, largest first. Nothing here is decided beyond what the plan says.
 
 1. **The CPU's experts at the start of a reply.** The largest measured gap: +24% on the held-out
    mean with the right experts on the dies from the first token (step 325, a bound). Open, not
@@ -209,8 +209,8 @@ step 368, largest first. Nothing here is decided beyond what the plan says.
    items 17, 18: planned; step 76's first try gave +0.6%). Fusing the small kernels is not
    planned (step 324: 1-4% by estimate).
 3. **The prompt** (plan item 37, in progress): with `--prefill-load` die 0's dense work is the
-   limit and the other three dies are idle half of the time (step 363); next is the engram rows' copy
-   off its main stream, then parts of its work on the other dies; the whole list is at the end of [prefill.md](prefill.md).
+   limit and the other three dies are idle half of the time (step 363); next is to try parts
+   of its work on the other dies; the whole list is at the end of [prefill.md](prefill.md).
 4. **The load** (plan item 36): the model on huge pages is an option (step 323); whether it
    becomes the default, and the pool reserved at boot, is open.
 5. **The code's hard places** (plan item 38, in progress): the list of places readers found hard to

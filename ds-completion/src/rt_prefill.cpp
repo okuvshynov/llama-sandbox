@@ -184,6 +184,31 @@ void Runtime::unit_take(const PromptUnit& u) {
   CHECK(hipMemcpyAsync(pre, carry.pre_in[sl], (size_t)u.n * HC * 4, hipMemcpyDeviceToDevice, s));
 }
 
+// Step 369: an engram layer's rows of the units up to unit k that are not read yet, on the
+// engram stream: beside the compute, where a copy from host memory in the main stream held it
+// about 3 ms a unit. erows has room for a chunk per engram layer and one such layer runs at a
+// time, so four units have a place each (rows_part, and the unit's own half of it). Unit k's
+// place is free: its last user, unit k - 4, has had its back, and the host waited there for its front.
+void Runtime::unit_rows(PromptPass& p, int k) {
+  const int e = m.layers[p.L].kind.engram;
+  const size_t n = (size_t)hp.engram_cols() * hp.engram_dim;  // one token's rows
+  EngramReader table(m);
+  for (; p.rows_next <= k && p.rows_next < (int)p.units.size(); p.rows_next++) {
+    const auto te = Clock::now();
+    const PromptUnit& u = p.units[p.rows_next];
+    const size_t at = (size_t)rows_part(p.rows_next) * kChunk + u.base();  // its first token's place
+    float* hrows = h_erows + at * n;
+    for (int t = 0; t < u.n; t++) {
+      p.hs.push_back(p.toks[u.t0 + t]);
+      table.token(p.hs, e, n_past_ + u.t0 + t, hrows + (size_t)t * n);
+    }
+    // (erows is shifted to the current unit's half: set_half)
+    CHECK(hipMemcpyAsync(erows + ((ptrdiff_t)at - tok_base) * (ptrdiff_t)n, hrows, (size_t)u.n * n * 4, hipMemcpyHostToDevice, s_engram));
+    CHECK(hipEventRecord(ev_rows[u.slot], s_engram));
+    trace_host("engram fetch", te, Clock::now(), 1);
+  }
+}
+
 // step 362: a unit whose results in the last kv source no layer reads (prompt_first_token): its
 // input, the attention's norm and the compressor. It has no back: the carry keeps the layer's input
 void Runtime::unit_compress(const PromptPass& p, int k) {
@@ -200,7 +225,7 @@ void Runtime::unit_compress(const PromptPass& p, int k) {
 }
 
 // the front: the unit's input from the carry (the stream, the pre-mix, the selection and the
-// candidate blocks of the layers before), an engram layer's rows, block_pre; then what this
+// candidate blocks of the layers before), an engram layer's rows (unit_rows), block_pre; then what this
 // layer gives the layers after it (its selection, its candidate blocks) into the carry
 void Runtime::unit_front(PromptPass& p, int k) {
   const PromptUnit& u = p.units[k];
@@ -228,20 +253,14 @@ void Runtime::unit_front(PromptPass& p, int k) {
   }
   CHECK(hipEventRecord(carry.ev_taken[sl], s));
   unit_fetch(p, k + 2);  // the slot's next unit (the slots alternate) lands while this one computes
-  if (kind.engram >= 0) {  // this layer's engram rows of the unit (fetch_engram_rows, one slot), on the main stream:
-    const auto te = Clock::now();  // the slot's host rows are free, its last unit's back has waited for its front
-    const int e = kind.engram;
-    const size_t n = (size_t)hp.engram_cols() * hp.engram_dim;  // one token's rows of one slot
-    EngramReader table(m);
-    float* hrows = h_erows + ((size_t)e * kChunk + tb) * n;
-    for (int t = 0; t < u.n; t++) {
-      p.hs.push_back(p.toks[u.t0 + t]);
-      table.token(p.hs, e, pos + t, hrows + (size_t)t * n);
-    }
-    CHECK(hipMemcpyAsync(erows + (size_t)e * kChunk * n, hrows, (size_t)u.n * n * 4, hipMemcpyHostToDevice, s));
-    trace_host("engram fetch", te, Clock::now(), 1);
+  if (kind.engram >= 0) {
+    unit_rows(p, k);  // read already, but for the layer's first unit
+    CHECK(hipStreamWaitEvent(s, ev_rows[sl], 0));
+    engram_part = rows_part(k);
   }
   block_pre(L, nullptr, u.n);
+  engram_part = -1;
+  if (kind.engram >= 0) unit_rows(p, k + 2);  // the next units' rows, while the GPU runs this front
   if (kind.index_source) {  // its selection, for the layers that use it
     for (int t = 0; t < u.n; t++) {
       auto it = topk_cur[tb + t].find(L);
@@ -339,6 +358,7 @@ void Runtime::prompt_layer(PromptPass& p) {
   half_h2[0] = half_h2[1] = h2;
   p.hs.clear();  // an engram layer: the history up to each token
   if (kind.engram >= 0) p.hs = tokens_;
+  p.rows_next = 0;  // (an engram layer runs every unit: prompt_first_token)
   auto on_track = [&](const char* what, int k, const char* did, Clock::time_point ta) {  // --trace: the host's side of a unit
     if (!trace_path.empty())
       trace_host((what + std::to_string(L) + (p.units[k].slot ? " B" : " A") + " unit " + std::to_string(k) + did).c_str(), ta, Clock::now(), 3);

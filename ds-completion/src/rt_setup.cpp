@@ -56,6 +56,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   CHECK(hipStreamCreateWithFlags(&s, hipStreamNonBlocking));
   CHECK(hipStreamCreateWithFlags(&s_engram, hipStreamNonBlocking));
   CHECK(hipEventCreateWithFlags(&ev_engram, hipEventDisableTiming));
+  for (hipEvent_t& e : ev_rows) CHECK(hipEventCreateWithFlags(&e, hipEventDisableTiming));
   mem_devs = {opt.gpu};
   if (!opt.placement.empty())
     for (int d : opt.moe_dies)
@@ -305,7 +306,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   rw = dalloc<float>((size_t)C * kMoeIdStride);
   rids = dalloc<int>((size_t)C * kMoeIdStride);
   att_scratch = dalloc<float>((size_t)kAttnMaxTok * ((hp.window + hp.idx_topk + 31) / 32) * NH * (HD + 2));  // step 68
-  erows = dalloc<float>((size_t)hp.engram_layers.size() * C * hp.engram_cols() * hp.engram_dim);  // [slot][token][rows]
+  const size_t n_erows = std::max<size_t>(2, hp.engram_layers.size()) * C * hp.engram_cols() * hp.engram_dim;  // (the layer path: two chunks, unit_rows)
+  erows = dalloc<float>(n_erows);  // [slot][token][rows]
   ekv = dalloc<float>((size_t)C * E * (HC + 1));
   {
     std::vector<int> v(opt.max_ctx);
@@ -349,7 +351,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     CHECK(hipHostGetDevicePointer(&dp, h_yr, 0));
     if (dp != (void*)h_yr) throw std::runtime_error("pinned host memory: device pointer differs from the host pointer");
   }
-  CHECK(hipHostMalloc(&h_erows, hp.engram_layers.size() * C * hp.engram_cols() * hp.engram_dim * 4, 0));
+  CHECK(hipHostMalloc(&h_erows, n_erows * 4, 0));
   CHECK(hipEventCreateWithFlags(&ev_staged, hipEventDisableTiming));
 
   mem_mark("sequence state: window, compressed KV, indexer keys (--max-ctx)");
@@ -675,5 +677,6 @@ Runtime::~Runtime() {
   (void)hipStreamSynchronize(s_engram);
   (void)hipStreamDestroy(s_engram);
   (void)hipEventDestroy(ev_engram);
+  for (hipEvent_t e : ev_rows) (void)hipEventDestroy(e);
   fatal_phase("runtime: destroyed its GPU objects (members left)");
 }

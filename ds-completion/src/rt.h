@@ -277,6 +277,7 @@ class Runtime {
     int last_chunk;  // the tokens of the prompt's last chunk (the draft's rings are seeded from them)
     int L;           // the layer in work
     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
+    int rows_next = 0;        // an engram layer: the first unit whose rows are not read yet (unit_rows)
     int full_tokens = 0;      // the tokens this layer ran in full (front and back), set by prompt_layer
     int compress_tokens = 0;  // the tokens it ran through the compressor only (a kv source, step 362)
   };
@@ -286,6 +287,8 @@ class Runtime {
   void unit_fetch(const PromptPass& p, int k);
   void unit_take(const PromptUnit& u);
   void unit_compress(const PromptPass& p, int k);  // in place of a front and a back: only the compressor (step 362)
+  void unit_rows(PromptPass& p, int k);  // an engram layer's rows of the units up to k (step 369)
+  static int rows_part(int k) { return k / 2 % 2; }  // which chunk of erows unit k's rows are in
   void unit_front(PromptPass& p, int k);
   void unit_back(const PromptPass& p, int k);
   void prompt_layer(PromptPass& p);  // every unit through layer p.L
@@ -576,6 +579,8 @@ class Runtime {
   hipStream_t s_engram = nullptr;  // their copy, so a copy queued behind a background load only
   hipEvent_t ev_engram = nullptr;  // delays the engram layer that reads it
   bool engram_copied = false;      // s still has to wait for ev_engram
+  hipEvent_t ev_rows[2] = {};      // the layer path: a unit's rows are in erows, by its slot (unit_rows)
+  int engram_part = -1;            // the chunk of erows engram() reads; -1: the layer's own
   void fetch_engram_pending();
   // the greedy next token after each; head = false: no logits (prompt chunks), an empty vector
   std::vector<int32_t> forward_chunk(const std::vector<int32_t>& toks, bool head = true);

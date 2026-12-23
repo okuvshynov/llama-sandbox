@@ -1,4 +1,4 @@
-# How the prompt is processed (2026-12-22, step 368)
+# How the prompt is processed (2026-12-23, step 369)
 
 A short description of the code as it is. The measurements and the reasons are in
 [steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-363 for the rest); what is planned is
@@ -79,7 +79,8 @@ streams per slot, and the host waits for both at a layer's end. Any copy from ho
 left on the main stream between a unit's kernels holds it about 3 ms, whatever its size.
 
 Differences from the chunk path:
-- the engram rows are fetched per unit at the two engram layers (their gate: one launch for
+- the engram rows are fetched per unit at the two engram layers, ahead: when a unit's front is issued the host
+  reads the next two units' rows, and they are copied on the engram stream (step 369; their gate: one launch for
   the unit's tokens, step 349);
 - the draft's rings are seeded once, from the last chunk;
 - the cache takes one step for the whole prompt (with the loads it also swaps between the
@@ -178,7 +179,8 @@ prompt's last tokens in full, so its time is spread over all of them):
 - Die 0's work at 30,504 tokens: the attention output 0.39, the attention core 0.45, the
   query 0.21, the shared expert 0.18, the stream mixing 0.19, the indexer 0.11, the router
   0.09, the engram layers 0.08, the compressor 0.05. At 6,106: 0.47, 0.52, 0.25, 0.22, 0.24,
-  0.06, 0.12, 0.08, 0.05. The indexer grows with the length.
+  0.06, 0.12, 0.08, 0.05. The indexer grows with the length. (Step 369 took 0.03 of the stream mixing at 30,504,
+  the engram rows' copy that was counted there.)
 - Die 0's own work sets the pace of every layer below 20: since step 358 the other dies'
   experts take less than half of a layer's time, and die 0 waits for them 0.6 s of a
   30,504-token prompt (5.2 s before step 357, 2.5 before step 358): about 14 ms in every layer,
@@ -237,10 +239,7 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
 - Heat: a 30,504-token prompt ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or
   a longer one, can lower its clock (step 363); not logged at 60,000 tokens.
 - The engram layers (1 and 14): 9.6 ms of die 0 per unit for the projection of
-  a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and
-  about 3.3 ms for the rows' copy from the host as 4-byte floats (6.3 MB a unit) on the main
-  stream (`hc` in a trace), up to 0.8 s of a 30,504-token prompt: the copy could go ahead on the stream of the units' other
-  rows, or the rows travel as their 1-byte codes.
+  a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part).
 - The loads of the layers above 20, which run only the prompt's last tokens: 38% of the experts loaded for
   layers 22 to 39 are never used. Load the likely part by the placement's order, a smaller
   share the higher the layer, and leave the rest to the CPU: by a model (step 364) about 1.8 s

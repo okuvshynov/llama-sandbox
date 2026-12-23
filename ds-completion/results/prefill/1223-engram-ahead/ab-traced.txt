@@ -1,0 +1,5 @@
+# ab.sh data/engram-ahead/base/bin-hip 1 p20000 p30k data/engram-ahead/traced; new: a9b1eb1+; sclk 6 6 6 6 ; 2026-12-23 00:30
+base p20000 1: prompt: 6106 tokens in 18.37 s = 332.33 t/s;  waited for loads 3492 ms, reply b64d7a06
+new p20000 1: prompt: 6106 tokens in 18.32 s = 333.30 t/s;  waited for loads 3611 ms, reply b64d7a06
+base p30k 1: prompt: 30504 tokens in 62.06 s = 491.50 t/s;  waited for loads 3174 ms, reply f9697e47
+new p30k 1: prompt: 30504 tokens in 61.30 s = 497.58 t/s;  waited for loads 3147 ms, reply f9697e47
