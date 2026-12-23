@@ -70,6 +70,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   block_size = key_i("dflash.block_size", 5);
   n_expert = key_i("dflash.expert_count", 128);
   n_used = key_i("dflash.expert_used_count", 3);
+  if (n_used > kMoeMaxDies + 1) throw std::runtime_error("dspark: more experts per position than k_add_parts sums");
   {
     const int64_t id = gguf_find_key(g, "dflash.expert_weights_scale");
     if (id >= 0) route_scale = gguf_get_val_f32(g, id);
@@ -217,7 +218,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   oa = dz((size_t)B * hp.o_groups * hp.o_lora);
   y = dz((size_t)B * E);
   ysh = dz((size_t)B * E);
-  yr = dz((size_t)B * E);
+  yr = dz((size_t)B * n_used * E);  // a row per (position, expert)
   gate = dz((size_t)B * F);
   up = dz((size_t)B * F);
   act = dz((size_t)B * F);
@@ -237,7 +238,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
     iota5 = (int*)upload(v.data(), (size_t)B * 4);
   }
   for (int i = 0; i < n_layer; i++) rings.push_back(dz((size_t)hp.window * HD));
-  CHECK(hipMalloc(&moe_scratch, fp4_moe_scratch_bytes(E, F, n_used, B)));
+  CHECK(hipMalloc(&moe_scratch, fp4_moe_canon_rows_scratch_bytes(E, F, n_used, B)));
   owned.push_back(moe_scratch);
   fprintf(stderr, "# dspark: %d layers, block %d, %d experts top-%d, targets", n_layer, block_size, n_expert, n_used);
   for (int t : target_layers) fprintf(stderr, " %d", t);
@@ -474,7 +475,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
       CHECK(hipEventRecord(ev_ffn_in, s));
       CHECK(hipStreamWaitEvent(sx, ev_ffn_in, 0));
     }
-    fp4_moe_chunk(w.ex, xa, ExpertSel{rids, rw, nullptr, 8}, n_used, B, w.clamp, yr, moe_scratch, sx);
+    fp4_moe_canon_rows(w.ex, xa, ExpertSel{rids, rw, nullptr, 8}, n_used, B, w.clamp, yr, moe_scratch, sx);
     if (sx != s) CHECK(hipEventRecord(ev_routed, sx));
     mark("ffn.shared");
     rt.quant(xa, E, rt.A, B);
@@ -485,8 +486,9 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     g8(w.down_sh, rt.B, ysh, 0, B);
     if (rt.s_local) CHECK(hipStreamWaitEvent(s, ev_routed, 0));
     for (int j = 0; j < B; j++) {
-      const float* parts[1] = {yr + (size_t)j * E};
-      k_add_parts(ysh + (size_t)j * E, parts, 1, y + (size_t)j * E, E, s);
+      const float* parts[kMoeMaxDies + 1] = {};  // the position's rows, in the router's order (as the main model's)
+      for (int i = 0; i < n_used; i++) parts[i] = yr + (size_t)(j * n_used + i) * E;
+      k_add_parts(ysh + (size_t)j * E, parts, n_used, y + (size_t)j * E, E, s);
     }
     keep(l, 3, y);
     k_hc_post(y, hblk, f_post, f_comb, E, h2, s, B);

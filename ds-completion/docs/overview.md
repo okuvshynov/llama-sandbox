@@ -296,7 +296,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/rt_prefill_load.cpp` | the prompt's loads (`--prefill-load`): a layer's missing experts into borrowed slots before the layer runs, the slots given back at the prompt's end (`Runtime::load_*`; step 276) |
 | `src/kernels.{h,hip}` | the runtime's kernels (norms, attention: split by chunks of keys for a token or a few, scores then weighted sum for a prompt's launches, step 360; indexer, hyper-connections, router, dispatch) |
 | `src/fp8_gemv.{h,hip}` | exact fp8 x fp8 GEMV |
-| `src/fp4_moe.{h,hip}` | the exact fp4 routed-expert kernels: the draft's (`fp4_moe_chunk`), and the main model's (`fp4_moe_canon_rows`: a block takes an expert with up to 8 of its tokens, steps 357-358) |
+| `src/fp4_moe.{h,hip}` | the exact fp4 routed-expert kernels: the one the main model and the draft run (`fp4_moe_canon_rows`: a block takes an expert with up to 8 of its tokens, steps 357-358), and the fast one (`fp4_moe_chunk`), which nothing runs since step 367 |
 | `src/expert_pool.{h,hip}` | expert slots per die, placement reading and assignment |
 | `src/expert_cache.{h,cpp}` | the adaptive cache: which experts to swap in and out, from recent use |
 | `src/expert_loader.{h,cpp}` | the background loads into pool slots, one thread per die |
