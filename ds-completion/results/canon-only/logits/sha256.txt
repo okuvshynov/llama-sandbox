@@ -1,0 +1,14 @@
+# results/canon-only/logits.sh; commit b6ce663+changes; sclk 6,6,6,6; 2026-12-22 19:18
+# sha256 of the logits files
+a1b56bda3b2d47269e03cdfca2c0b240f147cee0bf32e7978cb9592c9f1f8cea  hello-fp32-canon.f32
+a1b56bda3b2d47269e03cdfca2c0b240f147cee0bf32e7978cb9592c9f1f8cea  hello-fp32-canon-placed.f32
+1a6eb4d3be1baec6df3ff8931d2cb498e76aa40e966752033934106075bfecf1  hello-fp32-fast.f32
+4f224e066713d340ef2e0e26fa51e65a6a2b360b70774275b8268db3d6cdd3f6  readme1100-canon.f32
+4f224e066713d340ef2e0e26fa51e65a6a2b360b70774275b8268db3d6cdd3f6  readme1100-canon-placed.f32
+9d16a9836e3fcedbdc5c8a3a429948817e25f342ee829167ddcef549a36ccfdf  readme1100-fast.f32
+1abe87537251f52def661aee18d1cb09eefea8eb4bb83e5898fa9e6e50abf269  readme200-canon.f32
+1abe87537251f52def661aee18d1cb09eefea8eb4bb83e5898fa9e6e50abf269  readme200-canon-placed.f32
+2c6af94c1b2ad215551e58b52b9ec4e28e753c50ddcbda950e13f8fc826ffebb  readme200-fast.f32
+13e7e61ba2fa7e7eba1d5be4b4bc56844bfea9adae22ba01c1c9378b90b0d892  readme20k-s-canon.f32
+13e7e61ba2fa7e7eba1d5be4b4bc56844bfea9adae22ba01c1c9378b90b0d892  readme20k-s-canon-placed.f32
+b44dd42d491b90d60cb1d3eb395ee8b701fbc994ad23cb79a267ba4445daed07  readme20k-s-fast.f32

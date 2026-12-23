@@ -15264,3 +15264,40 @@ a real gain is likely smaller.
 
 **The decision.** Not built; in the backlog (`docs/prefill.md`, "Open"). First, the same model for a
 prompt of 1,000 to 3,000 tokens, where every layer waits for its loads.
+
+## Step 365: the logits checks with `--canon`, and is it as close to the reference
+
+**The question.** Two numerics are kept for the routed experts: the fast one, and the canonical one
+(`--canon`), which everything measured and served today uses. To keep only the second, it first has
+to be the one that is checked: the logits checks of `scripts/check.py` still ran the fast one. Is
+the canonical one as close to the official reference, and does it hold what it promises there, the
+same bits wherever an expert runs?
+
+**Found on the way.** `--canon` without a placement stopped at the first prompt (`invalid resource
+handle`), since step 350: `rows_side` was on from the start, and the event it uses is made with the
+dies, which only a placement has. Nobody saw it: everything with `--canon` also has a placement. It is
+now off until the dies are set up.
+
+**The runs.** `results/canon-only/logits.sh`: the four golden sets of the checks in the fast mode, with
+`--canon` and every expert on the CPU, and with `--canon` and the production placement (at 20,000
+tokens also `--prefill-load`, so without most of the upper layers' tokens). `layers.sh`: every layer
+given the reference's own input, in both modes.
+
+| set | argmax, fast | `--canon` | mean KL, fast | `--canon` | `--canon`, CPU against placed |
+|---|---|---|---|---|---|
+| `hello-fp32` | 5 of 5 | 5 of 5 | 2.8e-3 | 3.1e-4 | the same bytes |
+| `readme200` | 9 of 9 | 9 of 9 | 3.3e-3 | 3.8e-3 | the same bytes |
+| `readme1100` | 5 of 5 | 5 of 5 | 1.1e-2 | 1.4e-2 | the same bytes |
+| `readme20k-s` | 8 of 9 | 7 of 9 | 1.8e-2 | 2.4e-2 | the same bytes |
+
+**What the KL does not say.** It is larger with `--canon` in three sets of four, but step by step
+neither mode is the closer one throughout, and the second miss at 20,000 tokens is a near tie (the
+reference gives its first token 16.5% and the next 13.7%). 40 layers with fp8 rounding magnify any difference, so the
+arithmetic is compared in one layer at a time (`layers.txt`): against the exact reference
+(`hello-fp32`) the largest error `--canon` adds to the experts' output in any of 200 rows is 7e-8,
+the last bits of fp32; against the real ones (bf16), 560 rows, every printed digit is the same. The experts
+chosen agree with the reference equally in every row.
+
+**The decision.** The logits checks run with `--canon`, still with every expert on the CPU, and their
+four hashes are replaced. No run checks the fast numerics any more. Next: `--canon` as the only mode,
+then the fast mode's code out.

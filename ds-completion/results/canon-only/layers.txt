@@ -1,0 +1,13 @@
+# results/canon-only/layers.sh; commit b6ce663+changes; sclk 6,6,6,6; 2026-12-22 19:37
+# relative error against the reference, per step and layer: median / worst; rows where --canon is closer / the same (3 digits);
+# the largest error that --canon adds in a row and takes away; the routed experts: rows with the same agreement
+set           rows tensor                  fast             --canon  closer  same     added     taken experts
+hello-fp32     200 ffn_in    4.69e-05  7.65e-03  4.69e-05  7.65e-03       0   200   0.0e+00   0.0e+00     200
+hello-fp32     200 ffn_out   1.20e-04  3.05e-02  1.20e-04  3.05e-02       2   117   6.9e-08   2.0e-06     200
+hello-fp32     200 h_out     1.23e-05  1.40e-02  1.22e-05  1.40e-02       9   152   5.0e-09   2.0e-07     200
+readme200      360 ffn_in    2.58e-02  5.22e-02  2.58e-02  5.22e-02       0   360   0.0e+00   0.0e+00     360
+readme200      360 ffn_out   4.72e-02  3.28e-01  4.72e-02  3.28e-01       0   360   0.0e+00   0.0e+00     360
+readme200      360 h_out     2.22e-02  1.55e-01  2.22e-02  1.55e-01       0   360   0.0e+00   0.0e+00     360
+readme1100     200 ffn_in    2.46e-02  5.46e-02  2.46e-02  5.46e-02       0   200   0.0e+00   0.0e+00     200
+readme1100     200 ffn_out   4.89e-02  3.09e-01  4.89e-02  3.09e-01       0   200   0.0e+00   0.0e+00     200
+readme1100     200 h_out     2.32e-02  1.43e-01  2.32e-02  1.43e-01       0   200   0.0e+00   0.0e+00     200

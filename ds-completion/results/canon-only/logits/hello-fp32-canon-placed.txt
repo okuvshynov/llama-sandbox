@@ -1,0 +1,9 @@
+# results/canon-only/logits.sh; commit b6ce663; sclk 6,6,6,6; 2026-12-22 19:14
+# hello-fp32, canon-placed against the reference (ref/compare_logits.py)
+step   pos     ref   other  top5         KL  max|d|/std
+   0     0   19923   19923     5   2.82e-04       0.640
+   1    10       3       3     5   1.91e-06       1.100
+   2    11     342     342     5   1.82e-05       0.546
+   3    12    4571    4571     5   5.14e-05       0.874
+   4    13    4843    4843     5   1.21e-03       0.677
+# argmax agrees 5/5, mean KL 3.12e-04, max KL 1.21e-03

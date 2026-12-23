@@ -73,10 +73,11 @@ EXPECTED = 'tests/data/e2e/expected.txt'  # lines: <key> <sha256>
 
 
 def logits(name):
-    """ds-test --e2e on a cut golden set (ref/trim_golden.py): the runtime's logits of every step, as bytes"""
-    cmd = ['bin-hip/ds-test', '-m', MODEL, '-g', f'tests/data/e2e/{name}', '--runtime', F8, '--e2e', '{out}']
+    """ds-test --e2e on a cut golden set (ref/trim_golden.py): the runtime's logits of every step, as bytes;
+    --canon: the numerics everything else runs with, here with every expert on the CPU (the same bytes with a placement: step 365)"""
+    cmd = ['bin-hip/ds-test', '-m', MODEL, '-g', f'tests/data/e2e/{name}', '--runtime', F8, '--canon', '--e2e', '{out}']
     then = (f'how far from the reference: {PY_REF.replace(HOME, "~")} ref/compare_logits.py data/ref-1214/{name}.pt <the file>; '
-            f'which layer: {cmd[0]} -m $M -g data/golden-1214/{name} --runtime $F8 against the same from the last good commit')
+            f'which layer: {cmd[0]} -m $M -g data/golden-1214/{name} --runtime $F8 --canon against the same from the last good commit')
     return (f'logits, the runtime, {name}', cmd, [MODEL, F8], then, f'runtime/{name}')
 
 
