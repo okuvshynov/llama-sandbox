@@ -5,16 +5,16 @@
 //
 // 1. Fills each die's free memory (die 0 keeps room for the runtime's dense part) with the
 //    placement's top pairs, one loader thread per die; reports slots, GB and load time.
-// 2. Exactness: on every die, for 0..6 experts of one layer resident there, fp4_moe on the pool
-//    (slot ids, device-side count) against the CPU kernel on the same experts.
-// 3. Time of fp4_moe on a pool by expert count (fixed cost vs per expert).
+// 2. Exactness, bit for bit: on every die, for 0..6 experts of one layer resident there,
+//    fp4_moe_canon_rows on the pool (slot ids, device-side count) against the CPU kernel on the same
+//    experts; then a chunk of tokens at once against its tokens one by one. A difference: exit 1.
+// 3. Time of fp4_moe_canon_rows on a pool by expert count (fixed cost vs per expert).
 
 #include "cpu_moe.h"
 #include "expert_pool.h"
 #include "model.h"
 
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <random>
@@ -87,7 +87,8 @@ int main(int argc, char** argv) {
          total * pools[0].slot_bytes / 1e9, 100.0 * total / (hp.n_layer * X), sec, total * pools[0].slot_bytes / 1e9 / sec);
 
   // 2. exactness against the CPU kernel, 0..6 experts of one layer, on every die
-  CpuMoeKernel cpu(E, F, K, 32);
+  CpuMoeKernel cpu(E, F, K, 16);
+  bool failed = false;
   std::mt19937 rng(7);
   std::normal_distribution<float> nd;
   for (size_t i = 0; i < dies.size(); i++) {
@@ -107,16 +108,16 @@ int main(int argc, char** argv) {
     void* scratch;
     float *dx, *dy, *dw;
     int *dids, *dcount;
-    CHECK(hipMalloc(&scratch, fp4_moe_scratch_bytes(E, F, K)));
+    CHECK(hipMalloc(&scratch, fp4_moe_canon_rows_scratch_bytes(E, F, K, 1)));
     CHECK(hipMalloc(&dx, E * 4));
-    CHECK(hipMalloc(&dy, E * 4));
+    CHECK(hipMalloc(&dy, (size_t)K * E * 4));
     CHECK(hipMalloc(&dw, K * 4));
     CHECK(hipMalloc(&dids, K * 4));
     CHECK(hipMalloc(&dcount, 4));
     const Layer& l = m.layers[layer];
     printf("die %d, layer %d:", dies[i], layer);
     for (int n = 0; n <= K; n++) {
-      std::vector<float> x(E), yc(E, 0.0f), yg(E), w(K, 0.0f);
+      std::vector<float> x(E), yc((size_t)K * E), yg((size_t)K * E), w(K, 0.0f);
       std::vector<int> ids(K, 0), slots(K, 0);
       for (auto& v : x) v = nd(rng);
       for (int j = 0; j < n; j++) {
@@ -125,27 +126,22 @@ int main(int argc, char** argv) {
         w[j] = 0.1f + (rng() % 1000) / 1000.0f;
       }
       if (n > 0)
-        cpu.forward(CpuExperts{l.gate_exps, l.up_exps, l.down_exps, hp.swiglu_clamp[layer]}, x.data(), ids.data(), w.data(),
-                    n, yc.data());
+        cpu.forward_canon_rows(CpuExperts{l.gate_exps, l.up_exps, l.down_exps, hp.swiglu_clamp[layer]}, x.data(), ids.data(),
+                               w.data(), n, yc.data());
       CHECK(hipMemcpy(dx, x.data(), E * 4, hipMemcpyHostToDevice));
       CHECK(hipMemcpy(dids, slots.data(), K * 4, hipMemcpyHostToDevice));
       CHECK(hipMemcpy(dw, w.data(), K * 4, hipMemcpyHostToDevice));
       CHECK(hipMemcpy(dcount, &n, 4, hipMemcpyHostToDevice));
-      fp4_moe(pools[i].view, dx, dids, dw, K, hp.swiglu_clamp[layer], dy, scratch, s, dcount);
-      CHECK(hipMemcpyAsync(yg.data(), dy, E * 4, hipMemcpyDeviceToHost, s));
+      fp4_moe_canon_rows(pools[i].view, dx, ExpertSel{dids, dw, dcount, 0}, K, 1, hp.swiglu_clamp[layer], dy, scratch, s);
+      CHECK(hipMemcpyAsync(yg.data(), dy, yg.size() * 4, hipMemcpyDeviceToHost, s));
       CHECK(hipStreamSynchronize(s));
-      double num = 0, den = 0, mx = 0;
-      for (int k = 0; k < E; k++) {
-        num += (double)(yg[k] - yc[k]) * (yg[k] - yc[k]);
-        den += (double)yc[k] * yc[k];
-        mx = std::max(mx, (double)fabsf(yg[k]));
-      }
-      if (n == 0) printf("  n=0 max|y| %.1e", mx);
-      else printf("  n=%d %.1e", n, sqrt(num / den));
+      const bool same = memcmp(yg.data(), yc.data(), (size_t)n * E * 4) == 0;
+      printf("  n=%d %s", n, same ? "same bits" : "DIFFERS");
+      failed |= !same;
     }
     printf("\n");
 
-    // 2b. a chunk of tokens: fp4_moe_chunk against one fp4_moe per token, bit for bit
+    // 2b. a chunk of tokens at once against one call per token, bit for bit
     {
       const int Mc = 6, stride = 1 + 2 * K;  // per token: count, ids[K], w[K] (as MoeList)
       std::vector<int> sel_i((size_t)Mc * stride, 0);
@@ -165,25 +161,30 @@ int main(int argc, char** argv) {
       void* scr_c;
       CHECK(hipMalloc(&dsel, sel_i.size() * 4));
       CHECK(hipMalloc(&dxc, xc.size() * 4));
-      CHECK(hipMalloc(&dyc, (size_t)Mc * E * 4));
-      CHECK(hipMalloc(&dy1, (size_t)E * 4));
-      CHECK(hipMalloc(&scr_c, fp4_moe_scratch_bytes(E, F, K, Mc)));
+      CHECK(hipMalloc(&dyc, (size_t)Mc * K * E * 4));
+      CHECK(hipMalloc(&dy1, (size_t)K * E * 4));
+      CHECK(hipMalloc(&scr_c, fp4_moe_canon_rows_scratch_bytes(E, F, K, Mc)));
       CHECK(hipMemcpy(dsel, sel_i.data(), sel_i.size() * 4, hipMemcpyHostToDevice));
       CHECK(hipMemcpy(dxc, xc.data(), xc.size() * 4, hipMemcpyHostToDevice));
-      fp4_moe_chunk(pools[i].view, dxc, ExpertSel{dsel + 1, (const float*)(dsel + 1 + K), dsel, stride}, K, Mc,
-                    hp.swiglu_clamp[layer], dyc, scr_c, s);
-      std::vector<float> yc((size_t)Mc * E), y1(E);
+      fp4_moe_canon_rows(pools[i].view, dxc, ExpertSel{dsel + 1, (const float*)(dsel + 1 + K), dsel, stride}, K, Mc,
+                         hp.swiglu_clamp[layer], dyc, scr_c, s);
+      std::vector<float> yc((size_t)Mc * K * E), y1((size_t)K * E);
       CHECK(hipMemcpyAsync(yc.data(), dyc, yc.size() * 4, hipMemcpyDeviceToHost, s));
       int diff = 0;
+      size_t row = 0;  // the rows are compact: a token's follow the ones before it
       for (int t = 0; t < Mc; t++) {
-        fp4_moe(pools[i].view, dxc + (size_t)t * E, dsel + (size_t)t * stride + 1, (const float*)(dsel + (size_t)t * stride + 1 + K), K,
-                hp.swiglu_clamp[layer], dy1, scratch, s, dsel + (size_t)t * stride);
-        CHECK(hipMemcpyAsync(y1.data(), dy1, E * 4, hipMemcpyDeviceToHost, s));
+        const int* st = dsel + (size_t)t * stride;
+        const size_t n = (size_t)sel_i[(size_t)t * stride];
+        fp4_moe_canon_rows(pools[i].view, dxc + (size_t)t * E, ExpertSel{st + 1, (const float*)(st + 1 + K), st, 0}, K, 1,
+                           hp.swiglu_clamp[layer], dy1, scratch, s);
+        CHECK(hipMemcpyAsync(y1.data(), dy1, y1.size() * 4, hipMemcpyDeviceToHost, s));
         CHECK(hipStreamSynchronize(s));
-        diff += memcmp(y1.data(), yc.data() + (size_t)t * E, E * 4) != 0;
+        diff += memcmp(y1.data(), yc.data() + row * E, n * E * 4) != 0;
+        row += n;
       }
       printf("die %d chunk of %d tokens (counts 0..%d) vs one call per token: %s\n", dies[i], Mc, K,
              diff ? "DIFFERS" : "bit-identical");
+      failed |= diff != 0;
       for (void* p : {(void*)dsel, (void*)dxc, (void*)dyc, (void*)dy1, scr_c}) CHECK(hipFree(p));
     }
 
@@ -202,9 +203,10 @@ int main(int argc, char** argv) {
     printf("die %d time:", dies[i]);
     for (int n : {1, 2, 3, 6}) {
       CHECK(hipMemcpy(dcount, &n, 4, hipMemcpyHostToDevice));
-      for (int r = 0; r < 5; r++) fp4_moe(pools[i].view, dx, dall + r * K, dw, K, 10.0f, dy, scratch, s, dcount);
+      auto run = [&](int r) { fp4_moe_canon_rows(pools[i].view, dx, ExpertSel{dall + r * K, dw, dcount, 0}, K, 1, 10.0f, dy, scratch, s); };
+      for (int r = 0; r < 5; r++) run(r);
       CHECK(hipEventRecord(e0, s));
-      for (int r = 0; r < reps; r++) fp4_moe(pools[i].view, dx, dall + r * K, dw, K, 10.0f, dy, scratch, s, dcount);
+      for (int r = 0; r < reps; r++) run(r);
       CHECK(hipEventRecord(e1, s));
       CHECK(hipEventSynchronize(e1));
       float ms;
@@ -215,5 +217,5 @@ int main(int argc, char** argv) {
     CHECK(hipStreamDestroy(s));
   }
   for (auto& p : pools) pool_free(p);
-  return 0;
+  return failed;
 }
