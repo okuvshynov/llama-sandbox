@@ -282,6 +282,8 @@ class Runtime {
     int last_chunk;  // the tokens of the prompt's last chunk (the draft's rings are seeded from them)
     int L;           // the layer in work
     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
+    int full_tokens = 0;      // the tokens this layer ran in full (front and back), set by prompt_layer
+    int compress_tokens = 0;  // the tokens it ran through the compressor only (a kv source, step 362)
   };
   int prompt_first_token(const PromptPass& p, int L) const;  // the first token layer L must run, a kv source in full (steps 347, 362)
   int prompt_margin(const PromptPass& p) const;  // the tokens at the prompt's end the draft or the cache reads (step 352)

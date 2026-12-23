@@ -196,7 +196,13 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
 
 - `--profile`: one line per chunk, or one for the prompt layer by layer, with die 0's groups.
 - `--trace FILE` and `scripts/trace_prefill.py FILE`: per chunk or per layer, the host, die 0,
-  the dies and the loads. Stored traces: `results/trace/prefill/` (chunk by chunk),
+  the dies and the loads. A "prompt layer N" span names the tokens the layer ran in full
+  ("prompt layer 35: 768 tokens"); a kv source that also ran earlier tokens through its
+  compressor alone adds them ("prompt layer 20: 2560 tokens (+3545 compressor)"), and the
+  span's arguments give the prompt's length ("prompt tokens"). The reader's per-layer t/s uses
+  the layer's own count; the totals at the end are per token of the prompt. Traces stored
+  before this change name the prompt's length in every layer, so their upper layers' t/s reads
+  too high (the reader cannot know better). Stored traces: `results/trace/prefill/` (chunk by chunk),
   `results/trace/prefill-356/` (step 356's, the newest kept whole; of the steps since, the reader's tables: `results/prefill/1220-expert-tokens/`, `1221-expert-groups/`, `1221-home-idle/`, `1221-attn-core/`; step 228's: `prefill-228/`; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
 - A trace of a prompt with `--canon` shows what depends on what. Click a block: an arrow comes
   from each block it waited for, and one goes to each block that waited for it. Blocks that are

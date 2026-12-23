@@ -20,8 +20,14 @@ layer and half the CPU's time and die 0's wait for it.
 
 A prompt processed layer by layer (--prefill-layers, --prefill-load; README steps 215-216) has
 "prompt layer" spans instead: each is read as a chunk is, one line per layer unless --each,
-then the totals. With --prefill-load: the host's wait for each layer's loads, and per die the
-loads (the loader thread's view: from taking a request to its copies and unpack done).
+then the totals. The one-line form has a "tokens" column: how many tokens the layer ran in
+full, with "+N" where a kv source also ran N earlier tokens through its compressor alone
+(issue 199). The per-layer t/s uses that full count; a kv source's t/s counts only its full
+tokens while its time includes the compressor's, so it reads lower than the next layer's.
+Traces stored before issue 199 name the prompt's length in every layer, and their upper
+layers' t/s is too high by the same factor. With --prefill-load: the host's wait for each
+layer's loads, and per die the loads (the loader thread's view: from taking a request to its
+copies and unpack done).
 
 With --prefill-load, while the host waited for a layer's loads: each die's time without one.
 Last: which of its inputs each kind of block started after (its "held by", from
@@ -60,7 +66,7 @@ tokens = 0
 print(f'# {a.trace}: {len(chunks)} prompt {"layers" if by_layer else "chunks"}')
 quiet = by_layer and not a.each
 if quiet:
-    print('layer   wall s    t/s | host: fronts  backs | die 0: own work  wait CPU  wait dies | the dies: busy s (us per pair) ... | wait for loads')
+    print('layer    tokens   wall s    t/s | host: fronts  backs | die 0: own work  wait CPU  wait dies | the dies: busy s (us per pair) ... | wait for loads')
 _print = print
 def print(*x, **k):  # (the per-chunk blocks: not in the one-line-per-layer form)
     if not quiet or k.pop('always', False): _print(*x, **k)
@@ -69,7 +75,13 @@ load_wait = {int(re.search(r'layer (\d+)', e['name'])[1]): e['dur'] for e in wai
 for ci, c in enumerate(chunks):
     t0, t1 = c['ts'], c['ts'] + c['dur']
     n = int(re.search(r'(\d+) tokens', c['name'])[1])
-    tokens += 0 if by_layer and ci else n  # (layer by layer: the same tokens in every span)
+    # issue 199: a "prompt layer" span says how many tokens the layer ran in full (n), and may
+    # name a compressor-only count ("(+C compressor)") and carry the prompt's length in args.
+    # Older traces have only the prompt's length in the name and no args.
+    m_comp = re.search(r'\(\+(\d+) compressor\)', c['name'])
+    n_comp = int(m_comp[1]) if m_comp else 0
+    n_prompt = c.get('args', {}).get('prompt tokens', n)
+    tokens += 0 if by_layer and ci else n_prompt  # (layer by layer: the same tokens in every span)
     line = []
     inn = [e for e in ev if t0 <= e['ts'] < t1 and e is not c]
     by = defaultdict(float)
@@ -109,7 +121,8 @@ for ci, c in enumerate(chunks):
     for k, v in g0.items():
         tot['die 0: ' + k] += v
     if quiet:
-        _print(f'{ci:5d} {s(w):8.3f} {n / s(w):6.0f} | {s(front):12.3f} {s(back):6.3f} | {s(work):15.3f} {s(wc):9.3f} {s(wg):10.3f} | ' + '  '.join(line) + f' | {s(load_wait.get(ci, 0)):.3f}')
+        tok = f'{n}+{n_comp}' if n_comp else f'{n}'
+        _print(f'{ci:5d} {tok:>11s} {s(w):8.3f} {n / s(w):6.0f} | {s(front):12.3f} {s(back):6.3f} | {s(work):15.3f} {s(wc):9.3f} {s(wg):10.3f} | ' + '  '.join(line) + f' | {s(load_wait.get(ci, 0)):.3f}')
     if a.layers and ci == a.chunk and not by_layer:
         print('  per layer and half: CPU experts ms (pairs, distinct) | die 0: front ms, wait for the CPU ms, back after the wait ms')
         row = defaultdict(lambda: defaultdict(float))
