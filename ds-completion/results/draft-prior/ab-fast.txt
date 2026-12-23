@@ -1,0 +1,69 @@
+# ab.py --bins base=/tmp/ds-draft-prior-base/ds-completion/bin-hip/ds-completion,new=bin-hip/ds-completion --prompts tcp-udp,py-lru,cpp-matrix,sql-report,geometry,zh-travel,ja-email,summary-json --reps 3 --out data/draft-prior/ab-fast; commit 88d5041; sclk 6,6,6,6; 2026-12-23 09:36
+run rep 0 tcp-udp      base     rc=0   43.51 t/s  2.46 tokens/step  out cfe497b1
+run rep 0 tcp-udp      new      rc=0   46.73 t/s  2.91 tokens/step  out cfe497b1
+run rep 0 py-lru       base     rc=0   50.83 t/s  3.66 tokens/step  out ada6f8a5
+run rep 0 py-lru       new      rc=0   51.48 t/s  3.85 tokens/step  out ada6f8a5
+run rep 0 cpp-matrix   base     rc=0   54.32 t/s  4.48 tokens/step  out 44b04717
+run rep 0 cpp-matrix   new      rc=0   53.56 t/s  4.23 tokens/step  out 44b04717
+run rep 0 sql-report   base     rc=0   47.61 t/s  3.85 tokens/step  out b4e8db69
+run rep 0 sql-report   new      rc=0   48.24 t/s  3.85 tokens/step  out b4e8db69
+run rep 0 geometry     base     rc=0   55.84 t/s  3.93 tokens/step  out eb52351f
+run rep 0 geometry     new      rc=0   55.43 t/s  4.02 tokens/step  out eb52351f
+run rep 0 zh-travel    base     rc=0   36.00 t/s  1.63 tokens/step  out e0b9f4bf
+run rep 0 zh-travel    new      rc=0   38.84 t/s  2.24 tokens/step  out e0b9f4bf
+run rep 0 ja-email     base     rc=0   32.43 t/s  1.28 tokens/step  out ced8b80e
+run rep 0 ja-email     new      rc=0   41.82 t/s  2.31 tokens/step  out ced8b80e
+run rep 0 summary-json base     rc=0   51.77 t/s  3.81 tokens/step  out bcda92a2
+run rep 0 summary-json new      rc=0   51.69 t/s  3.81 tokens/step  out bcda92a2
+run rep 1 tcp-udp      base     rc=0   43.59 t/s  2.46 tokens/step  out cfe497b1
+run rep 1 tcp-udp      new      rc=0   46.98 t/s  2.91 tokens/step  out cfe497b1
+run rep 1 py-lru       base     rc=-6   50.89 t/s  3.66 tokens/step  out ada6f8a5
+run rep 1 py-lru       new      rc=0   51.43 t/s  3.85 tokens/step  out ada6f8a5
+run rep 1 cpp-matrix   base     rc=0   54.59 t/s  4.48 tokens/step  out 44b04717
+run rep 1 cpp-matrix   new      rc=0   53.61 t/s  4.23 tokens/step  out 44b04717
+run rep 1 sql-report   base     rc=0   47.53 t/s  3.85 tokens/step  out b4e8db69
+run rep 1 sql-report   new      rc=0   48.01 t/s  4.00 tokens/step  out b4e8db69
+run rep 1 geometry     base     rc=0   55.75 t/s  3.93 tokens/step  out eb52351f
+run rep 1 geometry     new      rc=0   55.70 t/s  4.02 tokens/step  out eb52351f
+run rep 1 zh-travel    base     rc=0   35.98 t/s  1.63 tokens/step  out e0b9f4bf
+run rep 1 zh-travel    new      rc=0   38.83 t/s  2.24 tokens/step  out e0b9f4bf
+run rep 1 ja-email     base     rc=0   32.41 t/s  1.28 tokens/step  out ced8b80e
+run rep 1 ja-email     new      rc=0   41.41 t/s  2.29 tokens/step  out ced8b80e
+run rep 1 summary-json base     rc=0   51.89 t/s  3.81 tokens/step  out bcda92a2
+run rep 1 summary-json new      rc=0   51.37 t/s  3.81 tokens/step  out bcda92a2
+run rep 2 tcp-udp      base     rc=0   43.72 t/s  2.46 tokens/step  out cfe497b1
+run rep 2 tcp-udp      new      rc=0   47.52 t/s  2.91 tokens/step  out cfe497b1
+run rep 2 py-lru       base     rc=0   51.77 t/s  3.80 tokens/step  out ada6f8a5
+run rep 2 py-lru       new      rc=0   51.11 t/s  3.85 tokens/step  out ada6f8a5
+run rep 2 cpp-matrix   base     rc=0   54.65 t/s  4.48 tokens/step  out 44b04717
+run rep 2 cpp-matrix   new      rc=0   52.88 t/s  4.11 tokens/step  out 44b04717
+run rep 2 sql-report   base     rc=0   47.69 t/s  3.85 tokens/step  out b4e8db69
+run rep 2 sql-report   new      rc=0   47.94 t/s  4.00 tokens/step  out b4e8db69
+run rep 2 geometry     base     rc=0   56.02 t/s  3.93 tokens/step  out eb52351f
+run rep 2 geometry     new      rc=0   55.55 t/s  4.02 tokens/step  out eb52351f
+run rep 2 zh-travel    base     rc=0   35.99 t/s  1.63 tokens/step  out e0b9f4bf
+run rep 2 zh-travel    new      rc=0   38.92 t/s  2.24 tokens/step  out e0b9f4bf
+run rep 2 ja-email     base     rc=0   32.39 t/s  1.28 tokens/step  out ced8b80e
+run rep 2 ja-email     new      rc=0   41.65 t/s  2.31 tokens/step  out ced8b80e
+run rep 2 summary-json base     rc=0   51.69 t/s  3.81 tokens/step  out bcda92a2
+run rep 2 summary-json new      rc=0   51.22 t/s  3.68 tokens/step  out bcda92a2
+
+prompt       build    t/s by repeat                     mean spread  against base
+tcp-udp      base     43.51 43.59 43.72                43.61   0.5%  
+tcp-udp      new      46.73 46.98 47.52                47.08   1.7%  +8.0% (by repeat: +7.4 +7.8 +8.7); same bytes
+py-lru       base     50.83 50.89 51.77                51.16   1.8%  
+py-lru       new      51.48 51.43 51.11                51.34   0.7%  +0.4% (by repeat: +1.3 +1.1 -1.3); same bytes
+cpp-matrix   base     54.32 54.59 54.65                54.52   0.6%  
+cpp-matrix   new      53.56 53.61 52.88                53.35   1.4%  -2.1% (by repeat: -1.4 -1.8 -3.2); same bytes
+sql-report   base     47.61 47.53 47.69                47.61   0.3%  
+sql-report   new      48.24 48.01 47.94                48.06   0.6%  +1.0% (by repeat: +1.3 +1.0 +0.5); same bytes
+geometry     base     55.84 55.75 56.02                55.87   0.5%  
+geometry     new      55.43 55.70 55.55                55.56   0.5%  -0.6% (by repeat: -0.7 -0.1 -0.8); same bytes
+zh-travel    base     36.00 35.98 35.99                35.99   0.1%  
+zh-travel    new      38.84 38.83 38.92                38.86   0.2%  +8.0% (by repeat: +7.9 +7.9 +8.1); same bytes
+ja-email     base     32.43 32.41 32.39                32.41   0.1%  
+ja-email     new      41.82 41.41 41.65                41.63   1.0%  +28.4% (by repeat: +29.0 +27.8 +28.6); same bytes
+summary-json base     51.77 51.89 51.69                51.78   0.4%  
+summary-json new      51.69 51.37 51.22                51.43   0.9%  -0.7% (by repeat: -0.2 -1.0 -0.9); same bytes
+all          base     mean of the prompts 46.62 t/s
+all          new      mean of the prompts 48.41 t/s  +3.8%

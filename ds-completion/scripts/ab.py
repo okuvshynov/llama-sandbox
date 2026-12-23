@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Two or more builds of ds-completion on held-out prompts with the fastest settings, in turn.
 
-  scripts/ab.py --bins base=PATH,new=PATH [--prompts a,b,c] [--files p6k=PATH,..] [--reps 3] [--env BUILD:NAME=V,..] --out DIR
+  scripts/ab.py --bins base=PATH,new=PATH [--prompts a,b,c] [--files p6k=PATH,..] [--reps 3] [--env BUILD:NAME=V,..] [--static] --out DIR
+
+--static: the static placement without the adaptive cache (no --cache-loads, --cache-period,
+--cache-wait): the settings without a cache, for a change of the draft-length rule.
 
 --files: long prompts from files instead of the held-out ones, each as a chat turn with
 --prefill-load as well (scripts/fastest.sh's settings) and 300 tokens of reply; then the prompt's
@@ -21,17 +24,18 @@ import argparse, hashlib, os, re, statistics as st, subprocess, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tests'))
 from engine import D, F8, M  # noqa: E402  (the model's files: tests/engine.py has their paths)
-FLAGS = ['--rt', F8, '--placement', 'placements/study30.txt', '--dspark', D, '--spec', '--canon',
-         '--cache-loads', '800', '--cache-period', '8', '--cache-wait']
-
 ap = argparse.ArgumentParser()
 ap.add_argument('--bins', required=True)
 ap.add_argument('--prompts', default='cpp-matrix,tcp-udp,ja-email,sql-report')
 ap.add_argument('--files', default='', help='NAME=PATH,...: long prompts from files, in place of --prompts')
 ap.add_argument('--reps', type=int, default=3)
 ap.add_argument('--env', default='', help='BUILD:NAME=VALUE,... environment for one build')
+ap.add_argument('--static', action='store_true', help='the static placement without the adaptive cache')
 ap.add_argument('--out', required=True)
 a = ap.parse_args()
+FLAGS = ['--rt', F8, '--placement', 'placements/study30.txt', '--dspark', D, '--spec', '--canon']
+if not a.static:
+    FLAGS += ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']
 bins = [b.split('=', 1) for b in a.bins.split(',')]
 envs = {}
 for e in filter(None, a.env.split(',')):

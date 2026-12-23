@@ -1,0 +1,92 @@
+# scripts/check.py speed; commit 46627eb; sclk 6,6,6,6; 2026-12-23 11:09; outputs in data/check/speed-20261223-110916/
+ok    build: make  0.0 s
+ok    build: make HIP=1  0.0 s
+..    the model's files in the page cache (scripts/model_cache.py)
+      | 473 of 473 GiB of the model in the page cache
+      | registering the expert tensors would take 46 s (6.2, 6.2, 6.2, 6.2, 6.2, 6.6 GB/s by shard)
+ok    the model's files in the page cache  5.7 s
+..    speed: the held-out prompts and the long prompts in fresh processes  (11:09; its lines follow, all of its output: data/check/speed-20261223-110916/01-speed.txt)
+      | [1/16] running cleanup tcp-udp 1 ...
+      |     300 tokens, 47.13 t/s
+      | [2/16] running cleanup py-lru 1 ...
+      |     300 tokens, 51.44 t/s
+      | [3/16] running cleanup cpp-matrix 1 ...
+      |     300 tokens, 53.59 t/s
+      | [4/16] running cleanup sql-report 1 ...
+      |     300 tokens, 48.10 t/s
+      | [5/16] running cleanup geometry 1 ...
+      |     350 tokens, 55.27 t/s
+      | [6/16] running cleanup zh-travel 1 ...
+      |     300 tokens, 38.87 t/s
+      | [7/16] running cleanup ja-email 1 ...
+      |     206 tokens, 41.65 t/s
+      | [8/16] running cleanup summary-json 1 ...
+      |     103 tokens, 51.65 t/s
+      | [9/16] running cleanup tcp-udp 2 ...
+      |     300 tokens, 47.17 t/s
+      | [10/16] running cleanup py-lru 2 ...
+      |     300 tokens, 51.73 t/s
+      | [11/16] running cleanup cpp-matrix 2 ...
+      |     300 tokens, 53.79 t/s
+      | [12/16] running cleanup sql-report 2 ...
+      |     300 tokens, 49.08 t/s
+      | [13/16] running cleanup geometry 2 ...
+      |     350 tokens, 55.94 t/s
+      | [14/16] running cleanup zh-travel 2 ...
+      |     300 tokens, 39.20 t/s
+      | [15/16] running cleanup ja-email 2 ...
+      |     206 tokens, 41.91 t/s
+      | [16/16] running cleanup summary-json 2 ...
+      |     103 tokens, 51.59 t/s
+      | # 16 runs, 0 failed; records in data/check/speed-20261223-110922/runs/
+      | #   scripts/records.py data/check/speed-20261223-110922/runs/*.json --by prompt,config --show counters.gen_tps --same output.hash --within prompt
+      | [1/6] running load p6000 1 ...
+      |     128 tokens, 21.41 t/s
+      | [2/6] running load p20000 1 ...
+      |     128 tokens, 22.96 t/s
+      | [3/6] running load p30k 1 ...
+      |     12 tokens, 16.66 t/s
+      | [4/6] running load p6000 2 ...
+      |     128 tokens, 21.43 t/s
+      | [5/6] running load p20000 2 ...
+      |     128 tokens, 23.05 t/s
+      | [6/6] running load p30k 2 ...
+      |     12 tokens, 16.69 t/s
+      | # 6 runs, 0 failed; records in data/check/speed-20261223-110922/runs-prefill/
+      | #   scripts/records.py data/check/speed-20261223-110922/runs-prefill/*.json --by prompt,config --show counters.gen_tps --same output.hash --within prompt
+      | [1/2] running fastest p20000 1 ...
+      |     261 tokens, 34.02 t/s
+      | [2/2] running fastest p30k 1 ...
+      |     300 tokens, 44.59 t/s
+      | # 2 runs, 0 failed; records in data/check/speed-20261223-110922/runs-long/
+      | #   scripts/records.py data/check/speed-20261223-110922/runs-long/*.json --by prompt,config --show counters.gen_tps --same output.hash --within prompt
+      | ok    16 of 16 outputs are the stored bytes (results/1214/ref/heldout/*)
+      | ok    6 of 6 outputs are the stored bytes (results/1214/ref/prefill/plain-canon-1-*)
+      | ok    2 of 2 outputs are the stored bytes (results/1214/ref/prefill/fastest-chat-*)
+      | #   prompt          t/s   baseline   difference     (first repeat, read from storage while generating)
+      |     cpp-matrix    53.79      53.88     -0.2%               (53.59, 0.0 MB)
+      |     geometry      55.94      55.78     +0.3%               (55.27, 0.0 MB)
+      |     ja-email      41.91      32.74    +28.0%  <- beyond 5% (41.65, 0.0 MB)
+      |     py-lru        51.73      52.32     -1.1%               (51.44, 0.0 MB)
+      |     sql-report    49.08      48.29     +1.6%               (48.10, 0.0 MB)
+      |     summary-json  51.59      52.53     -1.8%               (51.65, 0.0 MB)
+      |     tcp-udp       47.17      44.26     +6.6%  <- beyond 5% (47.13, 0.0 MB)
+      |     zh-travel     39.20      35.74     +9.7%  <- beyond 5% (38.87, 0.0 MB)
+      | #   the prompt, --canon --prefill-load
+      | #   prompt        tokens     t/s   baseline   difference     (first repeat; generation t/s)
+      |     p20000         6106  341.81     336.50     +1.6%        (339.58; 23.05)
+      |     p30k          30504  502.45     501.41     +0.2%        (502.54; 16.69)
+      |     p6000          1989  149.03     144.42     +3.2%        (150.29; 21.43)
+      | #   the prompt as a chat turn and its reply, --dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --chat: recorded, no verdict
+      | #   prompt        tokens  prompt t/s   reply tokens   reply t/s
+      |     p20000         6109      386.53            261       34.02
+      |     p30k          30507      519.39            300       44.59
+      | ok    the GPU clock level: [6, 6, 6, 6] (the baselines': [6, 6, 6, 6])
+      | ok    the second repeat read at most 0.0 MB from storage while generating (over 8 MB: not a measurement, run it again)
+      | #   results/speed/history.tsv: 13 lines added
+      | #   data/speed-page/index.html written: 60 commits (58 with the prompt's speed, 53 with generation's); to be published as the artifact (docs/testing.md)
+      | #   tests/data/speed/baseline.tsv written: mean 48.80 t/s (it was 46.94)
+      | #   tests/data/speed/prefill.tsv: p20000 336.50 kept, p30k 501.41 kept, p6000 149.03 (it was 144.42)
+      | all checks passed
+ok    speed: the held-out prompts and the long prompts in fresh processes  1474.0 s
+all checks passed (1480 s)

@@ -220,7 +220,7 @@ step 369, largest first. Nothing here is decided beyond what the plan says.
    if wanted.
 7. **Long context** (steps 34-35): runs to 1M with `--max-ctx`, gated against the reference at
    20k tokens. Left: compressed caches in fp8/fp4 (far beyond 64k).
-8. **The tuned values** (issues #204 and #206 of the repository): which constants were chosen by
+8. **The tuned values** (issue #206; #204 was step 370): which constants were chosen by
    a measurement and whether they still fit; first the least prompt length of `--prefill-load` (700).
 
 Explored, not planned: an MI210 for the dense part (~33 t/s estimated),

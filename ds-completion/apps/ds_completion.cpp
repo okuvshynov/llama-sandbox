@@ -376,7 +376,9 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
   // verify the n in 0..5 with the most expected tokens per ms, (1 + p0 + p0 p1 + ...) /
   // (draft + verify(n)); n = 0 is a plain step. Verify cost: a line a + b n, fitted by weighted
   // least squares to this run's steps (weights decay by 0.97 per step, ~30 steps) plus a weak
-  // fixed prior, 52 + 28 n ms (sclk 2, study30) at n = 0..5 with a total weight of 3 steps.
+  // prior, 52 + 28 n ms (sclk 2, study30) at n = 0..5 with a total weight of 3 steps at the
+  // start, its own weight decaying 0.9 per step: the cost depends on the settings (the cache,
+  // the clock), so the prior must not keep its weight once the run's own steps say otherwise.
   // A line, not one average per n: every step then updates the cost of every n, including
   // those the rule has not tried lately (with a good expert cache the per-token cost is lower).
   const int n_max = rt->draft_block();
@@ -469,6 +471,7 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
       {
         const double nv = chunk.size() - 1;
         obs = {0.97 * obs.w + 1, 0.97 * obs.n + nv, 0.97 * obs.t + vms, 0.97 * obs.nn + nv * nv, 0.97 * obs.nt + nv * vms};
+        prior = {0.9 * prior.w, 0.9 * prior.n, 0.9 * prior.t, 0.9 * prior.nn, 0.9 * prior.nt};
         refit();
       }
       n_hist[chunk.size() - 1]++;

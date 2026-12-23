@@ -1,0 +1,26 @@
+# SQL Query: Customer 2024 Order Totals and Ranking
+
+```sql
+SELECT
+    c.id,
+    c.name,
+    COALESCE(SUM(o.amount), 0) AS total_order_amount_2024,
+    RANK() OVER (ORDER BY COALESCE(SUM(o.amount), 0) DESC) AS customer_rank
+FROM customers c
+LEFT JOIN orders o
+    ON o.customer_id = c.id
+    AND o.created_at >= '2024-01-01'
+    AND o.created_at <  '2025-01-01'
+GROUP BY c.id, c.name
+ORDER BY customer_rank, c.id;
+```
+
+## Explanation
+
+**Key design decisions:**
+
+1. **`LEFT JOIN`** — Ensures customers with no 2024 orders still appear in the result (with a total of 0), rather than being silently dropped.
+
+2. **Date filter in the `ON` clause** (not `WHERE`) — This is critical. Putting the date filter in `WHERE` would turn the `LEFT JOIN` into an effective `INNER JOIN`, excluding customers with no 2024 orders. Keeping it in `ON` preserves them.
+
+3. **Half-open date range** (`>= '2024-01-01' AND < '2025-01-01'`) — Safer than `BETWEEN` or `YEAR(created_at) = 2024`

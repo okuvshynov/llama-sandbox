@@ -1,0 +1,27 @@
+# mapped 289 GB of CPU experts in 1.0 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: 6078 experts (39.6% of the loaded layers' pairs) on GPUs (0: 783, 1: 1765, 2: 1765, 3: 1765), loaded in 6.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             1.92   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.98   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.79   0.00   0.00   0.00
+#   for requests: the marks' copies, verify's backups, the prompt's stages   0.25   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.09   0.32   0.32   0.32
+#   expert slots                                                    21.95  33.20  33.20  33.20
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.75   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+#   free by the kernel's count (less: the page tables, step 201)     0.71   0.74   0.74   0.74
+# loaded in 12.7 s; prompt 17 tokens; fake-quant on; 16 threads
+
+# drafts verified per step: 0: 46 1: 61 2: 34 3: 16 4: 3 5: 0 (of the 0s, 26 plain steps without a draft); verify cost fit 49.9 + 23.1 n ms
+# speculative: 160 verify steps, 0.87 drafts accepted per step, 1.88 tokens per step; draft 5.9 ms per step
+# routed experts on GPUs: the prompt 36.4% (1485 of 4080), generation 53.3% (44629 of 83760)
+# prompt: 17 tokens in 0.62 s = 27.51 t/s; generation: 300 tokens in 13.45 s = 22.30 t/s
+# short forwards: 49 of 19320 (die, layer) results needed a second copy (3 rows per token in the first)

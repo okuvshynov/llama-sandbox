@@ -1,5 +1,5 @@
-# tests/speed_check.py: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; refreshed by hand from the run of ca456d3 in results/speed/history.tsv, 2026-12-23: many steps under 2% each had not moved it (p6000 kept from 9949a52: it moves between 144 and 151 with the state of the machine)
+# tests/speed_check.py --store: the second repeat's prompt speed (t/s) per long prompt, --canon --prefill-load; a prompt within 2% of its baseline keeps it; commit 46627eb; 2026-12-23
 # sclk [6, 6, 6, 6]
 p20000 336.500
 p30k 501.410
-p6000 144.422
+p6000 149.032

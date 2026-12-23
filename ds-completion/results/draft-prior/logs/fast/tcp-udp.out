@@ -1,0 +1,25 @@
+# TCP vs UDP: Key Differences and Use Cases
+
+## Core Differences
+
+| Aspect | TCP | UDP |
+|--------|-----|-----|
+| **Connection** | Connection-oriented (3-way handshake) | Connectionless |
+| **Reliability** | Guaranteed delivery, ordering, no duplicates | Best-effort; packets may be lost, reordered, or duplicated |
+| **Header size** | 20–60 bytes | 8 bytes |
+| **Flow control** | Yes (sliding window) | No |
+| **Congestion control** | Yes (AIMD, slow start, etc.) | No |
+| **Speed/overhead** | Slower, higher overhead | Faster, minimal overhead |
+| **Ordering** | Preserved | Not preserved |
+| **Broadcast/multicast** | Not supported | Supported |
+| **State** | Stateful (per-connection) | Stateless |
+
+## How They Work
+
+**TCP** establishes a connection via a three-way handshake (SYN → SYN-ACK → ACK), then tracks sequence numbers, acknowledges received segments, retransmits lost data, and adjusts sending rate based on network conditions. This makes it behave like a reliable byte stream.
+
+**UDP** simply wraps application data in a datagram and sends it. There's no handshake, no acknowledgment, and no retransmission — the application is responsible for any reliability it needs.
+
+## When to Choose TCP
+
+

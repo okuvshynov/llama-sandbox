@@ -1,0 +1,32 @@
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: 6078 experts (39.6% of the loaded layers' pairs) on GPUs (0: 783, 1: 1765, 2: 1765, 3: 1765), loaded in 6.1 s
+# expert loader: 288.8 GB of expert tensors registered in 34.6 s (direct loads from now)
+# GPU memory free after the registration, GB, by the kernel's count (by the driver's): GPU 0: 0.70 (0.75), GPU 1: 0.74 (0.76), GPU 2: 0.74 (0.76), GPU 3: 0.74 (0.76). The difference is mostly the registration's page tables
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             1.92   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.98   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.79   0.00   0.00   0.00
+#   for requests: the marks' copies, verify's backups, the prompt's stages   0.25   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.09   0.32   0.32   0.32
+#   expert slots                                                    21.95  33.20  33.20  33.20
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.75   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+#   free by the kernel's count (less: the page tables, step 201)     0.70   0.74   0.74   0.74
+# loaded in 47.1 s; prompt 25 tokens; fake-quant on; 16 threads
+
+# drafts verified per step: 0: 0 1: 2 2: 12 3: 7 4: 12 5: 38 (of the 0s, 0 plain steps without a draft); verify cost fit 70.7 + 0.8 n ms
+# speculative: 71 verify steps, 3.24 drafts accepted per step, 4.23 tokens per step; draft 7.3 ms per step
+# routed experts on GPUs: the prompt 57.3% (3436 of 6000), generation 88.1% (75277 of 85440)
+# prompt: 25 tokens in 0.62 s = 40.08 t/s; generation: 300 tokens in 5.58 s = 53.74 t/s
+# short forwards: 253 of 8640 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 33 rebalances, 3946 swaps planned, 3735 loads started, 3735 published
+# expert loader: 4308 pieces unregistered in 0.0 s
