@@ -15379,3 +15379,37 @@ can go with the unused branches.
 | `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
 | `scripts/check.py default` | pass (436 s) |
 | `scripts/check.py speed` | pass (2,735 s): generation 47.04 t/s (+1.0% against the baseline; 47.03 in step 366's run), the prompt 146.16 at 1,989 tokens (+1.2%), 335.25 at 6,106 (-1.1%), 493.87 at 30,504 (-0.5%), all the same within 2%; 24 of 24 outputs the stored bytes |
+
+## Step 368: a prompt's loads further ahead than one layer, a model
+
+**The question** (the person's). The layers above 20 wait for their loads: they compute for 0.04-0.36 s and a
+layer's loads take 0.30. In the lower layers of a long prompt the loaders are idle instead. The loads
+run one layer ahead because the 768 borrowed slots hold two layers. Would the memory left free on the GPUs (0.75 GB
+each) give slots to load further ahead, and if not, what would?
+
+**How.** No run: the layer times of step 364's three traces in a model of the loads, one after another, each
+waiting for a free slot (`results/prefill/1222-load-ahead/`: `load_ahead.py` has the rules, `load-ahead.txt` the output).
+It gives 10,860 loads for a prompt (10,833 measured) and a wait after layer 21 that is 0.2-0.35 s shorter than the traced one.
+
+**What was found.** Seconds saved in the prompt:
+
+| slots | 6,106 tokens, plain | 30,504 tokens, plain | 30,507 tokens, the cache, huge pages |
+|---|---|---|---|
+| 72 more: 0.3 GB left free on each GPU instead of 0.75 | 0.08 | 0.08 | 0.06 |
+| 1,536 borrowed instead of 768 | 0.40 | 0.40 | 0.40 |
+| 768, and 768 of finished layers | 0.85 | 0.85 | 0.59 |
+| 768, and 1,536 of finished layers | 1.69 | 1.69 | 0.62 |
+
+- **The free memory is too little:** 72 slots are a quarter of one layer's loads.
+- **More borrowed slots** help half as much as they could: each takes an expert off the GPUs that its layer then has to load.
+- **A finished layer's slots** cost no load in the prompt, which does not need that layer's experts again.
+- **But they have to be filled again after it.** At the 0.9 s per 768 experts of the plain settings, 384 slots save
+  0.42 s and take 0.45 to fill. So it pays only where the prompt does not wait for that: with the cache, whose
+  loads run beside the reply (step 354).
+
+**What it does not say.** What the reply loses while more slots are being filled. The times of the cache's own swaps between
+the layers (steps 231, 353), which use the same loaders and the finished layers' slots too. Any prompt with
+the cache but the one at 30,507 tokens. The model takes the experts on the GPUs from the placement, with the cache on as well.
+
+**The decision.** Not built; in the backlog (`docs/prefill.md`, "Open"), beside step 364's idea, which takes from
+the same wait.

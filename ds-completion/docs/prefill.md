@@ -247,6 +247,14 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   at 6,106 tokens and 1.5 at 30,504 without the cache, 0.3 with it on huge pages. The path can
   already run an expert on the CPU (`--prefill-layers` does), so the change is in which loads a layer
   submits. To model first: a prompt of 1,000 to 3,000 tokens, where every layer waits for its loads.
+- The same wait from the other side: loads that run further ahead than one layer, so that the lower layers,
+  where the loaders are idle, bank loads for the upper ones. The slots for it: those of the layers the prompt has
+  finished, whose own experts it does not need again (about 110 a layer on GPUs 1-3). By a model (step 368) 768 of
+  them save 0.8-0.9 s with the plain settings and 0.6 at 30,504 tokens with the cache on huge pages, nearly
+  the whole wait there. Only with the cache, whose loads after a prompt run beside the reply: a prompt that waits for
+  its experts to come back loses what it gained. Memory left free is too little (72 slots, 0.1 s). To find
+  out first: what a reply loses while twice as many slots are being filled; and 1,000 to 6,000
+  tokens with the cache, which no trace here covers. It and the item above take from the same wait, so their gains do not add up.
 - The indexer at a long context: about 3.3 s of a 30,504-token prompt, 0.86 s in each of layers
   2, 8 and 14 (layer 20's 1.50 s went with step 362, which runs only its last tokens' queries).
   Since step 355 the scoring kernel is at about a quarter of a die's nominal rate, and the scores
