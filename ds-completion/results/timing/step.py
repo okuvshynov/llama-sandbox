@@ -35,7 +35,7 @@ if len(sys.argv) > 2:   # other runs than the stored ones: the caller says which
     print(f'# from {sys.argv[2]}')
 else:
     print('# from results/own-oracle/runs (step 325: commit d98b987, sclk 6, 2026-12-11/12, the model on the hugetlb pool),')
-print('# configuration s30c: --dspark --spec --canon --placement placements/study30.txt --cache-loads 800 --cache-period 8 --cache-wait')
+print('# configuration s30c: --dspark --spec --placement placements/study30.txt --cache-loads 800 --cache-period 8 --cache-wait')
 if len(sys.argv) <= 2:
     print('# no run of its own: computed 2026-12-12 at commit 3dd08eb')
 print()

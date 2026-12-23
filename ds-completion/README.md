@@ -12,7 +12,7 @@ many users at once.
 New to the code: [docs/start-here.md](docs/start-here.md), two pages. How to build and run it:
 [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-12-22, step 368)
+## Status (2026-12-23, step 369)
 
 The one place for today's numbers: the other documents link here. `scripts/check.py unit`
 compares the speeds below with the speed check's baselines (`tests/status_check.py`).
@@ -20,9 +20,9 @@ compares the speeds below with the speed check's baselines (`tests/status_check.
 What the engine does today, at sclk 6 (the GPU clock level). On the CPU alone the model runs
 at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
 
-- **Speed:** 46.6 t/s mean (33-54) on the 8 held-out prompts with speculative decoding
+- **Speed:** 46.9 t/s mean (33-56) on the 8 held-out prompts with speculative decoding
   and the adaptive expert cache, every output byte-identical to plain greedy decoding (the
-  baseline of `scripts/check.py speed` on the 1214 release, stored after step 347; 45.4 on the 1017
+  baseline of `scripts/check.py speed` on the 1214 release, stored after step 369; 45.4 on the 1017
   release). On the static placement, without the cache: 30.5 t/s with speculative decoding
   (21.6-36.0; step 325, on 1017) and 22-23 plain (128 tokens after a long prompt; the speed
   check's runs). With every routed
@@ -34,10 +34,10 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
 - **Prompt processing:** by default in chunks of 512: 68-69 t/s on a 1,989-token prompt
   (step 211); the CPU's experts set the pace. Layer by layer with each layer's
   experts loaded onto the GPUs first (`--prefill-load`, steps 215-233), and the layers from 20 up
-  run for the prompt's last tokens only (steps 347, 362; layer 20's compressor for all of them): 144 t/s at 1,989 tokens, 339 at 6,106 and 496 at 30,504
+  run for the prompt's last tokens only (steps 347, 362; layer 20's compressor for all of them): 144 t/s at 1,989 tokens, 336 at 6,106 and 501 at 30,504
   (the speed check's baselines), the same bytes; as a chat turn with the adaptive cache and the
-  draft (`scripts/fastest.sh`'s settings; the speed check's set `long`, step 363) 383 at 6,109
-  tokens and 512 at 30,507, and the reply after 30,507 tokens at 44 t/s. Before step 347: 203 at 6,106 and 176 at 30,504, with
+  draft (`scripts/fastest.sh`'s settings; the speed check's set `long`, step 363) 388 at 6,109
+  tokens and 519 at 30,507, and the reply after 30,507 tokens at 45 t/s. Before step 347: 203 at 6,106 and 176 at 30,504, with
   the cache 162 and 202. Not the engine's default; `scripts/chat.sh` and
   `scripts/serve.sh` use it, and a prompt of fewer than 700 tokens still runs in chunks
   (step 232; [docs/prefill.md](docs/prefill.md)).
