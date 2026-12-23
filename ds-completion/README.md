@@ -29,12 +29,12 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
   expert on the CPU ~12 t/s at sclk 2 (step 18; not measured since). Where a token's time
   goes: [docs/timing.md](docs/timing.md).
 - **Exact and deterministic:** fp8 and fp4 weights computed exactly on hardware without them;
-  with `--canon` the output does not depend on where an expert runs. Gated per layer and end to
+  the output does not depend on where an expert runs. Gated per layer and end to
   end against the official implementation.
-- **Prompt processing:** by default in chunks of 512: 96-101 t/s on a 1,989-token prompt, 68-69
-  with `--canon` (step 211); the CPU's experts set the pace. Layer by layer with each layer's
+- **Prompt processing:** by default in chunks of 512: 68-69 t/s on a 1,989-token prompt
+  (step 211); the CPU's experts set the pace. Layer by layer with each layer's
   experts loaded onto the GPUs first (`--prefill-load`, steps 215-233), and the layers from 20 up
-  run for the prompt's last tokens only (steps 347, 362; layer 20's compressor for all of them): 144 t/s with `--canon` at 1,989 tokens, 339 at 6,106 and 496 at 30,504
+  run for the prompt's last tokens only (steps 347, 362; layer 20's compressor for all of them): 144 t/s at 1,989 tokens, 339 at 6,106 and 496 at 30,504
   (the speed check's baselines), the same bytes; as a chat turn with the adaptive cache and the
   draft (`scripts/fastest.sh`'s settings; the speed check's set `long`, step 363) 383 at 6,109
   tokens and 512 at 30,507, and the reply after 30,507 tokens at 44 t/s. Before step 347: 203 at 6,106 and 176 at 30,504, with

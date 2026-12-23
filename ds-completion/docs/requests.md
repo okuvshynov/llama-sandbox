@@ -6,7 +6,7 @@ checks that): it runs on an empty context, or goes on from the last request's co
 that changes nothing but the time ("A kept context" below, step 158; one exception there, step 343). It is the engine's side of a server: a front
 that speaks HTTP renders the prompt, starts the engine as a child and parses the reply.
 
-    bin-hip/ds-completion -m $M --rt $F8 [--placement .. --cache-loads .. --dspark $D --spec --canon ..] --requests
+    bin-hip/ds-completion -m $M --rt $F8 [--placement .. --cache-loads .. --dspark $D --spec ..] --requests
 
 Not with `-p`, `-f`, `-i`, `--chat`, `--think`, `--record`. Everything
 on stdout is the protocol below; the engine's own lines (`# ...`) go to stderr as always.

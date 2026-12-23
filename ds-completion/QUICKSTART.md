@@ -11,7 +11,7 @@ Words used below: a **die** is one of the four GPU chips (two per Vega II Duo ca
 the GPU clock level, 0-8. A **placement** is a file ranking the routed experts by use; the top
 ones that fit are put on the GPUs at startup (`placements/study30.txt`, from a 30-prompt study).
 The **held-out prompts** are the 8 prompts `scripts/spec-measure.sh` runs, none of them used for
-the placement. `--canon` makes the output independent of where an expert runs.
+the placement. The output does not depend on where an expert runs.
 
 ## What it needs
 
@@ -135,13 +135,13 @@ prompt's experts loaded onto the GPUs):
 bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
+    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
     -f prompt.txt --think --effort max -n 60000
 ```
 
 `--chat` in place of `--think` for an answer without reasoning; `-p "text"` for a prompt on the
 command line. The cache pays off for runs of a few minutes or more; for a short run leave out
-`--canon --cache-loads 800 --cache-period 8`. The other options, what each costs, and keeping
+`--cache-loads 800 --cache-period 8`. The other options, what each costs, and keeping
 the model in memory (the page cache, or huge pages): [docs/running.md](docs/running.md).
 
 ## A server
@@ -155,7 +155,7 @@ DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
     bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
+    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 ```
 
 `DS_RELEASE` gives the server the release's `encoding.py` and the model's name in replies

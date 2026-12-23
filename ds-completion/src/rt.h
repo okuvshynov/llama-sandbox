@@ -77,8 +77,9 @@ struct RtOptions {
   // placement-invariant expert numerics (canon_dot.h; PLAN.md "Adaptive expert cache"): every
   // routed expert gives the same bits on any die or the CPU and they are summed in router-rank
   // order, so the output does not depend on the placement (or on a cache's contents); slower
-  // expert kernels (README step 28)
-  bool canon = false;
+  // expert kernels (README step 28). Always on since step 366: no program sets it. The branches
+  // without it (the "fast" numerics) are still in the code, unused, and go next
+  bool canon = true;
   // adaptive expert cache (expert_cache.h): > 0 = load rate in experts per second, rebalancing
   // every cache_period tokens by use over the last cache_window; 0 = the static placement
   double cache_loads = 0;

@@ -41,16 +41,15 @@ Fake quantization (the reference's rounding points): activations before every fp
 (e4m3, ue8m0 per 32); window KV (fp8); compressed KV (fp4 with an e4m3 scale per 16); indexer
 q/k (fp4, e8m0 per 32).
 
-## Routed experts with `--canon`
+## Routed experts
 
-The table above describes the fast expert kernels: the GPU's and the CPU's each exact in their
+The table above describes the fast expert kernels, which only the draft uses since step 366: the GPU's and the CPU's each exact in their
 products, but summing in different orders, so an expert's output bits depend on where it runs.
-With `--canon` (README steps 28, 31, 80) both sides use one canonical accumulation
+The main model's experts (README steps 28, 31, 80; until step 366 only with `--canon`) use one canonical accumulation
 (`src/canon_dot.cpp` on the CPU, the matching kernel in `src/fp4_moe.hip`): the same bits on any
 die and on the CPU. That is what lets the adaptive cache move experts while decoding, speculation
 match plain decoding under it (and what let two machines print one machine's bytes, README step
-111); it is the
-configuration QUICKSTART.md recommends. Its distance from the reference is the fast kernels': in a
+111). Its distance from the reference is the fast kernels': in a
 layer given the reference's own input the two differ in the last bits of fp32 (step 365).
 
 ## Why fp16 and not fp32 after dequantization

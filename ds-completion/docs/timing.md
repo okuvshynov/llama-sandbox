@@ -125,7 +125,8 @@ so a prompt token costs roughly the slower of the two, plus a little:
 
     per prompt token  ~=  max(CPU experts, GPU work) + ~1-2 ms
 
-Step 211's runs (`results/prefill/1201/`, the plain loop on the fixed placement, `--profile`):
+Step 211's runs (`results/prefill/1201/`, the plain loop on the fixed placement, `--profile`). "Fast" is the numerics
+used without `--canon` until step 366; `--canon`'s are the only ones now:
 
 | per token | generation, one plain step | prompt, fast | prompt, `--canon` |
 |---|---|---|---|

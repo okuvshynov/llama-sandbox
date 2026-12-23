@@ -30,8 +30,8 @@ Inputs, in three groups:
 
 | group | examples | may it change the logits? |
 |---|---|---|
-| identity | the checkpoint, the prompt's token ids, the tokens to generate, the numerics (`--canon`) | yes, by definition |
-| free | placement, cache settings, speculation and its draft, prompt chunk, threads, the GPU clock, the machine | no: this is the contract `--canon` makes |
+| identity | the checkpoint, the prompt's token ids, the tokens to generate, the numerics (`canon` in the record: always true since step 366) | yes, by definition |
+| free | placement, cache settings, speculation and its draft, prompt chunk, threads, the GPU clock, the machine | no: this is the contract the numerics make |
 | provenance | commit, build flags, ROCm and compiler versions, the `DS_*` switches | it should not; a toolchain change can |
 
 Outputs, in three groups:
