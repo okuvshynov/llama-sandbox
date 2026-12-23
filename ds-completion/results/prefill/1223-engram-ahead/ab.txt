@@ -1,0 +1,13 @@
+# ab.sh data/engram-ahead/base/bin-hip 3 p20000 p30k data/engram-ahead/ab; new: a9b1eb1+; sclk 6 6 6 6 ; 2026-12-23 00:19
+base p20000 1: prompt: 6106 tokens in 18.26 s = 334.45 t/s;  waited for loads 3514 ms, reply b64d7a06
+new p20000 1: prompt: 6106 tokens in 18.09 s = 337.58 t/s;  waited for loads 3503 ms, reply b64d7a06
+base p30k 1: prompt: 30504 tokens in 61.71 s = 494.27 t/s;  waited for loads 3228 ms, reply f9697e47
+new p30k 1: prompt: 30504 tokens in 60.91 s = 500.76 t/s;  waited for loads 3242 ms, reply f9697e47
+base p20000 2: prompt: 6106 tokens in 18.21 s = 335.32 t/s;  waited for loads 3475 ms, reply b64d7a06
+new p20000 2: prompt: 6106 tokens in 18.13 s = 336.71 t/s;  waited for loads 3512 ms, reply b64d7a06
+base p30k 2: prompt: 30504 tokens in 61.74 s = 494.07 t/s;  waited for loads 3201 ms, reply f9697e47
+new p30k 2: prompt: 30504 tokens in 60.93 s = 500.64 t/s;  waited for loads 3247 ms, reply f9697e47
+base p20000 3: prompt: 6106 tokens in 18.21 s = 335.29 t/s;  waited for loads 3459 ms, reply b64d7a06
+new p20000 3: prompt: 6106 tokens in 18.04 s = 338.39 t/s;  waited for loads 3493 ms, reply b64d7a06
+base p30k 3: prompt: 30504 tokens in 61.69 s = 494.45 t/s;  waited for loads 3270 ms, reply f9697e47
+new p30k 3: prompt: 30504 tokens in 61.23 s = 498.16 t/s;  waited for loads 3259 ms, reply f9697e47

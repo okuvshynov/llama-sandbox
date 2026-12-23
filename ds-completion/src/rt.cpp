@@ -353,7 +353,8 @@ void Runtime::engram(int L, int M) {
     CHECK(hipStreamWaitEvent(s, ev_engram, 0));
     engram_copied = false;
   }
-  quant(erows + (size_t)m.layers[L].kind.engram * kChunk * n, n, B, M);
+  const int part = engram_part >= 0 ? engram_part : m.layers[L].kind.engram;
+  quant(erows + (size_t)part * kChunk * n, n, B, M);
   gemv8(W[L].engram_kv, B, ekv, 0, M);
   if (engram_one)  // (DS_ENGRAM_ONE: a launch per token, as before step 349)
     for (int t = 0; t < M; t++)

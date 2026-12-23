@@ -15413,3 +15413,42 @@ the cache but the one at 30,507 tokens. The model takes the experts on the GPUs 
 
 **The decision.** Not built; in the backlog (`docs/prefill.md`, "Open"), beside step 364's idea, which takes from
 the same wait.
+
+## Step 369: a prompt's engram rows copied ahead, beside the compute
+
+**The question.** In the two engram layers (1 and 14) a unit of 256 tokens needs 6.3 MB of table rows from the
+host. The copy went through die 0's main stream in front of the unit's work and held it about 3.3 ms (steps
+224, 349). Can it go beside the compute, as the units' other rows do since step 224? Expected: up to 0.8 s of a
+30,504-token prompt (120 units, two layers), 0.16 s at 6,106.
+
+**The change** (`Runtime::unit_rows`, `src/rt_prefill.cpp`). After the host has issued a unit's front it reads the
+rows of the next two units and copies them on the engram stream, which generation has used since step 73; a front waits
+for its own rows' event. The layer's first unit reads its rows before its front, as every unit did. No memory more:
+the rows' buffer has room for a chunk per engram layer, and here one such layer runs at a time, so four units
+have a place each. A place is written again when its last unit's back is done, where the host has waited for
+that unit's front.
+
+**The runs** (`results/prefill/1223-engram-ahead/`): the two builds in turn, `--prefill-load`, no draft, no cache, three each.
+
+| tokens | before, s | now, s | saved |
+|---|---|---|---|
+| 30,504 | 61.71 (61.69-61.74) | 61.02 (60.91-61.23) | 0.69 s, 1.1% |
+| 6,106 | 18.23 (18.21-18.26) | 18.09 (18.04-18.13) | 0.14 s, 0.8% |
+
+The ranges do not overlap, and every reply is the same bytes. One traced pair at each length: layer 1 takes 3.00 s instead of
+3.41 and layer 14 4.75 instead of 5.16 at 30,504 tokens (0.08 s less each at 6,106); the layers beside them
+the same to 5 ms. The host takes the same 5.5-6.8 ms to read a unit's rows, now while the GPU computes.
+
+**On huge pages, with the fastest settings** (the person's runs on the second machine, issue 188): 30,507 tokens in
+58.65, 58.71 and 58.64 s, 520 t/s, against 59.56, 59.66 and 59.60 with step 363's build: 0.94 s, 1.6%. Not a pair of
+this change alone: steps 365 to 367 and the removals lie between the two builds. Generation after it 44.5 t/s (44.4 before).
+
+**The decision.** Kept. What is left of the engram layers is the projection, 9.6 ms of die 0 a unit.
+
+**Checks** (ca456d3):
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
+| `scripts/check.py default` | pass (436 s) |
+| `scripts/check.py speed` | pass (2,731 s): generation 46.94 t/s (+0.8% against the baseline), the prompt 145.43 at 1,989 tokens (+0.7%), 336.50 at 6,106 (-0.7%), 501.41 at 30,504 (+1.1%), all the same within 2%; as chat turns with the fastest settings, one run each: 387.56 at 6,109 tokens and 518.54 at 30,507; 24 of 24 outputs the stored bytes |

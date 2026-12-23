@@ -1,10 +1,10 @@
-# tests/speed_check.py --store: the second repeat's generation speed (t/s) per held-out prompt; commit 2d6a580; 2026-12-17
+# tests/speed_check.py: the second repeat's generation speed (t/s) per held-out prompt; refreshed by hand from the run of ca456d3 in results/speed/history.tsv, 2026-12-23: many steps under 2% each had not moved it
 # sclk [6, 6, 6, 6]
-cpp-matrix 54.376
-geometry 54.266
-ja-email 32.527
-py-lru 51.798
-sql-report 48.747
-summary-json 52.418
-tcp-udp 43.322
-zh-travel 35.196
+cpp-matrix 53.880
+geometry 55.780
+ja-email 32.740
+py-lru 52.320
+sql-report 48.290
+summary-json 52.530
+tcp-udp 44.260
+zh-travel 35.740
