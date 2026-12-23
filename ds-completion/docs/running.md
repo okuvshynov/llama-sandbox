@@ -137,8 +137,7 @@ Options:
 - `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
   (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
   experts in the prompt. With `--cache-loads` too (steps 230-231): the cache lends the slots and swaps between the
-  layers; 162-202 t/s (before step 347; since then the status in README.md), and generation then starts 2-5% slower than after a prompt chunk by chunk. A layer above the last source of compressed KV (layer 20) runs the prompt's last tokens only, the same bytes (step 347), and layer 20 itself only its compressor for the tokens before its last ones (step 362; `DS_PREFILL_ALL_LAYERS=1`: every token in every layer). Before that step: 134-203 t/s (step 228) with `--canon` against 70-84, and 208 at 6,000 tokens without it against 94-104, on prompts of
-  2,000-6,000 tokens, the same outputs. 218 GB cross the bus whatever the prompt's length (11 s), so a
+  layers, and generation then starts 2-5% slower than after a prompt chunk by chunk. A layer above the last source of compressed KV (layer 20) runs the prompt's last tokens only, the same bytes (step 347), and layer 20 itself only its compressor for the tokens before its last ones (step 362; `DS_PREFILL_ALL_LAYERS=1`: every token in every layer). Its speed: the status in README.md. 218 GB cross the bus whatever the prompt's length (11 s), so a
   prompt of fewer than 700 tokens runs chunk by chunk (step 232; `--prefill-load-min N` for another length, 0: every
   prompt loads). A stopped prompt on this path keeps nothing. `DS_PREFILL_LOAD=1` in the environment does the same
   without the least length, for running the checks on this path; `DS_PREFILL_HOME_EXPERTS=1` leaves
@@ -154,7 +153,7 @@ Options:
   command ([docs/rocprof.md](rocprof.md), README steps 140-141). It slows generation by 21-26%;
   with hardware counters (`--pmc`) to 4-7 t/s.
 - `--gpu D`: the die for the runtime (default 0).
-- `--placement FILE`: routed experts on GPUs, the file's top-ranked ones that fit (10-30 s upload).
+- `--placement FILE`: routed experts on GPUs, the file's top-ranked ones that fit (about 5 s with the model in memory).
 - `--moe-dies 0,1,2,3`: the dies that hold experts (default all four).
 - `--dspark FILE`: the DSpark draft GGUF (an 8.5 GB file, 8.0 GB on GPU 0). Alone: shadow mode, drafts are
   measured but not used.

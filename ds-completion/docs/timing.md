@@ -15,7 +15,7 @@ loads).
 
 ## Generation (one sequence, speculative decoding with the adaptive cache)
 
-The settings: `--spec --canon --cache-loads 800 --cache-period 8` on `placements/study30.txt`
+The settings: `--spec --cache-loads 800 --cache-period 8` on `placements/study30.txt`
 (`scripts/fastest.sh`). A step drafts up to 5 tokens, then verifies the anchor and n drafts in
 one forward, and yields the accepted drafts plus one token of its own. The numbers of this
 section are step 336's runs of these settings on the 1214 release (`results/timing/run.sh`:
@@ -125,27 +125,24 @@ so a prompt token costs roughly the slower of the two, plus a little:
 
     per prompt token  ~=  max(CPU experts, GPU work) + ~1-2 ms
 
-Step 211's runs (`results/prefill/1201/`, the plain loop on the fixed placement, `--profile`). "Fast" is the numerics
-used without `--canon` until step 366; `--canon`'s are the only ones now:
+Step 211's runs (`results/prefill/1201/`, the plain loop on the fixed placement, `--profile`):
 
-| per token | generation, one plain step | prompt, fast | prompt, `--canon` |
-|---|---|---|---|
-| the host computing CPU experts | ~21 ms | 9.2 ms (0.095 ms per pair) | 13.8 ms (0.143) |
-| die 0's own work | ~29 ms | 6.8 ms | 7.6 ms |
-| die 0 waiting for the CPU's experts | (in the step) | 3.2 ms | 6.9 ms |
-| wall | ~50 ms profiled, 45 without | 10.2 ms | 14.8 ms |
+| per token | generation, one plain step | prompt |
+|---|---|---|
+| the host computing CPU experts | ~21 ms | 13.8 ms (0.143 ms per pair) |
+| die 0's own work | ~29 ms | 7.6 ms |
+| die 0 waiting for the CPU's experts | (in the step) | 6.9 ms |
+| wall | ~50 ms profiled, 45 without | 14.8 ms |
 
-(1,989 tokens; at 6,106 tokens: CPU 8.6 / 11.6 ms, die 0's work 7.4 / 8.3 ms.) Without the profile:
-96-101 t/s fast and 68-69 `--canon` at 1,989 tokens, 104 and 80-81 at 6,106, against 22-23 t/s of
-plain generation after the prompt: a prompt token costs a fifth to a third of a generated one.
+(1,989 tokens; at 6,106 tokens: CPU 11.6 ms, die 0's work 8.3 ms.) Without the profile:
+68-69 t/s at 1,989 tokens and 80-81 at 6,106, against 22-23 t/s of
+plain generation after the prompt: a prompt token costs about a third of a generated one.
 Die 0's work per prompt token: the attention core 1.9 ms, its output 1.35, the indexer 0.8 (1.2 at
-6,106 tokens), the shared expert 0.7 (1.8 with `--canon`: die 0's own experts running beside it, step 213; 0.34 s of 6.2 with none on die 0), q 0.5, the compressor 0.4, hc 0.3. The
-CPU sets the pace in both numerics; dies 1-3 run their experts 10-12% of the time with `--canon` and
-16-20% fast (step 212's traces: 40-54 and 49-68 us per pair with the copies; `results/trace/prefill/`).
-The host issues the fronts for 0.74 ms per token and never waits for a GPU. What an expert cache adapting between chunks would change: plan.md,
-"Prompt processing, again".
+6,106 tokens), the shared expert 1.8 (die 0's own experts running beside it, step 213: over 13 layers 1.82 s with them, 0.34 without), q 0.5, the compressor 0.4, hc 0.3. The
+CPU sets the pace; dies 1-3 run their experts 10-12% of the time (step 212's traces, `results/trace/prefill/`).
+The host issues the fronts for 0.74 ms per token and never waits for a GPU.
 
-**Scale:** a 30,000-token document takes ~5.4 min at ~93 t/s, a little over a minute with `--prefill-load` (its speed: the status in README.md; 2.9 min at 176 t/s before step 347; it took ~30 min token by token).
+**Scale:** a 30,000-token document takes ~6.5 min at ~77 t/s, a little over a minute with `--prefill-load` (its speed: the status in README.md; 2.9 min at 176 t/s before step 347; it took ~30 min token by token).
 10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min
 at the held-out mean).
 
@@ -156,7 +153,7 @@ the engine's (README steps 152-154):
 
 | | |
 |---|---|
-| the benchmark's request: 1,305 prompt tokens | 23.9 s (55 t/s; `--canon`, the cache's loads running) |
+| the benchmark's request: 1,305 prompt tokens | 23.9 s (55 t/s; the cache's loads running) |
 | its reply: 42,960 tokens of reasoning and a tool call | 1,117 s at 38.5 t/s (2.97 tokens per step) |
 | a 3,008-token prompt | 40 s (74 t/s) |
 | replies on the held-out prompts in `--requests` mode | as single runs (38.9 / 47.9 / 51.2 against 38.9 / 50.8 / 52.0 t/s) |

@@ -1,4 +1,4 @@
-# ds-completion: overview (2026-12-21)
+# ds-completion: overview (2026-12-22)
 
 A ~20-minute read: what was built, how it works, what we measured, what we learned, and what
 is next, as things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
@@ -72,7 +72,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 - **Routed experts on GPUs** (`src/expert_pool.hip`, `src/fp4_moe.hip`): each die holds a pool of
   expert slots (18.8 MB each). A placement file ranks (layer, expert) pairs by how often the router
   chose them in a 30-prompt study; at startup the top ones that fit are uploaded (6,070 of the 15,360 experts =
-  39.5%, with the draft at the default context; the rest of the dies' memory: [timing.md](timing.md), "Memory"). The fp4 kernel is exact too (fp4 and fp8 values are exact in fp16).
+  39.5%, with the draft at the default context; the rest of the dies' memory: [timing.md](timing.md), "Memory"). The fp4 kernel is exact too: a block's products are summed as integers, so an expert gives the same bits on any die and on the CPU ([numerics.md](numerics.md)).
 - **Routed experts on the CPU** (`src/cpu_moe.cpp`): an AVX-512 kernel reading the mxfp4 weights in
   place from the memory-mapped GGUF; exact; a cold call ~0.25-0.3 ms per expert after the
   runtime's wait for the GPU (README steps 77-82: neither DRAM nor arithmetic alone sets it).
@@ -110,6 +110,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   message format and lets the model's `encoding.py` render the prompt (system block, tools,
   reasoning effort) and parse the reply (reasoning, text, tool calls). One request at a time;
   a signal cancels a request whose client left.
+
 ## 4. How correctness is kept
 
 - **Python reference** (`ref/ds_ref.py`): the official implementation, run on the CPU with the
@@ -138,8 +139,8 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 
 - **The local safetensors were a different checkpoint** (the base release, not 1017). The GGUF
   was verified against 1017 over HTTP range reads and became the source of truth.
-- **gfx906 can do the reference's fp8/fp4 math exactly** without fp8 hardware: fp8 and fp4 values
-  become fp16 by bit shifts, and fp16 products are exact in fp32.
+- **gfx906 can do the reference's fp8/fp4 math exactly** without fp8 hardware: fp8 values become
+  fp16 by a bit shift, whose products are exact in fp32, and fp4 x fp8 fits in integers.
 - **GPU nondeterminism** came from rocBLAS split-K atomics (fixed by an environment variable while
   we used ggml's GPU path; our runtime has no atomics).
 - **Owning the decode path beat staying inside ggml:** ggml's GPU path reached 6 t/s; our runtime
@@ -198,7 +199,7 @@ accepted draft and one more.
 ## 7. What is next
 
 The list with each item's status is [docs/plan.md](plan.md); this is what is open in it at
-step 360, largest first. Nothing here is decided beyond what the plan says.
+step 368, largest first. Nothing here is decided beyond what the plan says.
 
 1. **The CPU's experts at the start of a reply.** The largest measured gap: +24% on the held-out
    mean with the right experts on the dies from the first token (step 325, a bound). Open, not
@@ -208,8 +209,8 @@ step 360, largest first. Nothing here is decided beyond what the plan says.
    items 17, 18: planned; step 76's first try gave +0.6%). Fusing the small kernels is not
    planned (step 324: 1-4% by estimate).
 3. **The prompt** (plan item 37, in progress): with `--prefill-load` die 0's dense work is the
-   limit and the other three dies are idle half of the time (step 360); what is open is the
-   list at the end of [prefill.md](prefill.md).
+   limit and the other three dies are idle half of the time (step 363); next is the engram rows' copy
+   off its main stream, then parts of its work on the other dies; the whole list is at the end of [prefill.md](prefill.md).
 4. **The load** (plan item 36): the model on huge pages is an option (step 323); whether it
    becomes the default, and the pool reserved at boot, is open.
 5. **The code's hard places** (plan item 38, in progress): the list of places readers found hard to
@@ -219,6 +220,9 @@ step 360, largest first. Nothing here is decided beyond what the plan says.
    if wanted.
 7. **Long context** (steps 34-35): runs to 1M with `--max-ctx`, gated against the reference at
    20k tokens. Left: compressed caches in fp8/fp4 (far beyond 64k).
+8. **The tuned values** (issues #204 and #206 of the repository): which constants were chosen by
+   a measurement and whether they still fit; first the least prompt length of `--prefill-load` (700).
+
 Explored, not planned: an MI210 for the dense part (~33 t/s estimated),
 more hardware for the experts, and a hypothetical V4.1-Pro (engram on SSD is easy; experts
 barely fit in two machines' RAM).

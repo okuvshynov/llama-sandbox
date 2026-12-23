@@ -29,7 +29,7 @@ Speed
 | 14 | HIP graphs + kernel fusion (D) | started | engram per step + experts mapped at load done (~1%); graphs save little on this ROCm, fusion ~37 -> ~22 launches per layer for ~2-3 ms (README step 12). Step 324, measured again: 436-897 launches per token on the home die at 2.4 us; fusing every chain of short kernels 1-4% by estimate: not planned |
 | 17 | Tensor parallelism, 2-way then 4-way (C1/C2) | planned; step 76 tried wo_a/wo_b over 0-1 (+0.6%, not kept) | split the dense GEMVs over dies: ~-6..10 ms per step, matters once experts are mostly on GPUs |
 | 18 | Shared expert by TP, routed by EP (C4) | planned | the dense shared expert splits like any other GEMV under TP |
-| 22 | Faster GPU fp4 expert kernel | partly done | 287 -> 406 GB/s (item 8); the per-row fp8 activation decode is the next cost; matters little while it overlaps. `--canon`'s kernels for a prompt's unit: an expert's weights decoded once for up to 8 of its tokens, 33 -> 21 us a pair (steps 357-358) |
+| 22 | Faster GPU fp4 expert kernel | partly done | for a prompt's unit an expert's weights are decoded once for up to 8 of its tokens, 33 -> 21 us a pair (steps 357-358); matters little in a generated token, where it overlaps die 0's work |
 | 22a | Router + dispatch fusion, copy only what dies need | idea | the per-layer expert overhead (dispatch, copies, waits) is ~7 ms per token at high hit rates |
 | 23 | Weight interleaving for TP (C3) | idea | lay out weights so each die's slice is contiguous |
 | 24 | fp8 output head | idea | halves the 2.3 ms head, but is no longer exact vs the reference |
@@ -43,7 +43,7 @@ Features and limits
 | 29 | Sampling beyond greedy | started | temperature and top-p for a minimal server (the person's benchmark). Step 148: the sampler as a library with its test. Step 149: `--temp`, `--top-p`, `--seed` in the plain loop, one seed one output on any placement. Step 150: the speculative loop samples too (the plain loop's outputs; held-out mean 41.8 t/s against 44.8 greedy, not with `--remote`). Step 151: that loss was the draws (~1 ms each and the threads' start); a vector `exp` and draws in turn: 43.1 t/s against 44.9 greedy. Step 152: `--requests`, the engine's side of the server (prompts on stdin, each on an empty context; `docs/requests.md`). Step 153: the HTTP front, `server/ds_server.py` (Anthropic Messages; the model's `encoding.py` renders and parses): the benchmark's script runs against it unchanged. Step 154: a request whose client left is cancelled (`SIGUSR1` to the engine). Sampling with `--spec` on two machines, long listed as open, went with the two machines (step 178). Next: the person's samples, the OpenAI endpoint if wanted. Greedy loops on some long reasoning (README step 48) |
 | 33 | Observability of the server | started (steps 1-3 of 4 done, steps 164-166) | a metrics page in the Prometheus format, the engine's choice of context in the protocol and the log, a log of requests as JSON lines: "Observability of the server" below (README step 162) |
 | 34 | The product and the tools | the three small steps done (steps 169-171), `fakequant` in two (172), the CPU path as its own program `ds-ref` (173). Open: where `ds-test` belongs, directory moves, a tokenizer without libllama | say and then make true which code is the product and which checks or measures it: "The product and the tools" below |
-| 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s with `--canon` against 69-84; step 347: the layers above 20 run a prompt's last tokens only, 1.3-1.8 times that from 6,000 tokens; steps 355-360: the indexer's scores, the experts' kernels and the attention core for a prompt's units) | on the chunk path the CPU's experts set the pace and dies 1-3 are nearly idle; with `--prefill-load` die 0's dense work does, and dies 1-3 are idle half of the time: "Prompt processing, again" below |
+| 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s against 69-84; step 347: the layers above 20 run a prompt's last tokens only, 1.3-1.8 times that from 6,000 tokens; steps 355-360: the indexer's scores, the experts' kernels and the attention core for a prompt's units; steps 361-363: the loads shared out by time, layer 20's compressor alone, the fp8 kernel) | on the chunk path the CPU's experts set the pace and dies 1-3 are nearly idle; with `--prefill-load` die 0's dense work does, and dies 1-3 are idle half of the time: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
 | 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 5 are closed (steps 302-306) and 21 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
 
@@ -59,58 +59,16 @@ the options".
 
 **Since step 347** the layers above the last source of compressed KV run the prompt's last tokens only: the speeds are the status's in README.md, and what is open is at the end of [prefill.md](prefill.md).
 
-**Where it stands (step 363):** with `--prefill-load` die 0's own work is 95% of a 30,504-token prompt and 80% of a 6,106-token one (the loads between the layers are the rest), and dies 1-3 are busy with experts under half of the time. Steps 355-360 took repeated work out of the kernels a prompt's unit runs (the indexer's scores, the experts' weights decoded once for an expert's tokens, the attention core without its partial outputs), and step 363 the waits for memory out of the fp8 kernel, each from a benchmark of its own with the outputs compared bit for bit. The ideas from here, none decided, in the order they would be tried (the list at the end of [prefill.md](prefill.md) has each): the shared expert on another die; the engram rows' copy off die 0's main stream (up to 0.8 s at 30,504 tokens); the loads, still 1.2-3.3 s of a prompt after step 361 (the three dies now end together): only the likely experts in the layers above 20, the rest on the CPU (step 364, a model: 0.3-1.8 s); a layer's units in turn on two dies (row C of the table below, within a layer and not as a pipeline of layers). Not wanted: fused multiply-adds in the attention's scores, which change every output.
+**Where it stands (step 368):** with `--prefill-load` die 0's own work is 95% of a 30,504-token prompt and 80% of a 6,106-token one (the loads between the layers are the rest), and dies 1-3 are busy with experts under half of the time. Steps 355-360 took repeated work out of the kernels a prompt's unit runs (the indexer's scores, the experts' weights decoded once for an expert's tokens, the attention core without its partial outputs), and step 363 the waits for memory out of the fp8 kernel, each from a benchmark of its own with the outputs compared bit for bit. The ideas from here, none decided, in the order they would be tried (the list at the end of [prefill.md](prefill.md) has each): the engram rows' copy off die 0's main stream (up to 0.8 s at 30,504 tokens); the shared expert on another die, after a benchmark of its rows' way back; the loads, still 1.2-3.3 s of a prompt after step 361 (the three dies now end together): only the likely experts in the layers above 20, the rest on the CPU (step 364, a model: 0.3-1.8 s), or loads further ahead than one layer (step 368, a model: 0.6 s with the cache); a layer's units in turn on two dies. Not wanted: fused multiply-adds in the attention's scores, which change every output.
 
-**Where it stood (step 233):** with `--prefill-load` 134 t/s at 1,989 tokens, 203 at 6,106 and 176 at 30,504 (`--canon`; 162 and 202 with
-the adaptive cache); die 0's dense work is the limit (4.4 ms per token), dies 1-3 are busy 60-64%. How it works: [prefill.md](prefill.md). What is open: the list at its end.
-
-**At the start (step 211, the chunk path):** 96-101 t/s fast and 68-69 with `--canon` at 1,989 tokens, 104 and 80-81 at 6,106, against
-22-23 t/s of plain generation. Per prompt token the host computes CPU experts for 9.2 ms (fast)
-or 13.8 ms (`--canon`), die 0 works 6.8 or 7.6 ms and waits for the CPU 3.2 or 6.9 ms. Dies 1-3
-hold 60-66% of the expert uses and are busy 10-12% of the time with `--canon`, 16-20% fast (step 212's traces). The cache, as it is, hardly
-moves that share during a prompt (60 -> 62% with ~3,000 loads).
-
-**The steps, in the order proposed:**
-
-| | step | expected | check |
-|---|---|---|---|
-| 0 (done, step 212) | traces of a prompt chunk, as generation has them: the halves named, the CPU's experts and the host's calls as spans, die 0 on the host's clock; `scripts/trace_prefill.py` reads them | the picture of one chunk: the two halves, what each die does when, where die 0 waits | read against `--profile`'s sums: the same within 2% |
-| A | the cache adapts between prompt chunks: its planned loads finish at a chunk boundary, usage counted over the prompt so far | the model on a 6,106-token prose prompt: pairs on the CPU 37% -> 13-15% with 3,400-4,200 loads, 8-10% in the later chunks (`cache-sim.txt`). Then die 0 sets the pace: ~105-110 t/s `--canon` (from 80), ~115-125 fast (from 104); less on a 4-chunk prompt, whose first chunk gains nothing | `--canon` outputs byte for byte; a second routing log (code) through the model first; `default` |
-| B | die 0's work, which is the limit after A: the indexer batched (one token per launch, growing with the context), die 0's own experts off its dense stream (step 213: the shared expert's group is 2.10 / 1.38 / 0.34 s with 1,440 / today's / no experts on die 0, in both numerics: not a slow canonical kernel), the attention core past 8 tokens per launch | each a part of 7-8 ms per token | every output identical; `--profile` |
-| C | the dense work on several dies (layers in a pipeline over the four dies) | the only step past ~140 t/s; the largest change | after B |
-
-**The bound on A** (step 213, an experiment: the first 15 layers with every expert on a GPU, no CPU work): 1.3-1.5 times
-today's placement with `--canon`, 1.15-1.36 times fast; scaled to 40 layers ~107-112 and ~121-129 t/s, and ~156 fast with
-die 0 holding no experts (13 layers on dies 1-3; `--canon` loses there, three dies do not keep up). Die 0 is then busy ~90%
-of a chunk: its dense work is ~0.15 ms per token and layer, ~6 ms for 40 layers, ~166 t/s. Past that only B and C count.
-
-**Another layout for the prompt** (the person, 2026-12-01; estimates and four experiments in step 214). The prompt layer by
-layer (all its tokens through layer L before L + 1; ~82 KB of residual stream per token kept between layers), so that a layer's
-experts can be on the GPUs whole while it runs and the next layers' load over the bus meanwhile. Three ways to use the dies:
-
-| | layout | per token and layer | 6,106 tokens | limits |
-|---|---|---|---|---|
-| 1 | a sliding window with expert parallelism: die 0 the dense work, dies 1-3 a layer's experts, the missing ones of L + 1 streaming in | 0.16 ms fast, 0.22 `--canon` (measured on 13 and 3 layers) | ~39-55 s | one die's dense work: ~156 t/s fast, ~110 `--canon`; keeps the decode placement |
-| 2 | the dies one by one: each holds whole layers and does all of their work, a die one chunk behind the die before it | 0.39-0.40 ms on one die, four dies at once without loss (measured): ~0.10 | ~25 s (~245 t/s), both numerics | the bus: 289 GB once, ~11-14 s; the decode placement put back after (~7 s) |
-| 3 | the cards as pairs: one die dense, its sibling the experts | ~0.23 ms (the one expert die) | ~39 s | no better than 1, and the reason for it (a load next to a computing sibling) costs ~2.5% |
-
-Measured for these (step 214): a die loses ~1% of a 39 s prompt while 21.7 GB uploads run again and again to its sibling, to
-the other card or 7.2 GB at a time to itself (~2.5% and ~5% while one is in flight); an upload runs at 8.7 GB/s to one die
-whether or not its neighbour computes, 27 GB/s to four; four layers fit on a die (2.7 GB left). So a die can load its next
-layers while it computes, and layout 2 is the one to try. Today's path stays the faster below ~1,000-1,500 tokens.
-Not measured: the residual stream handed from die to die per chunk; the engine's own loader beside its compute in one
-process. The first code, whatever the layout: the prompt layer by layer in the engine, `--canon` outputs byte for byte (done, step 215:
-`--prefill-layers`; 1-3% slower with `--canon`, 4-10% fast, from the stream's way through host memory). Then, in small steps: a layer's
-missing experts loaded before it runs and dropped after it (no CPU work in the prompt, the dies as today; done, step 216: `--prefill-load`,
-97-99 t/s `--canon` and 120 fast, die 0 busy for the whole prompt; step 219: die 0's experts loaded onto dies 1-3 too and the `--canon` copy back in order, 119-130 t/s in both numerics; with the adaptive cache: steps 230-231; a least length of 700 tokens, below which the chunk path runs: step 232); the dense work of a layer
-on the die that holds its experts; the dies one after another, a chunk apart.
+**The way here.** The plan of step 211 (the chunk path, its steps 0 and A to C) and the three layouts of step 214 are
+carried out as far as they were wanted: layout 1, the prompt layer by layer with the experts streamed to dies 1-3, is
+`--prefill-load` (steps 215-233). Their tables and estimates: `git show badbccd:ds-completion/docs/plan.md`. Not tried
+is layout 2: the dies one after another, each holding whole layers and doing all of their work, a chunk
+behind the die before it. Its estimate was ~245 t/s at 6,106 tokens, less than `--prefill-load` gives today.
 
 **Not again:** experts streamed inside a chunk (step 44: loads 3x slower next to the dies'
 compute; dropped as too complicated), chunks of 1,024 (step 46: slower).
-
-**Limits of the model in A:** one prompt of prose; which experts die 0 holds is approximated (its
-static share is 37.1%, the records say 34.6%); the cost of the loads themselves (3-4 s at ~1 ms
-each) and of rarer experts on the CPU (fewer tokens per expert, more per pair) is not in it.
 
 ## The load (2026-11-23)
 
@@ -300,7 +258,7 @@ reason.
 Backlog (less likely): cache policy tweaks (59 lost; 63-64 2.5% simulated), an LLC prefetch (77:
 x1.2 ceiling), CPU micro-fixes around the idle gap (78, 79, 81), load pacing (85), attention over
 dies 0-1 / TP (76: +0.6%), small-op fusion (65: launches not the limit), speculation tuning and
-trees (94% of the hindsight bound), the fast path's activation (held-out runs `--canon`), PGO and
+trees (94% of the hindsight bound), PGO and
 compile-time shapes, the batched indexer (long context), die 0's staleness metric (long runs).
 
 **A. Tuning the expert cache** (the CPU experts' ~25 ms)
@@ -312,9 +270,7 @@ compile-time shapes, the batched indexer (long context), die 0's staleness metri
   slot).
 - More slots: compressed caches in fp8/fp4 (part of "Long context") and anything else freed on
   die 0.
-- The fast path's activation (`fq_fp8_host`, scalar, written in parallel 8-block tasks): the
-  canonical path's step 80 (AVX-512, one writer per token / pair) has no fast-path counterpart;
-  the CPU's fixed per-layer latency (~0.03-0.04 ms after the idle gap, step 81).
+- The CPU's fixed per-layer latency (~0.03-0.04 ms after the idle gap, step 81).
 - Hardware (discussed, not planned): DDR5 or a multi-socket box with experts striped by rows
   across sockets (exact under the canonical numerics).
 
@@ -343,7 +299,8 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 
 **C. Tuning speculation**
 - The draft-length rule refits its verify-cost line online, so with the cache it already sees
-  cheaper verifies; check that it now picks longer drafts and whether the backoff still pays.
+  cheaper verifies. Its starting guess is outdated (52 + 28 n ms, where a step now takes about
+  32.5 + 9.6 n): issue #204; whether the backoff still pays is open too.
 - A tiny tree (top-2 at the first draft slot): the sandbox's offline study (`dspark-tree`, on
   V4-Flash) found trees buy little (+0.2 accepted tokens for one extra draft token, +0.7 for 25x
   the budget), so only the smallest trees are worth a test.

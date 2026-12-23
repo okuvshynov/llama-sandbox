@@ -1,4 +1,4 @@
-# How the prompt is processed (2026-12-22, step 363)
+# How the prompt is processed (2026-12-22, step 368)
 
 A short description of the code as it is. The measurements and the reasons are in
 [steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-363 for the rest); what is planned is
@@ -14,7 +14,7 @@ the first part in one of three ways and always ends with `decode(last token)`.
 
 The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. Die 0
 does the dense work of every layer (attention, router, shared expert). The routed experts run
-where they are: on a die that holds them (6,523 of the 15,360 with `placements/study30.txt`) or
+where they are: on a die that holds them (6,523 of the 15,360 with `placements/study30.txt` and no draft, 6,070 with it) or
 on the CPU.
 
 | | option | 1,989 tokens | what limits it |
@@ -190,7 +190,7 @@ prompt's last tokens in full, so its time is spread over all of them):
   5.16 ms at 6,106 tokens, die 0's own work 4.43, its wait for the dies 0.61.
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
 
-On the chunk path the CPU's experts are 87-96% of a chunk's time in both numerics (step 211).
+On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.md), "Prompt").
 
 ## Looking at it
 
@@ -261,14 +261,12 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   are about 0.3 s of a layer; the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
   kernel per 32 queries. What is left in the scores is not to compute most of them (a
   threshold while scoring, with the exact repair), or keys of fewer bytes.
-- The loads, 3-3.5 s of a prompt of any length (the three dies end together since step 361; steps 347, 352: plain setting at 6,106 tokens
-  the host waited 3.1 s, and the way back takes 0.9): 0.3 s before layer 0; the layers from
+- Where the loads' wait is (2.9-3.3 s of a prompt from 6,000 tokens up with the plain settings, 1.2 with the cache,
+  step 361; the way back takes 0.9 more without it): 0.3 s before layer 0; the layers from
   about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768 borrowed
   experts back before the first token. The loads run one layer ahead, because 768 slots hold
-  two layers; more slots would bank loads in the lower layers, where the loaders are idle,
-  but each borrowed slot is a load on the way back. With the cache the way back runs beside
-  generation (step 354); to try: the same without a cache, where it is 0.9 s, and then more
-  slots. Whatever shortens the upper layers' compute turns into this wait until then: step
+  two layers; more slots are the item above on loads further ahead than one layer. With the cache the way back runs beside
+  generation (step 354); to try: the same without a cache. Whatever shortens the upper layers' compute turns into this wait until then: step
   352 took 1.1 s of compute from a 6,106-token prompt and the prompt gained 0.14 s.
   With the cache on, its own loads between the layers are not part of this wait: 1,600 of
   them fetch what a borrowed slot holds, and removing those saved no time (step 353).
