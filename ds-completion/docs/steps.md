@@ -15333,3 +15333,11 @@ guesses decide the speed only, never the output.
 
 **The decision.** Kept: one arithmetic, whose output never depends on where an expert runs, for 1.7 s at
 most on a short prompt.
+
+**Checks** (abc4ecf):
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
+| `scripts/check.py default` | pass (436 s) |
+| `scripts/check.py speed` | pass (2,734 s): generation 47.03 t/s (+1.0%), the prompt 145.06 at 1,989 tokens (+0.4%), 334.04 at 6,106 (-1.4%), 494.57 at 30,504 (-0.3%), all the same within 2%; 24 of 24 outputs the stored bytes |
