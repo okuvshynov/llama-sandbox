@@ -352,6 +352,12 @@ void Runtime::prompt_layer(PromptPass& p) {
   int k0 = 0;  // step 347: the unit of the first token this layer must run
   for (const int t_first = prompt_first_token(p, L); k0 + 1 < U && p.units[k0].t0 + p.units[k0].n <= t_first;) k0++;
   const int k_in = kind.kv_source ? 0 : k0;  // step 362: a kv source compresses the units before it too
+  // the tokens this layer ran, for the trace's "prompt layer" span (issue 199): in full from k0,
+  // through the compressor alone before it (a kv source)
+  p.full_tokens = 0;
+  for (int k = k0; k < U; k++) p.full_tokens += p.units[k].n;
+  p.compress_tokens = 0;
+  for (int k = k_in; k < k0; k++) p.compress_tokens += p.units[k].n;
   for (int k = k_in; k < k_in + 2; k++) unit_fetch(p, k);  // the first unit of each slot
   for (int k = k_in; k < k0; k++) {
     const auto ta = Clock::now();
@@ -440,7 +446,14 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     }
     trace_step_end();
     if (!trace_path.empty()) {
-      trace_host(("prompt layer " + std::to_string(L) + ": " + std::to_string(T) + " tokens").c_str(), t0, Clock::now(), 3);
+      // issue 199: the span says how many tokens the layer really ran, not the prompt's length.
+      // The name carries the full count (trace_prefill.py reads it for t/s); the prompt's length
+      // and the compressor-only count go in the args. A layer that ran everything looks as before.
+      std::string name = "prompt layer " + std::to_string(L) + ": " + std::to_string(p.full_tokens) + " tokens";
+      if (p.compress_tokens > 0) name += " (+" + std::to_string(p.compress_tokens) + " compressor)";
+      std::string args = "\"prompt tokens\":" + std::to_string(T) + ",\"full tokens\":" + std::to_string(p.full_tokens);
+      if (p.compress_tokens > 0) args += ",\"compressor tokens\":" + std::to_string(p.compress_tokens);
+      trace_host(name.c_str(), t0, Clock::now(), 3, args);
       const long ev = (long)trace_evs.size() - 1;
       for (size_t g = trace_load_groups.size(); load && g-- > 0;)  // its loads: of the last two groups
         if (trace_load_groups[g].L == L) {
