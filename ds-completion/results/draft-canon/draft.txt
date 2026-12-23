@@ -1,0 +1,12 @@
+# results/draft-canon/draft.sh; commit 976a86d+changes; sclk 6,6,6,6; 2026-12-22 21:09
+# steps: of the speculative loop; accepted: guesses per step (of 5); draft: ms per step, two runs; t/s: generation, two runs
+prompt        steps base  canon accepted base  canon   draft ms base        canon      t/s base        canon  outputs
+cpp-matrix            64     64         3.703  3.703       7.43 7.42    7.09 7.06   30.71 30.55  30.69 30.94  the same bytes
+geometry              81     81         3.321  3.321       7.41 7.44    7.03 7.03   31.29 31.20  31.39 31.68  the same bytes
+ja-email              72     72         1.875  1.875       7.41 7.42    7.02 7.00   16.37 16.30  16.31 16.27  the same bytes
+py-lru                65     65         3.662  3.662       7.45 7.44    7.08 7.08   31.83 31.64  31.74 31.82  the same bytes
+sql-report            68     68         3.397  3.397       7.44 7.45    7.07 7.11   30.15 30.04  30.17 30.11  the same bytes
+summary-json          19     19         4.474  4.474       7.41 7.43    7.09 7.06   40.07 39.95  40.10 40.10  the same bytes
+tcp-udp               89     89         2.371  2.371       7.47 7.45    7.12 7.10   27.56 27.65  27.80 27.67  the same bytes
+zh-travel            118    118         1.534  1.534       7.40 7.43    7.03 7.06   15.29 15.33  15.39 15.31  the same bytes
+all                  576    576         2.755  2.755            7.43         7.06         27.87        27.97

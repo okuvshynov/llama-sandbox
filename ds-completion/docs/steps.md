@@ -15341,3 +15341,33 @@ most on a short prompt.
 | `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
 | `scripts/check.py default` | pass (436 s) |
 | `scripts/check.py speed` | pass (2,734 s): generation 47.03 t/s (+1.0%), the prompt 145.06 at 1,989 tokens (+0.4%), 334.04 at 6,106 (-1.4%), 494.57 at 30,504 (-0.3%), all the same within 2%; 24 of 24 outputs the stored bytes |
+
+## Step 367: the draft's experts on the canonical kernel
+
+**The question** (the person's). After step 366 the fast GPU expert kernel (`fp4_moe_chunk`) has one user left, the
+draft: 5 positions with 3 experts each per layer. Can it take the canonical one, so that the fast one goes
+altogether? The replies cannot change, as the main model checks every guess; the draft's time and
+the number of accepted guesses can.
+
+**The change.** `fp4_moe_canon_rows` gives a row per (position, expert) instead of their sum. The
+launch that added the sum to the shared expert's output (`k_add_parts`) takes up to five vectors, so it
+now takes the three rows: no new kernel, no more launches of it.
+
+**The runs** (`results/draft-canon/draft.sh`): the two builds in turn on the eight held-out prompts, twice, with 5
+guesses verified in every step and without the cache, so that nothing but the times can vary.
+
+| | the fast kernel | the canonical one |
+|---|---|---|
+| a draft, ms (16 runs) | 7.43 (7.40-7.47) | 7.06 (7.00-7.12) |
+| guesses accepted per step, 576 steps | 2.755 | 2.755, the same in every prompt |
+| generation, t/s, mean of the prompts | 27.87 | 27.97 |
+| replies | | the same bytes |
+
+The draft is 5% faster, in every prompt and both repeats; I had expected it a little slower. Why was not
+measured (the canonical kernel decodes an expert's weights once for the positions that share it, steps
+357-358; the fast one decodes them for each). 0.37 ms is about 0.5% of a step, less than the generation speeds
+can show. That the draft did run on the other kernel: in one prompt 56 of its 445 confidences differ (by 0.17 at
+most), none of them enough to change an accepted guess.
+
+**The decision.** Kept. Nothing in the engine runs the fast expert kernel any more, on the GPUs or, since step 366, on the CPU: both
+can go with the unused branches.

@@ -43,9 +43,9 @@ q/k (fp4, e8m0 per 32).
 
 ## Routed experts
 
-The table above describes the fast expert kernels, which only the draft uses since step 366: the GPU's and the CPU's each exact in their
+The table above describes the fast expert kernels, which nothing uses since step 367: the GPU's and the CPU's each exact in their
 products, but summing in different orders, so an expert's output bits depend on where it runs.
-The main model's experts (README steps 28, 31, 80; until step 366 only with `--canon`) use one canonical accumulation
+The experts (README steps 28, 31, 80; until step 366 only with `--canon`; the draft's since step 367) use one canonical accumulation
 (`src/canon_dot.cpp` on the CPU, the matching kernel in `src/fp4_moe.hip`): the same bits on any
 die and on the CPU. That is what lets the adaptive cache move experts while decoding, speculation
 match plain decoding under it (and what let two machines print one machine's bytes, README step
