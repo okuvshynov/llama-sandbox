@@ -266,11 +266,11 @@ struct RecordRun {
 static bool write_record(FILE* record, const Args& args, const RecordRun& r, const Runtime* rt) {
   fprintf(record, "{\n  \"schema\": 1,\n");
   fprintf(record, "  \"label\": %s,\n", label_json(args.record_label).c_str());
-  fprintf(record, "  \"args\": {\"mode\": %s, \"effort\": %d, \"n\": %d, \"threads\": %d, \"runtime\": %s, \"canon\": %s, \"spec\": %s,\n"
+  fprintf(record, "  \"args\": {\"mode\": %s, \"effort\": %d, \"n\": %d, \"threads\": %d, \"runtime\": %s, \"canon\": true, \"spec\": %s,\n"
                   "           \"placement\": %s, \"cache_loads\": %g, \"cache_period\": %d, \"cache_window\": %d, \"cache_min\": %d,\n"
                   "           \"cache_wait\": %s, \"spec_n\": %d, \"temp\": %g, \"top_p\": %g, \"seed\": %llu,\n"
                   "           \"profile\": %s, \"trace\": %s, \"spec_log\": %s, \"log_routing\": %s},\n",
-          json_string(args.mode).c_str(), args.effort, args.n_predict, args.rt.n_threads, args.rt_path.empty() ? "false" : "true", args.rt.canon ? "true" : "false",
+          json_string(args.mode).c_str(), args.effort, args.n_predict, args.rt.n_threads, args.rt_path.empty() ? "false" : "true",
           args.spec ? "true" : "false", json_string(args.rt.placement).c_str(), args.rt.cache_loads, args.rt.cache_period, args.rt.cache_window, args.rt.cache_min,
           args.rt.cache_wait ? "true" : "false", args.spec_n, args.sampler.temp, args.sampler.top_p, (unsigned long long)args.sampler.seed,  // as they took effect: an option not given has its default
           // the options that add work to a run (a record with one of them on is not a clean timing): on or off

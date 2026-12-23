@@ -219,8 +219,7 @@ void Runtime::trace_step_end() {
   if (!blocks.empty()) trace_deps(blocks, mark_ev);
 }
 
-// The dependencies of a prompt's units, as the streams' waits in rt_moe.cpp state them (without
-// --canon only the first: the rows then travel inside the experts' block and die 0's wait):
+// The dependencies of a prompt's units, as the streams' waits in rt_moe.cpp state them:
 //   die 0's dispatch (its last work: the lists and x into host memory) -> a die's experts
 //   the rows of the unit before, taken from a die's host buffer        -> the die's rows to the host
 //   a die's rows to the host                                           -> those rows into die 0

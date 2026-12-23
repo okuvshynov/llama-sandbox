@@ -90,8 +90,8 @@ void Runtime::load_start(int i, int tag, int layer, int expert) {
 // link. Die 0 takes no loads when there are other dies, so die 1 has its link to itself, and dies 2
 // and 3 share theirs: their loads take longer. The two factors are the best of a sweep: direct
 // loads are bound by the link; the others are first copied by the CPU, which hides a part of it.
-// Constants, not times measured in the run: where an expert runs must not change from run to run,
-// as without --canon the output depends on it.
+// Constants, not times measured in the run: where an expert runs does not change from run to run
+// (the output would be the same, a measurement would not).
 double Runtime::load_cost(int die) const {
   bool shared = false;
   for (const LayerLoad::Slot& sl : ll.slots) shared |= sl.die != die && dies[sl.die].dev / 2 == dies[die].dev / 2;

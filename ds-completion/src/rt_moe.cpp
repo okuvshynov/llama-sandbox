@@ -59,10 +59,9 @@ void Runtime::moe_launch(int L, int M) {
     return ExpertSel{lists[die].ids, lists[die].w, &lists[die].count, LS};
   };
   // a short forward (decode, verify): the copies back to the home die are issued here, while the
-  // host is ahead of the GPU, a bound of rows each (canon: every pair could be on one die) instead
-  // of the counts the host learns after staging; HIP calls there would delay the CPU's experts.
-  // canon: early_rows_per_tok rows per token (step 97), and only the copy to the host is issued
-  // here: the one into the home die waits for the counts (dies_copy_back, step 307)
+  // host is ahead of the GPU, a bound of rows each (early_rows_per_tok per token, step 97; every
+  // pair could be on one die) instead of the counts the host learns after staging. Only the copy to
+  // the host: the one into the home die waits for the counts (dies_copy_back, step 307)
   const size_t n_early = (size_t)early_rows(M);
   for (int i = 0; i < n_dies; i++) {
     Die& d = dies[i];
@@ -73,12 +72,8 @@ void Runtime::moe_launch(int L, int M) {
       // (step 359) a prompt's layer with none of its pairs here (the loads took them, step 219): every
       // count is 0 and no row would be read; the kernels still quantized x and the activations of
       // M * k entries and started a block per entry and group of rows, next to die 0's own work
-      if (opt.canon && ll.home_idle)
-        ;
-      else if (opt.canon)
+      if (!ll.home_idle)
         fp4_moe_canon_rows(d.pool.view, xin, sel(d_moe.lists, i), KE, M, hp.swiglu_clamp[L], place_rows(i), d.scratch, s_local);
-      else
-        fp4_moe_chunk(d.pool.view, xin, sel(d_moe.lists, i), KE, M, hp.swiglu_clamp[L], d.y_home, d.scratch, s_local);
       CHECK(hipEventRecord(ev_local, s_local));
       if (tr_a) {
         hipEvent_t tr_b = trace_ev(i);
@@ -105,37 +100,23 @@ void Runtime::moe_launch(int L, int M) {
         CHECK(hipMemcpyAsync(d_in, h_lists, lists_bytes, hipMemcpyHostToDevice, d.st));
         CHECK(hipMemcpyAsync(d_in + moe_lists_bytes, h_x, (size_t)M * E * 4, hipMemcpyHostToDevice, d.st));
       }
-      if (opt.canon) {  // the copy back waits for the counts (moe_finish), unless early
-        fp4_moe_canon_rows(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
-        if (early) {
-          CHECK(hipMemcpyAsync(h_y, d_y, n_early * E * 4, hipMemcpyDeviceToHost, d.st));
-          CHECK(hipEventRecord(d.done, d.st));
-        }
-      } else {
-        fp4_moe_chunk(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
-        CHECK(hipMemcpyAsync(h_y, d_y, (size_t)M * E * 4, hipMemcpyDeviceToHost, d.st));
+      fp4_moe_canon_rows(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
+      if (early) {  // else the copy back waits for the counts (moe_finish)
+        CHECK(hipMemcpyAsync(h_y, d_y, n_early * E * 4, hipMemcpyDeviceToHost, d.st));
         CHECK(hipEventRecord(d.done, d.st));
       }
-      if (tr_a) {  // copy in and the kernel (fast: and the copy back)
+      if (tr_a) {  // copy in and the kernel (a short forward: and the copy back)
         hipEvent_t tr_b = trace_ev(i);
         CHECK(hipEventRecord(tr_b, d.st));
         die_trace[i].spans.push_back({L, tr_a, tr_b, "", half, DieTrace::experts, i, unit, issued});
       }
       use_home();
     };
-    // canon, a prompt's units: behind the copy back of the unit before, if that is still owed (Die, rt.h)
-    if (opt.canon && !early_gather) d.launch_after_copy_back(issue);
+    // a prompt's units: behind the copy back of the unit before, if that is still owed (Die, rt.h)
+    if (!early_gather) d.launch_after_copy_back(issue);
     else issue();
     use_home();
-    // without --canon a row per token, whatever the lists say: issued here. With --canon the rows
-    // are the die's pairs, known from the lists: dies_copy_back issues the copies, by the counts
-    if (early_gather && !opt.canon) {
-      CHECK(hipStreamWaitEvent(s_gather, d.done, 0));
-      // on the copy engine: these run during the CPU's experts (README step 84 tried kernels here)
-      CHECK(hipMemcpyAsync(d.y_home, d.h_y, n_early * E * 4, hipMemcpyHostToDevice, s_gather));
-    }
   }
-  if (early_gather && !opt.canon) CHECK(hipEventRecord(ev_gathered, s_gather));
   mark("ffn.shared");
   quant(xin, E, A, M);
   gemv8(w.gate_sh, A, gate, 0, M);
@@ -161,7 +142,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     step_anchor_us = std::min(step_anchor_us, now - el * 1000.0);
   }
   if (!trace_path.empty()) trace_dies_experts(L, M);  // a trace: what each die ran, on its span
-  // the place's rows of this chunk (canon): the counts are known now
+  // the place's rows of this chunk: the counts are known now
   std::vector<int> n_rows(n_dies + 1, 0);
   for (int t = 0; t < M; t++) {
     const MoeList* lt = h_moe.lists + (size_t)t * kMoeListStride;
@@ -180,10 +161,9 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   if (cache && cache_observe) cache->observe(L, h_moe.lists, M, n_dies);
   const std::vector<char> more = dies_copy_back(M, n_rows);  // the copies to the host that waited for the counts
   // the host: the CPU's misses
-  std::vector<char> has_cpu(M, 0);
   const size_t mk0 = marks.size();  // profile: the next mark is this layer's wait for the CPU
   const auto t_cpu0 = Clock::now();
-  const int cpu_pairs = cpu_experts(L, M, has_cpu);
+  const int cpu_pairs = cpu_experts(L, M);
   const bool any_cpu = cpu_pairs > 0;
   // the CPU's rows to die 0 at once (README step 84: the profile's bookkeeping below used to run
   // first, in traced runs only, and counted as CPU time); in a trace their copy is its own group
@@ -193,8 +173,8 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     // a short forward's: by die 0's own loads from the pinned buffer, not the copy engine, where it
     // queued behind the cache's background loads (a quarter of them waited 0.1-2 ms; README step
     // 84); a prompt chunk's (megabytes) stay on the copy engine
-    void* dst = opt.canon ? (void*)place_rows(n_dies) : (void*)yr;
-    const size_t bytes = (opt.canon ? (size_t)cpu_pairs : (size_t)M) * E * 4;
+    void* dst = place_rows(n_dies);
+    const size_t bytes = (size_t)cpu_pairs * E * 4;
     if (M <= kEarlyGatherMaxM) k_copy16(dst, h_yr, bytes, s);
     else CHECK(hipMemcpyAsync(dst, h_yr, bytes, hipMemcpyHostToDevice, s));
   }
@@ -205,17 +185,8 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   if (n_dies) mark("ffn.wait_for_gpu_experts");
   dies_gather(M, n_rows, more);
   mark("ffn.add");
-  if (opt.canon) {
-    k_moe_combine(ysh, canon_rows, kChunk * KE, d_moe.lists, canon_where, KE, M, out, E, s);
-    if (rows_side) CHECK(hipEventRecord(ev_combined, s));  // (step 350) the rows are read: the next unit's may come
-  } else {
-    for (int t = 0; t < M; t++) {  // fixed order: dies, then the CPU (if this token had misses)
-      const float* parts[kMoeMaxDies + 1] = {};
-      for (int i = 0; i < n_dies; i++) parts[i] = dies[i].y_home + (size_t)t * E;
-      if (has_cpu[t]) parts[n_dies] = yr + (size_t)t * E;
-      k_add_parts(ysh + (size_t)t * E, parts, n_dies + 1, out + (size_t)t * E, E, s);
-    }
-  }
+  k_moe_combine(ysh, canon_rows, kChunk * KE, d_moe.lists, canon_where, KE, M, out, E, s);
+  if (rows_side) CHECK(hipEventRecord(ev_combined, s));  // (step 350) the rows are read: the next unit's may come
   if (taps) {
     tap(taps, "router_w", rw, {KE, 1});  // (synchronizes the stream)
     Tap ti;
@@ -232,18 +203,16 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
 
 // ------------------------------------------------------------------ the CPU's experts
 // The experts of this forward that no die holds (the lists' last place), from the staged block
-// into h_yr. --canon: a row per (token, expert) pair, compact in the lists' order; without it a
-// row per token, the weighted sum. A chunk goes at once: each expert's rows are read once for all
-// its tokens, with the same bits as token by token. has_cpu[t]: token t had any. Returns the
-// number of pairs; 0: nothing ran
-int Runtime::cpu_experts(int L, int M, std::vector<char>& has_cpu) {
+// into h_yr: a row per (token, expert) pair, compact in the lists' order. A chunk goes at once:
+// each expert's rows are read once for all its tokens, with the same bits as token by token.
+// Returns the number of pairs; 0: nothing ran
+int Runtime::cpu_experts(int L, int M) {
   const int n_dies = (int)dies.size();
   std::vector<CpuMoeKernel::CpuRoute> routes(M > 1 ? M : 0);
   int pairs = 0;
   for (int t = 0; t < M; t++) {
     const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
     if (M > 1) routes[t] = {lc.ids, lc.w, lc.count};
-    has_cpu[t] = lc.count > 0;
     pairs += lc.count;
   }
   if (pairs == 0) return 0;
@@ -252,9 +221,8 @@ int Runtime::cpu_experts(int L, int M, std::vector<char>& has_cpu) {
   const Layer& hl = m.layers[L];  // host tensors: the experts live in the mmap
   const CpuExperts ce{hl.gate_exps, hl.up_exps, hl.down_exps, hp.swiglu_clamp[L]};
   const MoeList& l0 = h_moe.lists[n_dies];  // a single token's
-  if (M > 1) cpu_moe->forward_batch(ce, h_moe.x, M, routes.data(), opt.canon, h_yr);
-  else if (opt.canon) cpu_moe->forward_canon_rows(ce, h_moe.x, l0.ids, l0.w, l0.count, h_yr);
-  else cpu_moe->forward(ce, h_moe.x, l0.ids, l0.w, l0.count, h_yr);
+  if (M > 1) cpu_moe->forward_batch(ce, h_moe.x, M, routes.data(), true, h_yr);
+  else cpu_moe->forward_canon_rows(ce, h_moe.x, l0.ids, l0.w, l0.count, h_yr);
   last.cpu_moe_ms += ms_since(t1c);
   return pairs;
 }
@@ -262,14 +230,11 @@ int Runtime::cpu_experts(int L, int M, std::vector<char>& has_cpu) {
 // ------------------------------------------------------------------ the dies' rows, back to the home die
 // An expert die's results reach the home die through host memory: a copy to the host on the die's
 // stream, then one into the home die. Who issues which, by the kind of forward:
-//   a short forward (early_gather: decode, verify) without --canon: moe_launch issued both, the
-//     second on the gather stream (a row per token).
-//   a short forward with --canon: moe_launch issued the first, a bound of rows
+//   a short forward (early_gather: decode, verify): moe_launch issued the first, a bound of rows
 //     (early_rows_per_tok per token, step 97); dies_copy_back has the second issued when the
 //     counts are known (step 307), and a die with more rows than the bound gets the rest here.
-//   a prompt chunk without --canon: moe_launch issued the copy to the host (one row per token);
-//     dies_gather issues the one into the home die.
-//   a prompt chunk with --canon: both here, as the number of rows is known only from the lists.
+//   a prompt chunk: the first in dies_copy_back, as the number of rows is known only from the
+//     lists, the second in dies_gather.
 // The home die's own experts wrote in place (ev_local).
 
 // after the lists are on the host (n_rows: each die's rows of this forward): the copies to the host
@@ -278,7 +243,7 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
   const int E = hp.n_embd, n_dies = (int)dies.size();
   const int n_early = early_rows(M);
   std::vector<char> more(n_dies, 0);
-  if (opt.canon && early_gather)
+  if (early_gather)
     for (int i = 0; i < n_dies; i++) {
       Die& d = dies[i];
       if (!d.st || n_rows[i] <= n_early) continue;
@@ -292,12 +257,12 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
     }
   if (early_gather)
     for (const Die& d : dies) n_gather_dies += d.st != nullptr;
-  // a short forward with --canon: each die's early rows into the home die, on the gather stream.
+  // a short forward: each die's early rows into the home die, on the gather stream.
   // The copies run one after another there, each when its die is done, so the die with the
   // fewest rows goes first (it is done first, as a rule: a die's time grows with its pairs) and
   // the one with the most waits for nobody. Only the rows the die has; a die with none is left
   // out. The gather thread issues them (rt.h, GatherJob)
-  if (opt.canon && early_gather) {
+  if (early_gather) {
     std::vector<int> order;
     for (int i = 0; i < n_dies; i++)
       if (dies[i].st && n_rows[i]) order.push_back(i);
@@ -318,7 +283,7 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
     }
     gather_cv.notify_one();
   }
-  if (opt.canon && !early_gather)
+  if (!early_gather)
     for (int i = 0; i < n_dies; i++) {
       Die& d = dies[i];
       if (!d.st) continue;
@@ -374,7 +339,7 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
   for (const Die& d : dies) local |= !d.st;
   if (local) CHECK(hipStreamWaitEvent(s, ev_local, 0));
   if (early_gather) {
-    // --canon: the gather thread records ev_gathered; it had the whole of the CPU's experts for it
+    // the gather thread records ev_gathered; it had the whole of the CPU's experts for it
     while (!gather_issued.load()) __builtin_ia32_pause();
     if (gather_error) std::rethrow_exception(std::exchange(gather_error, nullptr));
     CHECK(hipStreamWaitEvent(s, ev_gathered, 0));
@@ -385,10 +350,10 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
       CHECK(hipMemcpyAsync(place_rows(i) + (size_t)n_early * E, dies[i].h_y + (size_t)n_early * E,
                            (size_t)(n_rows[i] - n_early) * E * 4, hipMemcpyHostToDevice, s));
     }
-  // step 350: a chunk's rows with --canon on the gather stream, each die's when it is done and
+  // step 350: a chunk's rows on the gather stream, each die's when it is done and
   // the die with the fewest rows first; the main stream waits for the last. The rows of the
   // unit before must have been read first: the buffer is the same
-  const bool side = rows_side && opt.canon && !early_gather && s_gather;
+  const bool side = rows_side && !early_gather && s_gather;
   if (side) {
     while (!gather_issued.load()) __builtin_ia32_pause();  // (a short forward's job is on the stream)
     std::vector<int> order;
@@ -416,11 +381,7 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
   for (int i = 0; i < n_dies && !early_gather && !side; i++)
     if (dies[i].st) {
       CHECK(hipStreamWaitEvent(s, dies[i].done, 0));
-      if (opt.canon) {
-        if (n_rows[i]) CHECK(hipMemcpyAsync(place_rows(i), dies[i].h_y, (size_t)n_rows[i] * E * 4, hipMemcpyHostToDevice, s));
-      } else {
-        CHECK(hipMemcpyAsync(dies[i].y_home, dies[i].h_y, (size_t)M * E * 4, hipMemcpyHostToDevice, s));
-      }
+      if (n_rows[i]) CHECK(hipMemcpyAsync(place_rows(i), dies[i].h_y, (size_t)n_rows[i] * E * 4, hipMemcpyHostToDevice, s));
     }
 }
 
@@ -495,19 +456,15 @@ void Runtime::report_cpu_experts(int L, int M, bool any_cpu, size_t mk0, Clock::
     trace_host(("CPU experts L" + std::to_string(L) + half_tag()).c_str(), t_cpu0, t_cpu1, 1,
                "\"distinct experts\":" + std::to_string(distinct.size()) + ",\"pairs\":" + std::to_string(pairs) +
                ",\"tokens\":" + std::to_string(M));
-    // its phases (README step 84; the last call of the layer: with M == 1 there is one), nested
-    // (only if this layer's call set them: the fast one-token kernel does not, and step 212 found
-    // a trace without --canon repeating the last chunk's phases on every generated token)
+    // its phases (README step 84), nested
     const CpuMoeKernel::CallTimes& c = cpu_moe->last_call;
-    if (c.t[0] >= t_cpu0 && c.t[4] <= t_cpu1) {
-      char sp[64];
-      trace_host("cpu.inputs", c.t[0], c.t[1], 1);
-      snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.gu_spread_us);
-      trace_host("cpu.gate_up", c.t[1], c.t[2], 1, sp);
-      trace_host("cpu.act", c.t[2], c.t[3], 1);
-      snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.d_spread_us);
-      trace_host("cpu.down", c.t[3], c.t[4], 1, sp);
-    }
+    char sp[64];
+    trace_host("cpu.inputs", c.t[0], c.t[1], 1);
+    snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.gu_spread_us);
+    trace_host("cpu.gate_up", c.t[1], c.t[2], 1, sp);
+    trace_host("cpu.act", c.t[2], c.t[3], 1);
+    snprintf(sp, sizeof sp, "\"thread spread us\":%.1f", c.d_spread_us);
+    trace_host("cpu.down", c.t[3], c.t[4], 1, sp);
     trace_host("issue the CPU rows' copy", t_cpu1, t_copied, 1);
     trace_host("profile bookkeeping", t_copied, Clock::now(), 1);
   }

@@ -74,12 +74,6 @@ struct RtOptions {
   double reserve_gb = 0.75;  // GPU memory left free on each die when the expert pools are sized (no command-line option)
   // the DSpark draft head's GGUF (dspark.h); empty = none
   std::string dspark;
-  // placement-invariant expert numerics (canon_dot.h; PLAN.md "Adaptive expert cache"): every
-  // routed expert gives the same bits on any die or the CPU and they are summed in router-rank
-  // order, so the output does not depend on the placement (or on a cache's contents); slower
-  // expert kernels (README step 28). Always on since step 366: no program sets it. The branches
-  // without it (the "fast" numerics) are still in the code, unused, and go next
-  bool canon = true;
   // adaptive expert cache (expert_cache.h): > 0 = load rate in experts per second, rebalancing
   // every cache_period tokens by use over the last cache_window; 0 = the static placement
   double cache_loads = 0;
@@ -350,7 +344,6 @@ class Runtime {
     int dev = -1;
     ExpertPool pool;
     void* scratch = nullptr;
-    float* y_home = nullptr;     // its result on the home die
     // another die only:
     hipStream_t st = nullptr;
     hipEvent_t done = nullptr;
@@ -358,10 +351,10 @@ class Runtime {
     float *d_y = nullptr, *h_y = nullptr;
     hipEvent_t done_more = nullptr;  // a short forward's rows past the early copy are in h_y (step 97)
     hipEvent_t taken = nullptr;      // a chunk's rows have left h_y for the home die (step 350)
-    // canon, a prompt's units (README step 219): a unit's rows are copied back by moe_finish, when
+    // a prompt's units (README step 219): a unit's rows are copied back by moe_finish, when
     // the counts are known, and the next unit's moe_launch comes before that. The rule on the die's
     // one stream: a unit's copy back stands before the next unit's experts. Behind them, the home
-    // die waited one run of a die's experts for rows that were ready (--canon was 4% slower). So a
+    // die waited one run of a die's experts for rows that were ready (4% slower). So a
     // launch that finds a copy back owed is held, and runs when that copy back is issued. Two units
     // are in work at a time (front(u0) front(u1) back(u0) front(u2) ...), so one launch is held at
     // most; a second is an error.
@@ -408,14 +401,14 @@ class Runtime {
   // a short forward: the other dies' results copied into the home die as each finishes (moe_launch)
   hipStream_t s_gather = nullptr;
   hipEvent_t ev_gathered = nullptr;
-  // Step 350, a chunk's forward with --canon: the dies' rows into the home die on the gather
+  // Step 350, a chunk's forward: the dies' rows into the home die on the gather
   // stream too, beside the next unit's front, not in the main stream between two units' work
   // (31 MB a unit of 256 tokens). ev_combined: the main stream has read the rows of the unit
   // before (the buffer is one); ev_rows_home: this unit's rows are all there. Die::taken: its
   // host buffer has been read (the die's next copy to the host waits for it)
   bool rows_side = false;  // set with the dies (setup_experts); stays false with DS_ROWS_MAIN_STREAM: the copies in the main stream, as before
   hipEvent_t ev_combined = nullptr, ev_rows_home = nullptr;
-  // A short forward with --canon (step 307): the copies of the dies' rows into the home die are
+  // A short forward (step 307): the copies of the dies' rows into the home die are
   // issued when the lists are on the host, by the counts (dies_copy_back), and by a thread of
   // their own: issued by the main thread, their HIP calls stood between the lists and the CPU's
   // experts and cost more than the order gained (-2.5%). The main thread hands the thread a job
@@ -441,11 +434,10 @@ class Runtime {
   // README step 97: a short forward's early copies take this many rows per token and die (of up to
   // n_expert_used: a die holds ~1.5 of a token's experts); a die with more gets a second copy
   int early_rows_per_tok = 3;
-  // the rows of one die that moe_launch's copy takes for a forward of M tokens: without --canon a
-  // row per token (the die's sum for it); with --canon early_rows_per_tok rows per token (a row per
-  // pair, of which a die may hold up to n_expert_used). A die with more rows than this gets a
-  // second copy (dies_copy_back, dies_gather), which happens only with --canon.
-  int early_rows(int M) const { return M * (opt.canon ? std::min(hp.n_expert_used, early_rows_per_tok) : 1); }
+  // the rows of one die that moe_launch's copy takes for a forward of M tokens (a row per
+  // pair, of which a die may hold up to n_expert_used per token). A die with more rows than this
+  // gets a second copy (dies_copy_back, dies_gather).
+  int early_rows(int M) const { return M * std::min(hp.n_expert_used, early_rows_per_tok); }
   long n_gather_dies = 0, n_gather_more = 0;  // (die, layer) of short forwards; those with a second copy
   // a short forward's lists sit in the last kEarlyGatherMaxM tokens' list slots, next to x: one copy
   size_t short_lists_off() const { return moe_lists_bytes - (size_t)kEarlyGatherMaxM * kMoeListStride * sizeof(MoeList); }
@@ -455,7 +447,7 @@ class Runtime {
 
   // device scratch, per token of a chunk: [kChunk][...]
   float *h, *h2, *pre, *a_pre, *a_post, *a_comb, *f_pre, *f_post, *f_comb, *mixes;
-  float *x, *t1, *qr, *q, *kvv, *o, *oa, *y, *ysh, *yr, *logits_d, *partial;
+  float *x, *t1, *qr, *q, *kvv, *o, *oa, *y, *ysh, *logits_d, *partial;
   int* next_d = nullptr;  // a verify chunk's argmax ids (README step 88)
   std::vector<float> verify_logits_;  // [chunk][n_vocab], with keep_verify_logits
   // activation codes + scales for the GEMVs, two sets: A holds a layer input (x) that several
@@ -500,7 +492,7 @@ class Runtime {
   size_t moe_lists_bytes = 0;
   size_t moe_block_bytes(int M) const { return moe_lists_bytes + (size_t)M * hp.n_embd * 4; }
   float *h_yr, *h_erows, *att_scratch;
-  // canon: the expert output rows, compact per place ([place][kChunk * k][n_embd], place = die
+  // the expert output rows, compact per place ([place][kChunk * k][n_embd], place = die
   // index, n_dies = the CPU), and each token's rank -> (place, index) from the dispatch
   float* canon_rows = nullptr;
   float* place_rows(int p) const { return canon_rows + (size_t)p * kChunk * hp.n_expert_used * hp.n_embd; }
@@ -551,7 +543,7 @@ class Runtime {
   // the routed + shared experts of the chunk's M tokens (x [M][E] staged in d_moe.x)
   void moe_launch(int L, int M);                           // GPU: router .. the dies' experts, shared expert
   void moe_finish(int L, float* out, int M, Taps* taps);  // host: the CPU's experts, then the sum
-  int cpu_experts(int L, int M, std::vector<char>& has_cpu);  // the experts no die holds, on the CPU (rt_moe.cpp)
+  int cpu_experts(int L, int M);  // the experts no die holds, on the CPU (rt_moe.cpp)
   // the dies' rows back to the home die, the two parts of it that moe_finish does (rt_moe.cpp)
   std::vector<char> dies_copy_back(int M, const std::vector<int>& n_rows);
   void dies_gather(int M, const std::vector<int>& n_rows, const std::vector<char>& more);
