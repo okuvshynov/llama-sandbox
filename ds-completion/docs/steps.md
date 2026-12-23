@@ -15526,9 +15526,10 @@ zh-travel -3.6% on the static placement. What the issue guessed about summary-js
 this change: its confidence head, not the prior, keeps its drafts short. Whether the backoff
 still pays is still open.
 
-**Checks** (code commit, pending speed):
+**Checks** (46627eb):
 
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
-| `scripts/check.py default` | pass (364 s) |
+| `scripts/check.py default` | pass (364 s; `results/draft-prior/check-default.txt`) |
+| `scripts/check.py speed --store` | pass (1,480 s): mean 46.94 -> 48.80 t/s, 16/16 held-out, 6/6 prefill and 2/2 long outputs the stored bytes; `tests/data/speed/baseline.tsv`, `results/speed/history.tsv` and the README status updated. p6000's prefill 149.03 t/s (was 144.42, +3.2%) was also stored; the draft rule does not touch prefill, so that is a rerun difference. `results/timing/run.sh` rerun for `results/timing/step.txt` and `docs/timing.md`. |

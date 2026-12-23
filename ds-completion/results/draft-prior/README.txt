@@ -35,3 +35,8 @@ ab-static.txt
     -3.6% in all three repeats. Every output the same bytes.
 check-default.txt
     scripts/check.py default of the new build.
+check-speed.txt
+    scripts/check.py speed --store of the new build (commit 46627eb): mean 48.80 t/s against
+    46.94, every output the stored bytes; the baseline, history and README status are updated.
+    The prefill run also stored p6000 149.03 t/s (was 144.42; this change does not touch
+    prefill). results/timing/step.txt and docs/timing.md were rerun after it.
