@@ -8,7 +8,7 @@ rest.
 
     python3 server/ds_server.py [--port 8080] [--host 127.0.0.1] [--temp 1 --top-p 0.95 --seed 0] \\
         [--dump DIR] -- bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt \\
-        --dspark $D --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
+        --dspark $D --spec --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 
 Everything after `--` is the engine's command; it must have `--requests`. The server prints
 `listening <port>` on stdout when the engine is loaded (about two minutes); its log and the

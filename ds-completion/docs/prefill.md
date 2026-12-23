@@ -17,13 +17,13 @@ does the dense work of every layer (attention, router, shared expert). The route
 where they are: on a die that holds them (6,523 of the 15,360 with `placements/study30.txt`) or
 on the CPU.
 
-| | option | 1,989 tokens, `--canon` / fast | what limits it |
+| | option | 1,989 tokens | what limits it |
 |---|---|---|---|
-| chunk by chunk | (default) | 69 / 94-99 t/s | the CPU's experts |
-| layer by layer | `--prefill-layers` | 67 / 89 | the same; a step towards the next |
-| layer by layer, experts loaded (a prompt of 700 tokens or more) | `--prefill-load` | 134 in step 233 (today's: the status in README.md) / about the same (129 in step 222, not rerun) | at this length the loads; from 6,000 tokens die 0's dense work (95% of the time at 30,504) |
+| chunk by chunk | (default) | 69 t/s | the CPU's experts |
+| layer by layer | `--prefill-layers` | 67 | the same; a step towards the next |
+| layer by layer, experts loaded (a prompt of 700 tokens or more) | `--prefill-load` | 134 in step 233 (today's: the status in README.md) | at this length the loads; from 6,000 tokens die 0's dense work (95% of the time at 30,504) |
 
-With `--canon` the three give the same bytes. Plain generation is 22 t/s.
+The three give the same bytes. Plain generation is 22 t/s.
 
 ## Chunk by chunk (the default)
 
@@ -46,7 +46,7 @@ launch (step 221; a query reads only the keys of its own position, and a block o
 groups that lie inside the unit in one launch per kernel (step 222), and token by token the
 few tokens that complete a group begun before it.
 
-With `--canon` a die's rows are copied back when the host knows their number, in the back;
+A die's rows are copied back when the host knows their number, in the back;
 the next unit's experts are queued on that die after this copy, not in front of it (step 219).
 From the host's memory the rows go into die 0 on the gather stream, each die's when it is
 done, beside the next unit's front; the main stream waits for the last (step 350; 31 MB a
@@ -88,8 +88,8 @@ Differences from the chunk path:
   (nothing of it is kept);
 - with `--log-routing`, or a chunk shorter than the draft's window, the chunk path runs.
 
-By itself this is 1-3% slower with `--canon` and 4-10% fast (measured in step 215, with the
-copies on the main stream; step 224 changed nothing here with `--canon`, fast not rerun).
+By itself this is 1-3% slower (measured in step 215, with the
+copies on the main stream; step 224 changed nothing here).
 
 ## With the experts loaded (`--prefill-load`, steps 216, 219, 230-232)
 
@@ -97,7 +97,7 @@ The layer-by-layer path, and no expert runs on the CPU or on die 0: before a lay
 experts that no die holds, and those die 0 holds, are loaded onto dies 1-3 (`load_begin` ..
 `load_end`). Die 0 does the dense work alone. (`DS_PREFILL_HOME_EXPERTS=1`: die 0 runs its
 own experts, as in step 216.)
-With `--canon` die 0 launches no experts' kernels for a layer none of whose experts it holds
+Die 0 launches no experts' kernels for a layer none of whose experts it holds
 (step 359: the launch on empty lists was 0.5-0.7% of a long prompt in runs in turn; step 346
 had found nothing in single runs). In a trace die 0's expert row keeps a span per unit, with
 0 pairs.
@@ -140,7 +140,7 @@ and the two paths cross at about 720 tokens. So with `--prefill-load` a prompt o
 `DS_PREFILL_LOAD=1` has no least length). The count is of the tokens the prompt runs: on
 the server, the new ones after what the context keeps.
 
-By length, `--canon`, before step 347 (since then: the status in README.md; at 30,504 tokens the skip is 1.82 times every layer in the same session, 94.9 s against 173.4) (fast is 2% faster at 6,106): 134 t/s at 1,989 tokens, 203 at 6,106,
+By length, before step 347 (since then: the status in README.md; at 30,504 tokens the skip is 1.82 times every layer in the same session, 94.9 s against 173.4): 134 t/s at 1,989 tokens, 203 at 6,106,
 176 at 30,504, against 70, 84 and 77 chunk by chunk.
 
 By the GPU clock (step 233; everything else here is at sclk 6): 170 / 203 / 205 t/s at sclk
@@ -163,7 +163,7 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, `--canon`, per prompt token (step 363's traces,
+`--prefill-load`, per prompt token (step 363's traces,
 `results/prefill/1222-fp8-ahead/`, one run each from a cool start; a layer from 20 up runs only the
 prompt's last tokens in full, so its time is spread over all of them):
 
@@ -204,14 +204,14 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   before this change name the prompt's length in every layer, so their upper layers' t/s reads
   too high (the reader cannot know better). Stored traces: `results/trace/prefill/` (chunk by chunk),
   `results/trace/prefill-356/` (step 356's, the newest kept whole; of the steps since, the reader's tables: `results/prefill/1220-expert-tokens/`, `1221-expert-groups/`, `1221-home-idle/`, `1221-attn-core/`; step 228's: `prefill-228/`; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
-- A trace of a prompt with `--canon` shows what depends on what. Click a block: an arrow comes
+- A trace of a prompt shows what depends on what. Click a block: an arrow comes
   from each block it waited for, and one goes to each block that waited for it. Blocks that are
   only next to each other in time have none. The block's arguments say how long before its start
   each input was ready ("ready us before the start"), and which was the last ("held by"): an
   input that was ready 10 ms before did not hold the block, arrow or not. Two inputs have no
   arrow: "own stream" (the block before it on the same row: a stream runs in order, whether or
   not the second needs the first) and "issued by the host". `scripts/trace_prefill.py` ends with
-  the shares of each. The arrows, with `--canon`: die 0's dispatch -> a die's experts -> (their
+  the shares of each. The arrows: die 0's dispatch -> a die's experts -> (their
   rows to the host) -> the rows into die 0 (the gather stream's row) -> the sum; and the two
   buffers that a unit leaves to the next one. With the loads: "submit the loads of layer L" ->
   the first of them on each die, and each die's last one -> "prompt layer L" (a layer waits for
@@ -233,9 +233,8 @@ On the chunk path the CPU's experts are 87-96% of a chunk's time in both numeric
   weights loaded there as its experts are; whether a layer's units depend on each other only
   through state that is made from the layer's input is to be checked first.
 - The fp8 kernel of step 363 waits less for memory, but by its count of instructions the
-  arithmetic is still under two thirds of its time. Without `--canon` it makes a prompt 2.5% slower,
-  the cause not known.
-- Heat: a 30,504-token prompt with `--canon` ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or
+  arithmetic is still under two thirds of its time.
+- Heat: a 30,504-token prompt ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or
   a longer one, can lower its clock (step 363); not logged at 60,000 tokens.
 - The engram layers (1 and 14): 9.6 ms of die 0 per unit for the projection of
   a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part), and

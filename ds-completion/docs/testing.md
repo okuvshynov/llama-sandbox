@@ -72,10 +72,9 @@ plain greedy output was established once, and every faster path must print the s
 - **Byte-identical output and identical logits** are different strengths. Greedy decoding maps
   many logits to one token, so identical text does not show identical arithmetic. Comparing
   logits files byte for byte does.
-- **`--canon`.** The numerics mode in which an expert gives the same bits wherever it runs
-  (CPU or any GPU). With it the output does not depend on the placement or on the expert
+- **`--canon`.** The numerics (the only ones since step 366; the option does nothing) in which an expert gives the same bits wherever it runs
+  (CPU or any GPU). The output does not depend on the placement or on the expert
   cache's state, which is what makes "the same bytes" a valid check across configurations.
-  Without it (the "fast" mode) outputs can differ between placements.
 - **The held-out prompts.** Eight prompts (`results/spec-heldout/prompts.txt`: chat, code,
   SQL, math with thinking, Chinese, Japanese, JSON; 300 tokens each, 98 to 345 generated) that
   were not among the 30 prompts of the routing study the placement comes from. The standard
@@ -303,7 +302,7 @@ Stated as facts about the current state; what to do about them is the plan's sub
   (checked once, step 147); `--profile`, `--trace`, `--log-routing` and `--spec-log` outputs (for a change
   to the code behind the first two: `results/trace-profile-same/`, which compares two builds, step 283); the
   metrics and logs of the real server (only against the fake engine); a context above 20,000
-  tokens against the reference; the arithmetic without `--canon` (its logits were checked until step 365); the draft against the reference since step 19.
+  tokens against the reference; the draft against the reference since step 19.
 - **Seen, not explained:** the load is 139 s where step 151 recorded 116 s. (`test-sampler`'s
   80 s: explained and cut to 19 s in step 186.)
 

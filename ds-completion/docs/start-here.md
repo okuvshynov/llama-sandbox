@@ -81,7 +81,7 @@ These are the hard parts. Each is more than its code shows, so read its explanat
    same as without it, byte for byte, and a check holds it to that.
 4. **Exact arithmetic on hardware that lacks it** (`src/fp8_gemv.hip`, `src/fp4_moe.hip`,
    `src/canon_dot.cpp`). The weights are 8-bit and 4-bit floats, which these GPUs do not
-   have. The kernels compute with them exactly anyway, and with `--canon` an expert gives
+   have. The kernels compute with them exactly anyway, and an expert gives
    the same bits on the CPU and on any die. [numerics.md](numerics.md) is the short account.
 
 The prompt has a path of its own (`src/rt_prefill.cpp`, [prefill.md](prefill.md)): the same

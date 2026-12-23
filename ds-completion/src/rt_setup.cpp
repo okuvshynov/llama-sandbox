@@ -531,8 +531,8 @@ void Runtime::setup_experts() {
       if (is_home(dies[i])) home_die = (int)i;
     cache.reset(new ExpertCache(m, pools, h_table, d_table, X,
                                 {opt.cache_loads, opt.cache_period, opt.cache_window, opt.cache_wait, opt.cache_min, home_die}));
-    fprintf(stderr, "# expert cache: up to %.0f loads/s, rebalance every %d tokens over the last %d%s\n", opt.cache_loads,
-            opt.cache_period, opt.cache_window, opt.canon ? "" : " (without --canon the output depends on load timing)");
+    fprintf(stderr, "# expert cache: up to %.0f loads/s, rebalance every %d tokens over the last %d\n", opt.cache_loads,
+            opt.cache_period, opt.cache_window);
     use_home();
   }
 }

@@ -13,11 +13,8 @@ How they are read (`src/env.h`), which matters for the values:
   the default in the table.
 - **a path**: a file to read or to write.
 
-None of them changes the output with `--canon`: the steps that added them say so, and the
-checks below are how it was shown. Without `--canon` the output follows where the experts run
-(step 31), so a switch that changes what is loaded where (`DS_PREFILL_LOAD`)
-should be able to change its last bits, as any change of the placement
-does (reasoned from step 31, not measured).
+None of them changes the output: the steps that added them say so, and the
+checks below are how it was shown.
 
 To find the code: `grep -rn 'env_has\|env_int\|getenv' src apps tools`.
 
@@ -30,7 +27,7 @@ otherwise turn on (docs/prefill.md, docs/testing.md section 7).
 |---|---|---|---|---|
 | `DS_PREFILL_LAYERS` | set / unset | the prompt layer by layer, as `--prefill-layers` | 215 | `apps/ds_completion.cpp` |
 | `DS_PREFILL_LOAD` | set / unset | the prompt layer by layer with each layer's experts loaded first, as `--prefill-load`, but without the least prompt length (the option runs a prompt of fewer than 700 tokens chunk by chunk; the checks' prompts are short) | 216, 232 | `apps/ds_completion.cpp` |
-| `DS_ROWS_MAIN_STREAM` | set / unset | with `--canon`, a chunk's rows from the other dies are copied into the home die in its main stream, as before step 350 (default: on the gather stream, beside the next unit's front) | 350 | `src/rt_setup.cpp` (used in `src/rt_moe.cpp`) |
+| `DS_ROWS_MAIN_STREAM` | set / unset | a chunk's rows from the other dies are copied into the home die in its main stream, as before step 350 (default: on the gather stream, beside the next unit's front) | 350 | `src/rt_setup.cpp` (used in `src/rt_moe.cpp`) |
 | `DS_PREFILL_MARGIN` | N | with the loads: the tokens at the prompt's end that the layers from the last kv source up keep right beyond the windows (default: by what reads them, 0 / 128 with the draft / the cache's units, step 352; 512 is what it was before) | 352 | `src/rt_setup.cpp` (used in `src/rt_prefill.cpp`) |
 | `DS_REFILL_WAIT` | set / unset | with the loads and the cache: a prompt ends when its borrowed slots hold experts again, as before step 354 (default: their loads are left to the cache and the reply starts) | 354 | `src/rt_setup.cpp` (used in `src/rt_prefill_load.cpp`) |
 | `DS_LOAD_COST` | X | with the loads: the time of a load on a die that shares its card's bus link with another loading die, against 1 on a die that does not; a layer's loads are shared out by it (default: 1.5 for direct loads, 1.15 for the others; 1: equal counts as far as the free slots allow, which is not the order before step 361: that took the slot free the longest, on any die, and has no switch) | 361 | `src/rt_setup.cpp` (used in `src/rt_prefill_load.cpp`) |
@@ -50,7 +47,7 @@ not for timings.
 | `DS_IDX_CANDS_ONE` | set / unset | an indexer query with candidate blocks (past 16,384 compressed positions) runs alone, and the compressor token by token there, as before step 348 (default: with the unit's) | 348 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_IDX_CHECK` | set / unset | every indexer query of a prompt unit again with the one-query kernels, the selections compared, and with candidate blocks the source's masks (step 348) | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_CMP_CHECK` | set / unset | after a prompt unit's compressor the same tokens one by one over its result: the cache rows, the index keys and the group state must not change | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
-| `DS_EARLY_ROWS` | a number, at least 1 (default 3) | with `--canon`: the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt_setup.cpp` |
+| `DS_EARLY_ROWS` | a number, at least 1 (default 3) | the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt_setup.cpp` |
 
 ## Logs and profiles
 

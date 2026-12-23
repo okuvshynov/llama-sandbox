@@ -1,0 +1,10 @@
+# results/canon-only/default.sh (before); commit 5ef11ac+changes in the tree; sclk 6,6,6,6; 2026-12-22 19:54
+run                          prompt tokens prompt t/s  gen t/s  output (sha256)
+fast question 1                         16       37.0     28.2  ef50b23686df37bc
+fast question 2                         16       38.7     28.2  ef50b23686df37bc
+canon question 1                        16       37.4     28.9  620846c65b4a2963
+canon question 2                        16       36.2     28.8  620846c65b4a2963
+fast prompt 1                          659      110.3     22.0  0c9dbbd18a5476a9
+fast prompt 2                          659      110.7     21.9  0c9dbbd18a5476a9
+canon prompt 1                         659       86.3     22.0  438ec6ba42767aa9
+canon prompt 2                         659       85.8     22.0  438ec6ba42767aa9

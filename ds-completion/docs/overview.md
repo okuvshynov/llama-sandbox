@@ -128,7 +128,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 
 - **Stored outputs:** the held-out prompts' outputs are kept as hashes of their token ids
   (`results/1214/ref/`, the stored outputs of the checks on the 1214 release); a run writes itself as a record (`--record`), and
-  `scripts/run_matrix.py` runs prompts x configurations and compares. With `--canon` the output
+  `scripts/run_matrix.py` runs prompts x configurations and compares. The output
   must be the stored one on any placement, with or without speculation or the cache.
 - **Sampling and requests** are held to the same kind of gate: a sampled speculative run must
   equal the plain loop's with the same seed; a reply in `--requests` mode must equal a single
@@ -280,7 +280,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/taps.h` | `Tap`, `Taps`: a layer's named intermediates as `run_layer` returns them on either path, for `ds-test`; in serving the runtime's pointer to them is null |
 | `src/cpu_moe.{h,cpp}` | the exact AVX-512 routed-expert kernel |
 | `src/mxfp4.h` | MXFP4 as ggml stores it, the routed experts' format in the GGUF: the block of 32 values in 17 bytes, the codes' values, the scale byte (step 297) |
-| `src/canon_dot.{h,cpp}`, `src/canon_math.h` | `--canon`: one specification of an expert's arithmetic that the CPU and the GPU kernels both reproduce bit for bit, so an expert gives the same bits wherever it runs |
+| `src/canon_dot.{h,cpp}`, `src/canon_math.h` | one specification of an expert's arithmetic that the CPU and the GPU kernels both reproduce bit for bit, so an expert gives the same bits wherever it runs |
 | `src/sampler.{h,cpp}` | the next token from the logits: greedy, or temperature and top-p with a random number per (seed, position) (README steps 148-151); `tests/test_sampler.cpp` checks it |
 | `src/prompt_tokens.{h,cpp}` | a prompt's text to token ids with llama.cpp's tokenizer: every special token's spelling as that token, or only the byte ranges the caller names, the rest as text (step 338); `tests/tokenize_check.py` holds both against the reference's tokenizer |
 | `src/fakequant.{h,cpp}` | the reference's fp8/fp4 rounding without ggml: the scalar rules, the host functions the runtime calls, the fp8 repack of `fp8pack` |
@@ -296,7 +296,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/rt_prefill_load.cpp` | the prompt's loads (`--prefill-load`): a layer's missing experts into borrowed slots before the layer runs, the slots given back at the prompt's end (`Runtime::load_*`; step 276) |
 | `src/kernels.{h,hip}` | the runtime's kernels (norms, attention: split by chunks of keys for a token or a few, scores then weighted sum for a prompt's launches, step 360; indexer, hyper-connections, router, dispatch) |
 | `src/fp8_gemv.{h,hip}` | exact fp8 x fp8 GEMV |
-| `src/fp4_moe.{h,hip}` | the exact fp4 routed-expert kernels: the fast ones, and `--canon`'s (`fp4_moe_canon_rows`: a block takes an expert with up to 8 of its tokens, steps 357-358) |
+| `src/fp4_moe.{h,hip}` | the exact fp4 routed-expert kernels: the draft's (`fp4_moe_chunk`), and the main model's (`fp4_moe_canon_rows`: a block takes an expert with up to 8 of its tokens, steps 357-358) |
 | `src/expert_pool.{h,hip}` | expert slots per die, placement reading and assignment |
 | `src/expert_cache.{h,cpp}` | the adaptive cache: which experts to swap in and out, from recent use |
 | `src/expert_loader.{h,cpp}` | the background loads into pool slots, one thread per die |

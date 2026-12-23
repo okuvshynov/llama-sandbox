@@ -2,7 +2,7 @@
 
 A description of the code as it is (2026-12-21, step 360), for the fastest settings
 (`scripts/fastest.sh`: a placement, the adaptive cache with `--cache-wait`, the draft and
-speculation, `--canon`, `--prefill-load`) and one request: a long prompt, then generated tokens.
+speculation, `--prefill-load`) and one request: a long prompt, then generated tokens.
 The reasons and the measurements are in [steps.md](steps.md); the prompt's path as a whole is
 [prefill.md](prefill.md); what registering memory costs is
 [registration-and-stalls.md](registration-and-stalls.md).
@@ -25,7 +25,7 @@ draft.
 | the **prompt's loads** | for a long prompt: every pair of the layer in work on dies 1-3, in borrowed slots | `src/rt_prefill_load.cpp` |
 
 Die 0 (the home die) does every layer's dense work, so its pool is smaller, and it also holds
-the draft's own experts. A pair that is on no die runs on the CPU. With `--canon` the output
+the draft's own experts. A pair that is on no die runs on the CPU. The output
 does not depend on where a pair runs, so every move below changes speed only.
 
 **One rule orders every move** (`src/expert_cache.h`, "Table protocol"): the table changes only

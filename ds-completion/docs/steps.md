@@ -15301,3 +15301,35 @@ chosen agree with the reference equally in every row.
 **The decision.** The logits checks run with `--canon`, still with every expert on the CPU, and their
 four hashes are replaced. No run checks the fast numerics any more. Next: `--canon` as the only mode,
 then the fast mode's code out.
+
+## Step 366: the canonical numerics are the only ones
+
+**The question.** Two numerics of the routed experts are kept, and every kernel and path for them is
+written, read and reasoned about twice. Everything measured, checked and served runs with `--canon`. What
+does a command without it lose if it goes?
+
+**The runs** (`results/canon-only/default.sh`, before and after the change, each twice; the static
+placement, no draft, no cache; t/s):
+
+| | without `--canon`, before | with it, before | no option, after |
+|---|---|---|---|
+| 659 prompt tokens, chunk by chunk | 110.3, 110.7 | 86.3, 85.8 | 87.1, 85.7 |
+| 60 tokens after them | 22.0, 21.9 | 22.0, 22.0 | 21.9, 21.9 |
+| 200 tokens after a question of 16 | 28.2, 28.2 | 28.9, 28.8 | 28.8, 28.7 |
+
+So a prompt in chunks is 22% slower (1.7 s at 659 tokens; step 211 measured 30% at 2,000), and
+generation is not (2% faster on the question, whose two replies differ). From 700 tokens `--prefill-load` is
+the way, and there the fast numerics are the slower ones: 21.30 s against 18.23 at 6,106 tokens (step 363).
+
+**The change.** `RtOptions::canon` is true and no program sets it. `--canon` is accepted by
+`ds-completion` and `ds-test` and does nothing, so older commands and stored matrices still run. A
+command without it now gives the bytes `--canon` gave before (both prompts, `cmp`); its output differs from
+what the same command gave until now, as any change of the placement also made it differ. The documents say
+one numerics.
+
+**What stays for now.** The branches of the fast numerics are in the code, unused; they go next. Not
+all of its kernels can: the draft's experts run on the fast one (`fp4_moe_chunk`, `src/dspark.cpp`). Its
+guesses decide the speed only, never the output.
+
+**The decision.** Kept: one arithmetic, whose output never depends on where an expert runs, for 1.7 s at
+most on a short prompt.

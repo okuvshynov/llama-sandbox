@@ -8,7 +8,7 @@ tool results, a stream; steps 157-161) need it. docs/server.md.
                       -- ENGINE COMMAND ...
 
   python3 server/ds_server.py -- bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt \\
-      --dspark $D --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --requests
+      --dspark $D --spec --cache-loads 800 --cache-period 8 --cache-wait --requests
 
 The engine is started as a child in its --requests mode (docs/requests.md) and answers one
 request at a time; requests that arrive meanwhile wait. This program renders a request into

@@ -20,13 +20,13 @@ cd ~/projects/llama-sandbox/ds-completion
 bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --canon --cache-loads 800 --cache-period 8 --prefill-load \
+    --cache-loads 800 --cache-period 8 --prefill-load \
     -f prompt.txt --think --effort max -n 60000
 ```
 
 **Short runs and long prompts with short answers:** without the cache (it would not start
-loading before the run ends) and without `--canon` (a prompt in chunks runs ~45% faster, step 211). A prompt of 700 tokens or more: with
-`--prefill-load`, and then `--canon` costs the prompt nothing. Speculative decoding gives the
+loading before the run ends). A prompt of 700 tokens or more: with
+`--prefill-load`. Speculative decoding gives the
 same bytes as plain decoding, faster (most on code and math, least on Chinese/Japanese):
 
 ```bash
@@ -119,7 +119,7 @@ Options:
   uses `line`. README step 147.
 - `--temp T [--top-p P] [--seed S]`: sample the next token instead of taking the most likely
   one (the default, `--temp 0`). The model card's settings are `--temp 1 --top-p 0.95`. One seed
-  gives one output, whatever the placement (with `--canon`) and with or without `--spec`. README steps 148-151.
+  gives one output, whatever the placement and with or without `--spec`. README steps 148-151.
 - neither: the prompt is raw text after BOS.
 - `--requests` (in place of a prompt): prompts from stdin, one after another; a request goes on from the context the engine
   kept when its prompt starts with it, and from an empty one otherwise; the reply's tokens as lines on stdout. For a server's front. The
@@ -129,16 +129,16 @@ Options:
 - `-n`: max new tokens.
 - `--max-ctx N`: the context's size (default 65,536; QUICKSTART.md, "Limits").
 - `--prefill-chunk N`: prompt tokens per forward (default and most 512, the fastest for
-  long prompts in the fast numerics). The output does not depend on it.
+  long prompts). The output does not depend on it.
 - `--prefill-layers`: the prompt layer by layer (every token through layer L before layer L + 1) instead of chunk by
-  chunk; the same outputs, 1-3% slower with `--canon` and 4-10% without, and a stopped prompt keeps nothing (README
+  chunk; the same outputs, 1-3% slower, and a stopped prompt keeps nothing (README
   step 215: the order a later layout of the prompt needs; not a gain by itself). `DS_PREFILL_LAYERS=1` in the
   environment does the same, for running the checks on this path.
 - `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
   (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
   experts in the prompt. With `--cache-loads` too (steps 230-231): the cache lends the slots and swaps between the
   layers; 162-202 t/s (before step 347; since then the status in README.md), and generation then starts 2-5% slower than after a prompt chunk by chunk. A layer above the last source of compressed KV (layer 20) runs the prompt's last tokens only, the same bytes (step 347), and layer 20 itself only its compressor for the tokens before its last ones (step 362; `DS_PREFILL_ALL_LAYERS=1`: every token in every layer). Before that step: 134-203 t/s (step 228) with `--canon` against 70-84, and 208 at 6,000 tokens without it against 94-104, on prompts of
-  2,000-6,000 tokens, the same `--canon` outputs. 218 GB cross the bus whatever the prompt's length (11 s), so a
+  2,000-6,000 tokens, the same outputs. 218 GB cross the bus whatever the prompt's length (11 s), so a
   prompt of fewer than 700 tokens runs chunk by chunk (step 232; `--prefill-load-min N` for another length, 0: every
   prompt loads). A stopped prompt on this path keeps nothing. `DS_PREFILL_LOAD=1` in the environment does the same
   without the least length, for running the checks on this path; `DS_PREFILL_HOME_EXPERTS=1` leaves
@@ -148,7 +148,7 @@ Options:
 - `--profile`: a per-step time breakdown, the CPU's misses per layer and what they cost (README
   step 50).
 - `--trace FILE`: a Chrome trace of every step and every prompt chunk (open in ui.perfetto.dev; README steps 51,
-  212; `scripts/trace_critpath.py` reads a verify step from it, `scripts/trace_prefill.py` a prompt chunk). A prompt with `--canon` has arrows between the
+  212; `scripts/trace_critpath.py` reads a verify step from it, `scripts/trace_prefill.py` a prompt chunk). A prompt has arrows between the
   blocks that depend on each other ([docs/prefill.md](prefill.md), "Looking at it").
 - Time per kernel on the device, HIP call counts, memory copies: AMD's `rocprofv3` in front of the
   command ([docs/rocprof.md](rocprof.md), README steps 140-141). It slows generation by 21-26%;
@@ -161,14 +161,12 @@ Options:
 - `--spec`: speculative decoding (needs `--dspark`); the number of guesses verified per step
   is chosen from the draft's confidence. `--spec-n N` fixes it; `--spec-log FILE` writes
   per-step data.
-- `--canon` ([docs/numerics.md](numerics.md)): placement-invariant expert numerics: the output no longer depends on where the
-  experts run (any placement, any `--moe-dies`, with or without the draft, with or without the
-  cache give the same bytes); generation ~2% slower, a prompt in chunks ~30% (96-101 -> 68-69 t/s
-  at 2,000 tokens, step 211; its CPU expert kernel is slower), a prompt with `--prefill-load` not at all.
+- `--canon`: does nothing; accepted because older commands have it. What it chose is how the experts are always
+  computed since step 366 ([docs/numerics.md](numerics.md)): the output does not depend on where they run (any
+  placement, any `--moe-dies`, with or without the draft, with or without the cache give the same bytes).
 - `--cache-loads R`: the adaptive expert cache (README step 32): the GPUs keep the experts used
   most in the last 256 tokens, loading up to R experts per second in the background (800 with
-  `--cache-period 8` is the fastest measured, README step 50; 0 = the static placement). Use with `--canon`, or the output depends on load
-  timing. It starts loading once the model's expert memory is registered with the GPUs (in the
+  `--cache-period 8` is the fastest measured, README step 50; 0 = the static placement). It starts loading once the model's expert memory is registered with the GPUs (in the
   background; "Which settings for which job" above);
   `--cache-wait` waits for that before the prompt. `--cache-period N` (16) and
   `--cache-window N` (256) set how often it rebalances and over how many tokens it counts;

@@ -2,7 +2,7 @@
 //
 //   ds-completion -m <model-00001-of-000NN.gguf> --rt <dense-fp8.gguf> (-p "prompt" | -f prompt.txt | -i | --requests)
 //                 [--chat | --think [--effort 75]] [-n 128] [-t 16] [--max-ctx 65536] [--record run.json [--record-label k=v,...]]
-//                 [--gpu D] [--placement file [--moe-dies 0,1,2,3] [--cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]]] [--canon] [--profile]
+//                 [--gpu D] [--placement file [--moe-dies 0,1,2,3] [--cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]]] [--profile]
 //
 // The prompt first, then the reply: the prompt in chunks of --prefill-chunk, then one token per
 // step or, with --dspark --spec, several (the same output). Greedy unless --temp is given. --chat wraps the
@@ -130,7 +130,7 @@ struct Args {
   SamplerOptions sampler;  // --temp, --top-p, --seed (sampler.h); the default is greedy
   ThinkView::Mode think_show = ThinkView::All;  // --think-show: where the reasoning is printed (think_view.h)
   // The runtime's options that an argument sets as it stands (--gpu, --placement, --moe-dies,
-  // -t, --max-ctx, --canon, --prefill-chunk, --cache-*, --dspark); their defaults are RtOptions'
+  // -t, --max-ctx, --prefill-chunk, --cache-*, --dspark); their defaults are RtOptions'
   // (--max-ctx: 65536, set in run()). The prompt's path comes from the three below (run()).
   RtOptions rt;
   bool profile = false;
@@ -188,7 +188,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--spec-log") args.spec_log_path = next();  // per verify step: n k verify_ms draft_ms conf[0..]
     else if (a == "--spec-n") args.spec_n = atoi(next());  // fixed drafts verified per step (default: chosen per step)
     else if (a == "--placement") args.rt.placement = next();  // runtime: routed experts on GPUs (expert_pool.h)
-    else if (a == "--canon") args.rt.canon = true;  // runtime: placement-invariant expert numerics (rt.h)
+    else if (a == "--canon") {}  // does nothing: these numerics are the only ones (step 366); accepted, as older commands have it
     else if (a == "--cache-loads") args.rt.cache_loads = atof(next());  // runtime: adaptive expert cache (expert_cache.h)
     else if (a == "--cache-period") args.rt.cache_period = atoi(next());
     else if (a == "--cache-window") args.rt.cache_window = atoi(next());
@@ -237,7 +237,7 @@ static int parse_args(int argc, char** argv, Args& args) {
             "usage: ds-completion -m <model.gguf> --rt <dense-fp8.gguf> (-p \"prompt\" | -f prompt.txt | -i | --requests) [options]\n"
             "  the prompt's format:   --chat | --think [--effort 1-100|low|high|max] [--think-show all|line|none]\n"
             "  generation:            -n N   --temp T [--top-p P] [--seed S]   --max-ctx N   -t N\n"
-            "  GPUs and experts:      --gpu D   --placement FILE [--moe-dies 0,1,2,3]   --canon\n"
+            "  GPUs and experts:      --gpu D   --placement FILE [--moe-dies 0,1,2,3]\n"
             "  the expert cache:      --cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]\n"
             "  speculative decoding:  --dspark <draft.gguf> --spec [--spec-n N]\n"
             "  the prompt's path:     --prefill-load [--prefill-load-min N] | --prefill-layers   --prefill-chunk N\n"
