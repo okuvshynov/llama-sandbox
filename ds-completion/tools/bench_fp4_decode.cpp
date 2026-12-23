@@ -2,7 +2,7 @@
 // (README step 78). Each thread works on its own 64 rows (K = 5120, the gate / up shape: ~174 KB,
 // resident in its L2), over and over, so every variant is a compute ceiling:
 //   canon      canon_dot_rows, today's canonical kernel (mxfp4 rows of 17-byte blocks, one token)
-//   fast       the fast kernel's dot_rows<4> (copied from cpu_moe.cpp: fp32 products, lane order)
+//   fast       the old fast kernel's dot_rows<4> (cpu_moe.cpp had it until badbccd: fp32 products, lane order)
 //   decode17   the canonical kernel's decode alone, today's layout: two 17-byte blocks -> 64 int8
 //              (2 w + 12) per register (loads, broadcast, insert, shift, and, pshufb)
 //   decode64   decode alone in a CPU layout: a row's codes contiguous (64-byte aligned), scales
@@ -70,7 +70,7 @@ double measure_ghz() {
   return (1 << 28) / s / 1e9;
 }
 
-// ---- fast: cpu_moe.cpp's dot_rows<4>, unchanged (without its prefetch: the rows are in L2)
+// ---- fast: the old cpu_moe.cpp's dot_rows<4>, unchanged (without its prefetch: the rows are in L2)
 const float kScaleV[2] = {1.0f, 0.5f};
 inline void fast_rows4(const uint8_t* rows, size_t row_bytes, int nb, const float* x, float* out) {
   const __m512 lut = _mm512_setr_ps(0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, -0.0f, -0.5f, -1.0f, -1.5f, -2.0f, -3.0f,

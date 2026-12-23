@@ -14,12 +14,9 @@ dequantization" only by summation order.
 
 ## Why fp8/fp4 can be exact on fp16 hardware
 
-Every e4m3 and e2m1 value is exactly representable in fp16 after a power-of-two shift, so
-decoding is a few bit operations:
-
-- An e4m3 code `<< 7`, read as fp16, is the value x 2^-8 (subnormals included).
-- An e2m1 code `c` as fp16 bits `((c & 7) << 9) | ((c & 8) << 12)` is the value x 2^-14
-  (the subnormal 0.5 included).
+Every e4m3 value is exactly representable in fp16 after a power-of-two shift, so decoding is a
+bit operation: an e4m3 code `<< 7`, read as fp16, is the value x 2^-8 (subnormals included).
+(The routed experts, fp4 x fp8, are summed in integers instead: "Routed experts" below.)
 
 An fp16 x fp16 product has at most 22 significant bits, so it is exact in fp32. Block scales are
 powers of two (e8m0 / ue8m0), applied in fp32, also exactly.
@@ -29,8 +26,7 @@ powers of two (e8m0 / ue8m0), applied in fp32, also exactly.
 | operation | weights | activations | multiply | accumulate |
 |---|---|---|---|---|
 | dense linears (attention q / kv / out, shared expert, engram, indexer q) | fp8 e4m3, ue8m0 scale per 32x32 block | fake-quantized to e4m3, ue8m0 scale per 32 | fp16 pairs via `v_dot2_f32_f16`, exact | fp32 per 32-block, then x both scales; fp32 across blocks and lanes |
-| routed experts, GPU (`src/fp4_moe.hip`) | fp4 e2m1, e8m0 scale per 32 | e4m3, ue8m0 scale per 32 | fp16 pairs via `v_dot2_f32_f16`, exact | fp32, as above |
-| routed experts, CPU (`src/cpu_moe.cpp`, AVX-512) | e2m1 decoded to fp32 by a 16-entry lookup | e4m3 values as fp32 | fp32 FMA (exact: tiny mantissas) | fp32 |
+| routed experts, GPU (`src/fp4_moe.hip`) and CPU (`src/canon_dot.cpp`, `src/cpu_moe.cpp`, AVX-512) | fp4 e2m1 as signed bytes 2 w, e8m0 scale per 32 | e4m3, ue8m0 scale per 32, as three signed 7-bit digits of 2^9 x | int8 (`v_dot4_i32_i8`, `vpdpbusd`), exact | int32 per 32-block, exact; then fp32 x both scales, across blocks in 16 lanes and a fixed tree |
 | hyper-connection mixes, router | fp32 | fp32, not quantized | fp32 FMA | fp32; split-K partials summed in a fixed order |
 | compressor, indexer keys | bf16 in the file, converted to fp32 at load | fp32 | fp32 FMA | fp32 |
 | indexer weights projection, output head | bf16, widened to fp32 in the kernel | fp32 | fp32 FMA | fp32 |
@@ -43,14 +39,15 @@ q/k (fp4, e8m0 per 32).
 
 ## Routed experts
 
-The table above describes the fast expert kernels, which nothing uses since step 367: the GPU's and the CPU's each exact in their
-products, but summing in different orders, so an expert's output bits depend on where it runs.
-The experts (README steps 28, 31, 80; until step 366 only with `--canon`; the draft's since step 367) use one canonical accumulation
-(`src/canon_dot.cpp` on the CPU, the matching kernel in `src/fp4_moe.hip`): the same bits on any
-die and on the CPU. That is what lets the adaptive cache move experts while decoding, speculation
-match plain decoding under it (and what let two machines print one machine's bytes, README step
-111). Its distance from the reference is the fast kernels': in a
-layer given the reference's own input the two differ in the last bits of fp32 (step 365).
+Every expert's output has the same bits on any die and on the CPU (`src/canon_dot.h` has the specification,
+README steps 28, 31, 80), and a token's experts are added in the router's order. That is what lets the
+adaptive cache move experts while decoding, speculation match plain decoding under it (and what let two
+machines print one machine's bytes, README step 111).
+
+Until step 366 this was the option `--canon`; without it "fast" kernels summed in an order of their own
+on each device, so the output depended on where an expert ran. Both are as close to the reference: in a layer
+given the reference's own input they differ in the last bits of fp32 (step 365). The fast kernels are gone; the last commit
+with them is badbccd.
 
 ## Why fp16 and not fp32 after dequantization
 

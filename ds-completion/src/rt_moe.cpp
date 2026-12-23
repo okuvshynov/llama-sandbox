@@ -221,7 +221,7 @@ int Runtime::cpu_experts(int L, int M) {
   const Layer& hl = m.layers[L];  // host tensors: the experts live in the mmap
   const CpuExperts ce{hl.gate_exps, hl.up_exps, hl.down_exps, hp.swiglu_clamp[L]};
   const MoeList& l0 = h_moe.lists[n_dies];  // a single token's
-  if (M > 1) cpu_moe->forward_batch(ce, h_moe.x, M, routes.data(), true, h_yr);
+  if (M > 1) cpu_moe->forward_batch(ce, h_moe.x, M, routes.data(), h_yr);
   else cpu_moe->forward_canon_rows(ce, h_moe.x, l0.ids, l0.w, l0.count, h_yr);
   last.cpu_moe_ms += ms_since(t1c);
   return pairs;

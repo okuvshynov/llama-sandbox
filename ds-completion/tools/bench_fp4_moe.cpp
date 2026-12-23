@@ -1,6 +1,6 @@
 // bench-fp4-moe: one layer's routed experts resident on a GPU (fp4_moe.h) vs the CPU kernel
-// (cpu_moe.h): same inputs, both exact, so they must agree to fp32 summation order; then the
-// GPU time per layer with fresh random experts every repetition.
+// (cpu_moe.h): same inputs, every expert's output row must have the same bits; then the GPU
+// time per layer with fresh random experts every repetition.
 //
 //   bench-fp4-moe -m <model.gguf> [--layer 20] [--dev 0] [--reps 200]
 
@@ -8,7 +8,7 @@
 #include "fp4_moe.h"
 #include "model.h"
 
-#include <cmath>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <random>
@@ -52,47 +52,34 @@ int main(int argc, char** argv) {
     for (j = 0; j < K; j++) w[j] = w[j] / tot * hp.expert_weights_scale;
   };
   void* scratch;
-  CHECK(hipMalloc(&scratch, fp4_moe_scratch_bytes(E, F, K)));
-  void* cscratch;
-  CHECK(hipMalloc(&cscratch, fp4_moe_canon_scratch_bytes(E, F, K)));
+  CHECK(hipMalloc(&scratch, fp4_moe_canon_rows_scratch_bytes(E, F, K, 1)));
   float *dx, *dy, *dw;
   int* dids;
   CHECK(hipMalloc(&dx, E * 4));
-  CHECK(hipMalloc(&dy, E * 4));
+  CHECK(hipMalloc(&dy, (size_t)K * E * 4));
   CHECK(hipMalloc(&dw, (size_t)reps * K * 4));
   CHECK(hipMalloc(&dids, (size_t)reps * K * 4));
 
-  // accuracy: 3 random cases against the CPU kernel
-  CpuMoeKernel cpu(E, F, K, 32);
+  // 3 random cases against the CPU kernel, bit for bit
+  CpuMoeKernel cpu(E, F, K, 16);
+  bool failed = false;
   for (int c = 0; c < 3; c++) {
-    std::vector<float> x(E), yc(E), yg(E), w(K);
+    std::vector<float> x(E), yc((size_t)K * E), yg((size_t)K * E), w(K);
     std::vector<int> ids(K);
     for (auto& v : x) v = nd(rng);
     pick(ids.data(), w.data());
-    cpu.forward(CpuExperts{l.gate_exps, l.up_exps, l.down_exps, hp.swiglu_clamp[layer]}, x.data(), ids.data(), w.data(), K,
-                yc.data());
+    cpu.forward_canon_rows(CpuExperts{l.gate_exps, l.up_exps, l.down_exps, hp.swiglu_clamp[layer]}, x.data(), ids.data(),
+                           w.data(), K, yc.data());
     CHECK(hipMemcpy(dx, x.data(), E * 4, hipMemcpyHostToDevice));
     CHECK(hipMemcpy(dids, ids.data(), K * 4, hipMemcpyHostToDevice));
     CHECK(hipMemcpy(dw, w.data(), K * 4, hipMemcpyHostToDevice));
-    fp4_moe(gx, dx, dids, dw, K, hp.swiglu_clamp[layer], dy, scratch, s);
-    CHECK(hipMemcpyAsync(yg.data(), dy, E * 4, hipMemcpyDeviceToHost, s));
+    fp4_moe_canon_rows(gx, dx, ExpertSel{dids, dw, nullptr, 0}, K, 1, hp.swiglu_clamp[layer], dy, scratch, s);
+    CHECK(hipMemcpyAsync(yg.data(), dy, yg.size() * 4, hipMemcpyDeviceToHost, s));
     CHECK(hipStreamSynchronize(s));
-    double num = 0, den = 0;
-    for (int i = 0; i < E; i++) { num += (double)(yg[i] - yc[i]) * (yg[i] - yc[i]); den += (double)yc[i] * yc[i]; }
-    printf("case %d: GPU vs CPU kernel relerr %.2e\n", c, sqrt(num / den));
-    // placement-invariant numerics: the GPU must give the CPU's bits exactly
-    std::vector<float> ycc(E), ygc(E);
-    cpu.forward_canon(CpuExperts{l.gate_exps, l.up_exps, l.down_exps, hp.swiglu_clamp[layer]}, x.data(), ids.data(),
-                      w.data(), K, ycc.data());
-    fp4_moe_canon(gx, dx, dids, dw, K, hp.swiglu_clamp[layer], dy, cscratch, s);
-    CHECK(hipMemcpyAsync(ygc.data(), dy, E * 4, hipMemcpyDeviceToHost, s));
-    CHECK(hipStreamSynchronize(s));
-    int nd_ = 0;
-    for (int i = 0; i < E; i++) nd_ += memcmp(&ycc[i], &ygc[i], 4) != 0;
-    double n2 = 0;
-    for (int i = 0; i < E; i++) n2 += (double)(ycc[i] - yc[i]) * (ycc[i] - yc[i]);
-    printf("        canonical: GPU vs CPU %d of %d outputs differ; canonical vs current CPU relerr %.2e\n", nd_, E,
-           sqrt(n2 / den));
+    long diff = 0;
+    for (size_t i = 0; i < yc.size(); i++) diff += memcmp(&yc[i], &yg[i], 4) != 0;
+    printf("case %d: GPU vs CPU kernel: %ld of %zu outputs differ\n", c, diff, yc.size());
+    failed |= diff != 0;
   }
 
   // speed: a fresh expert set per repetition (113 MB of weights each, no cache reuse)
@@ -104,25 +91,18 @@ int main(int argc, char** argv) {
   hipEvent_t e0, e1;
   CHECK(hipEventCreate(&e0));
   CHECK(hipEventCreate(&e1));
-  for (int r = 0; r < 5; r++) fp4_moe(gx, dx, dids + r * K, dw + r * K, K, hp.swiglu_clamp[layer], dy, scratch, s);
+  auto run = [&](int r) { fp4_moe_canon_rows(gx, dx, ExpertSel{dids + r * K, dw + r * K, nullptr, 0}, K, 1, hp.swiglu_clamp[layer], dy, scratch, s); };
+  for (int r = 0; r < std::min(reps, 5); r++) run(r);
   CHECK(hipEventRecord(e0, s));
-  for (int r = 0; r < reps; r++) fp4_moe(gx, dx, dids + r * K, dw + r * K, K, hp.swiglu_clamp[layer], dy, scratch, s);
+  for (int r = 0; r < reps; r++) run(r);
   CHECK(hipEventRecord(e1, s));
   CHECK(hipEventSynchronize(e1));
   float ms;
   CHECK(hipEventElapsedTime(&ms, e0, e1));
   const double us = ms * 1000 / reps, bytes = 3.0 * ggml_nbytes(l.gate_exps) / X * K;
   printf("GPU %d: %.1f us per layer (6 experts, %.1f MB) = %.0f GB/s\n", dev, us, bytes / 1e6, bytes / (us * 1e-6) / 1e9);
-  CHECK(hipEventRecord(e0, s));
-  for (int r = 0; r < reps; r++) fp4_moe_canon(gx, dx, dids + r * K, dw + r * K, K, hp.swiglu_clamp[layer], dy, cscratch, s);
-  CHECK(hipEventRecord(e1, s));
-  CHECK(hipEventSynchronize(e1));
-  CHECK(hipEventElapsedTime(&ms, e0, e1));
-  const double usc = ms * 1000 / reps;
-  printf("GPU %d canonical: %.1f us per layer = %.0f GB/s (%+.0f%%)\n", dev, usc, bytes / (usc * 1e-6) / 1e9, (usc / us - 1) * 100);
-  printf("for scale: the CPU kernel takes ~1650 us per layer (66 ms / 40)\n");
   fp4_free(gx.gate);
   fp4_free(gx.up);
   fp4_free(gx.down);
-  return 0;
+  return failed;
 }

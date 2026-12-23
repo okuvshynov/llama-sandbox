@@ -130,7 +130,9 @@ float canon_dot_ref(const uint8_t* row, const CanonAct& a) {
 // table (kE2m1Twice + 12); the activation digits are in natural order, so byte i of both
 // registers is the same element (loaded once for the R rows). vpdpbusd sums 4 products per
 // 32-bit lane: a block's sum is spread over 8 lanes, collected by an integer transpose-reduce of
-// 8 registers (order-free: integers). Rows are prefetched into L2 16 KB ahead, as in cpu_moe.cpp.
+// 8 registers (order-free: integers). Rows are prefetched into L2 16 KB ahead: a
+// thread's next task is often the adjacent block of rows (cpu_moe.cpp hands them out in pairs, README step 82), so
+// that is the rows it needs next (79 -> 67 ms per token when measured, results/bench-cpu-moe-*.txt).
 namespace {
 
 constexpr int kPrefetch = 16384;

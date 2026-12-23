@@ -4,18 +4,18 @@
 //   bench-cpu-moe -m <model.gguf> [-t 32] [--tokens 5] [--check-layers 0,20,39] [-k 6] [--batch T]
 //
 // --batch T: prompt chunks (forward_batch): T tokens all routed to the same k experts per layer,
-// batched against T one-token calls, fast and canonical, outputs compared bit for bit.
+// batched against T one-token calls, outputs compared bit for bit.
 // --replay LOG [--placement FILE --resident N --half 256]: the runtime's prompt workload: the
 // prompt tokens of a --log-routing file in half-chunks, per layer forward_batch on the pairs whose
 // expert is not among the placement's top N (the CPU's); random inputs; time per phase.
 // -k: experts per layer in the speed part (the runtime's CPU usually gets 1-2: its misses)
 // --decode D[,D...] [--layers 4] [--steps 30]: a verify step's CPU work (README step 56): per layer
-// one forward_batch (canonical) of D tokens, each with its own fresh expert; the dynamic vs a
+// one forward_batch of D tokens, each with its own fresh expert; the dynamic vs a
 // static schedule, on the model's mapping (4 KB pages) vs a copy of the first --layers layers'
 // experts in 2 MB pages (madvise(MADV_HUGEPAGE)); the read-only control on both. --gap-us N: idle
 // N us between calls (the runtime's host waits ~1-2 ms per layer for the GPU; workers may sleep).
 // --warm D[,D...] [--steps 30]: the ceiling of a prefetch to the CPU's caches (README step 77): the
-// same call (D tokens, each its own expert; canonical and fast kernels) on fresh experts every
+// same call (D tokens, each its own expert) on fresh experts every
 // call (from DRAM) vs on the same experts every call (from L2 + L3 when they fit: one expert
 // 18.8 MB, L2 16 MB + L3 22 MB here), and the read-only control both ways; without and with a
 // 1.5 ms idle gap between calls, after a pass that maps the pages (first touches are faults).
@@ -189,16 +189,13 @@ int main(int argc, char** argv) {
   printf("# accuracy vs the double-precision reference math\n");
   for (int L : check) {
     std::vector<int> ids;
-    std::vector<float> w, x, y1(E), y2(E);
+    std::vector<float> w, x, y2(E), y3(E);
     pick(ids, w, x);
     const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
-    std::vector<float> y3(E);
-    kern.forward(ex, x.data(), ids.data(), w.data(), K, y1.data());
     gg[L]->run(cpu, x.data(), ids.data(), w.data(), y2.data());
     kern.forward_canon(ex, x.data(), ids.data(), w.data(), K, y3.data());
     const auto r = reference(m.layers[L], x.data(), ids.data(), w.data(), K, E, F, hp.swiglu_clamp[L]);
-    printf("layer %2d: ours relerr %.2e   canonical %.2e   ggml (q8_0 activations) relerr %.2e\n", L, rel(y1, r),
-           rel(y3, r), rel(y2, r));
+    printf("layer %2d: ours relerr %.2e   ggml (q8_0 activations) relerr %.2e\n", L, rel(y3, r), rel(y2, r));
     // the vector canonical dot against its scalar specification, every row of one expert's matrices
     for (int mi = 0; mi < 3; mi++) {
       const ggml_tensor* W = mi == 0 ? m.layers[L].gate_exps : mi == 1 ? m.layers[L].up_exps : m.layers[L].down_exps;
@@ -232,10 +229,10 @@ int main(int argc, char** argv) {
       for (int D : warm) {
         if (D < 1 || D > 8) continue;
         std::vector<float> out((size_t)D * E);
-        double res[2][3];  // [cold, warm][canonical kernel, fast kernel, control]
-        CpuMoeKernel::BatchStats ph[2] = {};  // the canonical calls' phases, cold and warm
+        double res[2][2];  // [cold, warm][the kernel, control]
+        CpuMoeKernel::BatchStats ph[2] = {};  // the kernel's phases, cold and warm
         for (int hot = 0; hot < 2; hot++)
-          for (int v = 0; v < 3; v++) {
+          for (int v = 0; v < 2; v++) {
             if (v == 0) kern.bstats = {};
             std::mt19937 r2(3000 + D);
             std::vector<int> ids;
@@ -254,7 +251,7 @@ int main(int argc, char** argv) {
               std::vector<CpuMoeKernel::CpuRoute> r(D);
               for (int t = 0; t < D; t++) r[t] = {ids.data() + t, w.data() + t, 1};
               auto t0 = Clock::now();
-              if (v < 2) kern.forward_batch(ex, x.data(), D, r.data(), v == 0, out.data());
+              if (v == 0) kern.forward_batch(ex, x.data(), D, r.data(), out.data());
               else { volatile uint64_t sink = kern.touch(ex, ids.data(), D); (void)sink; }
               if (c >= 0) ms += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
               if (gap > 0) std::this_thread::sleep_for(std::chrono::microseconds(gap));
@@ -263,14 +260,14 @@ int main(int argc, char** argv) {
             if (v == 0) ph[hot] = kern.bstats;
           }
         if (gap < 0) continue;
-        printf("gap %4d us, D %d: canonical cold %s warm %s (x%.2f) | fast cold %s warm %s (x%.2f) | control cold %s warm %s (x%.2f)\n",
+        printf("gap %4d us, D %d: cold %s warm %s (x%.2f) | control cold %s warm %s (x%.2f)\n",
                gap, D, f(res[0][0]).c_str(), f(res[1][0]).c_str(), res[0][0] / res[1][0], f(res[0][1]).c_str(), f(res[1][1]).c_str(),
-               res[0][1] / res[1][1], f(res[0][2]).c_str(), f(res[1][2]).c_str(), res[0][2] / res[1][2]);
-        for (int hot = 0; hot < 2; hot++) {  // per call, the canonical kernel's phases (ms; the stats include the 2 untimed calls)
+               res[0][1] / res[1][1]);
+        for (int hot = 0; hot < 2; hot++) {  // per call, the kernel's phases (ms; the stats include the 2 untimed calls)
           const CpuMoeKernel::BatchStats& p = ph[hot];
           const double c = (double)std::max(1L, p.calls);
-          printf("    %s phases per call: prep %.3f inputs %.3f gate_up %.3f act %.3f down %.3f sum %.3f\n", hot ? "warm" : "cold",
-                 p.prep / c, p.inputs / c, p.gate_up / c, p.act / c, p.down / c, p.sum / c);
+          printf("    %s phases per call: prep %.3f inputs %.3f gate_up %.3f act %.3f down %.3f\n", hot ? "warm" : "cold",
+                 p.prep / c, p.inputs / c, p.gate_up / c, p.act / c, p.down / c);
         }
       }
     // the same expert through forward_batch and through a bare loop of its 32-row tasks
@@ -329,7 +326,7 @@ int main(int argc, char** argv) {
         double t_fb = 0, t_bare = 0, t_gu = 0, t_d = 0;
         for (int c = -8; c < n; c++) {
           auto t0 = Clock::now();
-          kern.forward_batch(ex, x.data(), 1, &r, true, out.data());
+          kern.forward_batch(ex, x.data(), 1, &r, out.data());
           if (c >= 0) t_fb += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
           if (gap_us) std::this_thread::sleep_for(std::chrono::microseconds(gap_us));  // both preceded by the gap
           double a0 = 0, a1 = 0, a2 = 0;
@@ -434,7 +431,7 @@ int main(int argc, char** argv) {
                 std::vector<CpuMoeKernel::CpuRoute> r(D);
                 for (int t = 0; t < D; t++) r[t] = {ids.data() + t, w.data() + t, 1};
                 auto t0 = Clock::now();
-                if (v < 2) kern.forward_batch(ex, x.data(), D, r.data(), true, out.data());
+                if (v < 2) kern.forward_batch(ex, x.data(), D, r.data(), out.data());
                 else { volatile uint64_t sink = kern.touch(ex, ids.data(), D); (void)sink; }
                 ms += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
                 if (gap_us) std::this_thread::sleep_for(std::chrono::microseconds(gap_us));
@@ -456,16 +453,14 @@ int main(int argc, char** argv) {
       for (int L = 0; L < NL; L++) {
         const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
         std::vector<float> a(9 * E), b(9 * E);
-        for (int canon = 0; canon < 2; canon++) {
-          kern.batch_sched = CpuMoeKernel::kDynamic;
-          kern.forward_batch(ex, x.data(), 3, r.data(), canon, a.data());
-          kern.batch_sched = CpuMoeKernel::kStatic;
-          kern.forward_batch(ex, x.data(), 3, r.data(), canon, b.data());
-          diff += memcmp(a.data(), b.data(), (canon ? 9 : 3) * E * 4) != 0;
-        }
+        kern.batch_sched = CpuMoeKernel::kDynamic;
+        kern.forward_batch(ex, x.data(), 3, r.data(), a.data());
+        kern.batch_sched = CpuMoeKernel::kStatic;
+        kern.forward_batch(ex, x.data(), 3, r.data(), b.data());
+        diff += memcmp(a.data(), b.data(), a.size() * 4) != 0;
       }
       kern.batch_sched = sched;
-      printf("# static vs dynamic, 3 tokens sharing experts, fast and canonical, %d layers: %ld differ\n", NL, diff);
+      printf("# static vs dynamic, 3 tokens sharing experts, %d layers: %ld differ\n", NL, diff);
     }
     // where a call's time goes (README step 57): forward_batch's phases per call, the one-token
     // kernel on the same experts, and an empty parallel region (fork + join of the thread team)
@@ -490,7 +485,7 @@ int main(int argc, char** argv) {
               if (pass == 0) {
                 std::vector<CpuMoeKernel::CpuRoute> r(D);
                 for (int t = 0; t < D; t++) r[t] = {ids.data() + t, w.data() + t, 1};
-                kern.forward_batch(ex, x.data(), D, r.data(), true, out.data());
+                kern.forward_batch(ex, x.data(), D, r.data(), out.data());
               } else if (pass == 1) {
                 kern.forward_canon_rows(ex, x.data(), ids.data(), w.data(), D, out.data());  // one token, D experts
               } else {
@@ -504,9 +499,9 @@ int main(int argc, char** argv) {
               if (gap) std::this_thread::sleep_for(std::chrono::microseconds(gap));
             }
         const auto& b = kern.bstats;
-        printf("D %d: forward_batch %.3f = prep %.3f + inputs %.3f + gate_up %.3f + act %.3f + down %.3f + sum %.3f | "
+        printf("D %d: forward_batch %.3f = prep %.3f + inputs %.3f + gate_up %.3f + act %.3f + down %.3f | "
                "one-token kernel %.3f | empty parallel region %.3f\n", D, wall_b / n, b.prep / n, b.inputs / n,
-               b.gate_up / n, b.act / n, b.down / n, b.sum / n, wall_1 / n, wall_e / n);
+               b.gate_up / n, b.act / n, b.down / n, wall_1 / n, wall_e / n);
       }
     }
     return 0;
@@ -549,96 +544,86 @@ int main(int argc, char** argv) {
     std::vector<float> x((size_t)half * E);
     for (auto& v : x) v = nd(rng);
     std::vector<float> out((size_t)half * KS * E);
-    for (int canon = 0; canon < 2; canon++) {
-      kern.bstats = {};
-      auto t0 = Clock::now();
-      for (int h0 = 0; h0 < T; h0 += half) {
-        const int n = std::min(half, T - h0);
-        for (int L = 0; L < hp.n_layer && L < nl; L++) {
-          std::vector<int> cid((size_t)n * K);
-          std::vector<float> cw((size_t)n * K);
-          std::vector<CpuMoeKernel::CpuRoute> r(n);
-          for (int t = 0; t < n; t++) {
-            int c = 0;
-            for (int j = 0; j < kk; j++) {
-              const int e = ids[h0 + t][(size_t)L * kk + j];
-              if (e < 0 || res[(size_t)L * hp.n_expert + e]) continue;
-              cid[(size_t)t * K + c] = e;
-              cw[(size_t)t * K + c] = ws[h0 + t][(size_t)L * kk + j];
-              c++;
-            }
-            r[t] = {cid.data() + (size_t)t * K, cw.data() + (size_t)t * K, c};
+    kern.bstats = {};
+    auto t0 = Clock::now();
+    for (int h0 = 0; h0 < T; h0 += half) {
+      const int n = std::min(half, T - h0);
+      for (int L = 0; L < hp.n_layer && L < nl; L++) {
+        std::vector<int> cid((size_t)n * K);
+        std::vector<float> cw((size_t)n * K);
+        std::vector<CpuMoeKernel::CpuRoute> r(n);
+        for (int t = 0; t < n; t++) {
+          int c = 0;
+          for (int j = 0; j < kk; j++) {
+            const int e = ids[h0 + t][(size_t)L * kk + j];
+            if (e < 0 || res[(size_t)L * hp.n_expert + e]) continue;
+            cid[(size_t)t * K + c] = e;
+            cw[(size_t)t * K + c] = ws[h0 + t][(size_t)L * kk + j];
+            c++;
           }
-          const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
-          kern.forward_batch(ex, x.data(), n, r.data(), canon, out.data());
+          r[t] = {cid.data() + (size_t)t * K, cw.data() + (size_t)t * K, c};
         }
+        const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
+        kern.forward_batch(ex, x.data(), n, r.data(), out.data());
       }
-      const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
-      const auto& b = kern.bstats;
-      printf("%s: %.0f ms, %ld pairs over %ld experts (%.3f ms per pair); ms: prep %.0f inputs %.0f gate_up %.0f act %.0f down %.0f sum %.0f\n",
-             canon ? "canonical" : "fast", ms, b.pairs, b.experts, ms / b.pairs, b.prep, b.inputs, b.gate_up, b.act, b.down, b.sum);
     }
+    const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+    const auto& b = kern.bstats;
+    printf("%.0f ms, %ld pairs over %ld experts (%.3f ms per pair); ms: prep %.0f inputs %.0f gate_up %.0f act %.0f down %.0f\n",
+           ms, b.pairs, b.experts, ms / b.pairs, b.prep, b.inputs, b.gate_up, b.act, b.down);
     return 0;
   }
   if (batch > 0) {
     const int T = batch;
     printf("# batch: %d tokens x the same %d experts, all %d layers\n", T, KS, hp.n_layer);
-    for (int canon = 0; canon < 2; canon++) {
-      double ms_one = 0, ms_batch = 0;
-      long diff = 0;
-      for (int L = 0; L < hp.n_layer; L++) {
-        std::vector<int> ids;
-        std::vector<float> w, x0, x((size_t)T * E);
-        pick(ids, w, x0);
-        for (auto& v : x) v = nd(rng);
-        const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
-        const size_t rows = canon ? (size_t)T * KS : (size_t)T;
-        std::vector<float> y1(rows * E), y2(rows * E);
-        auto t0 = Clock::now();
-        for (int t = 0; t < T; t++) {
-          if (canon) kern.forward_canon_rows(ex, x.data() + (size_t)t * E, ids.data(), w.data(), KS, y1.data() + (size_t)t * KS * E);
-          else kern.forward(ex, x.data() + (size_t)t * E, ids.data(), w.data(), KS, y1.data() + (size_t)t * E);
-        }
-        auto t1 = Clock::now();
-        std::vector<CpuMoeKernel::CpuRoute> r(T, {ids.data(), w.data(), KS});
-        kern.forward_batch(ex, x.data(), T, r.data(), canon, y2.data());
-        auto t2 = Clock::now();
-        ms_one += std::chrono::duration<double, std::milli>(t1 - t0).count();
-        ms_batch += std::chrono::duration<double, std::milli>(t2 - t1).count();
-        diff += memcmp(y1.data(), y2.data(), y1.size() * 4) != 0;
-      }
-      printf("%s: one token at a time %.1f ms, batched %.1f ms (%.3f vs %.3f ms per expert-token); layers differing: %ld\n",
-             canon ? "canonical" : "fast", ms_one, ms_batch, ms_one / (hp.n_layer * T * KS), ms_batch / (hp.n_layer * T * KS), diff);
+    double ms_one = 0, ms_batch = 0;
+    long diff = 0;
+    for (int L = 0; L < hp.n_layer; L++) {
+      std::vector<int> ids;
+      std::vector<float> w, x0, x((size_t)T * E);
+      pick(ids, w, x0);
+      for (auto& v : x) v = nd(rng);
+      const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
+      const size_t rows = (size_t)T * KS;
+      std::vector<float> y1(rows * E), y2(rows * E);
+      auto t0 = Clock::now();
+      for (int t = 0; t < T; t++)
+        kern.forward_canon_rows(ex, x.data() + (size_t)t * E, ids.data(), w.data(), KS, y1.data() + (size_t)t * KS * E);
+      auto t1 = Clock::now();
+      std::vector<CpuMoeKernel::CpuRoute> r(T, {ids.data(), w.data(), KS});
+      kern.forward_batch(ex, x.data(), T, r.data(), y2.data());
+      auto t2 = Clock::now();
+      ms_one += std::chrono::duration<double, std::milli>(t1 - t0).count();
+      ms_batch += std::chrono::duration<double, std::milli>(t2 - t1).count();
+      diff += memcmp(y1.data(), y2.data(), y1.size() * 4) != 0;
     }
+    printf("one token at a time %.1f ms, batched %.1f ms (%.3f vs %.3f ms per expert-token); layers differing: %ld\n",
+           ms_one, ms_batch, ms_one / (hp.n_layer * T * KS), ms_batch / (hp.n_layer * T * KS), diff);
     return 0;
   }
   printf("# speed: one token = %d layers x %d experts (%.1f MB of weights)\n", hp.n_layer, KS,
          hp.n_layer * KS * 3.0 * ggml_nbytes(m.layers[0].gate_exps) / hp.n_expert / 1e6);
   const double bytes = hp.n_layer * KS * 3.0 * ggml_nbytes(m.layers[0].gate_exps) / hp.n_expert;
   for (int t = 0; t < tokens; t++) {
-    double ms[3] = {0, 0, 0};
-    for (int impl = 0; impl < 3; impl++) {  // fresh experts for each implementation
+    double ms[2] = {0, 0};
+    for (int impl = 0; impl < 2; impl++) {  // fresh experts for each implementation
       std::vector<int> ids;
       std::vector<float> w, x, y(E);
       for (int L = 0; L < hp.n_layer; L++) {
         pick(ids, w, x);
         auto t0 = Clock::now();
+        const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
         if (impl == 0) {
-          const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
-          kern.forward(ex, x.data(), ids.data(), w.data(), KS, y.data());
-        } else if (impl == 1) {
-          const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
           kern.forward_canon(ex, x.data(), ids.data(), w.data(), KS, y.data());
         } else {
-          const CpuExperts ex = {m.layers[L].gate_exps, m.layers[L].up_exps, m.layers[L].down_exps, hp.swiglu_clamp[L]};
           volatile uint64_t sink = kern.touch(ex, ids.data(), KS);
           (void)sink;
         }
         ms[impl] += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
       }
     }
-    printf("token %d: ours %.1f ms (%.0f GB/s)   canonical %.1f ms (%.0f GB/s)   read-only control %.1f ms (%.0f GB/s)\n", t,
-           ms[0], bytes / ms[0] / 1e6, ms[1], bytes / ms[1] / 1e6, ms[2], bytes / ms[2] / 1e6);
+    printf("token %d: ours %.1f ms (%.0f GB/s)   read-only control %.1f ms (%.0f GB/s)\n", t,
+           ms[0], bytes / ms[0] / 1e6, ms[1], bytes / ms[1] / 1e6);
   }
   return 0;
 }

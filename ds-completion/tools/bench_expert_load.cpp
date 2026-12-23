@@ -9,8 +9,8 @@
 //    path, plus the loader threads' CPU time per load.
 // 2. CPU interference: the CPU expert kernel (40 layers x 6 random experts, 16 threads, as a
 //    token's misses) while the 4 dies load at a paced rate.
-// 3. GPU interference: per die, a decode-like step (per layer: copy x in, fp4_moe_chunk of 6
-//    tokens on resident experts, copy y out, wait: 40 layers) while the same die loads its share
+// 3. GPU interference: per die, a decode-like step (per layer: copy x in, fp4_moe_canon_rows of 6
+//    tokens on resident experts, copy the rows out, wait: 40 layers) while the same die loads its share
 //    of a 4-die rate on a low-priority stream.
 // (Copying in 1 MB pieces instead of whole matrices was tried: no better in 3.)
 
@@ -161,8 +161,8 @@ int main(int argc, char** argv) {
       for (int L : B.layers) {
         for (auto& v : ids) v = (int)(rng() % hp.n_expert);
         const Layer& ly = B.m.layers[L];
-        cpu.forward(CpuExperts{ly.gate_exps, ly.up_exps, ly.down_exps, hp.swiglu_clamp[L]}, x.data(), ids.data(), w.data(), K,
-                    y.data());
+        cpu.forward_canon(CpuExperts{ly.gate_exps, ly.up_exps, ly.down_exps, hp.swiglu_clamp[L]}, x.data(), ids.data(),
+                          w.data(), K, y.data());
       }
     };
     for (int r = 0; r < 5; r++) token();
@@ -191,7 +191,7 @@ int main(int argc, char** argv) {
   }
 
   // 3. GPU interference, one die at a time
-  printf("\n## 3. decode-like step on one die (40 x [copy in, fp4_moe_chunk 6 tokens x 6 experts, copy out, wait])\n");
+  printf("\n## 3. decode-like step on one die (40 x [copy in, fp4_moe_canon_rows 6 tokens x 6 experts, copy 3 rows a token out, wait])\n");
   printf("##    with this die's share of a 4-die load rate, low-priority stream\n");
   printf("die  path    target loads/s  achieved (x4)  step ms  (vs none)\n");
   for (int d = 0; d < kDies; d++) {
@@ -210,20 +210,22 @@ int main(int argc, char** argv) {
       }
     }
     int* dsel;
-    float *dx, *dy, *hx;
+    float *dx, *dy, *hx, *hy;
     void* scr;
     CHECK(hipMalloc(&dsel, sel.size() * 4));
     CHECK(hipMalloc(&dx, (size_t)M * E * 4));
-    CHECK(hipMalloc(&dy, (size_t)M * E * 4));
+    CHECK(hipMalloc(&dy, (size_t)M * K * E * 4));
+    const size_t out_bytes = (size_t)M * 3 * E * 4;  // the engine's early copy: 3 rows a token (Runtime::early_rows)
     CHECK(hipHostMalloc(&hx, (size_t)M * E * 4, 0));
-    CHECK(hipMalloc(&scr, fp4_moe_scratch_bytes(E, F, K, M)));
+    CHECK(hipHostMalloc(&hy, out_bytes, 0));
+    CHECK(hipMalloc(&scr, fp4_moe_canon_rows_scratch_bytes(E, F, K, M)));
     CHECK(hipMemcpy(dsel, sel.data(), sel.size() * 4, hipMemcpyHostToDevice));
     for (int i = 0; i < M * E; i++) hx[i] = 0.01f * (i % 97);
     auto step = [&] {
       for (int L = 0; L < 40; L++) {
         CHECK(hipMemcpyAsync(dx, hx, (size_t)M * E * 4, hipMemcpyHostToDevice, s));
-        fp4_moe_chunk(pools[d].view, dx, ExpertSel{dsel + 1, (const float*)(dsel + 1 + K), dsel, stride}, K, M, 10.0f, dy, scr, s);
-        CHECK(hipMemcpyAsync(hx, dy, (size_t)M * E * 4, hipMemcpyDeviceToHost, s));
+        fp4_moe_canon_rows(pools[d].view, dx, ExpertSel{dsel + 1, (const float*)(dsel + 1 + K), dsel, stride}, K, M, 10.0f, dy, scr, s);
+        CHECK(hipMemcpyAsync(hy, dy, out_bytes, hipMemcpyDeviceToHost, s));
         CHECK(hipStreamSynchronize(s));
       }
     };
@@ -259,6 +261,7 @@ int main(int argc, char** argv) {
     }
     for (void* p : {(void*)dsel, (void*)dx, (void*)dy, scr}) CHECK(hipFree(p));
     CHECK(hipHostFree(hx));
+    CHECK(hipHostFree(hy));
     CHECK(hipStreamDestroy(s));
   }
   return 0;
