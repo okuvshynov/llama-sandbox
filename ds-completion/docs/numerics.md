@@ -50,7 +50,8 @@ With `--canon` (README steps 28, 31, 80) both sides use one canonical accumulati
 die and on the CPU. That is what lets the adaptive cache move experts while decoding, speculation
 match plain decoding under it (and what let two machines print one machine's bytes, README step
 111); it is the
-configuration QUICKSTART.md recommends.
+configuration QUICKSTART.md recommends. Its distance from the reference is the fast kernels': in a
+layer given the reference's own input the two differ in the last bits of fp32 (step 365).
 
 ## Why fp16 and not fp32 after dequantization
 

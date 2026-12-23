@@ -412,7 +412,7 @@ class Runtime {
   // (31 MB a unit of 256 tokens). ev_combined: the main stream has read the rows of the unit
   // before (the buffer is one); ev_rows_home: this unit's rows are all there. Die::taken: its
   // host buffer has been read (the die's next copy to the host waits for it)
-  bool rows_side = true;  // false (DS_ROWS_MAIN_STREAM): the copies in the main stream, as before
+  bool rows_side = false;  // set with the dies (setup_experts); stays false with DS_ROWS_MAIN_STREAM: the copies in the main stream, as before
   hipEvent_t ev_combined = nullptr, ev_rows_home = nullptr;
   // A short forward with --canon (step 307): the copies of the dies' rows into the home die are
   // issued when the lists are on the host, by the counts (dies_copy_back), and by a thread of
