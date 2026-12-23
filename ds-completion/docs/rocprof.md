@@ -22,7 +22,7 @@ tokens): the trace has one line per kernel launch, about 2,200 per generated tok
 
     # kernels only: the cheapest useful mode
     $RP --kernel-trace --stats -d prof -o k --output-format csv -- \
-        bin-hip/ds-completion -m $M -p "..." --chat -n 64 --rt $F8 --canon \
+        bin-hip/ds-completion -m $M -p "..." --chat -n 64 --rt $F8 \
         --placement placements/study30.txt
 
     # kernels + HIP calls + memory copies, and a timeline to look at

@@ -12,7 +12,7 @@ many users at once.
 New to the code: [docs/start-here.md](docs/start-here.md), two pages. How to build and run it:
 [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-12-21, step 360)
+## Status (2026-12-22, step 368)
 
 The one place for today's numbers: the other documents link here. `scripts/check.py unit`
 compares the speeds below with the speed check's baselines (`tests/status_check.py`).

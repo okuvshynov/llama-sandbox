@@ -1,6 +1,6 @@
 # Where the experts are, and how they move
 
-A description of the code as it is (2026-12-21, step 360), for the fastest settings
+A description of the code as it is (2026-12-22, step 368), for the fastest settings
 (`scripts/fastest.sh`: a placement, the adaptive cache with `--cache-wait`, the draft and
 speculation, `--prefill-load`) and one request: a long prompt, then generated tokens.
 The reasons and the measurements are in [steps.md](steps.md); the prompt's path as a whole is
