@@ -15601,6 +15601,17 @@ behind die 0's next front, and a faster link has nothing left to give here.
 | 6,106 | 341.7 -> 355.9 (+4.2%) | 388.6 -> 408.8 (+5.2%) |
 | 30,504 | 502.6 -> 542.8 (+8.0%) | 519.0 -> 560.8 (+8.1%) |
 
-**The decision.** Kept. It costs 5 expert slots on each of the three dies and 1.4 GB of host memory. Generation runs the shared expert on
+**The decision.** Kept. It costs 5 expert slots on each of the three dies and 1.4 GB of host memory; the 1,989-token
+prompt so loads 15 experts more (10,848, was 10,833), the number `tests/cases_check.py` asks for. Generation runs the shared expert on
 die 0 as before. The slack is used up: the rows are home 1.6 ms before die 0 needs them (6 before), so more work cannot move
 this way until the dies' experts are faster.
+
+**The checks** (2026-12-23, sclk 6):
+
+| check | result |
+|---|---|
+| `scripts/check.py default` | 13 of 14; in the last one the reply was right and the number of loads was the old one (above). With the new number that case passes |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all passed |
+| `scripts/check.py speed --store` | all passed, 24 replies the stored bytes. 6,106 tokens 336.5 -> 348.6 t/s, 30,504 501.4 -> 540.3 (new baselines); 1,989 143.6, 2.6% under its baseline, which stays: inside its 3%, though at its lower edge, and 0.9% in the A/B. As a chat turn 409 at 6,109, 562 at 30,507 |
+| generation, in the same | mean 48.56 t/s against 48.80 (-0.5%), seven of eight prompts 0.4-1.0% lower: inside the check's 2%; whether the 15 slots cost it was not measured |
+| the workstation with huge pages (issue 188), 30,507 tokens, three runs | 562.2 t/s, was 520.0 with #210 (+8.1%); generation 45.2, was 44.5 |

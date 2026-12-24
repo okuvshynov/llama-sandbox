@@ -75,8 +75,23 @@ GPU 1-3 [ experts 7 ]>>>  [ experts 8 ]>>>  [ experts 9 ]>>>
 ```
 
 `experts 8` starts when die 0 has ended front 8; `>>>` is their rows' way through host memory into die 0; the digit
-is die 0's sum of that unit. So the copies cost nothing while the other dies are done before die 0's next front is. At
-a layer's end there is no next front, and die 0 waits (about 14 ms a layer).
+is die 0's sum of that unit. So the copies cost nothing while the other dies are done before die 0's next front is.
+
+Why front 9 need not wait for experts 8: attention is the only part of a layer that looks at other
+tokens, and it looks at their keys and values, which come from what a token was when it *entered* the
+layer. The experts work on each token by itself, and what they give unit 8 is first needed in the next layer:
+
+```
+unit 8 (from layer 9) --> front 8 --> experts 8 --> sum 8 --> to layer 11
+                             |
+                             | keys and values of unit 8
+                             v
+unit 9 (from layer 9) --> front 9 --> experts 9 --> sum 9 --> to layer 11
+```
+
+So this needs the order layer by layer. At a layer's end there is no next front, and die 0 waits (about
+14 ms a layer). A generated token has no next unit; a verify step cut into two was slower, as each half
+reads all the dense weights again (steps 70, 94).
 
 **The shared expert** (`SharedAway`, step 372): in a layer of 16 units or more the other dies run it, each a third of a unit's
 tokens behind its routed experts. Its weights (36 MB a layer) come to each die with the layer's loads, into one of

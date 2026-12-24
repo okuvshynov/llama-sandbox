@@ -1,6 +1,6 @@
 # the prompt speed (t/s) per long prompt, --canon --prefill-load (tests/speed_check.py; --store keeps a prompt within 2% of its baseline, p6000 within 3%);
-# p20000, p30k: the second repeat, commit ca456d3, 2026-12-23. p6000: the mean of the 11 checks from c16db71 to 46627eb, stored by hand (step 371)
+# p20000, p30k: the second repeat, commit 8dfaf09, 2026-12-23. p6000: the mean of the 11 checks from c16db71 to 46627eb, stored by hand (step 371)
 # sclk [6, 6, 6, 6]
-p20000 336.500
-p30k 501.410
+p20000 348.571
+p30k 540.261
 p6000 147.450
