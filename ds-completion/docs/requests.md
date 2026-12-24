@@ -15,7 +15,7 @@ on stdout is the protocol below; the engine's own lines (`# ...`) go to stderr a
 
     ready
 
-after the load (about two minutes).
+after the load ("The start" in README's status).
 
 ## A request
 

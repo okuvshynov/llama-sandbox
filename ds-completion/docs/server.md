@@ -6,12 +6,12 @@ Anthropic Messages API and runs the engine as a child process in its `--requests
 and then for the pi coding harness ([pi.md](pi.md)); it does what those need and refuses the
 rest.
 
-    python3 server/ds_server.py [--port 8080] [--host 127.0.0.1] [--temp 1 --top-p 0.95 --seed 0] \\
-        [--dump DIR] -- bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt \\
+    python3 server/ds_server.py [--port 8080] [--host 127.0.0.1] [--temp 1 --top-p 0.95 --seed 0] \
+        [--dump DIR] -- bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt \
         --dspark $D --spec --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 
 Everything after `--` is the engine's command; it must have `--requests`. The server prints
-`listening <port>` on stdout when the engine is loaded (about two minutes); its log and the
+`listening <port>` on stdout when the engine is loaded ("The start" in README's status); its log and the
 engine's own lines go to stderr. `--port 0` takes a free port. Ctrl-C stops both.
 
 A client: `ANTHROPIC_BASE_URL=http://127.0.0.1:8080` (or the SDK's `base_url`), any API key.

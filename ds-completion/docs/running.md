@@ -11,18 +11,20 @@ differs between the two releases is in its "The two releases".
 
 **Long generation** (reasoning, long answers): speculative decoding + the adaptive expert cache.
 The fastest setting; a long reasoning run gains most. The
-cache first registers the experts' memory with the GPUs, in the background (a minute to five
-from the page cache, half a minute from huge pages: both below; generation runs at the static
-placement's speed meanwhile), so it pays off for runs of a few minutes or more:
+cache first registers the experts' memory with the GPUs (half a minute to five
+from the page cache, half a minute from huge pages: both below), so it pays off for runs of a few minutes or more:
 
 ```bash
 cd ~/projects/llama-sandbox/ds-completion
 bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --cache-loads 800 --cache-period 8 --prefill-load \
-    -f prompt.txt --think --effort max -n 60000
+    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
+    -f prompt.txt --think --effort max -n 60000 --temp 1 --top-p 0.95
 ```
+
+`--cache-wait` holds the first prompt until the registration is done. Without it the reply starts sooner, at the
+static placement's speed, and a long prompt loads its experts more slowly.
 
 **Short runs and long prompts with short answers:** without the cache (it would not start
 loading before the run ends). A prompt of 700 tokens or more: with
@@ -126,7 +128,7 @@ Options:
   protocol: `docs/requests.md`. README steps 152, 158.
   `python3 server/ds_server.py [--port 8080] -- <this command with --requests>` puts an HTTP server
   with the Anthropic Messages API in front of it (`docs/server.md`, README step 153).
-- `-n`: max new tokens.
+- `-n N`: max new tokens, the reasoning included (default 128: give more with `--think`).
 - `--max-ctx N`: the context's size (default 65,536; QUICKSTART.md, "Limits").
 - `--prefill-chunk N`: prompt tokens per forward (default and most 512, the fastest for
   long prompts). The output does not depend on it.
@@ -137,7 +139,7 @@ Options:
 - `--prefill-load`: `--prefill-layers`, and each layer's experts that no GPU holds are loaded before the layer runs
   (README step 216), and the experts of GPU 0, which does the dense work, onto the other GPUs (step 219): no CPU
   experts in the prompt. With `--cache-loads` too (steps 230-231): the cache lends the slots and swaps between the
-  layers, and generation then starts 2-5% slower than after a prompt chunk by chunk. A layer above the last source of compressed KV (layer 20) runs the prompt's last tokens only, the same bytes (step 347), and layer 20 itself only its compressor for the tokens before its last ones (step 362; `DS_PREFILL_ALL_LAYERS=1`: every token in every layer). Its speed: the status in README.md. 218 GB cross the bus whatever the prompt's length (11 s), so a
+  layers, and generation then starts 2-5% slower than after a prompt chunk by chunk. A layer above the last source of compressed KV (layer 20) runs the prompt's last tokens only, the same bytes (step 347), and layer 20 itself only its compressor for the tokens before its last ones (step 362; `DS_PREFILL_ALL_LAYERS=1`: every token in every layer). Its speed: the status in README.md. 218 GB cross the bus whatever the prompt's length (11 s in step 232; since step 361 a whole prompt of 1,989 tokens takes under 10), so a
   prompt of fewer than 700 tokens runs chunk by chunk (step 232; `--prefill-load-min N` for another length, 0: every
   prompt loads). A stopped prompt on this path keeps nothing. `DS_PREFILL_LOAD=1` in the environment does the same
   without the least length, for running the checks on this path; `DS_PREFILL_HOME_EXPERTS=1` leaves

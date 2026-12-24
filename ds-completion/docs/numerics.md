@@ -1,8 +1,9 @@
 # Numerics: operand types, how they map to the GPUs, and accumulation
 
-Short version: fp8 and fp4 operands are dequantized **exactly** into fp16 (bf16 into fp32),
-products are exact, and **every accumulation is fp32**. Results differ from "fp32 after
-dequantization" only by summation order.
+Short version: every product is exact. fp8 x fp8 (the dense part) is multiplied as fp16 pairs and
+accumulated in fp32; fp4 x fp8 (the routed experts) is summed in integers, exactly, over each
+block of 32, and then in fp32 in a fixed order. Results differ from "fp32 after dequantization"
+only by summation order.
 
 ## What the hardware has (Vega II = gfx906)
 
@@ -10,7 +11,7 @@ dequantization" only by summation order.
 - fp32 FMA: ~14 TFLOPS per die.
 - Packed fp16: 2x the fp32 rate.
 - `v_dot2_f32_f16`: two fp16 x fp16 products summed into an fp32 accumulator, one instruction.
-- `v_dot4_i32_i8`: int8 dot products (not used).
+- `v_dot4_i32_i8`: int8 dot products (the routed experts).
 
 ## Why fp8/fp4 can be exact on fp16 hardware
 
@@ -49,13 +50,12 @@ on each device, so the output depended on where an expert ran. Both are as close
 given the reference's own input they differ in the last bits of fp32 (step 365). The fast kernels are gone; the last commit
 with them is badbccd.
 
-## Why fp16 and not fp32 after dequantization
+## Why fp16 and not fp32 for the dense fp8 weights
 
 - **The results are the same:** the products are exact either way.
 - **Fewer instructions:** `v_dot2` does two multiply-adds per instruction, and fp16 needs fewer
   bit operations to decode.
-- **Speed is about memory:** the GEMVs are memory-bound, so what matters is reading 1 byte (fp8)
-  or 0.53 bytes (fp4) per weight instead of 2 (bf16) or 4 (fp32), with a cheap decode.
+- **Less to read:** 1 byte per weight instead of 2 (bf16) or 4 (fp32), with a cheap decode.
 
 ## Against the official model
 
@@ -63,9 +63,3 @@ The reference prescribes the same fake-quantization points and fp8 matmuls with 
 accumulation (fp8 tensor cores on newer GPUs). Our reference runs are the CPU in fp32. The only
 remaining difference is summation order: per-layer errors are ~1e-7, apart from occasional fp8
 rounding flips at near ties.
-
-## Not used yet
-
-int8 dot products (`v_dot4_i32_i8`, 4 MACs per instruction). fp4 values could map to small
-integers, but e4m3 activations do not fit int8 exactly. Not needed while the GEMVs are
-memory-bound.

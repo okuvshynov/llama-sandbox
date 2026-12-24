@@ -34,6 +34,7 @@ Speed
 | 23 | Weight interleaving for TP (C3) | idea | lay out weights so each die's slice is contiguous |
 | 24 | fp8 output head | idea | halves the 2.3 ms head, but is no longer exact vs the reference |
 | 25 | Clock level by phase | idea | sclk 4-6 for decode with CPU experts, 8 once GPU experts dominate |
+| 40 | Tuned values measured again ([issue 206](https://github.com/okuvshynov/llama-sandbox/issues/206)) | idea | the constants set by an old sweep, in one table; first the least prompt length of `--prefill-load`, 700 since step 232, though a prompt that loads takes less time since step 361 |
 | 32 | Further optimization ideas (2026-10-29) | ideas | cache tuning, the dense part of a verify step and TP, speculation tuning, a faster draft: see the section below |
 
 Features and limits
@@ -41,9 +42,9 @@ Features and limits
 | | item | status | one line |
 |---|---|---|---|
 | 29 | Sampling beyond greedy | started | temperature and top-p for a minimal server (the person's benchmark). Step 148: the sampler as a library with its test. Step 149: `--temp`, `--top-p`, `--seed` in the plain loop, one seed one output on any placement. Step 150: the speculative loop samples too (the plain loop's outputs; held-out mean 41.8 t/s against 44.8 greedy, not with `--remote`). Step 151: that loss was the draws (~1 ms each and the threads' start); a vector `exp` and draws in turn: 43.1 t/s against 44.9 greedy. Step 152: `--requests`, the engine's side of the server (prompts on stdin, each on an empty context; `docs/requests.md`). Step 153: the HTTP front, `server/ds_server.py` (Anthropic Messages; the model's `encoding.py` renders and parses): the benchmark's script runs against it unchanged. Step 154: a request whose client left is cancelled (`SIGUSR1` to the engine). Sampling with `--spec` on two machines, long listed as open, went with the two machines (step 178). Next: the person's samples, the OpenAI endpoint if wanted. Greedy loops on some long reasoning (README step 48) |
-| 33 | Observability of the server | started (steps 1-3 of 4 done, steps 164-166) | a metrics page in the Prometheus format, the engine's choice of context in the protocol and the log, a log of requests as JSON lines: "Observability of the server" below (README step 162) |
-| 34 | The product and the tools | the three small steps done (steps 169-171), `fakequant` in two (172), the CPU path as its own program `ds-ref` (173). Open: where `ds-test` belongs, directory moves, a tokenizer without libllama | say and then make true which code is the product and which checks or measures it: "The product and the tools" below |
-| 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s against 69-84; step 347: the layers above 20 run a prompt's last tokens only, 1.3-1.8 times that from 6,000 tokens; steps 355-360: the indexer's scores, the experts' kernels and the attention core for a prompt's units; steps 361-363: the loads shared out by time, layer 20's compressor alone, the fp8 kernel) | on the chunk path the CPU's experts set the pace and dies 1-3 are nearly idle; with `--prefill-load` die 0's dense work does, and dies 1-3 are idle half of the time: "Prompt processing, again" below |
+| 33 | Observability of the server | started (steps 1-3 of 4 done, steps 164-166) | a metrics page in the Prometheus format, the engine's choice of context in the protocol and the log, a log of requests as JSON lines: "The server: what is left" below (README step 162) |
+| 34 | The product and the tools | the three small steps done (steps 169-171), `fakequant` in two (172), the CPU path as its own program `ds-ref` (173). Open: where `ds-test` belongs, directory moves, a tokenizer without libllama | say and then make true which code is the product and which checks or measures it: "The code" below |
+| 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s against 69-84; step 347: the layers above 20 run a prompt's last tokens only, 1.3-1.8 times that from 6,000 tokens; steps 355-360: the indexer's scores, the experts' kernels and the attention core for a prompt's units; steps 361-363: the loads shared out by time, layer 20's compressor alone, the fp8 kernel; step 369: the engram rows copied ahead) | on the chunk path the CPU's experts set the pace and dies 1-3 are nearly idle; with `--prefill-load` die 0's dense work does, and dies 1-3 are idle half of the time: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
 | 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 5 are closed (steps 302-306) and 21 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
 
@@ -163,7 +164,7 @@ table (7, 8, 9, 11, 13 so far: steps 302-306).
 | 16 | `prefill_layers` as a driver | B |
 | 17 | `load_wait`; the name `ll` | A: the name; C: the wait |
 | 18 | verify / commit as a state machine | C |
-| 19 | the `DS_*` switches | A; for what is left: eight switches, read in three ways (steps 311-315 removed fourteen, every one that chose an older path; step 318 two of the draft's) |
+| 19 | the `DS_*` switches | A; steps 311-318 removed sixteen, every one that chose an older path; those added since (steps 347-363) do so again: [switches.md](switches.md), the table "Paths that are not the default" |
 | 20 | `dalloc`'s synchronize; `CHECK` | C; for `CHECK`; step 320 moved the allocations inside a step to startup (they had run a die out of memory) |
 | 21 | the current device is ambient | C |
 | 22 | a bare `true` / `false` that chooses a mode | A |
@@ -194,7 +195,6 @@ The readers' own text of each item, with the lines it names and the notes of ste
 | b | it reads files whole: 56-436 KB of tool output for changes of 13-123 lines | step 345: `CAP=8000` cut the prompt's tokens by 20% on a long task, which then finished; used for long tasks |
 | c | the two `CLAUDE.md` files are 20,000 tokens before the task, most of it other projects' mistakes | step 345: without them a short task takes half the time and a long one more; they stay. Open: this project's file alone (3,500 of the tokens) on a long task |
 | d | a task cannot say what its sandbox must not have (`server-test-ds-flash` needs `~/llms/ds-flash/encoding` absent, other tasks need it) | open: a line in the task's head |
-| e | `CLAUDE.md` says when `default` is run and not when `unit` is; one attempt skipped it | open |
 | f | `check.py default` runs to its end after a `unit` check has failed in it, and says nothing of it | open |
 
 ## The checks: what is left (item 35)

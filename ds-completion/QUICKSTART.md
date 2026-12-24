@@ -11,7 +11,8 @@ Words used below: a **die** is one of the four GPU chips (two per Vega II Duo ca
 the GPU clock level, 0-8. A **placement** is a file ranking the routed experts by use; the top
 ones that fit are put on the GPUs at startup (`placements/study30.txt`, from a 30-prompt study).
 The **held-out prompts** are the 8 prompts `scripts/spec-measure.sh` runs, none of them used for
-the placement. The output does not depend on where an expert runs.
+the placement. The output does not depend on where an expert runs. **Step N** (or "README step N") is a section
+of the lab notebook, [docs/steps.md](docs/steps.md): the evidence behind a statement, not needed to run the engine.
 
 ## What it needs
 
@@ -45,7 +46,7 @@ the placement. The output does not depend on where an expert runs.
 
   Copies of files this size have come out silently corrupted on this hardware before, so check
   them: `cd ~/llms/DeepSeek-V4.1-Flash-$R && grep -v '^#' ~/projects/llama-sandbox/checksums/DS-V4.1-Flash-$R.sha256 | sha256sum -c`
-  (paths relative to the model directory; `dense-fp8.gguf` after making it). After a copy, check
+  (paths relative to the model directory; the line of `dense-fp8.gguf` fails until you have made it, below). After a copy, check
   again after a reboot: a check right after it may only read the page cache.
 - **The model's chat format**, for the server and its test only (a single prompt and `-i` do
   not need it): `~/llms/DeepSeek-V4.1-Flash-$R/official/encoding/encoding.py`, which is not in
@@ -104,18 +105,18 @@ so it doubles as a check of the build and the model files.
 
 ## Check
 
-    scripts/check.py default   # ~5 min: builds; the checks without the model; logits against stored hashes;
+    scripts/check.py default   # 6-7 min: builds; the checks without the model; logits against stored hashes;
                                # the product's outputs (held-out prompts, sampling, a second turn, a session) against stored ids
     scripts/check.py unit      # only the part without the model, 30 s
-    scripts/check.py speed     # 30-50 min: tokens per second against the stored baselines (generation on the held-out
+    scripts/check.py speed     # 25-45 min: tokens per second against the stored baselines (generation on the held-out
                                # prompts, the prompt on three long ones to 30,504 tokens); adds the run to results/speed/history.tsv
-    scripts/check.py complete  # 72 min right after a boot (step 210): default, long context, sessions, sampling, the request test, speed
+    scripts/check.py complete  # 1.5-2.5 h: default, long context, sessions, sampling, the request test, speed
 
 The checks are of the default release, 1214: the stored outputs they compare with are its own
 ("The two releases").
 
-`default` after every change: it ends with "all checks passed" or names what failed and what
-to run next. `speed` for a change about speed; `complete` before anything is called done. Each run is a
+`unit` after a change of documents or scripts, `default` after every change of the engine: it ends with "all checks passed" or names what failed and what
+to run next. `speed` for a change about speed; `complete` when you want everything checked: no change requires it. Each run is a
 fixed list: there is nothing to choose. What each check is: [docs/testing.md](docs/testing.md).
 
 ## Run
@@ -148,8 +149,11 @@ bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
     --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
-    -f prompt.txt --think --effort max -n 60000
+    -f prompt.txt --think --effort max -n 60000 --temp 1 --top-p 0.95
 ```
+
+Without `--temp` a single prompt and `scripts/chat.sh` take the most likely token each time, which can fall into a
+loop on long reasoning ("Limits"); the server samples with these two values by default.
 
 `--chat` in place of `--think` for an answer without reasoning; `-p "text"` for a prompt on the
 command line. The cache pays off for runs of a few minutes or more; for a short run leave out
@@ -173,7 +177,7 @@ DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
 `DS_RELEASE` gives the server the release's `encoding.py` and the model's name in replies
 (`--encoding`, `--model-name` to say them outright). `scripts/serve.sh` is this command with every log kept in a new directory under
 `~/ds-serve-logs/` per start, and `--max-ctx 262144`. It prints `listening 8080` when the model
-is loaded (about two minutes; the start's times are in the status of README.md). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
+is loaded (one to five minutes: "The start" in README's status). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
 any API key, or the [pi](https://github.com/earendil-works/pi) coding harness
 ([docs/pi.md](docs/pi.md)). One request at a time; no authentication, so a private network
 only. What it reads of a request, what it refuses, the logs and the metrics:

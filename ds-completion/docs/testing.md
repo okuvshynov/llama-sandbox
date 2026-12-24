@@ -1,7 +1,8 @@
-# Testing: the current state (2026-11-23, step 184)
+# Testing
 
-**Since step 186** the tests are being gathered into a few fixed runs of `scripts/check.py`:
-section 7. Sections 1 to 6 describe the tests themselves and the practice before that.
+**What to run is section 7:** four fixed runs of `scripts/check.py`, each one command with one verdict.
+Sections 1 to 4 describe the tests themselves (written at step 184 and kept up since); "by hand" in their tables is how a test is run
+alone, and most of those are also in a run of section 7.
 
 What checks this engine today: the terms, every test with what it tests, what it is compared
 against, what it needs and how long it takes. This page describes; it changes nothing. The plan
@@ -112,7 +113,9 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 
 ### 3.2 Against the reference, on golden sets
 
-The golden sets (all in `data/golden/`, 73 GB together, not in git):
+The golden sets, not in git: the 1214 release's, the default, in `data/golden-1214/`; 1017's in `data/golden/`. Compare a release only with
+its own: the other's differs everywhere, like a bug. The commands below in full, after `. scripts/model-files.sh`:
+`bin-hip/ds-test -m $M -g data/golden-1214/hello-fp32 --runtime $F8`. (The two `-nq` sets exist for 1017 only.)
 
 | set | prompt | variant | steps | made for |
 |---|---|---|---|---|
@@ -144,11 +147,8 @@ checkpoint or a change in the reference. For a new checkpoint every set in use a
 
 ### 3.3 The product's outputs against stored outputs
 
-Each run of `ds-completion` here is one process: ~140 s before it generates (with `--cache-wait`; ~116 s
-until step 151, the cause of the change not known) for 8-10 s of generation. Step 188 found what
-the 140 s are: the model loads in ~13 s; registering the 289 GB of expert tensors for the cache's
-loads takes ~105 s more at the start with `--cache-wait` (until step 189 also at the exit without it;
-a run that ends first now stops it). Without
+Each run of `ds-completion` here is one process, which with `--cache-wait` generates for 8-10 s after a start of 50 s to
+five minutes ("The start" in README's status; what it consists of: steps 188 and 199). Without
 `--cache-wait` a load is 10-35 s (the placement's upload; step 181's plain sampling runs);
 without experts on GPUs ~9 s.
 
@@ -156,7 +156,6 @@ without experts on GPUs ~9 s.
 |---|---|---|---|---|---|
 | held-out matrix: `scripts/run_matrix.py tests/data/speed/heldout.matrix --keep-out` | the fastest configuration: speculation, the adaptive cache, `--canon`, prompt chunks | `results/1214/ref/heldout/<prompt>.out` with `cmp`: plain greedy decoding on a fixed placement | M, F8, D, GPU | 21 min per repeat (8 loads); twice, as usual: 41 min | by hand (`cmp` per file) |
 | a long prompt: 9,000 bytes of `docs/steps.md`, `--canon -f FILE -n 40` | prompt chunks of 512 at 2,731 tokens | the previous build's output and hash | M, F8, GPU | ~2 min per run | by hand |
-| `bin/ds-ref -p "The three largest cities in Ukraine are" -n 24 --record` | removed in step 193 (the CPU reference path as a program) | a stored hash (`fnv1a64:3a40e97fd9b90430`, step 173) | M | 13 s | by hand |
 | sessions: `scripts/chat.sh` on the questions of `results/chat/` and `results/chat/think/` | chat and thinking over three turns, rewinds, the context kept between turns | the stored replies (`results/1214/ref/chat/*.out`) | M, F8, D, GPU | 6 sessions, 20 min (step 181) | by hand |
 | a session against fresh runs: `ds-completion -f <whole conversation>` | a session's reply k equals a single run on the conversation before it | the session's stored reply | as above | 10 runs, 24 min (step 181) | by hand |
 | sampling, plain loop: `results/sampler/plain.matrix` on 3 prompts | one seed gives one output across repeats, placements and the cache | the stored records' `output.hash` | M, F8, GPU | 18 runs, 15 min (step 181) | by hand |
@@ -265,21 +264,10 @@ What a test does **not** need is as useful: nothing in 3.1 needs the model; `ds-
 short sets needs neither the draft nor a placement and starts in seconds, because it maps the
 model and uploads only the dense weights.
 
-## 5. What was run when (the practice of steps 174 to 183)
+## 5. What was run when (before step 186)
 
-There is no fixed suite. Each step listed its gates in its results file. The sets that
-recurred:
-
-| name used here | contents | time | used at |
-|---|---|---|---|
-| the usual gate of a runtime change | the three `ds-test --runtime` tables and `--e2e` on `hello-fp32` against the previous build; `ds-ref`'s hash; the long prompt; the held-out matrix twice; a trace; the request test; the server test | 55-60 min, 41 of them the held-out matrix | steps 178, 179 |
-| the short gate | both builds; the held-out matrix once | 25 min | step 180 |
-| the rest | sessions, session against fresh runs, three sampling matrices, the CPU tables, the 20,000-token set per layer and end to end | 3 h 04 min, about 2 h of it 52 loads | step 181 (and step 174 for the golden sets) |
-| no run | text only: the disassembly equals the previous build's | 1 min | step 182 |
-| a protocol change | the header cases; the request test; the server test | 14 min | step 183 |
-
-A full pass of everything in section 3 except making golden sets, the draft's comparison,
-`check_weights.py` and pi: about 4 hours.
+Before `scripts/check.py` each step chose its own checks and named them in its results file. The
+sets that recurred, with their times: `git show 4494546:ds-completion/docs/testing.md`, section 5.
 
 ## 6. What is known to be thin, double or by hand
 
@@ -287,9 +275,7 @@ Stated as facts about the current state; what to do about them is the plan's sub
 
 - **By hand.** Every comparison marked "by hand" above was done with `cmp`, `diff` or a script
   written for that step. One such script gave a false alarm (step 181).
-- **No single command** runs any of the sets of section 5, and none says pass or fail overall.
-- **Loads dominate.** Of the 4 hours, generation is a few minutes; a run of the product is
-  ~140 s of load.
+- **Loads dominate:** most of a run's time is the engine starting, not generating.
 - **The same runs under several names.** The eight greedy held-out runs with speculation and
   the cache appear in `tests/data/speed/heldout.matrix` and as the `greedy` configuration of
   `results/sampler/spec-heldout.matrix`, and three of them again in
@@ -303,8 +289,6 @@ Stated as facts about the current state; what to do about them is the plan's sub
   to the code behind the first two: `results/trace-profile-same/`, which compares two builds, step 283); the
   metrics and logs of the real server (only against the fake engine); a context above 20,000
   tokens against the reference; the draft against the reference since step 19.
-- **Seen, not explained:** the load is 139 s where step 151 recorded 116 s. (`test-sampler`'s
-  80 s: explained and cut to 19 s in step 186.)
 
 ## 7. The runs (from step 186)
 
@@ -314,9 +298,9 @@ change. A few fixed runs, each one command with one verdict and an exit code:
 | run | command | when | contents | time |
 |---|---|---|---|---|
 | unit | `scripts/check.py unit` | after every change | everything of 3.1: no model files; and that the speeds in README.md's status are the speed check's baselines and `docs/timing.md`'s table of a step is `results/timing/step.txt`'s, whose runs are within 2% of the baseline (`tests/status_check.py`) | 30 s (47 s with a build) |
-| default | `scripts/check.py default` | after every change | `unit`; a prompt's token ids against the reference tokenizer's (step 338); the logits of the runtime at 12, 202 and 1,102 tokens with `--canon`, each file's sha256 against `tests/data/e2e/expected.txt` (step 187); the product's outputs: one engine with the fastest settings takes the held-out prompts, two sampled, a short `n` and a second turn as 14 cases of `tests/cases_check.py default`, every reply's token ids against `tests/data/cases/expected.json`; a second engine, the plain loop with `--prefill-load` and no cache, takes a 1,989-token prompt: the bytes of a single run, and the engine must say that it loaded (step 249; +35 s); then one session in a fresh process, and five starts without a placement for a user's text that spells special tokens: the prompt's tokens with `--chat` and `--think` (`-p`, and two turns of `-i`) and as a raw prompt, each the official code's count (step 340), `tests/outputs_check.py` (step 188; cases since step 206) | ~5.5 min |
-| speed | `scripts/check.py speed` | a change about speed | the eight held-out prompts, each in a fresh process with the fastest settings, twice; the second repeat's mean against `tests/data/speed/baseline.tsv`: slower by more than 2% fails, within 2% is "the same", faster says so. Also: every output the stored bytes, the clock level the baseline's, the second repeat not reading from storage (step 190). Then the prompt (step 225): three long prompts (1,989, 6,106 and 30,504 tokens; the longest is the one that runs the indexer's two-level selection) with `--canon --prefill-load`, twice, each prompt's speed against `tests/data/speed/prefill.tsv` by the same 2% rule (3% for the shortest, whose baseline is a mean of many runs: it moves by 2.5% either way with nothing changed, step 371), the outputs the stored bytes. Then the 6,109- and 30,507-token prompts as chat turns with the fastest settings (`tests/data/speed/long.matrix`: the cache's loads in the prompt, and the reply at a long context), once: the outputs the stored bytes, the speeds printed and recorded without a verdict until their spread is known. A run that is a measurement adds a line per prompt to `results/speed/history.tsv` (below). `--store` writes only a baseline that moved by more than 2% or is missing. A claim under 2%, or on a path this check does not run, rests on `scripts/ab.py` (two builds in turn) | 30-50 min: the held-out prompts 36 min when a start waits ~135 s (step 190) and 16 when it waits 47 s (step 210), the three long prompts and the two with the fastest settings about 15 (25 min in all in step 360's runs) |
-| complete | `scripts/check.py complete` | overnight, and before anything is called done | `default`; the logits at 20,000 tokens; the request test with and without speculation; six sessions; 43 more cases (their conversations as single prompts, ten cases, ten processes until step 208; the other held-out prompts sampled on `default`'s engine; sampling across the plain loop, placements, the cache, speculation and `--spec-n 5` on that engine and four more: three matrices of 49 processes until steps 205 and 207); two sampled runs with the flags on the command line; a 2,731-token prompt from a file; `speed` (step 190) | 72 min right after a boot, a start waiting 44-54 s (step 210, `results/dist/check-complete.txt`); before the checks became cases, 6 h 43 min in a boot where the registration took 285 s per engine start (step 198) |
+| default | `scripts/check.py default` | after every change of what the engine runs | `unit`; a prompt's token ids against the reference tokenizer's (step 338); the logits of the runtime at 12, 202 and 1,102 tokens with `--canon`, each file's sha256 against `tests/data/e2e/expected.txt` (step 187); the product's outputs: one engine with the fastest settings takes the held-out prompts, two sampled, a short `n` and a second turn as 14 cases of `tests/cases_check.py default`, every reply's token ids against `tests/data/cases/expected.json`; a 15th case on a second engine, the plain loop with `--prefill-load` and no cache, takes a 1,989-token prompt: the bytes of a single run, and the engine must say that it loaded (step 249; +35 s); then one session in a fresh process, and five starts without a placement for a user's text that spells special tokens: the prompt's tokens with `--chat` and `--think` (`-p`, and two turns of `-i`) and as a raw prompt, each the official code's count (step 340), `tests/outputs_check.py` (step 188; cases since step 206) | 6-7 min; with `DS_PREFILL_LOAD=1` 9 |
+| speed | `scripts/check.py speed` | a change about speed | the eight held-out prompts, each in a fresh process with the fastest settings, twice; the second repeat's mean against `tests/data/speed/baseline.tsv`: slower by more than 2% fails, within 2% is "the same", faster says so. Also: every output the stored bytes, the clock level the baseline's, the second repeat not reading from storage (step 190). Then the prompt (step 225): three long prompts (1,989, 6,106 and 30,504 tokens; the longest is the one that runs the indexer's two-level selection) with `--canon --prefill-load`, twice, each prompt's speed against `tests/data/speed/prefill.tsv` by the same 2% rule (3% for the shortest, whose baseline is a mean of many runs: it moves by 2.5% either way with nothing changed, step 371), the outputs the stored bytes. Then the 6,109- and 30,507-token prompts as chat turns with the fastest settings (`tests/data/speed/long.matrix`: the cache's loads in the prompt, and the reply at a long context), once: the outputs the stored bytes, the speeds printed and recorded without a verdict until their spread is known. A run that is a measurement adds a line per prompt to `results/speed/history.tsv` (below). `--store` writes only a baseline that moved by more than 2% or is missing. A claim under 2%, or on a path this check does not run, rests on `scripts/ab.py` (two builds in turn) | 25-45 min: the held-out prompts 36 min when a start waits ~135 s (step 190) and 16 when it waits 47 s (step 210), the three long prompts and the two with the fastest settings about 15 (25 min in all in step 360's runs) |
+| complete | `scripts/check.py complete` | overnight, when the person asks for it (before a release, for example); no change requires it | `default`; the logits at 20,000 tokens; the request test with and without speculation; six sessions; 43 more cases (their conversations as single prompts, ten cases, ten processes until step 208; the other held-out prompts sampled on `default`'s engine; sampling across the plain loop, placements, the cache, speculation and `--spec-n 5` on that engine and four more: three matrices of 49 processes until steps 205 and 207); two sampled runs with the flags on the command line; a 2,731-token prompt from a file; `speed` (step 190) | 1.5-2.5 h in the last runs (2026-12-15); 72 min right after a boot at step 210, a start waiting 44-54 s (step 210, `results/dist/check-complete.txt`); before the checks became cases, 6 h 43 min in a boot where the registration took 285 s per engine start (step 198) |
 | localizers | by hand | when a verdict failed | section 3.6's "where" column | |
 
 Before the checks of a run with the model, `check.py` prepares the page cache
@@ -388,7 +372,7 @@ the prompt and its tokens, `prefill_tps` and `decode_tps` (the last repeat). App
 (the outputs, the clock and the reads right), slower or faster; the commit gets a "+" when the
 engine's sources (`src`, `apps`, `tools`, `Makefile`, `placements`) differed from it. So the order
 for a change about speed is: commit, then `scripts/check.py speed`, then commit the table's new
-lines with the next change (or measure first and accept the "+").
+lines on the same branch.
 `scripts/speed_page.py` (run by the check at its end) writes `data/speed-page/index.html` from the
 table: the prompt's speed and generation's by commit, and the points. That file is published as
 the artifact <https://claude.ai/artifact/8FdxLAnKUSZzNXmKEcU2EZ> (slug

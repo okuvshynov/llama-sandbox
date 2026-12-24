@@ -12,6 +12,10 @@ Nothing in the engine was changed. The probes, their outputs and the build lines
 clock level 6, kernel 6.10.5, ROCm 6.3.4) and mostly from one or two runs each; where a figure is
 an extrapolation or an inference, the text says so.
 
+**Since then** (the rest is as written that day, but for the notes that name a later step): recommendation 1 is `scripts/model_cache.py` (step 204);
+the speculation "experts on huge pages we own" exists as an option, the model's files in the pool of 2 MiB pages, and
+registers in half a minute (step 323, `DS_MODEL`); step 86's rule still holds. What is open: [plan.md](plan.md), "The load".
+
 ## Summary
 
 **Registration**
@@ -384,7 +388,7 @@ Clearly marked as such: none of this is measured.
 **What if the dense part were a few large kernels instead of about 2,000 small ones per step?**
 
 - The per-launch tax (effect one) is per launch, so it would shrink in proportion. So would the
-  launch overhead itself, which the timing page puts at 7 to 12% of a step.
+  launch overhead itself, which the timing page put at 7 to 12% of a step then.
 - For the stalls the evidence points the same way, without settling it. The hold-ups come on a
   clock of about 93 µs, and what they cost depends on the kernel: 8 to 50 µs kernels gain 33 to
   47 µs each, the under-6 µs ones mostly slip through, and several 70 to 110 µs kernels are

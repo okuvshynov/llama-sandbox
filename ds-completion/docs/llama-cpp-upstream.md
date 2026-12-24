@@ -3,11 +3,10 @@
 **Now: ds-completion builds against upstream llama.cpp, pinned to one commit of its main
 branch: `59b716523` (2026-12-03) since step 270, `e626db7ca` (2026-11-20) from step 175 until
 then. QUICKSTART names it.** The one tensor upstream reads
-wrong in our files (the Engram table) is decoded by our own code, on the GPU runtime and on the
-CPU path, and checked at load (step 168). The PR's commit also still works, with the same
+wrong in our files (the Engram table) is decoded by our own code and checked at load (step 168). The PR's commit also still works, with the same
 results, and only llama.cpp's *own* programs on these files (`llama-cli`, our
-`bin/llama-logits`) need it: "The move" at the end. The sections between are the history, as
-written at the time.
+`bin/llama-logits`) need it: "The move" at the end. "What ds-completion takes from llama.cpp" is
+today's; the other sections between are the history, as written at the time.
 
 **Decision (2026-11-09), replaced by the above: keep the fork at `b72050d03`.** Upstream llama.cpp merged DeepSeek-V4.1
 support, but it cannot read the GGUF files we use (Unsloth's DeepSeek-V4.1-Flash-1017 UD-Q8_K_XL):
@@ -22,7 +21,7 @@ upstream" below. Nothing is changed in the code yet, and the decision above stan
 ## What ds-completion takes from llama.cpp
 
 - **The tokenizer:** `llama_model_load_from_file` with `vocab_only`, `llama_tokenize`,
-  `llama_token_to_piece` (`apps/ds_completion.cpp`).
+  `llama_token_to_piece` (`src/prompt_tokens.cpp`, `apps/ds_completion.cpp`).
 - **GGUF reading and ggml tensor metadata** (`src/model.cpp`): every tensor's type, shape, data
   pointer (the mmap) and row strides, computed by ggml from the tensor's type.
 - **ggml's CPU ops**: until step 194, for the CPU reference path (`src/forward.cpp`, removed). Now only one benchmark's baseline (`tools/bench_cpu_moe.cpp`).

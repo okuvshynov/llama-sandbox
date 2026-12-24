@@ -97,7 +97,7 @@ as the program wrote it, the fastest single-machine settings (`results/record/ex
 ```
 
 - `args`: twenty-one of the options, not all of them yet, as they took effect: an option not
-  given has its default (never a missing key), and `n` is the limit after `--max-ctx` capped it.
+  given has its default (never a missing key in a record of today's program), and `n` is the limit after `--max-ctx` capped it.
   `spec_n` 0 (the default): the number of drafts verified is chosen per step. Since step 120
   with the knobs a sweep varies: `cache_window`, `cache_min`, `cache_wait`, `spec_n`. Since step
   121 with the options that add work to a run, on or off: `profile`, `trace`, `spec_log`,
@@ -105,7 +105,7 @@ as the program wrote it, the fastest single-machine settings (`results/record/ex
   `seed`. The example above is from before all three.
 - `env.ds` (step 121): every environment variable named `DS_*` with its value, `{}` if none:
   the experiment switches. A record with one set, or with `profile` on, is not a clean timing
-  (`--profile` -8%, `DS_FP8_PAD=0` -7.5% on the example's run).
+  (`--profile` -8%; `DS_FP8_PAD=0`, a switch until step 311, -7.5% on the example's run).
 - `label` (step 127; not in the example above): `--record-label key=value[,key=value...]`, the
   option repeatable: the names a run goes by for whoever started it (configuration, prompt
   name, repeat), as strings in the order given; `{}` without the option. The program writes
@@ -214,7 +214,7 @@ In the order I would take them; the order is not decided.
    used per die. A check that never reaches a path cannot fail on it.
 
 Then, before any test script: **break things on purpose and see whether the records show it.**
-(Begun in step 121: `DS_FP8_PAD=0` and `--profile` each show as ~8% and are named in the record.
+(The two `DS_*` switches named here were removed in step 311. Begun in step 121: `DS_FP8_PAD=0` and `--profile` each show as ~8% and are named in the record.
 Step 122: a one-line change that lets the cache load into the home die again shows as loads on
 that die, -8.1%, and the time in `draft_ms` and `verify_ms`.)
 Slowdowns with a known size need no code change (`DS_FP8_PAD=0`, README step 101;
