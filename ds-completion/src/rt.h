@@ -306,7 +306,7 @@ class Runtime {
     std::vector<std::deque<int>> free;    // [index in dies]
     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
-    struct Held { PairKey key; int slot; TableEntry was; };  // slot: an index in slots; was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot on the home die)
+    struct Held { PairKey key; int slot; TableEntry was; };  // slot: an index in slots; was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot: on the home die, or one a swap has just filled)
     std::vector<std::vector<Held>> held;  // [layer]: loaded or loading for it
     std::unique_ptr<ExpertLoader> loader;
     int refilled = 0;                     // with a cache: slots that got another expert than they lent
@@ -367,9 +367,9 @@ class Runtime {
   double load_cost(int die) const;  // a load's time on that die, 1 for a die with a bus link to itself (step 361)
   void load_wait(int tag);
   void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
-  // everything back as load_begin found it (L_on: the layer in the table, or -1). adapt, with a
+  // everything back as load_begin found it (L_on: the layer in the table, or -1). With a
   // cache: the slots get the experts the prompt used most instead (step 230)
-  void load_end(int L_on, bool adapt = false);
+  void load_end(int L_on);
   bool has_engram = false;  // an engram layer among the loaded ones (else no rows are fetched)
   int mark_past[kMarks] = {-1, -1, -1};  // mark()'s positions
   std::vector<int32_t> tokens_;  // all tokens so far

@@ -506,7 +506,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     }
     if (cache) cache->tokens_in(std::min(T, opt.cache_window));
     if (g_expert_log) g_expert_log->mark("prompt-end", T);
-    load_end(n_run - 1, true);
+    load_end(n_run - 1);
     if (g_expert_log) g_expert_log->mark("back-done", T);
   }
   if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk

@@ -184,8 +184,10 @@ std::vector<int> ExpertCache::refill(const std::vector<Lent>& lent) const {
   for (const Lent& l : lent) was[l.key] = 1;
   std::vector<int> cand;
   for (int k = 0; k < n_pairs; k++)
-    if (!on_die(table[k]) && !loading[k] && (was[k] || count[k] > 0)) cand.push_back(k);
+    if (!on_die(table[k]) && !loading[k]) cand.push_back(k);
+  auto known = [&](int k) { return was[k] || count[k] > 0; };  // the others only if these are too few: every slot gets a pair
   std::sort(cand.begin(), cand.end(), [&](int a, int b) {
+    if (known(a) != known(b)) return known(a);
     return count[a] != count[b] ? count[a] > count[b] : last_use[a] != last_use[b] ? last_use[a] > last_use[b] : was[a] != was[b] ? was[a] > was[b] : a < b;
   });
   if (cand.size() > lent.size()) cand.resize(lent.size());

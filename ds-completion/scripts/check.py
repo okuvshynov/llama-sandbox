@@ -117,7 +117,9 @@ SESSION = ('session: one interactive session in a fresh process, and a user\'s t
            'its output says where what the session printed is, and the command')
 TOKENS = ('tokens: a prompt\'s ids against the reference tokenizer\'s, with and without spans', [PY, 'tests/tokenize_check.py'], [MODEL],
           'its output shows the prompt and where the ids part; src/prompt_tokens.cpp')
-DEFAULT = UNIT + [TOKENS] + LOGITS + [cases('default'), SESSION]
+MOVES = ('moves: the experts around a long prompt and a cancelled one, every slot in use and no expert in two', [PY, 'tests/moves_check.py'], FULL,
+         'its output names the line of data/moves-check/moves.log')
+DEFAULT = UNIT + [TOKENS] + LOGITS + [cases('default'), MOVES, SESSION]
 SPEED = [('speed: the held-out prompts and the long prompts in fresh processes', [PY, 'tests/speed_check.py'], FULL,
           'its output has each prompt against its baseline and says how to look further')]
 PROD = ['bin-hip/ds-completion', '-m', MODEL, '--rt', F8, '--placement', 'placements/study30.txt', '--canon']
@@ -140,7 +142,7 @@ COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), SESSION] + [
      [MODEL, F8], 'the logits check on readme1100 (the same chunks); then the prompt cut shorter'),
 ] + SPEED
 RUNS = {'unit': UNIT, 'default': DEFAULT, 'speed': SPEED, 'complete': COMPLETE}
-WAITS = {'default': 1, 'speed': 16, 'complete': 28}  # the starts of a run that wait for the registration of the expert tensors
+WAITS = {'default': 2, 'speed': 16, 'complete': 29}  # the starts of a run that wait for the registration of the expert tensors
 LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py')  # long: their lines are shown as they come
 STORING = ('speed_check.py', 'cases_check.py')  # the checks that keep their own expectation and take --store
 

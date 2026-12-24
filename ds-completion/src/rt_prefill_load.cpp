@@ -239,7 +239,10 @@ void Runtime::load_table(int L, bool on) {
     ll.home_idle = on && home_has_none();
     return;
   }
-  for (const LayerLoad::Held& hd : ll.held[L]) {
+  for (LayerLoad::Held& hd : ll.held[L]) {
+    // a swap that was in flight when the prompt began may have brought the pair into a slot of the
+    // cache's since load_submit: it goes back there, or that slot would hold a pair no one finds (issue #221)
+    if (on) hd.was = h_table[hd.key];
     h_table[hd.key] = on ? table_entry(ll.slots[hd.slot].die, ll.slots[hd.slot].slot) : hd.was;
     if (g_expert_log) {  // (a home die's pair: its own slot keeps it while it runs from the borrowed one)
       const LayerLoad::Slot& sl = ll.slots[hd.slot];
@@ -256,18 +259,20 @@ void Runtime::load_table(int L, bool on) {
   upload_table(L);
 }
 
-void Runtime::load_end(int L_on, bool adapt) {
+void Runtime::load_end(int L_on) {
   const auto t0 = Clock::now();
   load_table(L_on, false);
   for (int L = 0; L < n_run; L++) {  // loads still in flight (the next layer's): their slots are written in order, the pair after them
     if (ll.waiting[L] > 0) load_wait(L);
     ll.held[L].clear();
   }
-  if (cache && adapt) {  // step 230: not the lenders back but what the prompt used most (the cache has its counts)
+  // step 230: not the lenders back but what the prompt used most (the cache has its counts). Also when the
+  // prompt was stopped: the cache may have loaded a lender into another slot, and a pair has one place (issue #221)
+  if (cache) {
     std::vector<ExpertCache::Lent> lent;
     lent.reserve(ll.slots.size());
     for (const LayerLoad::Slot& sl : ll.slots) lent.push_back({sl.die, sl.slot, sl.key});
-    const std::vector<int> keys = cache->refill(lent);  // (as many as slots: the lenders are candidates)
+    const std::vector<int> keys = cache->refill(lent);  // (as many as slots)
     ll.refilled = 0;
     for (size_t i = 0; i < ll.slots.size() && i < keys.size(); i++) {
       ll.refilled += keys[i] != ll.slots[i].key;

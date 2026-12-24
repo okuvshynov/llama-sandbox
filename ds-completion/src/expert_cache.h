@@ -78,8 +78,10 @@ class ExpertCache {
   // the first part of step(): the forward's M tokens enter the window. For a prompt with lent
   // slots, before refill(); the step() after it then takes 0 tokens
   void tokens_in(int M);
-  // what to load into n lent slots when the prompt ends: the most used experts that are on no
-  // die (the lenders among them), most used first (ties: most recent, then the lenders)
+  // what to load into the lent slots when the prompt ends, or is stopped: a pair for each, the
+  // most used that are on no die and not loading (the lenders among them), most used first
+  // (ties: most recent, then the lenders). A lender may be on a die by now: a swap of the prompt's
+  // (step_layer) brought it into another slot
   std::vector<int> refill(const std::vector<Lent>& lent) const;
   // README step 231. Between two layers of a prompt with lent slots, layer L done (and out of
   // the lent slots): its counts are final and no layer up to L is read again in the prompt, so
