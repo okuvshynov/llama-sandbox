@@ -21,10 +21,10 @@ where an expert runs. The rest: `docs/testing.md` section 2.
 
     make && make HIP=1            # bin/ (CPU: fp8pack, unit tests) and bin-hip/ (GPU: ds-completion, ds-test, tools)
     make HIP=1 product            # only ds-completion and fp8pack: about three times faster
-    scripts/check.py unit         # no model files, 30 s
-    scripts/check.py default      # ~5 min, needs the model and the GPUs: after every change
-    scripts/check.py speed        # 30-50 min: for a change about speed
-    scripts/check.py complete     # ~72 min: before anything is called done
+    scripts/check.py unit         # no model files, 30 s (two of its checks use the GPUs): after every change, documents too
+    scripts/check.py default      # 6-7 min, needs the model and the GPUs: after every change to what the engine runs
+    scripts/check.py speed        # 25-45 min: for a change about speed
+    scripts/check.py complete     # 1.5-2.5 h: only when the person asks for it; no change requires it
     scripts/tidy.sh               # clang-tidy; 0 findings is the state to keep
 
 Each `check.py` run builds first and ends with "all checks passed" or names what failed and
@@ -97,7 +97,7 @@ its heading, and read that section. In comments and older documents "README step
   (GitHub goes on showing the merged commits otherwise; step 302).
 - The order (step 298), so that the review and the check run at the same time:
   1. **The code is ready**: it builds without a warning, `scripts/check.py unit` passes
-     (30 s, no GPU), `scripts/tidy.sh` has 0 findings, and the step is written in the
+     (30 s; no model files, but two of its checks use the GPUs, so not beside a `speed` run), `scripts/tidy.sh` has 0 findings, and the step is written in the
      documents with what is known so far, if it is a step (below).
   2. **The pull request**: commit, push, `gh pr create`. Its text says which check is
      running. Never merge it: the person does.
@@ -107,7 +107,8 @@ its heading, and read that section. In comments and older documents "README step
      check of `complete` that runs the changed code when `default` does not
      (`tests/requests_test.py` with and without `--no-spec` for the request protocol,
      `tests/sessions_check.py` for `-i`, `DS_PREFILL_LOAD=1 scripts/check.py default` for the
-     prompt's loads; `docs/testing.md` has each). Documents or scripts alone: no check, and
+     prompt's loads; `docs/testing.md` has each). Documents or scripts alone: `unit` (it
+     compares numbers in the documents and tests some of the scripts) and no other check, and
      the pull request says so. One check at a time: they share the GPUs.
   4. **The watch**: `scripts/pr_watch.sh N` in the background beside the check. It ends when
      the pull request has a new comment or review or is merged or closed. A comment is
@@ -125,7 +126,7 @@ its heading, and read that section. In comments and older documents "README step
   |---|---|---|---|
   | a step: "Step N" at the end of `docs/steps.md`, its row at the end of `docs/steps-index.md` | no | yes | yes |
   | what was done and why | the commit message and the pull request | the step; the commit message in short | the step |
-  | the check | `default`, and `speed` in a hot path; none for documents or scripts alone | `default` and `speed` | none, unless code changed |
+  | the check | `default`, and `speed` in a hot path; `unit` alone for documents or scripts | `default` and `speed` | none, unless code changed |
   | the check's result | a comment on the pull request | a comment on the pull request, and the step's table of checks | the step |
   | results files | the rows `speed` appended to `results/speed/history.tsv`, if it ran | `results/<topic>/`, and the rows of `history.tsv` | `results/<topic>/`, with the script that made them |
   | the code of what was not kept | | | a patch in `results/<topic>/`, named in the step |
@@ -142,7 +143,8 @@ its heading, and read that section. In comments and older documents "README step
   level, the date. That header is the record of what produced it; a directory of raw outputs
   has a `README.txt` instead, and a new script says at its head what it is for.
 - **When a speed baseline moves** (`scripts/check.py speed --store`, only for a change meant
-  to move it): the status in `README.md` gets the new numbers, `results/timing/run.sh` and
+  to move it; it writes every baseline that moved by more than its limit, also one the change did
+  not touch: look at the diff of `tests/data/speed/` and put such a line back): the status in `README.md` gets the new numbers, `results/timing/run.sh` and
   `results/timing/step.py` make `results/timing/step.txt` again, and the three tables of
   `docs/timing.md`, "Generation", are brought to it. `scripts/check.py unit` fails until
   the status equals the baselines and the tables equal `step.txt`

@@ -2,11 +2,11 @@
 """The checks of this repository as a few fixed runs (docs/testing.md, "The runs"; README step 186).
 
   scripts/check.py unit        no model files, under a minute
-  scripts/check.py default     unit, then the checks with the model: after every change
+  scripts/check.py default     unit, then the checks with the model: after every change to what the engine runs
   scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on three long ones (to 30,504
                                tokens), and two of them with the fastest settings (recorded); a line per prompt into results/speed/history.tsv
                                (30-50 min, by how long a start waits)
-  scripts/check.py complete    default, then everything else with a verdict, then speed (72 min right after a boot, step 210)
+  scripts/check.py complete    default, then everything else with a verdict, then speed: when the person asks for it (72 min right after a boot, step 210)
   scripts/check.py default|speed|complete --store    the same, and what the checks gave becomes what is expected
 
 default has two halves after unit. The arithmetic (README step 187): the runtime's logits on
