@@ -20,8 +20,8 @@ where an expert runs. The rest: `docs/testing.md` section 2.
 ## Build and check
 
     make && make HIP=1            # bin/ (CPU: fp8pack, unit tests) and bin-hip/ (GPU: ds-completion, ds-test, tools)
-    make HIP=1 product            # only ds-completion and fp8pack: about three times faster
-    scripts/check.py unit         # no model files, 30 s (two of its checks use the GPUs): after every change, documents too
+    make HIP=1 product            # only ds-completion and fp8pack
+    scripts/check.py unit         # no model files, 10 s (two of its checks use the GPUs): after every change, documents too
     scripts/check.py default      # 6-7 min, needs the model and the GPUs: after every change to what the engine runs
     scripts/check.py speed        # ~15 min: for a change about speed
     scripts/check.py complete     # 1-2 h: only when the person asks for it; no change requires it
@@ -97,7 +97,7 @@ its heading, and read that section. In comments and older documents "README step
   (GitHub goes on showing the merged commits otherwise; step 302).
 - The order (step 298), so that the review and the check run at the same time:
   1. **The code is ready**: it builds without a warning, `scripts/check.py unit` passes
-     (30 s; no model files, but two of its checks use the GPUs, so not beside a `speed` run), `scripts/tidy.sh` has 0 findings, and the step is written in the
+     (10 s; no model files, but two of its checks use the GPUs, so not beside a `speed` run), `scripts/tidy.sh` has 0 findings, and the step is written in the
      documents with what is known so far, if it is a step (below).
   2. **The pull request**: commit, push, `gh pr create`. Its text says which check is
      running. Never merge it: the person does.

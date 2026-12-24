@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The checks of this repository as a few fixed runs (docs/testing.md, "The runs"; README step 186).
 
-  scripts/check.py unit        no model files, under a minute
+  scripts/check.py unit        no model files, 10 s
   scripts/check.py default     unit, then the checks with the model: after every change to what the engine runs
   scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on three long ones (to 30,504
                                tokens), and two of them with the fastest settings (recorded); a line per prompt into results/speed/history.tsv
@@ -50,8 +50,10 @@ and "all checks passed" or "FAILED" at the end. Exit code 1 if the build or a ch
 Progress: a line when a check starts, and for the checks that take minutes (the ones that load
 the model more than once or serve many requests) their own lines as they come, indented, so
 this run's output alone says where it is.
+The checks without the GPUs and the model's weights run beside the others, all from the start (BESIDE).
 Every check's output is kept in data/check/<run>-<time>/ (data/ is not in git).
 """
+import concurrent.futures
 import os
 import subprocess
 import sys
@@ -144,7 +146,15 @@ COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), SESSION] + [
 RUNS = {'unit': UNIT, 'default': DEFAULT, 'speed': SPEED, 'complete': COMPLETE}
 WAITS = {'default': 2, 'speed': 10, 'complete': 23}  # the starts of a run that wait for the registration of the expert tensors
 LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py')  # long: their lines are shown as they come
+# the checks that use neither the GPUs nor many threads: started together at the beginning, beside the others (their lines come as
+# they end). Before the first check whose engine's replies are timed (cases, moves, speed), the run waits for all of them
+BESIDE = ('test-fakequant', 'test-sampler', 'kernel_regs_check.py', 'test_server.py', 'boot_test.py', 'status_check.py', 'tokenize_check.py')
+TIMED = ('cases_check.py', 'moves_check.py', 'speed_check.py')
 STORING = ('speed_check.py', 'cases_check.py')  # the checks that keep their own expectation and take --store
+
+
+def is_a(cmd, programs):
+    return any(c.endswith(programs) for c in cmd)
 
 
 def expected():
@@ -191,20 +201,23 @@ def main():
         model_cache.prepare(WAITS[run], MODEL, lambda s: print('      | ' + s, flush=True))
         print(f'ok    the model\'s files in the page cache  {time.monotonic() - t0:.1f} s', flush=True)
 
-    failed = 0
     want, stored = expected(), {}
-    for i, (name, cmd, needs, then, *key) in enumerate(RUNS[run]):
+
+    def one(i, name, cmd, needs, then, *key):
+        """runs a check; -> (whether it passed, the lines that say so)"""
         log = f'{out}/{i + 1:02d}-{name.split(":")[0].replace(" ", "-").replace(",", "")}.txt'
         made = log[:-4] + '.f32'
-        cmd = [c.replace('{out}', made) for c in cmd] + (['--store'] if store and any(c.endswith(STORING) for c in cmd) else [])
+        cmd = [c.replace('{out}', made) for c in cmd] + (['--store'] if store and is_a(cmd, STORING) else [])
         missing = [f for f in needs if not os.path.exists(f)]
+        lines = []
         t0 = time.monotonic()
         if missing:  # a check that cannot run has not passed
             open(log, 'w').write('missing: ' + ', '.join(missing) + '\n')
             rc = 1
         else:
-            live = any(c.endswith(LIVE) for c in cmd)
-            print(f'..    {name}' + (f'  ({time.strftime("%H:%M")}; its lines follow, all of its output: {log})' if live else ''), flush=True)
+            live = is_a(cmd, LIVE)
+            if not is_a(cmd, BESIDE):
+                print(f'..    {name}' + (f'  ({time.strftime("%H:%M")}; its lines follow, all of its output: {log})' if live else ''), flush=True)
             with open(log, 'w') as f:
                 f.write('# ' + ' '.join(c.replace(HOME, '~') for c in cmd) + '\n')
                 f.flush()
@@ -222,15 +235,26 @@ def main():
             if want.get(key[0]) != got and not store:
                 rc, why = 1, f'sha256 {got[:16]}..., expected {(want.get(key[0]) or "nothing stored")[:16]}... ({EXPECTED}); the file is kept: {made}'
             elif want.get(key[0]) != got:
-                print(f'      stored: {key[0]} {(want.get(key[0]) or "-")[:16]}... -> {got[:16]}...')
+                lines.append(f'      stored: {key[0]} {(want.get(key[0]) or "-")[:16]}... -> {got[:16]}...')
             if rc == 0:
                 os.remove(made)  # (kept only when it is not what was expected)
-        print(f'{"ok  " if rc == 0 else "FAIL"}  {name}  {time.monotonic() - t0:.1f} s', flush=True)
+        lines.append(f'{"ok  " if rc == 0 else "FAIL"}  {name}  {time.monotonic() - t0:.1f} s')
         if rc != 0:
-            failed += 1
-            print(f'      {why}')
-            print(f'      output: {log}')
-            print(f'      next: {then}', flush=True)
+            lines += [f'      {why}', f'      output: {log}', f'      next: {then}']
+        print('\n'.join(lines), flush=True)  # (one call: the checks that run beside this one print too)
+        return rc == 0
+
+    checks = list(enumerate(RUNS[run]))
+    with concurrent.futures.ThreadPoolExecutor(len(BESIDE)) as pool:
+        beside = [pool.submit(one, i, *c) for i, c in checks if is_a(c[1], BESIDE)]
+        passed = []
+        for i, c in checks:
+            if is_a(c[1], TIMED):
+                concurrent.futures.wait(beside)
+            if not is_a(c[1], BESIDE):
+                passed.append(one(i, *c))
+        passed += [b.result() for b in beside]
+    failed = passed.count(False)
     if store and not failed and stored:
         want.update(stored)
         with open(EXPECTED, 'w') as f:

@@ -273,7 +273,8 @@ does not use: ggml itself comes in with `libllama.a`, which the tokenizer needs.
 
 The Makefile has the three as targets (step 170): `make product`, `make tests`, `make tools`,
 each also with `HIP=1`; `make` builds all of them. `ds-completion`, `ds-test` and the GPU benchmarks
-are built only with `HIP=1`, into `bin-hip/`; without it `make product` gives `fp8pack` alone.
+are built only with `HIP=1`, into `bin-hip/`; without it `make product` gives `fp8pack` alone. Each source is compiled once, into
+`bin/obj` or `bin-hip/obj`, and the compiler writes which headers it read, so the Makefile lists none.
 
 ### The product
 

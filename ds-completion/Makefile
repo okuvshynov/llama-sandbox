@@ -27,8 +27,9 @@ CXXFLAGS = -std=c++17 -O3 -g -march=native -fopenmp -Wall -Wextra -Wno-unused-pa
            -I$(LLAMA_CPP)/ggml/include -I$(LLAMA_CPP)/include -Isrc
 LDLIBS   = $(GGML_LIBS) -fopenmp -lpthread -ldl
 
+# compiled once for every program that needs them, by g++ (the rule at "objects" below)
 CORE   = src/model.cpp src/engram.cpp src/fakequant.cpp src/cpu_moe.cpp src/canon_dot.cpp src/sampler.cpp
-CORE_H = src/clock.h src/env.h src/model.h src/engram.h src/taps.h src/fakequant.h src/mxfp4.h src/cpu_moe.h src/canon_dot.h src/sampler.h
+CORE_OBJ = $(CORE:src/%.cpp=$(BIN)/obj/host/%.o)
 
 # HIP builds: ds-completion (built only here) and ds-test carry the own decode runtime (src/rt.cpp and what it uses), compiled by
 # hipcc into objects that the g++ link picks up
@@ -68,170 +69,116 @@ tools: $(TOOLS)
 HIPCC    = $(ROCM)/bin/hipcc
 HIPFLAGS = -std=c++17 -O3 -fPIC --offload-arch=gfx906 -Isrc -I$(LLAMA_CPP)/ggml/include
 
-$(BIN)/bench-fp8: tools/bench_fp8.cpp src/fp8_gemv.hip src/fp8_gemv.h src/env.h src/fakequant.cpp
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -fopenmp -o $@ tools/bench_fp8.cpp src/fp8_gemv.hip src/fakequant.cpp \
-	    -L$(LLAMA_CPP)/$(BUILD)/ggml/src -lggml -lggml-cpu -lggml-base -lpthread -ldl
+HIP_LINK = -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64
+OBJ  = $(BIN)/obj
+HOST = $(BIN)/obj/host
 
+# ---------------------------------------------------------------- objects
+# Each source is compiled once, and the compiler writes which headers it read (-MMD: the .d files, included at the end).
+# Makefile is a prerequisite: an object made by other rules or flags, or without a .d file, is made again.
+DEPS = -MMD -MP -MF $(@:.o=.d)
+
+$(OBJ)/%.o: src/%.hip Makefile
+	@mkdir -p $(@D)
+	$(HIPCC) $(HIPFLAGS) $(DEPS) -c -o $@ $<
+
+$(OBJ)/%.o: src/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(HIPCC) $(HIPFLAGS) $(DEPS) -c -o $@ $<
+
+$(HOST)/%.o: src/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) $(DEPS) -c -o $@ $<
+
+$(HOST)/%.o: apps/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) $(RT_FLAGS) $(DEPS) -c -o $@ $<
+
+$(HOST)/%.o: tests/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) $(RT_FLAGS) $(DEPS) -c -o $@ $<
+
+$(HOST)/%.o: tools/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) $(RT_FLAGS) $(DEPS) -c -o $@ $<
+
+# the tools and tests that hipcc compiles
+$(OBJ)/hip/%.o: tools/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(HIPCC) $(HIPFLAGS) $(DEPS) -c -o $@ $<
+
+$(OBJ)/hip/%.o: tools/%.hip Makefile
+	@mkdir -p $(@D)
+	$(HIPCC) $(HIPFLAGS) $(DEPS) -c -o $@ $<
+
+$(OBJ)/hip/%.o: tests/%.cpp Makefile
+	@mkdir -p $(@D)
+	$(HIPCC) $(HIPFLAGS) $(DEPS) -c -o $@ $<
+
+.SECONDARY:
+
+# ---------------------------------------------------------------- the product and its tests
 # the CLI, the product: the GPU runtime, no CPU path (README step 173). libllama only for the
 # tokenizer (vocab-only load). Without HIP=1 there is no such program.
-$(BIN)/ds-completion: apps/ds_completion.cpp apps/record.h apps/think_view.h src/prompt_tokens.cpp src/prompt_tokens.h $(CORE) $(CORE_H) $(RT_OBJ)
+$(BIN)/ds-completion: $(HOST)/ds_completion.o $(HOST)/prompt_tokens.o $(CORE_OBJ) $(RT_OBJ)
 ifneq ($(HIP),1)
 	$(error ds-completion is the GPU runtime's program: make HIP=1)
 endif
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -o $@ apps/ds_completion.cpp src/prompt_tokens.cpp $(CORE) $(RT_LIBS) $(LLAMA_LIB) $(LDLIBS)
+	$(CXX) $(CXXFLAGS) -o $@ $(HOST)/ds_completion.o $(HOST)/prompt_tokens.o $(CORE_OBJ) $(RT_LIBS) $(LLAMA_LIB) $(LDLIBS)
 
 # the runtime against the golden sets (HIP=1 only; its CPU mode went with the reference path, README step 194)
-$(BIN)/ds-test: tests/ds_test.cpp $(CORE) $(CORE_H) $(RT_OBJ)
+$(BIN)/ds-test: $(HOST)/ds_test.o $(CORE_OBJ) $(RT_OBJ)
 ifneq ($(HIP),1)
 	$(error ds-test tests the GPU runtime: make HIP=1)
 endif
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -o $@ tests/ds_test.cpp $(CORE) $(RT_LIBS) $(LDLIBS)
+	$(CXX) $(CXXFLAGS) -o $@ $(HOST)/ds_test.o $(CORE_OBJ) $(RT_LIBS) $(LDLIBS)
 
-$(BIN)/bench-kernels: tools/bench_kernels.cpp src/kernels.hip src/fp8_gemv.hip src/kernels.h src/fp8_gemv.h src/env.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_kernels.cpp src/kernels.hip src/fp8_gemv.hip
-$(BIN)/bench-slices: tools/bench_slices.cpp src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_slices.cpp src/kernels.hip
-
-$(BIN)/bench-row-stride: tools/bench_row_stride.hip
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_row_stride.hip
-
-$(BIN)/bench-wave-slots: tools/bench_wave_slots.hip
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_wave_slots.hip
-
-$(BIN)/bench-expert-tokens: tools/bench_expert_tokens.hip src/fp4_moe.hip src/fp4_moe.h src/canon_math.h src/mxfp4.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_expert_tokens.hip
-
-$(BIN)/bench-fp8-tiles: tools/bench_fp8_tiles.hip src/fp8_gemv.hip src/fp8_gemv.h src/env.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_fp8_tiles.hip
-
-$(BIN)/bench-attn-core: tools/bench_attn_core.hip src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_attn_core.hip
-
-$(BIN)/bench-shared-die: tools/bench_shared_die.cpp src/kernels.hip src/kernels.h src/fp8_gemv.hip src/fp8_gemv.h src/env.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_shared_die.cpp src/kernels.hip src/fp8_gemv.hip
-
-$(BIN)/bench-index-scores: tools/bench_index_scores.hip src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_index_scores.hip src/kernels.hip
-
-$(BIN)/bench-loader-exit: tools/bench_loader_exit.cpp src/mxfp4.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_loader_exit.cpp -lpthread
-
-$(BIN)/bench-launch: tools/bench_launch.cpp
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_launch.cpp
-
-$(BIN)/bench-register: tools/bench_register.cpp
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_register.cpp
-
-$(BIN)/reg-probe: tools/reg_probe.cpp src/model.cpp src/model.h
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -o $@ tools/reg_probe.cpp src/model.cpp -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64 $(LDLIBS)
-
-$(BIN)/test-topk: tests/test_topk.cpp src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
-	@mkdir -p $(BIN)
-	$(HIPCC) $(HIPFLAGS) -o $@ tests/test_topk.cpp src/kernels.hip
-
-$(BIN)/bench-fp4-moe: tools/bench_fp4_moe.cpp $(BIN)/obj/fp4_moe.o src/model.cpp src/cpu_moe.cpp src/fakequant.cpp $(CORE_H)
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -O3 -o $@ tools/bench_fp4_moe.cpp src/model.cpp src/cpu_moe.cpp src/canon_dot.cpp src/fakequant.cpp \
-	    $(BIN)/obj/fp4_moe.o -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64 $(LDLIBS)
-
-$(BIN)/bench-expert-load: tools/bench_expert_load.cpp $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o $(BIN)/obj/expert_loader.o src/model.cpp src/cpu_moe.cpp src/fakequant.cpp $(CORE_H)
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -O3 -o $@ tools/bench_expert_load.cpp src/model.cpp src/cpu_moe.cpp src/canon_dot.cpp src/fakequant.cpp \
-	    $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o $(BIN)/obj/expert_loader.o -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64 $(LDLIBS)
-
-$(BIN)/bench-expert-pool: tools/bench_expert_pool.cpp $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o src/model.cpp src/cpu_moe.cpp src/fakequant.cpp $(CORE_H)
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) $(RT_FLAGS) -O3 -o $@ tools/bench_expert_pool.cpp src/model.cpp src/cpu_moe.cpp src/canon_dot.cpp src/fakequant.cpp \
-	    $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64 $(LDLIBS)
-
-$(BIN)/obj/%.o: src/%.hip src/kernels.h src/fp8_gemv.h src/env.h src/fp4_moe.h src/expert_pool.h src/mxfp4.h
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/expert_loader.o: src/expert_loader.cpp src/expert_loader.h src/expert_pool.h src/fp4_moe.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/expert_cache.o: src/expert_cache.cpp src/expert_cache.h src/expert_loader.h src/expert_pool.h src/kernels.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/rt.o: src/rt.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/rt_trace.o: src/rt_trace.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/rt_prefill_load.o: src/rt_prefill_load.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/rt_prefill.o: src/rt_prefill.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/rt_attn.o: src/rt_attn.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/rt_moe.o: src/rt_moe.cpp src/rt.h src/rt_internal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/rt_setup.o: src/rt_setup.cpp src/rt.h src/rt_internal.h src/fatal.h src/expert_cache.h src/expert_loader.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/obj/dspark.o: src/dspark.cpp src/rt.h src/dspark.h src/kernels.h src/fp8_gemv.h src/fp4_moe.h src/expert_pool.h $(CORE_H)
-	@mkdir -p $(BIN)/obj
-	$(HIPCC) $(HIPFLAGS) -c -o $@ $<
-
-$(BIN)/ds-inspect: tools/ds_inspect.cpp src/model.cpp src/model.h
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -o $@ tools/ds_inspect.cpp src/model.cpp $(LDLIBS)
-
-$(BIN)/ds-tokenize: tools/ds_tokenize.cpp src/prompt_tokens.cpp src/prompt_tokens.h
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -o $@ tools/ds_tokenize.cpp src/prompt_tokens.cpp $(LLAMA_LIB) $(LDLIBS)
-
-$(BIN)/fp8pack: apps/fp8pack.cpp src/model.cpp src/model.h src/fakequant.cpp src/fakequant.h
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -o $@ apps/fp8pack.cpp src/model.cpp src/fakequant.cpp $(LDLIBS)
-
-$(BIN)/bench-cpu-moe: tools/bench_cpu_moe.cpp $(CORE) $(CORE_H)
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -O3 -o $@ tools/bench_cpu_moe.cpp $(CORE) $(LDLIBS)
-
-$(BIN)/bench-fp4-decode: tools/bench_fp4_decode.cpp src/canon_dot.cpp src/canon_dot.h src/fakequant.cpp src/fakequant.h
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -o $@ tools/bench_fp4_decode.cpp src/canon_dot.cpp src/fakequant.cpp $(LDLIBS)
+$(BIN)/fp8pack: $(HOST)/fp8pack.o $(HOST)/model.o $(HOST)/fakequant.o
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)
 
 # the sampler alone: no model, no GPU (README step 148)
-$(BIN)/test-sampler: tests/test_sampler.cpp src/sampler.cpp src/sampler.h
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_sampler.cpp src/sampler.cpp
+$(BIN)/test-sampler: $(HOST)/test_sampler.o $(HOST)/sampler.o
+	$(CXX) $(CXXFLAGS) -o $@ $^
 
-$(BIN)/test-fakequant: tests/test_fakequant.cpp src/fakequant.cpp src/fakequant.h
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_fakequant.cpp src/fakequant.cpp
+$(BIN)/test-fakequant: $(HOST)/test_fakequant.o $(HOST)/fakequant.o
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+$(BIN)/test-topk: $(OBJ)/hip/test_topk.o $(OBJ)/kernels.o
+
+# ---------------------------------------------------------------- the tools
+# hipcc's: bench-NAME from tools/bench_NAME.cpp or .hip, and the kernels' objects each one names here. (bench-attn-core,
+# bench-expert-tokens and bench-fp8-tiles include a kernel file instead: they use what it does not declare.)
+HIP_TOOLS = bench-fp8 bench-kernels bench-slices bench-row-stride bench-wave-slots bench-expert-tokens bench-fp8-tiles bench-attn-core \
+            bench-shared-die bench-index-scores bench-loader-exit bench-launch bench-register
+$(foreach t,$(HIP_TOOLS),$(eval $(BIN)/$(t): $(OBJ)/hip/$(subst -,_,$(t)).o))
+$(BIN)/bench-fp8: $(OBJ)/fp8_gemv.o $(HOST)/fakequant.o
+$(BIN)/bench-kernels $(BIN)/bench-shared-die: $(OBJ)/kernels.o $(OBJ)/fp8_gemv.o
+$(BIN)/bench-slices $(BIN)/bench-index-scores: $(OBJ)/kernels.o
+$(HIP_TOOLS:%=$(BIN)/%) $(BIN)/test-topk:
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(HIP_LINK) $(LDLIBS)
+
+# g++'s
+$(BIN)/reg-probe: $(HOST)/reg_probe.o $(HOST)/model.o
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(HIP_LINK) $(LDLIBS)
+
+BENCH_CPU = $(HOST)/model.o $(HOST)/cpu_moe.o $(HOST)/canon_dot.o $(HOST)/fakequant.o
+$(BIN)/bench-fp4-moe: $(HOST)/bench_fp4_moe.o $(BENCH_CPU) $(OBJ)/fp4_moe.o
+$(BIN)/bench-expert-pool: $(HOST)/bench_expert_pool.o $(BENCH_CPU) $(OBJ)/fp4_moe.o $(OBJ)/expert_pool.o
+$(BIN)/bench-expert-load: $(HOST)/bench_expert_load.o $(BENCH_CPU) $(OBJ)/fp4_moe.o $(OBJ)/expert_pool.o $(OBJ)/expert_loader.o
+$(BIN)/bench-fp4-moe $(BIN)/bench-expert-pool $(BIN)/bench-expert-load:
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(HIP_LINK) $(LDLIBS)
+
+$(BIN)/ds-inspect: $(HOST)/ds_inspect.o $(HOST)/model.o
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BIN)/ds-tokenize: $(HOST)/ds_tokenize.o $(HOST)/prompt_tokens.o
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LLAMA_LIB) $(LDLIBS)
+
+$(BIN)/bench-cpu-moe: $(HOST)/bench_cpu_moe.o $(CORE_OBJ)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BIN)/bench-fp4-decode: $(HOST)/bench_fp4_decode.o $(HOST)/canon_dot.o $(HOST)/fakequant.o
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)
 
 # llama.cpp's own pipeline: the "second opinion" for the reference (steps 2-3). Not in `make`: with
 # upstream llama.cpp it builds and runs but its logits are wrong (the Engram table's type, above);
@@ -243,3 +190,5 @@ $(BIN)/llama-logits: ref/llama_logits.cpp
 clean:
 	rm -rf bin bin-hip bin-asan
 .PHONY: all product tests tools clean
+
+-include $(wildcard $(BIN)/obj/*.d $(BIN)/obj/host/*.d $(BIN)/obj/hip/*.d)
