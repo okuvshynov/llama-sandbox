@@ -174,12 +174,6 @@ class Runtime {
   struct MissCell { long n = 0, pairs = 0; double cpu_ms = 0, wait_ms = 0; } miss_hist[4][7];
   void step_stats();
   void fold_misses();
-  // profile, generation (README step 52): could the next layer's CPU expert be guessed early
-  // (to prefetch it into the CPU's caches)? Per token-count bucket: layers, layers with CPU
-  // experts, guesses that were among them (the cache's most used non-resident expert; the top 3;
-  // the previous forward's most used CPU expert of the layer), guesses on layers without any
-  struct PredCell { long layers = 0, with_cpu = 0, freq1 = 0, freq3 = 0, prev1 = 0, wasted = 0; } pred_hist[4];
-  std::vector<int> prev_top;  // [layer] the previous forward's most used CPU expert, or -1
 
   // --trace FILE (README step 51): a Chrome trace (open in ui.perfetto.dev) of every step: the
   // host thread (steps, per layer the wait for the staged block and the CPU's experts), die 0's

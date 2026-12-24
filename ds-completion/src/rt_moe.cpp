@@ -423,8 +423,8 @@ void Runtime::trace_dies_experts(int L, int M) {
   }
 }
 
-// the CPU's experts of one layer. Generation: a record for the profile's histograms and, with the
-// cache, how well the prefetch would have predicted them. A trace: the CPU's span and its phases.
+// the CPU's experts of one layer. Generation: a record for the profile's histograms. A trace: the
+// CPU's span and its phases.
 // mk0: the mark of this layer's wait for the CPU; t_cpu0 .. t_cpu1: the CPU's experts; t_copied:
 // their rows' copy to the home die is issued
 void Runtime::report_cpu_experts(int L, int M, bool any_cpu, size_t mk0, Clock::time_point t_cpu0, Clock::time_point t_cpu1,
@@ -440,31 +440,6 @@ void Runtime::report_cpu_experts(int L, int M, bool any_cpu, size_t mk0, Clock::
   if (!in_prefill) {
     miss_recs.push_back({M, (int)distinct.size(), pairs, any_cpu ? std::chrono::duration<double, std::milli>(t_cpu1 - t_cpu0).count() : 0.0,
                          any_cpu ? (int)mk0 : -1});
-    if (cache) {  // the prefetch prediction (README step 52)
-      if (prev_top.empty()) prev_top.assign(hp.n_layer, -1);
-      const std::vector<int> f3 = cache->top_nonresident(L, 3);
-      PredCell& pc = pred_hist[M == 1 ? 0 : M <= 3 ? 1 : M <= 6 ? 2 : 3];
-      pc.layers++;
-      if (distinct.empty()) {
-        pc.wasted++;
-      } else {
-        pc.with_cpu++;
-        pc.freq1 += !f3.empty() && distinct.count(f3[0]);
-        bool any3 = false;
-        for (int e : f3) any3 |= distinct.count(e) > 0;
-        pc.freq3 += any3;
-        pc.prev1 += prev_top[L] >= 0 && distinct.count(prev_top[L]);
-      }
-      std::map<int, int> uses;  // this forward's most used CPU expert of the layer, for the next
-      for (int t = 0; t < M; t++) {
-        const MoeList& lc = h_moe.lists[(size_t)t * kMoeListStride + n_dies];
-        for (int j = 0; j < lc.count; j++) uses[lc.ids[j]]++;
-      }
-      int best = -1, bn = 0;
-      for (auto& [e, n] : uses)
-        if (n > bn) best = e, bn = n;
-      prev_top[L] = best;
-    }
   }
   if (any_cpu && !trace_path.empty()) {
     trace_host(("CPU experts L" + std::to_string(L) + half_tag()).c_str(), t_cpu0, t_cpu1, 1,

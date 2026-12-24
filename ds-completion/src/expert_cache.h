@@ -56,9 +56,6 @@ class ExpertCache {
   // rebalance when due, start loads within the rate
   void step(int M);
 
-  // the n most used (in the window) experts of layer L that are not on a GPU, most used first
-  // (ties: most recently used); read-only (README step 52's prefetch prediction)
-  std::vector<int> top_nonresident(int L, int n) const;
   // README step 230. A prompt borrows slots for its layers' experts (Runtime::load_begin): the n
   // least used experts on the dies that adapt (not loading) leave the table and their slots have
   // no owner. The caller uploads the table, says what a slot holds while the prompt runs

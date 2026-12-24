@@ -575,23 +575,6 @@ Runtime::~Runtime() {
         }
     }
   }
-  if (profile) {
-    long tot = 0;
-    for (auto& p : pred_hist) tot += p.layers;
-    if (tot) {
-      static const char* mn[4] = {"1", "2-3", "4-6", "7+"};
-      fprintf(stderr, "# prefetch prediction (generation): tokens in the forward: layers, with CPU experts; the guess among them: "
-              "cache's top-1 non-resident, any of its top 3, previous forward's top CPU expert; guesses on layers without any\n");
-      for (int a = 0; a < 4; a++) {
-        const PredCell& p = pred_hist[a];
-        if (!p.layers) continue;
-        const double w = std::max(1L, p.with_cpu);
-        fprintf(stderr, "#   %3s tokens: %6ld layers, %6ld with CPU experts (%4.1f%%); top-1 %4.1f%%, top-3 %4.1f%%, previous %4.1f%%; "
-                "wasted on %4.1f%% of layers\n", mn[a], p.layers, p.with_cpu, 100.0 * p.with_cpu / p.layers, 100.0 * p.freq1 / w,
-                100.0 * p.freq3 / w, 100.0 * p.prev1 / w, 100.0 * p.wasted / p.layers);
-      }
-    }
-  }
   if (profile && cpu_moe && cpu_moe->bstats.calls) {
     const auto& b = cpu_moe->bstats;
     fprintf(stderr, "# CPU experts, batched: %ld calls, %ld pairs over %ld experts (by tokens: 1 %ld, 2-3 %ld, 4-7 %ld, 8-15 %ld, 16+ %ld); "
