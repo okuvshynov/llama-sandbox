@@ -311,6 +311,7 @@ class Runtime {
     std::unique_ptr<ExpertLoader> loader;
     int refilled = 0;                     // with a cache: slots that got another expert than they lent
     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
+    long adopted = 0;                     // this prompt: loaded pairs the cache kept in place (step 373)
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
     bool back_waited = true;              // false: the pairs' loads at the end were left to the cache (step 354)
     bool home_idle = false;               // the layer whose loads are in the table has no pair on the home die (step 359)
@@ -367,6 +368,11 @@ class Runtime {
   double load_cost(int die) const;  // a load's time on that die, 1 for a die with a bus link to itself (step 361)
   void load_wait(int tag);
   void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
+  // step 373, with a cache, before load_table(L, false): the cache keeps those of layer L's loaded
+  // pairs it wants where they are (ExpertCache::adopt) and gives a slot of its own for each; the
+  // borrowed slots' record follows
+  void load_adopt(int L);
+  bool cache_adopt = true;  // false (DS_CACHE_NO_ADOPT): the cache loads them again, as before step 373
   // everything back as load_begin found it (L_on: the layer in the table, or -1). With a
   // cache: the slots get the experts the prompt used most instead (step 230)
   void load_end(int L_on);

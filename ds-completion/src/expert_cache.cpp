@@ -118,13 +118,51 @@ std::vector<ExpertCache::Lent> ExpertCache::lend(size_t n) {
   return out;
 }
 
-void ExpertCache::step_layer(int L) {
+void ExpertCache::count_layer() {
   for (int k : cur) {
     count[k]++;
     last_use[k] = tokens;
   }
   counted.insert(counted.end(), cur.begin(), cur.end());
   cur.clear();
+}
+
+std::vector<ExpertCache::Adopted> ExpertCache::adopt(int L, const std::vector<Lent>& held) {
+  std::vector<Adopted> out;
+  if (is_lent.empty()) return out;
+  const int n = std::min((L + 1) * n_expert, n_pairs);
+  for (int d = 0; d < n_dies; d++) {
+    if (d == opt.fixed_die) continue;
+    std::vector<int> res;  // the victims: the cache's own pairs on this die, of layers not read again in the prompt
+    for (int k = 0; k < n; k++)
+      if (on_die(table[k]) && entry_die(table[k]) == d && !loading[k] && !is_lent[d][entry_slot(table[k])]) res.push_back(k);
+    std::sort(res.begin(), res.end(), [&](int a, int b) {
+      return count[a] != count[b] ? count[a] < count[b] : last_use[a] != last_use[b] ? last_use[a] < last_use[b] : a < b;
+    });
+    std::vector<Lent> cand;  // the newcomers: the layer's pairs in this die's lent slots
+    for (const Lent& l : held)
+      if (l.die == d && count[l.key] >= opt.min_count) cand.push_back(l);
+    std::sort(cand.begin(), cand.end(), [&](const Lent& a, const Lent& b) {
+      return count[a.key] != count[b.key] ? count[a.key] > count[b.key] : last_use[a.key] != last_use[b.key] ? last_use[a.key] > last_use[b.key] : a.key < b.key;
+    });
+    for (size_t i = 0; i < cand.size() && i < res.size(); i++) {
+      const Lent& c = cand[i];
+      const int v = res[i], vs = entry_slot(table[v]);
+      if (count[c.key] <= count[v]) break;
+      table[v] = kOnCpu;  // (the device's copy: step_layer's upload, before any load into the slot)
+      slot_owner[d][vs] = -1;
+      is_lent[d][vs] = 1;
+      is_lent[d][c.slot] = 0;
+      slot_owner[d][c.slot] = c.key;
+      out.push_back({d, c.slot, c.key, vs, v});
+    }
+  }
+  if (!out.empty()) table_dirty = true;
+  return out;
+}
+
+void ExpertCache::step_layer(int L) {
+  count_layer();
   publish();
   // the policy of rebalance() among the layers up to L
   std::vector<int> cand, res;

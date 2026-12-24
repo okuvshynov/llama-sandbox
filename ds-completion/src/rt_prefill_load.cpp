@@ -5,6 +5,7 @@
 // Runtime::ll (LayerLoad, rt.h).
 #include "rt.h"
 
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -68,7 +69,7 @@ bool Runtime::load_begin() {
   ll.tag.assign(ll.slots.size(), -1);
   ll.waiting.assign(hp.n_layer + 1, 0);
   ll.held.assign(hp.n_layer, {});
-  ll.loads = ll.short_of = 0;
+  ll.loads = ll.short_of = ll.adopted = 0;
   ll.wait_ms = ll.back_ms = 0;
   for (size_t i = 0; i < ll.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
     h_table[ll.slots[i].key] = kOnCpu;
@@ -257,6 +258,33 @@ void Runtime::load_table(int L, bool on) {
   if (!on) ll.held[L].clear();
   ll.home_idle = on && home_has_none();
   upload_table(L);
+}
+
+// step 373: between layer L and the next. What the cache wants of the layer stays where the prompt
+// loaded it, and the cache gives a slot of its own for each, which the next layers' loads get
+void Runtime::load_adopt(int L) {
+  if (!cache || L < 0 || L >= n_run) return;
+  cache->count_layer();
+  if (!cache_adopt || ll.held[L].empty()) return;
+  std::vector<ExpertCache::Lent> held;
+  for (const LayerLoad::Held& hd : ll.held[L])
+    if (!on_die(hd.was)) held.push_back({ll.slots[hd.slot].die, ll.slots[hd.slot].slot, hd.key});  // (the others have a slot to go back to)
+  for (const ExpertCache::Adopted& a : cache->adopt(L, held)) {
+    // the borrowed slot i is now the victim's, and free: its pair left the table, and the
+    // table without it is on the device (step_layer) before the next loads are submitted
+    const int i = ll.index.at(table_entry(a.die, a.slot));
+    ll.index.erase(table_entry(a.die, a.slot));
+    ll.slots[i] = {a.die, a.victim_slot, a.victim_key};
+    ll.index[table_entry(a.die, a.victim_slot)] = i;
+    ll.free[a.die].push_back(i);
+    auto& h = ll.held[L];
+    h.erase(std::find_if(h.begin(), h.end(), [&](const LayerLoad::Held& hd) { return hd.key == a.key; }));
+    ll.adopted++;
+    if (g_expert_log) {
+      g_expert_log->ev("out", a.die, a.victim_slot, pairs.layer(a.victim_key), pairs.expert(a.victim_key), "adopt");
+      g_expert_log->ev("in", a.die, a.slot, pairs.layer(a.key), pairs.expert(a.key), "adopt");
+    }
+  }
 }
 
 void Runtime::load_end(int L_on) {

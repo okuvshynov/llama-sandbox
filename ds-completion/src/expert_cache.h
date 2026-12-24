@@ -88,6 +88,17 @@ class ExpertCache {
   // the swaps among those layers start now, at up to `rate` per second of the prompt, and
   // finished loads are published. Uploads the table: nothing may be in flight on the dies
   void step_layer(int L);
+  // Step 373. Before step_layer(L), while layer L's loaded pairs are still in the table at their
+  // lent slots: count_layer() takes the layer's use into the counts (step_layer's first part),
+  // and adopt() keeps the pairs worth a place where they are. Per die, the layer's pairs in lent
+  // slots (`held`), most used first, against the cache's pairs on that die among the layers up to
+  // L, least used first: while the newcomer was used more (and min_count times), its slot becomes
+  // the cache's and the victim's slot the lent one. The victim leaves the table; no bytes move.
+  // On the same die, so that every die keeps its number of lent slots. The caller keeps its own
+  // record of the lent slots by what is returned; step_layer(L) must follow (it uploads the table)
+  struct Adopted { int die, slot, key, victim_slot, victim_key; };
+  void count_layer();
+  std::vector<Adopted> adopt(int L, const std::vector<Lent>& held);
   struct Stats {
     long loads_started = 0, loads_published = 0, rebalances = 0, swaps_planned = 0;
     long returned = 0, returned_published = 0;  // lent_return: loads started; in the table by now
