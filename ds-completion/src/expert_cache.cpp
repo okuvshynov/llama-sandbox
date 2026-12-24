@@ -140,8 +140,8 @@ std::vector<ExpertCache::Adopted> ExpertCache::adopt(int L, const std::vector<Le
       return count[a] != count[b] ? count[a] < count[b] : last_use[a] != last_use[b] ? last_use[a] < last_use[b] : a < b;
     });
     std::vector<Lent> cand;  // the newcomers: the layer's pairs in this die's lent slots
-    for (const Lent& l : held)
-      if (l.die == d && count[l.key] >= opt.min_count) cand.push_back(l);
+    for (const Lent& l : held)  // (loading: a swap from before the prompt brings the pair into a slot of the cache's, and publish() enters it there)
+      if (l.die == d && count[l.key] >= opt.min_count && !loading[l.key]) cand.push_back(l);
     std::sort(cand.begin(), cand.end(), [&](const Lent& a, const Lent& b) {
       return count[a.key] != count[b.key] ? count[a.key] > count[b.key] : last_use[a.key] != last_use[b.key] ? last_use[a.key] > last_use[b.key] : a.key < b.key;
     });

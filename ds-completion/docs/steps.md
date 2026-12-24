@@ -15654,6 +15654,11 @@ slot with it is used by nothing until the cache happens to take it:
 Keeping experts in place would have made the first one common. `tests/moves_check.py`, new in `default`, replays the log of a
 cancelled prompt and what follows; it failed on the code before and on the first fix alone.
 
+**A third, in the first form of this change**, found by that check in `default`: a swap from before the prompt ended while layer 0 ran, after
+the cache had looked; the cache kept the prompt's copy, and then the swap's entered the table too. An expert that a swap is loading is
+now never kept in place. It passed the check twice before it failed, so the check now makes the case common: eight short prompts of
+different text, each followed by a long one, and more loads a second (5-11 such overlaps a run; the first form fails).
+
 **Not kept, or not tried** (replays only, less generation time): more loads a second, victims balanced over the dies, another window: 0-0.3%;
 the end's refill 0.2 s earlier: +0.4% more; die 0's fixed experts changed once before the reply: +1-2% without the cost of its loads;
 experts chosen anew in the pause between two turns: +0.2%, with die 0's +1.3% (five conversations of four turns).

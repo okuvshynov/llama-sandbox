@@ -92,7 +92,7 @@ class ExpertCache {
   // lent slots: count_layer() takes the layer's use into the counts (step_layer's first part),
   // and adopt() keeps the pairs worth a place where they are. Per die, the layer's pairs in lent
   // slots (`held`), most used first, against the cache's pairs on that die among the layers up to
-  // L, least used first: while the newcomer was used more (and min_count times), its slot becomes
+  // L, least used first: while the newcomer was used more (and min_count times; not one a swap is loading), its slot becomes
   // the cache's and the victim's slot the lent one. The victim leaves the table; no bytes move.
   // On the same die, so that every die keeps its number of lent slots. The caller keeps its own
   // record of the lent slots by what is returned; step_layer(L) must follow (it uploads the table)
