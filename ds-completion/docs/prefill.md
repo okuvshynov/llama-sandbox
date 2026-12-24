@@ -239,6 +239,12 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
   before this change name the prompt's length in every layer, so their upper layers' t/s reads
   too high (the reader cannot know better). Stored traces: `results/trace/prefill/` (chunk by chunk),
   `results/trace/prefill-356/` (step 356's, the newest kept whole; of the steps since, the reader's tables: `results/prefill/1220-expert-tokens/`, `1221-expert-groups/`, `1221-home-idle/`, `1221-attn-core/`; step 228's: `prefill-228/`; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
+- Slow loads: the same script gives each die's mean and median time per load, and the loads over 10 times
+  the median. One to three a die at the prompt's start are usual. Many of them, or a mean far over the median, mean that
+  something shares a copy engine or a hardware queue with the loads. The rule: a copy that waits long (a unit's
+  input, issued a front ahead) must not be on the engine of one that should not wait. HIP
+  gives the engines out by the order of the streams' first copies, so a new stream, or a copy added at the start, can
+  change it (`setup_shared_away` in `src/rt_prefill_load.cpp`; step 372; a program that shows it: issue 216).
 - A trace of a prompt shows what depends on what. Click a block: an arrow comes
   from each block it waited for, and one goes to each block that waited for it. Blocks that are
   only next to each other in time have none. The block's arguments say how long before its start
