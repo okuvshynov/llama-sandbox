@@ -116,8 +116,8 @@ so it doubles as a check of the build and the model files.
 The checks are of the default release, 1214: the stored outputs they compare with are its own
 ("The two releases").
 
-`default` after every change: it ends with "all checks passed" or names what failed and what
-to run next. `speed` for a change about speed; `complete` before anything is called done. Each run is a
+`unit` after a change of documents or scripts, `default` after every change of the engine: it ends with "all checks passed" or names what failed and what
+to run next. `speed` for a change about speed; `complete` when you want everything checked: no change requires it. Each run is a
 fixed list: there is nothing to choose. What each check is: [docs/testing.md](docs/testing.md).
 
 ## Run
