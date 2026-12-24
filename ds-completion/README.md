@@ -61,7 +61,7 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
   reasoning and the text as they are generated (step 161). `GET /metrics` has counters and
   gauges in the Prometheus format (step 165).
 - **Checks:** `scripts/check.py` in four sizes: `unit` (30 s, no model), `default` (6-7 min),
-  `speed` (25-45 min), `complete` (1.5-2.5 h) (steps 186-190; [docs/testing.md](docs/testing.md));
+  `speed` (~15 min), `complete` (1-2 h) (steps 186-190; [docs/testing.md](docs/testing.md));
   clang-tidy with 0 findings (step 269).
 - **Depends on** llama.cpp for the tokenizer, the GGUF reader and ggml's
   tensor types (no ggml graph is built or computed): upstream, at one commit of its main branch (steps 168, 270); ROCm 6.3.4; Python's

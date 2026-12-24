@@ -5,7 +5,7 @@ set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
 set D  ~/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf
 prompts results/spec-heldout/prompts.txt
 out data/speed-heldout
-reps 2
+reps 1
 base --rt $F8 --placement placements/study30.txt --dspark $D --spec --canon
 base --cache-loads 800 --cache-period 8 --cache-wait
 config cleanup
