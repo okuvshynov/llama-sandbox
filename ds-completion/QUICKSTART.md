@@ -33,8 +33,7 @@ the placement. The output does not depend on where an expert runs.
   Set it right after a boot, before any GPU program runs (`scripts/set_vega_freq.sh` is this
   loop): once, set after a program had run, the level was in effect but the starred line read 1
   whenever the GPUs idled, and the records labelled the runs wrongly (README steps 178-179).
-  `sudo scripts/boot/install.sh` makes the boot do it, with the fans and the model on huge
-  pages: [docs/running.md](docs/running.md), "At every boot".
+  What else a boot needs, by hand or by itself: "Run" below.
 - **Model files** of a release `R` (1214 or 1017: [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214), [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)), in `~/llms/DeepSeek-V4.1-Flash-$R/`, a directory per release; 488 GiB = 524 GB each, run from the page cache, so the RAM must hold them (one release at a time: two do not fit):
   - `UD-Q8_K_XL/DeepSeek-V4.1-Flash-$R-UD-Q8_K_XL-0000{1..9}-of-00009.gguf` (474 GiB = 508 GB; Unsloth's
     [DeepSeek-V4.1-Flash-1214-GGUF](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF) or
@@ -120,6 +119,19 @@ to run next. `speed` for a change about speed; `complete` before anything is cal
 fixed list: there is nothing to choose. What each check is: [docs/testing.md](docs/testing.md).
 
 ## Run
+
+**After every boot**, one of two ways:
+
+- *By hand:* `scripts/fans_full.sh` and `scripts/set_vega_freq.sh` (both use sudo) before any GPU
+  program, then `cat $L/UD-Q8_K_XL/*.gguf > /dev/null` (2-4 min): it reads the model into memory, and the
+  engine then starts several times faster than when it reads the files itself. A boot leaves the
+  fans on automatic; at half speed a prompt of more than a minute took GPU 0 to 95 C (limit 100;
+  steps 295-296).
+- *By the boot itself*, after `sudo scripts/boot/install.sh` was run once: the fans, the clock and the model on huge
+  pages. Then every shell that starts the engine needs the copy's name, as the one on the disk no longer fits in
+  memory beside it. Once `systemctl is-active ds-model-hugepages` says `active`:
+  `export DS_MODEL=/dev/hugepages/ds/$(basename $M)`. Details, and how to leave a part out:
+  [docs/running.md](docs/running.md), "At every boot".
 
 From this directory (the placement path is relative). Two scripts start the fastest settings
 (`scripts/fastest.sh` has them):
