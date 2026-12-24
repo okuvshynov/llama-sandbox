@@ -15662,3 +15662,17 @@ different text, each followed by a long one, and more loads a second (5-11 such 
 **Not kept, or not tried** (replays only, less generation time): more loads a second, victims balanced over the dies, another window: 0-0.3%;
 the end's refill 0.2 s earlier: +0.4% more; die 0's fixed experts changed once before the reply: +1-2% without the cost of its loads;
 experts chosen anew in the pause between two turns: +0.2%, with die 0's +1.3% (five conversations of four turns).
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all 15 passed (465 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all 15 passed (622 s) |
+| `scripts/check.py speed`: generation, the held-out prompts | 48.46 t/s against 48.80: the same; the same bytes |
+| the prompt, 6,106 / 30,504 tokens | 350.5 / 541.1 t/s against 348.6 / 540.3: the same |
+| the prompt, 1,989 tokens | 142.2 t/s against 147.45: 3.6% slower, limit 3%. Not this step (below) |
+| a chat turn after 6,109 / 30,507 tokens (recorded) | the reply 33.62 -> 35.86 / 44.95 -> 45.36 t/s; the prompt 409.3 -> 408.2 / 562.0 -> 561.5 |
+
+**The 1,989-token prompt**, which runs without the cache here. Three builds in turn, four runs each: before step 372 (46627eb) 145.5 t/s,
+after it (151f520) 143.4, this step 142.7. This step's runs and those of the build before it overlap (141.5-144.3 and 141.9-145.3), and it changes nothing without the cache. Step 372
+did cost this prompt about 1.5%, in the wait for the loads (6.3 -> 6.7 s): it had been read as unchanged. The baseline is left as it is.
