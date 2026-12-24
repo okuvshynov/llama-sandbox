@@ -367,8 +367,10 @@ class Runtime {
   void load_submit(int L);      // start the loads of layer L's missing experts
   double load_cost(int die) const;  // a load's time on that die, 1 for a die with a bus link to itself (step 361)
   void load_wait(int tag);
-  void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
-  // step 373, with a cache, before load_table(L, false): the cache keeps those of layer L's loaded
+  void loads_into_table(int L) { load_table(L, true); }     // layer L's loaded experts are found on their dies from here
+  void loads_out_of_table(int L) { load_table(L, false); }  // they are not any more, and their slots are free
+  void load_table(int L, bool on);                          // for the two above only
+  // step 373, with a cache, before loads_out_of_table(L): the cache keeps those of layer L's loaded
   // pairs it wants where they are (ExpertCache::adopt) and gives a slot of its own for each; the
   // borrowed slots' record follows
   void load_adopt(int L);
@@ -494,7 +496,7 @@ class Runtime {
   // a short forward's lists sit in the last kEarlyGatherMaxM tokens' list slots, next to x: one copy
   size_t short_lists_off() const { return moe_lists_bytes - (size_t)kEarlyGatherMaxM * kMoeListStride * sizeof(MoeList); }
   void setup_experts();
-  void mark_state(bool restore, int slot);
+  void mark_state(bool restore, int slot);  // for mark() and rewind() only: they say which
   void alloc_request_buffers();  // the marks' copies, verify's backups, the layer path's stages: at startup
 
   // device scratch, per token of a chunk: [kChunk][...]

@@ -37,7 +37,7 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   // (C) each token's attention; (D) the inverse rope of every output.
   const LayerKind& kind = m.layers[L].kind;
   const int RD = hp.rope_dim, WIN = hp.window;
-  k_rope_m(q, M, NH, HD, RD, w.freqs, p0, false, s);
+  k_rope_m(q, M, NH, HD, RD, w.freqs, p0, Rope::Apply, s);
   k_kv_finish_m(kvv, M, w.kv_norm, HD, RD, w.freqs, p0, eps, S[L].win, ring_n, s);
   att_K.assign(M, 0);
   att_topk.assign(M, nullptr);
@@ -91,7 +91,7 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
       while (n > 1 && (size_t)n * ((p0 + t0 + n) / r) > idx_m_floats) n--;
       const int stride = (p0 + t0 + n) / r;  // the slice's last query has the most keys
       gemv8(w.idx_q_b, Codes{B.q + (size_t)t0 * hp.q_lora, B.s + (size_t)t0 * hp.q_lora / 32}, iq_m, 0, n);
-      k_rope_m(iq_m, n, IH, ID, RD, w.freqs, p0 + t0, false, s);
+      k_rope_m(iq_m, n, IH, ID, RD, w.freqs, p0 + t0, Rope::Apply, s);
       k_fq4(iq_m, n * IH * ID, false, s);
       k_gemv_bf16_m(w.idx_proj, IH, E, xin + (size_t)t0 * E, n, iw_m, partial, s);
       k_index_scores_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, iscore_m, stride, s);
@@ -114,7 +114,7 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
                     att_topk.data() + t0, w.sinks, scale, o + (size_t)t0 * NH * HD, att_scratch, s, ring_n);
     if (attn_check) attn_core_check(L, p0, t0, n, comp, scale);
   }
-  k_rope_m(o, M, NH, HD, RD, w.freqs, p0, true, s);  // take the queries' rotation back out
+  k_rope_m(o, M, NH, HD, RD, w.freqs, p0, Rope::Undo, s);  // take the queries' rotation back out
   pos = p0;
   mark("attn.out");
   quant(o, NH * HD, B, M);
@@ -169,7 +169,7 @@ void Runtime::idx_unit_check(int L, const float* xin, int p0, int t0, int n, boo
   for (int i = 0; i < n; i++) {
     const int t = t0 + i, n_comp = (p0 + t + 1) / r;
     gemv8(w.idx_q_b, Codes{B.q + (size_t)t * hp.q_lora, B.s + (size_t)t * hp.q_lora / 32}, iq);
-    k_rope(iq, IH, ID, RD, w.freqs, p0 + t, false, s);
+    k_rope(iq, IH, ID, RD, w.freqs, p0 + t, Rope::Apply, s);
     k_fq4(iq, IH * ID, false, s);
     k_gemv_bf16(w.idx_proj, IH, E, xin + (size_t)t * E, iw, partial, s);
     k_index_scores(iq, IH, ID, keys, n_comp, iw, wscale, iscore, s);
@@ -239,11 +239,11 @@ void Runtime::compress_token(int L, const float* cmp_kvn, const float* cmp_sc) {
     // index keys from the RoPE-free latent first
     k_gemv_f32(w.idx_k, hp.idx_dim, HD, lat, ik, partial, s);
     k_rms_norm(ik, w.idx_k_norm, ik, hp.idx_dim, 1, eps, s);
-    k_rope(ik, 1, hp.idx_dim, RD, w.freqs, lpos, false, s);
+    k_rope(ik, 1, hp.idx_dim, RD, w.freqs, lpos, Rope::Apply, s);
     k_fq4(ik, hp.idx_dim, false, s);
     float* idx_cache = S[L].idx_k;
     CHECK(hipMemcpyAsync(idx_cache + (size_t)gi * hp.idx_dim, ik, hp.idx_dim * sizeof(float), hipMemcpyDeviceToDevice, s));
-    k_rope(lat, 1, HD, RD, w.freqs, lpos, false, s);
+    k_rope(lat, 1, HD, RD, w.freqs, lpos, Rope::Apply, s);
     k_fq4(lat, HD, true, s);
     float* comp_cache = S[L].comp;
     CHECK(hipMemcpyAsync(comp_cache + (size_t)gi * HD, lat, HD * sizeof(float), hipMemcpyDeviceToDevice, s));
@@ -353,7 +353,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
     } else if (k.index_source && K > 0) {  // Indexer.forward, one query
       mark("attn.indexer");
       gemv8(w.idx_q_b, qr_t, iq);
-      k_rope(iq, hp.idx_heads, hp.idx_dim, RD, w.freqs, pos, false, s);
+      k_rope(iq, hp.idx_heads, hp.idx_dim, RD, w.freqs, pos, Rope::Apply, s);
       k_fq4(iq, hp.idx_heads * hp.idx_dim, false, s);
       k_gemv_bf16(w.idx_proj, hp.idx_heads, E, xin, iw, partial, s);
       const float* keys = S[k.kv_from].idx_k;

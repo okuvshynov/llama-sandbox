@@ -439,7 +439,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     g8(w.kv, rt.A, kvv, 0, B);
     for (int j = 0; j < B; j++) {
       const int pj = pos + 1 + j;
-      k_rope(qblk + (size_t)j * NH * HD, NH, HD, RD, freqs, pj, false, s);
+      k_rope(qblk + (size_t)j * NH * HD, NH, HD, RD, freqs, pj, Rope::Apply, s);
       k_kv_finish(kvv + (size_t)j * HD, w.kv_norm, HD, RD, freqs, pj, eps, kvblk + (size_t)j * HD, s);
     }
     mark("attn.core");
@@ -448,7 +448,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
       float* oj = o + (size_t)j * NH * HD;
       k_attn_decode(qblk + (size_t)j * NH * HD, NH, HD, rings[l], hp.window, pos, kvblk, iota5, B, w.sinks,
                     1.0f / sqrtf((float)HD), oj, rt.att_scratch, s);
-      k_rope(oj, NH, HD, RD, freqs, pos + 1 + j, true, s);
+      k_rope(oj, NH, HD, RD, freqs, pos + 1 + j, Rope::Undo, s);
     }
     mark("attn.out");
     rt.quant(o, NH * HD, rt.B, B);

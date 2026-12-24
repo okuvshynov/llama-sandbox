@@ -36,10 +36,11 @@ void k_gemv_bf16_m(const uint16_t* W, int N, int K, const float* x, int M, float
 
 // In place, on the last rope_dim dims of each of n_heads rows of head_dim, at one position.
 // freqs: [rope_dim / 2] per-pair frequencies (precomputed on the host exactly as
-// precompute_freqs_cis). inverse: rotate by -angle (the attention output's de-rotation).
-void k_rope(float* x, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos, bool inverse, hipStream_t s);
+// precompute_freqs_cis). Undo rotates by -angle: the attention output's de-rotation.
+enum class Rope { Apply, Undo };
+void k_rope(float* x, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos, Rope dir, hipStream_t s);
 // M tokens [M][n_heads][head_dim] at positions pos0 .. pos0 + M - 1, each as k_rope alone (README step 67)
-void k_rope_m(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, bool inverse,
+void k_rope_m(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, Rope dir,
               hipStream_t s);
 // row y at position pos0 + y * pos_step (the compressor's latents, one per group; README step 222)
 void k_rope_step(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, int pos_step, hipStream_t s);
