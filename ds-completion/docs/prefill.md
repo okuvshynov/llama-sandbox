@@ -274,4 +274,6 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
 - The attention core's scores: 12.7 of the core's 23 us a token at 640 keys, bound by the reads of the keys and not by the arithmetic (step 360: a block that reads a token's keys for 8 heads only is slower). (The query's second matrix: measured in step 229, nothing to take.)
 - The loads at about 2,000 tokens: the host waits 5.7-5.8 s of 13.3 for them without the cache (step 361).
+  Most of a load there is the CPU's copy into the pinned buffer, 2.4 ms of 3.0-3.5, and its speed
+  moves the prompt by 2.5% either way; with direct loads by 0.4% (step 371).
 - Why a small copy from host memory holds the main stream 3 ms (step 224).

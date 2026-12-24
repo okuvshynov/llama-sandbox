@@ -25,7 +25,8 @@ Verdict for generation, on the mean of the second repeat against tests/data/spee
   faster by more than 2%   ok, and it says so: --store makes it the baseline
 Per prompt the difference is printed, and marked beyond 5%: a single prompt moves more than the mean.
 For prompt processing the same 2% rule per prompt against tests/data/speed/prefill.tsv (the
-lengths have different limits, so no mean; run to run a prompt moves 0.2%).
+lengths have different limits, so no mean; run to run a prompt moves 0.2-0.7%). The prompt of 1,989 tokens
+has 3%: its loads wait for the CPU's copies, and it moves by 2.5% either way with nothing changed (step 371).
 --store writes only what moved: the generation baseline when the mean differs by more than 2%, a
 prompt's when it does or has none. A baseline that is "the same" stays, so that runs do not walk it.
 Not a measurement, and so a failure whatever the numbers: a GPU clock level other than the
@@ -55,6 +56,7 @@ LONG_MATRIX, LONG_STORED_OUT = 'tests/data/speed/long.matrix', 'results/1214/ref
 HISTORY = 'results/speed/history.tsv'
 ENGINE = ['src', 'apps', 'tools', 'Makefile', 'placements']  # what a binary and its runs are made of: a difference here is a "+" after the commit
 TOL, TOL_PROMPT, READ_MAX = 0.02, 0.05, 8 << 20
+TOL_PRE = {'p6000': 0.03}  # a long prompt whose speed moves more than TOL by itself (step 371); its baseline is a mean of many runs
 HISTORY_HEAD = (
     '# The last repeat of every prompt of tests/speed_check.py (scripts/check.py speed), a line per prompt and run (README step 225).\n'
     '# set: heldout = the eight held-out prompts with the fastest settings for generation; prefill = long prompts on the fastest prompt path;\n'
@@ -186,7 +188,7 @@ def main():
     else:
         print(f'#   not a measurement: nothing added to {HISTORY}')
     bm = sum(base.values()) / len(base) if base else None
-    moved = lambda v, b: b is None or abs(v / b - 1) > TOL
+    moved = lambda v, b, tol=TOL: b is None or abs(v / b - 1) > tol
     if store and not failed:  # only what moved: a baseline that is "the same" stays
         commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
         head = lambda what: f'# tests/speed_check.py --store: the second repeat\'s {what}; commit {commit}; {time.strftime("%Y-%m-%d")}\n# sclk {sclk[0]}\n'
@@ -196,10 +198,10 @@ def main():
             print(f'#   {BASELINE} written: mean {mean:.2f} t/s' + (f' (it was {bm:.2f})' if base else ''))
         else:
             print(f'#   {BASELINE} kept: mean {mean:.2f} t/s is within 2% of its {bm:.2f}')
-        new_pre = {p: v if moved(v, pre_base.get(p)) else pre_base[p] for p, v in pre_tps.items()}
+        new_pre = {p: v if moved(v, pre_base.get(p), TOL_PRE.get(p, TOL)) else pre_base[p] for p, v in pre_tps.items()}
         if new_pre != {p: pre_base.get(p) for p in pre_tps}:
             with open(PRE_BASELINE, 'w') as f:  # (the header's commit: the last one that moved a prompt)
-                f.write(head('prompt speed (t/s) per long prompt, --canon --prefill-load; a prompt within 2% of its baseline keeps it')
+                f.write(head('prompt speed (t/s) per long prompt, --canon --prefill-load; a prompt within 2% of its baseline (p6000: 3%) keeps it')
                         + ''.join(f'{p} {v:.3f}\n' for p, v in new_pre.items()))
         print(f'#   {PRE_BASELINE}: ' + ', '.join(f'{p} {new_pre[p]:.2f}' + (' kept' if p in pre_base and new_pre[p] == pre_base[p] else f' (it was {pre_base[p]:.2f})' if p in pre_base else ' (new)') for p in pre_tps))
     else:
@@ -213,9 +215,9 @@ def main():
             if p not in pre_base:
                 check(False, f'the prompt {p}: {v:.2f} t/s; no baseline ({PRE_BASELINE}): --store writes it')
                 continue
-            d = v / pre_base[p] - 1
-            word = 'slower' if d < -TOL else 'faster: --store makes it the baseline' if d > TOL else 'the same within 2%, no difference claimed'
-            check(d >= -TOL, f'the prompt {p} ({pre2[p]["prompt"]["tokens"]} tokens): {v:.2f} t/s against the baseline\'s {pre_base[p]:.2f}: {d:+.1%}, {word}')
+            d, tol = v / pre_base[p] - 1, TOL_PRE.get(p, TOL)
+            word = 'slower' if d < -tol else 'faster: --store makes it the baseline' if d > tol else f'the same within {tol:.0%}, no difference claimed'
+            check(d >= -tol, f'the prompt {p} ({pre2[p]["prompt"]["tokens"]} tokens): {v:.2f} t/s against the baseline\'s {pre_base[p]:.2f}: {d:+.1%}, {word}')
     if failed:
         print(f'# the records and outputs: {out}/, {pre_out}/, {long_out}/')
         print('# next: scripts/records.py on these records against an earlier run\'s (docs/record.md); where a step\'s time went:\n'

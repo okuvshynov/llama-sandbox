@@ -1,0 +1,16 @@
+# in_process.py --bin (the build with timers.patch) bin-hip/ds-completion --procs 1 --requests 15 --spin 4; commit d5fde4e; 2026-12-23 20:59; sclk 6
+0 0 20:59:12 spin 0 13.7281 6405 | GPU 1: load 3.135 copy 2.429 wait 0.009 | GPU 2: load 3.563 copy 2.467 wait 0.048 | GPU 3: load 3.548 copy 2.450 wait 0.045
+0 1 20:59:26 spin 4 13.4353 6221 | GPU 1: load 3.062 copy 2.393 wait 0.009 | GPU 2: load 3.574 copy 2.416 wait 0.064 | GPU 3: load 3.568 copy 2.414 wait 0.058
+0 2 20:59:40 spin 0 13.5034 6331 | GPU 1: load 3.102 copy 2.423 wait 0.009 | GPU 2: load 3.549 copy 2.451 wait 0.049 | GPU 3: load 3.541 copy 2.448 wait 0.051
+0 3 20:59:53 spin 4 13.4512 6223 | GPU 1: load 3.048 copy 2.379 wait 0.009 | GPU 2: load 3.580 copy 2.406 wait 0.072 | GPU 3: load 3.575 copy 2.383 wait 0.062
+0 4 21:00:07 spin 0 13.6018 6424 | GPU 1: load 3.122 copy 2.430 wait 0.009 | GPU 2: load 3.552 copy 2.474 wait 0.048 | GPU 3: load 3.540 copy 2.458 wait 0.047
+0 5 21:00:20 spin 4 13.4787 6257 | GPU 1: load 3.040 copy 2.370 wait 0.010 | GPU 2: load 3.593 copy 2.386 wait 0.068 | GPU 3: load 3.588 copy 2.395 wait 0.080
+0 6 21:00:34 spin 0 13.7094 6511 | GPU 1: load 3.143 copy 2.432 wait 0.009 | GPU 2: load 3.549 copy 2.466 wait 0.044 | GPU 3: load 3.555 copy 2.476 wait 0.049
+0 7 21:00:47 spin 4 13.3900 6160 | GPU 1: load 3.043 copy 2.378 wait 0.010 | GPU 2: load 3.563 copy 2.381 wait 0.059 | GPU 3: load 3.565 copy 2.395 wait 0.070
+0 8 21:01:01 spin 0 13.4571 6256 | GPU 1: load 3.063 copy 2.392 wait 0.010 | GPU 2: load 3.558 copy 2.435 wait 0.056 | GPU 3: load 3.546 copy 2.421 wait 0.056
+0 9 21:01:14 spin 4 13.3894 6193 | GPU 1: load 3.074 copy 2.401 wait 0.010 | GPU 2: load 3.554 copy 2.398 wait 0.058 | GPU 3: load 3.558 copy 2.411 wait 0.061
+0 10 21:01:28 spin 0 13.7020 6500 | GPU 1: load 3.154 copy 2.430 wait 0.009 | GPU 2: load 3.550 copy 2.466 wait 0.042 | GPU 3: load 3.537 copy 2.463 wait 0.049
+0 11 21:01:41 spin 4 13.4551 6265 | GPU 1: load 3.068 copy 2.394 wait 0.009 | GPU 2: load 3.566 copy 2.411 wait 0.063 | GPU 3: load 3.563 copy 2.414 wait 0.054
+0 12 21:01:55 spin 0 13.4581 6270 | GPU 1: load 3.103 copy 2.425 wait 0.010 | GPU 2: load 3.532 copy 2.454 wait 0.044 | GPU 3: load 3.530 copy 2.442 wait 0.047
+0 13 21:02:08 spin 4 13.5250 6331 | GPU 1: load 3.073 copy 2.406 wait 0.009 | GPU 2: load 3.564 copy 2.429 wait 0.063 | GPU 3: load 3.592 copy 2.419 wait 0.047
+0 14 21:02:22 spin 0 13.4907 6294 | GPU 1: load 3.088 copy 2.410 wait 0.010 | GPU 2: load 3.536 copy 2.447 wait 0.046 | GPU 3: load 3.553 copy 2.473 wait 0.049
