@@ -2,7 +2,7 @@
 """Our DSpark drafts (ds-test --e2e ... --dspark F --dspark-out ours.bin) against the reference's
 (ds_ref.py --dspark: the official forward_spec), step by step on the same token sequence.
 
-    ~/venvs/ds-ref/bin/python ref/compare_dspark.py data/ref/x-dspark.pt ours.bin
+    ~/venvs/ds-ref/bin/python ref/compare_dspark.py data/ref-1214/x-dspark.pt ours.bin
 """
 import sys
 

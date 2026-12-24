@@ -44,7 +44,7 @@ plain greedy output was established once, and every faster path must print the s
   steps 192-194: the runtime is compared with the reference directly. The last commit with it
   is `bb42f51`; its stored tables (`results/test-*.txt` without `-runtime`) stay as history.
 - **The runtime.** The product's implementation on the GPUs (`src/rt.cpp`, `src/rt_*.cpp` and what they use, the class `Runtime`; in `hip/` until step 196).
-- **A golden set** (`data/golden/<name>/`, made from `data/ref/<name>.pt`; the 1214 release's in `data/golden-1214/` and `data/ref-1214/`, `results/1214/golden.sh`). One run of the
+- **A golden set** (`data/golden-1214/<name>/`, made from `data/ref-1214/<name>.pt` by `results/1214/golden.sh`; the number is the release's). One run of the
   reference on one prompt, recorded: for every forward (the prompt, then each decoded token)
   and every layer, the layer's input and its intermediate and output tensors, the routed
   experts' ids, the indexer's selection, and the logits. `ref/export_golden.py` turns the
@@ -54,9 +54,10 @@ plain greedy output was established once, and every faster path must print the s
   to fp8 / fp4 ("fake quantization"). One bf16-against-f32 difference before a rounding moves
   a value by a whole fp8 step, so against the real reference a correct implementation shows
   2-10% error per layer, which hides bugs. So the reference is also run in **fp32** (`-fp32`
-  in a set's name: activations in fp32, rounding kept) and without rounding (**`-nq`**, "no
-  quant"), and each of our modes is compared with its match, where agreement is ~1e-7 to 1e-3
-  and a structural bug stands out.
+  in a set's name: activations in fp32, rounding kept), and each comparison is made with the
+  matching variant, where agreement is ~1e-7 to 1e-3 and a structural bug stands out. (Older
+  results also name **`-nq`** sets, "no quant", without the rounding: `--no-quant` of `ds_ref.py`.
+  The runtime always rounds, so none is kept.)
 - **Teacher-forced, per layer.** Each layer is given the reference's own input for that layer
   and its output is compared with the reference's. Errors cannot accumulate from layer to
   layer, so a row of the table tests one layer.
@@ -95,7 +96,7 @@ plain greedy output was established once, and every faster path must print the s
 
 Columns: **needs**: M = the model's nine GGUF shards (474 GiB, in the page cache), F8 =
 `dense-fp8.gguf`, D = the draft's GGUF, GPU = the four dies with ROCm, G = golden sets under
-`data/golden/` (not in git), py = `~/venvs/ds-ref` (torch), ref = the official code and
+`data/golden-1214/` (not in git), py = `~/venvs/ds-ref` (torch), ref = the official code and
 checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a failure;
 "by hand" = someone compares its output with a stored file.
 
@@ -113,18 +114,17 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 
 ### 3.2 Against the reference, on golden sets
 
-The golden sets, not in git: the 1214 release's, the default, in `data/golden-1214/`; 1017's in `data/golden/`. Compare a release only with
-its own: the other's differs everywhere, like a bug. The commands below in full, after `. scripts/model-files.sh`:
-`bin-hip/ds-test -m $M -g data/golden-1214/hello-fp32 --runtime $F8`. (The two `-nq` sets exist for 1017 only.)
+The golden sets, not in git, are the 1214 release's, in `data/golden-1214/`. Compare a release only with
+its own: the other's differs everywhere, like a bug. For 1017 they have to be made first
+(`DS_RELEASE=1017 results/1214/golden.sh`, which writes `data/golden-1017/`). The commands below in full, after `. scripts/model-files.sh`:
+`bin-hip/ds-test -m $M -g data/golden-1214/hello-fp32 --runtime $F8`.
 
 | set | prompt | variant | steps | made for |
 |---|---|---|---|---|
 | `hello` | 12 tokens, chat | real (bf16 + rounding) | 17 | the first comparison; errors of 2-10% by construction |
 | `hello-fp32` | 12 tokens | fp32 + rounding | 5 | the standard small set |
-| `hello-fp32-nq` | 12 tokens | fp32, no rounding | 5 | the arithmetic without the rounding. Not used since step 194: only the CPU reference path could run without rounding |
 | `hello-fp32-dspark` | 12 tokens | fp32 + rounding, with the draft | 13 | the draft's guesses and confidences |
 | `readme200` | 202 tokens | real | 9 | past the 128-token window (the ring buffer) |
-| `readme200-fp32-nq` | 202 tokens | fp32, no rounding | 5 | the same, exact variant (not used since step 194) |
 | `readme1100` | 1,102 tokens | real | 5 | compressed attention with many blocks |
 | `readme20k-s` | 20,002 tokens | real, with the indexer's scores | 9 | long context: candidate blocks, selection past 16k (65 GB) |
 
@@ -245,7 +245,7 @@ What this shows about the current practice:
 | `dense-fp8.gguf` (F8) | made once by `bin/fp8pack` | no | every run of the runtime |
 | the draft (D) | `~/llms/DeepSeek-V4.1-Flash-1214/dspark/*.gguf` | no | speculation: held-out, sessions, sampling with `--spec`, the request test |
 | the GPUs, ROCm 6.3.4, the clock set (sclk 6, by hand with sudo after a boot) | | | everything on `bin-hip/`; the clock matters for speed only |
-| golden sets (G) | `data/golden-1214/`, 71 GB, and 1017's in `data/golden/`, 73 GB; `data/ref/*.pt` behind them | **no** (`data/` is ignored) | `ds-test` |
+| golden sets (G) | `data/golden-1214/`, 71 GB; `data/ref-1214/*.pt`, 36 GB, behind them | **no** (`data/` is ignored) | `ds-test` |
 | stored logits and dumps | `data/ds/*.f32`, `readme20k-topk.bin` | **no** | the byte-for-byte end-to-end checks |
 | `tests/data/fq/` | inputs and expected outputs of the rounding test | yes (since step 186; `data/fq/` before) | `test-fakequant` |
 | stored tables | `results/test-*.txt`, `results/rt-readme20k.txt` | yes | `ds-test` gates |

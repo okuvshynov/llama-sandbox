@@ -1,7 +1,7 @@
 """Are the runtime's indexer disagreements with the reference near-ties? (README step 35)
 
-    bin-hip/ds-test -m $M -g data/golden/X --runtime $F8 --dump-topk data/ds/X-topk.bin
-    ~/venvs/ds-ref/bin/python ref/check_topk_ties.py data/golden/X data/ds/X-topk.bin
+    bin-hip/ds-test -m $M -g data/golden-1214/X --runtime $F8 --dump-topk data/ds/X-topk.bin
+    ~/venvs/ds-ref/bin/python ref/check_topk_ties.py data/golden-1214/X data/ds/X-topk.bin
 
 The golden must come from `ds_ref.py --scores`: per index layer, the scores the reference's
 indexer handed to its top-k (bf16, after the candidate mask; -inf = not selectable). For every

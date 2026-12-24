@@ -2,7 +2,7 @@
 """The official DeepSeek-V4.1 reference (inference/model.py, unmodified) on the CPU, weights from the GGUF.
 
     ~/venvs/ds-ref/bin/python ref/ds_ref.py --prompt "Hello, how are you?" --chat --n-decode 8 \
-        --out data/ref/hello.pt
+        --out data/ref-1214/hello.pt
 
 Runs exactly the reference's generate() loop: one prefill forward over the prompt, then one
 forward per decoded token (greedy). Every forward records, per layer:
