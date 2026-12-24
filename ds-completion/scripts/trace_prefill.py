@@ -27,7 +27,10 @@ tokens while its time includes the compressor's, so it reads lower than the next
 Traces stored before issue 199 name the prompt's length in every layer, and their upper
 layers' t/s is too high by the same factor. With --prefill-load: the host's wait for each
 layer's loads, and per die the loads (the loader thread's view: from taking a request to its
-copies and unpack done).
+copies and unpack done), mean and median, and the loads that took more than 10 times the median:
+how many, the longest, and which layers ran when they began. One to three a die at the prompt's start are
+usual. Many, or a mean far over the median: look at what shares a copy engine or a hardware
+queue with the loads (step 372, issue 216).
 
 With --prefill-load, while the host waited for a layer's loads: each die's time without one.
 Last: which of its inputs each kind of block started after (its "held by", from
@@ -40,6 +43,7 @@ import argparse, gzip, json, re
 from collections import defaultdict
 
 HOST, GPU0, STEPS = 1, 2, 3
+STUCK = 10  # a load of more than this many medians is reported
 ap = argparse.ArgumentParser()
 ap.add_argument('trace')
 ap.add_argument('--layers', action='store_true', help='per layer and half of one chunk')
@@ -162,7 +166,13 @@ if load_wait:
             for w in waits:
                 a0, a1 = w['ts'], w['ts'] + w['dur']
                 idle += w['dur'] - sum(max(0.0, min(a1, e['ts'] + e['dur']) - max(a0, e['ts'])) for e in ld)
-            print(f'  {names[tid]:36s} {len(ld)} loads, {s(busy):.2f} s in loads over {s(sp):.2f} s ({busy / len(ld) / 1e3:.2f} ms per load); idle in {s(idle):.2f} s of the host\'s wait')
+            med = sorted(e['dur'] for e in ld)[len(ld) // 2]
+            print(f'  {names[tid]:36s} {len(ld)} loads, {s(busy):.2f} s in loads over {s(sp):.2f} s ({busy / len(ld) / 1e3:.2f} ms per load, median {med / 1e3:.2f}); idle in {s(idle):.2f} s of the host\'s wait')
+            stuck = [e for e in ld if e['dur'] > STUCK * med]
+            if stuck:
+                at = sorted({max((ci for ci, c in enumerate(chunks) if c['ts'] <= e['ts']), default=0) for e in stuck})
+                print(f'  {"":36s} {len(stuck)} of them over {STUCK} times the median, the longest {max(e["dur"] for e in stuck) / 1e3:.1f} ms; '
+                      + (f'in layer{"s" * (len(at) > 1)} {", ".join(map(str, at))}' if len(at) < 5 else f'in {len(at)} layers, {at[0]} to {at[-1]}'))
 held = defaultdict(lambda: defaultdict(int))  # kind of block -> input -> blocks it was the last input of
 early = defaultdict(lambda: defaultdict(list))  # kind of block -> input -> us it was ready before the block's start
 for e in ev:
