@@ -1,0 +1,69 @@
+# step 372, looked at again: the 1,989-token prompt (results/prefill/1201/runs/p6000.txt) and the copy engines' claim at startup; sclk 6; 2026-12-24, be4da2a + claim.patch
+# DS_X: the parts of setup_shared_away that are done: h the pinned host memory, c the weights' copy into it, a the dies' buffers, e the main streams' claim, l another stream's claim before it
+# none: nothing (as before step 372); all = hcae: the code as it is; hcael: the claims in the other order
+
+## the parts: round, variant, --canon --prefill-load, no cache
+1 none 145.44 t/s; prompt loads: 10833 the host waited 6350 ms runtime: 6499 experts
+1 hc 145.05 t/s; prompt loads: 10833 the host waited 6339 ms runtime: 6499 experts
+1 hca 145.33 t/s; prompt loads: 10848 the host waited 6357 ms runtime: 6484 experts
+1 e 143.64 t/s; prompt loads: 10833 the host waited 6665 ms runtime: 6499 experts
+1 all 144.41 t/s; prompt loads: 10848 the host waited 6619 ms runtime: 6484 experts
+2 all 144.49 t/s; prompt loads: 10848 the host waited 6596 ms runtime: 6484 experts
+2 e 141.53 t/s; prompt loads: 10833 the host waited 6866 ms runtime: 6499 experts
+2 hca 144.04 t/s; prompt loads: 10848 the host waited 6466 ms runtime: 6484 experts
+2 hc 145.99 t/s; prompt loads: 10833 the host waited 6286 ms runtime: 6499 experts
+2 none 145.28 t/s; prompt loads: 10833 the host waited 6357 ms runtime: 6499 experts
+3 none 145.64 t/s; prompt loads: 10833 the host waited 6371 ms runtime: 6499 experts
+3 hc 144.26 t/s; prompt loads: 10833 the host waited 6458 ms runtime: 6499 experts
+3 hca 144.73 t/s; prompt loads: 10848 the host waited 6395 ms runtime: 6484 experts
+3 e 144.40 t/s; prompt loads: 10833 the host waited 6593 ms runtime: 6499 experts
+3 all 144.47 t/s; prompt loads: 10848 the host waited 6558 ms runtime: 6484 experts
+4 all 143.78 t/s; prompt loads: 10848 the host waited 6665 ms runtime: 6484 experts
+4 e 144.07 t/s; prompt loads: 10833 the host waited 6610 ms runtime: 6499 experts
+4 hca 145.89 t/s; prompt loads: 10848 the host waited 6310 ms runtime: 6484 experts
+4 hc 145.34 t/s; prompt loads: 10833 the host waited 6340 ms runtime: 6499 experts
+4 none 143.90 t/s; prompt loads: 10833 the host waited 6466 ms runtime: 6499 experts
+
+## the order: the same
+1 none 147.12 t/s; prompt loads: 10833 the host waited 6174 ms runtime: 6499 experts
+1 all 144.68 t/s; prompt loads: 10848 the host waited 6575 ms runtime: 6484 experts
+1 hcael 145.95 t/s; prompt loads: 10848 the host waited 6265 ms runtime: 6484 experts
+2 hcael 145.14 t/s; prompt loads: 10848 the host waited 6387 ms runtime: 6484 experts
+2 all 147.68 t/s; prompt loads: 10848 the host waited 6302 ms runtime: 6484 experts
+2 none 146.70 t/s; prompt loads: 10833 the host waited 6228 ms runtime: 6499 experts
+3 none 147.93 t/s; prompt loads: 10833 the host waited 6085 ms runtime: 6499 experts
+3 all 146.06 t/s; prompt loads: 10848 the host waited 6458 ms runtime: 6484 experts
+3 hcael 147.15 t/s; prompt loads: 10848 the host waited 6170 ms runtime: 6484 experts
+4 hcael 147.41 t/s; prompt loads: 10848 the host waited 6172 ms runtime: 6484 experts
+4 all 145.97 t/s; prompt loads: 10848 the host waited 6484 ms runtime: 6484 experts
+4 none 147.54 t/s; prompt loads: 10833 the host waited 6147 ms runtime: 6499 experts
+
+## the order on two prompts, one engine per line; plain-load: no cache; full: the fastest settings; [(prompt s, ms waited for loads), ...] at 1,989 and 6,106 tokens
+0 plain-load hcae [[(13.5875, 6444), (13.3425, 6336)], [(17.2599, 3541), (16.9267, 3517)]]
+0 plain-load hcael [[(13.5712, 6245), (13.2991, 6095)], [(17.3915, 3391), (17.0445, 3360)]]
+0 full hcae [[(9.726, 3074), (10.0871, 3566)], [(15.7983, 2343), (15.3154, 2127)]]
+0 full hcael [[(9.7564, 2772), (10.7121, 3911)], [(15.8321, 2120), (15.5392, 2010)]]
+1 plain-load hcael [[(13.68, 6334), (13.3947, 6202)], [(17.3903, 3424), (17.1542, 3462)]]
+1 plain-load hcae [[(13.6234, 6451), (13.3674, 6354)], [(17.1475, 3464), (16.9832, 3575)]]
+1 full hcael [[(9.7437, 2775), (10.408, 3588)], [(15.8735, 2126), (15.6133, 2083)]]
+1 full hcae [[(9.76, 3100), (10.0262, 3511)], [(15.6293, 2229), (15.3077, 2130)]]
+2 plain-load hcae [[(13.6778, 6514), (13.4787, 6471)], [(17.2316, 3514), (16.9958, 3582)]]
+2 plain-load hcael [[(13.6484, 6317), (13.4248, 6246)], [(17.3854, 3483), (17.1586, 3460)]]
+2 full hcae [[(9.7526, 3087), (10.0934, 3583)], [(15.7087, 2274), (15.2839, 2170)]]
+2 full hcael [[(9.7825, 2779), (10.676, 3867)], [(15.9501, 2125), (15.6447, 2068)]]
+full        1989 hcae   prompt  9.908 s (9.73-10.09)  waited  3320 ms (3074-3583)
+full        1989 hcael  prompt 10.180 s (9.74-10.71)  waited  3282 ms (2772-3911)
+full        6106 hcae   prompt 15.507 s (15.28-15.80)  waited  2212 ms (2127-2343)
+full        6106 hcael  prompt 15.742 s (15.54-15.95)  waited  2089 ms (2010-2126)
+plain-load  1989 hcae   prompt 13.513 s (13.34-13.68)  waited  6428 ms (6336-6514)
+plain-load  1989 hcael  prompt 13.503 s (13.30-13.68)  waited  6240 ms (6095-6334)
+plain-load  6106 hcae   prompt 17.091 s (16.93-17.26)  waited  3532 ms (3464-3582)
+plain-load  6106 hcael  prompt 17.254 s (17.04-17.39)  waited  3430 ms (3360-3483)
+
+## the baseline: the 18 runs with step 372's startup, t/s
+speed --store (8dfaf09, 972f396): 143.58 142.15
+three builds in turn, main (151f520): 142.89 145.32 143.42 141.86
+the same, #222 (972f396): 141.48 141.92 144.34 142.98
+parts of the startup, all of them (be4da2a): 144.41 144.49 144.47 143.78
+both orders, the order of the code (be4da2a): 144.68 147.68 146.06 145.97
+mean 143.97, 141.48-147.68

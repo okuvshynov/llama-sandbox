@@ -15616,6 +15616,20 @@ this way until the dies' experts are faster.
 | generation, in the same | mean 48.56 t/s against 48.80 (-0.5%), seven of eight prompts 0.4-1.0% lower: inside the check's 2%; whether the 15 slots cost it was not measured |
 | the workstation with huge pages (issue 188), 30,507 tokens, three runs | 562.2 t/s, was 520.0 with #210 (+8.1%); generation 45.2, was 44.5 |
 
+**Afterwards: 1.5% of the 1,989-token prompt without the cache** (2026-12-24, `results/prefill/1224-claim-order/`). The check found it 3.6% under
+its baseline; before this step it was 145.5 t/s and after it 143.4, four runs each in turn. That prompt has too few units for the shared
+expert to move, so it is the startup. Its parts one by one: the pinned memory, the weights' copy and the dies' buffers cost nothing; the
+claim of a copy engine by each die's main stream makes the host wait 0.2-0.3 s longer for the loads (6.56-6.87 s with it, 6.29-6.47 without, no overlap in 20 runs).
+With the claims in the other order (the loader gets the engine that is given first) the wait is shorter and the prompts are not:
+
+| the prompt, s (six runs each) | main stream first (the code) | loader first |
+|---|---|---|
+| no cache, 1,989 / 6,106 tokens | 13.51 / 17.09 | 13.50 / 17.25 |
+| the fastest settings, 1,989 / 6,106 | 9.91 / 15.51 | 10.18 / 15.74 |
+
+So whoever is first does better, and the main stream should be. Why the first engine is better is not known (issue 216). The code stays.
+The baseline of this prompt is now 144.0 t/s, the mean of 18 runs with this startup (141.5-147.7, all within its 3%); 147.45 was from before it.
+
 ## Step 373: a prompt's loaded experts kept in place by the cache
 
 **The question.** The start of a reply after a long prompt is its slowest part (29% of the expert uses on the CPU in its first
