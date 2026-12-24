@@ -79,7 +79,7 @@ def main():
     json.dump(REPLIES, open(replies, 'w', encoding='utf-8'), ensure_ascii=False)
     req_log, dump_dir = os.path.join(tmp, 'requests.jsonl'), os.path.join(tmp, 'dump')
     srv = subprocess.Popen([sys.executable, os.path.join(SERVER, 'ds_server.py'), '--port', '0', '--encoding', ENC, '--seed', '7', '--ping', '1', '--progress', '1',
-                            '--log', req_log, '--dump', dump_dir, '--',
+                            '--log', req_log, '--commit', 'abc1234', '--dump', dump_dir, '--',
                             sys.executable, os.path.join(HERE, 'fake_engine.py'), replies, reqlog, '--requests'],
                            stdout=subprocess.PIPE, stderr=open(os.path.join(tmp, 'server.err'), 'w'))
     port = int(srv.stdout.readline().split()[1])
@@ -378,6 +378,12 @@ def main():
     check(len(recs) == len(codes) + 2 and [r['request'] for r in recs] == sorted(r['request'] for r in recs) and {r['request'] for r in recs} == set(range(1, len(recs) + 1))
           and all(tuple(r) == ds_server.RECORD for r in recs),
           f'--log: {len(recs)} lines for {len(codes)} requests sent and 2 clients that left, numbered 1..{len(recs)}, every line with the same {len(ds_server.RECORD)} keys')
+    start = [{k: r[k] for k in ('host', 'commit', 'model', 'flags')} for r in recs]
+    check(all(x == start[0] for x in start) and start[0]['commit'] == 'abc1234' and start[0]['host'] and start[0]['model'].endswith(RELEASE) and '/' not in start[0]['flags'],
+          f'--log: every line, a refused request\'s too, says what served it: {start[0]}')
+    fl = ds_server.engine_flags(['bin-hip/ds-completion', '-m', '/x/m.gguf', '--rt', '/x/f.gguf', '--dspark', '/x/d.gguf', '--spec', '--cache-loads', '800', '--requests'],
+                                {'DS_LOAD_COST': '1', 'DS_MODEL': '/x/m.gguf', 'HOME': '/h'})
+    check(fl == 'DS_LOAD_COST=1 --dspark --spec --cache-loads 800', f'the flags of a line: the options without paths, the switches that change how the engine runs: {fl}')
     check({o: len(v) for o, v in by.items()} == {'ok': n_ok, 'cancelled': 2, 'bad_request': n_bad, 'engine_error': 1},
           f'--log, by outcome: {({o: len(v) for o, v in by.items()})}: what /metrics counted, and the request the engine died on')
     check(sum(r['generated_tokens'] for r in by['ok']) == mm['ds_generated_tokens_total'] and sum(r['prompt_tokens'] - r['kept'] for r in by['ok']) == mm['ds_prompt_tokens_total{kind="run"}']

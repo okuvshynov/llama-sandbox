@@ -190,8 +190,9 @@ where the request did not get that far.
 | `stop_reason`, `blocks`, `note` | of a completed reply: the stop reason, its blocks' types, why it did not parse (if it did not) |
 | `spelled` | how many spellings of a special token the reply had as text (step 341); null for none |
 | `client_left`, `stream_differs` | the client closed its connection; a stream that was not its message (a bug) |
+| `host`, `commit`, `model`, `flags` | the same in every line of a start: the machine, the commit (`--commit`, which `scripts/serve.sh` gives: the checkout's at the start, with `+changes` if it had any), the model's name, the engine's options without the files' paths and with the `DS_*` switches set. So logs of several starts and machines can be put together and compared |
 
-A request refused by the server has only the first rows, `total_s` and `client_left`; one the engine took and then
+A request refused by the server has only the first rows, `total_s`, `client_left` and the last row; one the engine took and then
 cancelled has its tokens and seconds but no stop reason. To read it: `jq -c
 '[.request, .outcome, .how, .kept, .prompt_s]' FILE`.
 
