@@ -185,7 +185,9 @@ int main() {
   big.insert(big.end(), peaked.begin(), peaked.end());
   {  // top-p's shortcut (only the tokens above a floor are sorted) against the whole vocabulary sorted
     long n = 0, same = 0;
-    for (const auto& l : big)
+#pragma omp parallel for reduction(+ : n, same) schedule(dynamic)  // 17 of this test's 19 seconds on one thread
+    for (size_t k = 0; k < big.size(); k++) {
+      const auto& l = big[k];
       for (float temp : {0.6f, 1.0f, 1.5f}) {
         const Sorted srt = sorted(l, temp);
         for (float top_p : {0.5f, 0.9f, 0.95f, 0.999f}) {
@@ -196,6 +198,7 @@ int main() {
           for (uint64_t pos = 0; pos < 25; pos++, n++) same += sample_token(l.data(), V, o, pos) == reference(srt, o, pos);
         }
       }
+    }
     snprintf(what, sizeof what, "%d logits, top-p: the same token as with the whole vocabulary sorted in %ld of %ld draws", V, same, n);
     check(same == n, what);
   }
