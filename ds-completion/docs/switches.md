@@ -1,6 +1,6 @@
 # ds-completion: the switches of the environment (`DS_*`)
 
-Every environment variable the programs here read, in one table. They are not options: each
+Every `DS_*` variable the programs here read. But for the first three they are not options: each
 was added for one step's measurement or check and is read where it takes effect, so the
 command line does not show them. `ds-completion --record` writes every `DS_*` variable that
 is set into the record (`env.ds`), read by the program or not, so a misspelt one shows too.
@@ -9,14 +9,26 @@ How they are read (`src/env.h`), which matters for the values:
 
 - **set / unset** (`env_has`): the variable is on when it is set to *any* value. `DS_ATTN_CHECK=0`
   turns it on, like `DS_ATTN_CHECK=1`. To turn it off, unset it.
-- **a number** (`env_int`): the value through `atoi`; a text that is no number is 0. Unset:
+- **a number** (`env_int`): the value through `atoi` (`DS_LOAD_COST`: `atof`); a text that is no number is 0. Unset:
   the default in the table.
 - **a path**: a file to read or to write.
 
-None of them changes the output: the steps that added them say so, and the
+None of the engine's own changes the output (`DS_RELEASE` and `DS_MODEL` choose the model): the steps that added them say so, and the
 checks below are how it was shown.
 
 To find the code: `grep -rn 'env_has\|env_int\|getenv' src apps tools`.
+
+## For using the engine
+
+The three a user may want; the rest of this page is for measuring and checking.
+
+| variable | read as | what it does | step | read in |
+|---|---|---|---|---|
+| `DS_MODEL` | a path | the model's first shard somewhere else, such as the copy on huge pages (default: the one in `~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/`) | 323 | `tests/engine.py`, `scripts/model-files.sh`, `scripts/run_matrix.py` |
+| `DS_RELEASE` | a text (default `1214`) | the files of another release of the model, by the date in its name (`~/llms/DeepSeek-V4.1-Flash-<release>/`): the model, `dense-fp8.gguf`, the draft, for the server its `encoding.py` and the model's name (`docs/server.md`, "Two releases"), and for `ref/` the checkpoint on Hugging Face. The stored outputs of the checks are the default release's | | the same, `server/ds_server.py` and `ref/weights.py` |
+| `DS_LOGS` | a path | where `scripts/serve.sh` makes its directory of logs per start (default `~/ds-serve-logs`) | 167 | `scripts/serve.sh` |
+
+`scripts/serve.sh` also reads `PORT`, `MAX_CTX` and `PI_CODING_AGENT_DIR`: its head says what they are.
 
 ## Paths that are not the default
 
@@ -34,6 +46,9 @@ otherwise turn on (docs/prefill.md, docs/testing.md section 7).
 | `DS_PREFILL_ALL_LAYERS` | set / unset | with the loads: every layer runs every prompt token, as before step 347 (default: a layer above the last kv source runs the prompt's last tokens only, and that source only its compressor for the tokens before its own last ones, step 362); read by `ds-test` too | 347, 362 | `apps/ds_completion.cpp`, `tests/ds_test.cpp` |
 | `DS_FP8_AHEAD` | N | 0: a prompt's fp8 matrices with 64-lane rows through step 226's kernel (default 1: step 363's, for 64 inputs or more; the same bits) | 363 | `src/fp8_gemv.hip` |
 | `DS_PREFILL_HOME_EXPERTS` | set / unset | with the loads: the home die runs its own experts in the prompt, as in step 216 (default: they are loaded onto the other dies) | 219 | `apps/ds_completion.cpp` |
+| `DS_ENGRAM_ONE` | set / unset | an engram layer's gate one token per launch, as before step 349 (default: a chunk's tokens in one launch) | 349 | `src/rt_setup.cpp` (used in `src/rt.cpp`) |
+| `DS_IDX_CANDS_ONE` | set / unset | an indexer query with candidate blocks (past 16,384 compressed positions) runs alone, and the compressor token by token there, as before step 348 (default: with the unit's) | 348 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_EARLY_ROWS` | a number, at least 1 (default 3) | the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt_setup.cpp` |
 
 ## Checks: the same work twice, compared
 
@@ -43,11 +58,8 @@ not for timings.
 | variable | read as | what it does | step | read in |
 |---|---|---|---|---|
 | `DS_ATTN_CHECK` | set / unset | every token of a batched attention launch again alone, the results compared | 68 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
-| `DS_ENGRAM_ONE` | set / unset | an engram layer's gate one token per launch, as before step 349 (default: a chunk's tokens in one launch) | 349 | `src/rt_setup.cpp` (used in `src/rt.cpp`) |
-| `DS_IDX_CANDS_ONE` | set / unset | an indexer query with candidate blocks (past 16,384 compressed positions) runs alone, and the compressor token by token there, as before step 348 (default: with the unit's) | 348 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_IDX_CHECK` | set / unset | every indexer query of a prompt unit again with the one-query kernels, the selections compared, and with candidate blocks the source's masks (step 348) | 221 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_CMP_CHECK` | set / unset | after a prompt unit's compressor the same tokens one by one over its result: the cache rows, the index keys and the group state must not change | 222 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
-| `DS_EARLY_ROWS` | a number, at least 1 (default 3) | the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt_setup.cpp` |
 
 ## Logs and profiles
 
@@ -66,9 +78,6 @@ not for timings.
 | `DS_ENCODING_DIR` | a path | the directory of the release's `encoding.py` for the reference tokenizer's cases (default: the 1214 release's `official/encoding`) | 338 | `ref/tokenize_cases.py` |
 | `DS_TOKENIZER` | a path | the `tokenizer.json` those cases read (default `~/llms/ds-flash/tokenizer.json`) | 338 | `ref/tokenize_cases.py` |
 | `DS_BIN` | a path | the request test's header cases against another `ds-completion` (default `bin-hip/ds-completion`) | 183 | `tests/requests_test.py` |
-| `DS_LOGS` | a path | where `scripts/serve.sh` makes its directory of logs per start (default `~/ds-serve-logs`) | 167 | `scripts/serve.sh` |
-| `DS_MODEL` | a path | the model's first shard somewhere else, such as the copy on huge pages (default: the one in `~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/`) | 323 | `tests/engine.py`, `scripts/model-files.sh`, `scripts/run_matrix.py` |
-| `DS_RELEASE` | a text (default `1214`) | the files of another release of the model, by the date in its name (`~/llms/DeepSeek-V4.1-Flash-<release>/`): the model, `dense-fp8.gguf`, the draft, for the server its `encoding.py` and the model's name (`docs/server.md`, "Two releases"), and for `ref/` the checkpoint on Hugging Face. The stored outputs of the checks are the default release's | | the same, `server/ds_server.py` and `ref/weights.py` |
 
 ## Names in the documents that the tree no longer reads
 
@@ -95,7 +104,8 @@ that was not kept.
 
 ## No older forms behind a switch
 
-Twelve switches used to keep the form before a step alive in the code, each the "before" of
+The aim, not yet the state: several under "Paths that are not the default" keep an older form ("as before step N") and can go. Twelve
+others used to keep the form before a step alive in the code, each the "before" of
 a measurement, each a second path through a kernel or the runtime that no check ran. Steps
 311 to 313 removed them (step 135 had removed others the same way); the last table has the
 commit that still reads them. To compare with the form before a step, build that step's

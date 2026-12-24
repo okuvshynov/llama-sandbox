@@ -12,7 +12,8 @@ the attention's window, the compressor's state, the compressed caches). The last
 through the generation path and gives the first logits. `Runtime::prefill` (`src/rt_prefill.cpp`) does
 the first part in one of three ways and always ends with `decode(last token)`.
 
-The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. Die 0
+The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. (The words for
+the layers' attention, kv source, compressor, indexer, reader, candidate blocks, and the pre-mix: [overview.md](overview.md), section 3.) Die 0
 does the dense work of every layer (attention, router, shared expert). The routed experts run
 where they are: on a die that holds them (6,523 of the 15,360 with `placements/study30.txt` and no draft, 6,070 with it) or
 on the CPU.
@@ -229,8 +230,8 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
 
 - Die 0's wait for the other dies is gone (0.6 s of a 30,504-token prompt after steps 357 and
   358, about 14 ms a layer). The other three dies
-  are busy 44-50% of the time: part of die 0's dense work could run on them. The smallest
-  part to try: the shared expert (0.21 ms a token) on a die that has the unit's input already
+  are busy about half of the time (the table above): part of die 0's dense work could run on them. The smallest
+  part to try: the shared expert (about 0.2 ms a token) on a die that has the unit's input already
   for the routed ones. The largest: the units of a layer in turn on two dies, a layer's dense
   weights loaded there as its experts are; whether a layer's units depend on each other only
   through state that is made from the layer's input is to be checked first.

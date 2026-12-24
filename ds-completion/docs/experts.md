@@ -29,7 +29,8 @@ the draft's own experts. A pair that is on no die runs on the CPU. The output
 does not depend on where a pair runs, so every move below changes speed only.
 
 **One rule orders every move** (`src/expert_cache.h`, "Table protocol"): the table changes only
-between two forwards, when no kernel reads a pool. A pair leaves the table before its slot is
+when no kernel reads a pool: between two forwards in generation, between two layers in a prompt
+that runs layer by layer. A pair leaves the table before its slot is
 written, and enters it only after its copy and unpack are done. So a kernel never reads a slot
 that is being written, and for the time of a load the pair that left runs on the CPU.
 
@@ -64,8 +65,8 @@ that is being written, and for the time of a load the pair that left runs on the
    a background thread of the cache's loader. A registered page can be read by the die's copy
    engine itself (the *direct* path: about 1 ms of CPU a load, no copy on the host); before
    that a load goes through a pinned buffer (the *pinned* path). `--cache-wait` holds the
-   start until the registration is done: half a minute with the model on huge pages, 46 s to
-   100 s from the page cache. The cache starts no swap before it.
+   start until the registration is done: half a minute with the model on huge pages, half a
+   minute to five from the page cache ("The start" in README's status). The cache starts no swap before it.
 
 ### 2. The prompt (`--prefill-load`, 700 tokens or more)
 

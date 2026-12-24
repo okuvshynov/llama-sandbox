@@ -16,7 +16,7 @@ Each rule is followed by where it mattered most.
 1. **Build the correctness ladder before any speed work.** A slow but trusted reference, gates
    per layer and end to end, and a rule for every later change: bit-identical where only
    placement or batching changed, a stated tolerance where kernels changed.
-   (README "Correctness ladder", steps 2-3; every step since re-runs the gates.)
+   ([steps.md](steps.md), "Correctness ladder", steps 2-3; every step since re-runs the gates.)
 2. **Verify your inputs, not only your code.** The local safetensors turned out to be a
    different checkpoint from the GGUF; we proved which one the GGUF was by reading byte ranges
    of the official release over HTTP. (Step 1, "Which checkpoint".)
@@ -47,7 +47,7 @@ Each rule is followed by where it mattered most.
    run byte for byte; background loads must not change a byte. (Steps 20, 28, 30, phase 3.)
 10. **Record negative results and surprises as carefully as wins.** HIP graphs did not help,
     32 threads were slower than 16, pre-decoded activations were slower, a faster clock did not
-    help speculation more. (OVERVIEW section 5; README "tried and measured no better" notes.)
+    help speculation more. ([overview.md](overview.md), section 5.)
 
 ## 2. How the collaboration worked
 
@@ -61,11 +61,7 @@ Each rule is followed by where it mattered most.
 - **The cadence:** one step at a time; "commit, then do X"; docs updated with every commit;
   plans written down before implementing (PLAN.md) and revised when measurements disagreed.
 - **Since step 298 a change goes out before its long check ends**: when the code builds and
-  the short checks pass, the pull request is opened, the check that fits the change
-  (`default`, `speed`, or the one of `complete` that runs the changed code) is started, and
-  the assistant watches the pull request for comments while it runs
-  (`scripts/pr_watch.sh`). The check's result is a commit on the same branch and a comment
-  on the pull request. The person reads the change while the machine checks it, instead of
+  the short checks pass, the pull request is opened and the long check runs. The person reads the change while the machine checks it, instead of
   after; the order in full is in `CLAUDE.md`, "How a change is made".
 - **Hypotheses were written before measuring** where possible, so the result could prove them
   wrong (a step says what was expected before it says what was found).

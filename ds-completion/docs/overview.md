@@ -67,8 +67,17 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 
 - **Dense part on GPU 0** (`src/rt.cpp`, `src/rt_*.cpp`, `src/kernels.hip`, `src/fp8_gemv.hip`): our own HIP
   kernels, one token or one chunk per forward; 436-897 kernel launches per generated token with speculative decoding (step 324). The dense linears come from a
-  lossless fp8 repack (`fp8pack`, 6.4 GB instead of 14 GB bf16); the GEMV multiplies fp8 x fp8
+  lossless fp8 repack (`fp8pack`, 6.8 GB instead of 14 GB bf16); the GEMV multiplies fp8 x fp8
   exactly with fp16 dot products and fp32 accumulation.
+- **Attention: four kinds of layer** (`LayerKind`, `src/model.h`; `src/rt_attn.cpp`). Every layer attends to the
+  last 128 tokens, its *window*. Layers 0 and 1 have only that. Layers 2, 8, 14 and 20 are *kv sources*: a *compressor*
+  makes a shorter KV of the whole context, and an *indexer* picks which of its positions a token attends
+  to. Layers 24, 28, 32 and 36 run an indexer of their own over layer 20's KV. The other 30 are *readers*: they use
+  a source's KV with the selection an earlier indexer made. Past 16,384 compressed positions layer 20 first picks
+  *candidate blocks*, and the later indexers score inside those only. So nothing after layer 20 adds
+  to the compressed KV, which is what lets a long prompt skip most of the work above it.
+- **Hyper-connections:** the residual stream is four copies; a block's input is a mix of them, by weights the
+  block before has computed (the *pre-mix*).
 - **Routed experts on GPUs** (`src/expert_pool.hip`, `src/fp4_moe.hip`): each die holds a pool of
   expert slots (18.8 MB each). A placement file ranks (layer, expert) pairs by how often the router
   chose them in a 30-prompt study; at startup the top ones that fit are uploaded (6,070 of the 15,360 experts =
@@ -79,11 +88,13 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 - **Per layer, the split:** a dispatch kernel sorts the router's 6 experts into one list per die
   and one for the CPU. One 20 KB copy brings the input and lists to host memory; dies 1-3 get it
   from there (cards are not peer-connected), GPU 0 runs its own list next to the shared expert,
-  and the host runs only the CPU's misses. Nothing on the GPUs waits for the host.
+  and the host runs only the CPU's misses. The dies start their experts without the host; die 0
+  waits for the host only at the layer's sum, when some of the experts ran on the CPU (the
+  largest wait of a step: [timing.md](timing.md)).
 - **Prompt:** chunks of up to 512 tokens through the same path (README steps 37-41): the dense
   projections as fp8 matrix multiplies, the CPU's experts batched per expert and computed for
-  one half of the chunk while the GPU runs the other half's attention; attention still per
-  token inside the chunk. Every result bit-identical to token by token. With `--prefill-load`
+  one half of the chunk while the GPU runs the other half's attention; attention in launches of up to 64
+  tokens, each token seeing only the state it would see alone. Every result bit-identical to token by token. With `--prefill-load`
   (README steps 215-233): layer by layer, each layer's experts loaded onto dies 1-3 before it
   runs, no expert on the CPU; the layers above the last source of compressed KV (layer 20) run
   the prompt's last tokens only (step 347), and that layer only its compressor for the tokens
@@ -94,7 +105,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   draft (3 small layers reading the main model's layers 37-39, 8.0 GB on GPU 0) guesses the
   next 5 tokens, 3-8 ms per step. The main model then runs [last token, guesses] as one chunk:
   projections, the head and the expert block read their weights once for all tokens; attention
-  runs per token in position order. The longest correct prefix plus the model's own next token
+  runs for all its tokens in one launch, each seeing only the positions before it. The longest correct prefix plus the model's own next token
   is kept, the rest rolled back (window slots, compressor state). How many guesses to verify is
   chosen per step from the draft's confidence head, which turned out to be calibrated: the n
   with the most expected tokens per ms, with verify costs fitted during the run.
@@ -165,8 +176,8 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   staging through pinned memory removed it (and made uploads 4x faster).
 - **GPU clock** (sclk) matters for latency-bound kernels, little for bandwidth-bound ones:
   sclk 4-6 gives most of the speed at much less power than 8. With speculation too, the clock
-  buys little while CPU expert misses are half of a verify step: level 2 -> 8 gives +8% plain,
-  +9% `--spec`, for ~30% more power (README step 27); level 0 is slower at the same energy per
+  bought little at step 27, when CPU expert misses were half of a verify step: level 2 -> 8 gave +8% plain,
+  +9% `--spec`, for ~30% more power (a later sweep: [timing.md](timing.md)); level 0 was slower at the same energy per
   token as level 2.
 - **Sampling at temperature 1 did not lower the draft's acceptance** on the held-out prompts
   (2.80 tokens per step against 2.58 greedy; predicted: clearly fewer). The model is sure of
@@ -190,7 +201,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 
 [docs/timing.md](timing.md) has the numbers and their sources. In short, with speculation and
 the cache: a step is a draft and a verify, and yields about four tokens on code and structured
-text, two on chat and little more than one on Chinese and Japanese. Die 0's dense work
+text, three on chat and a little over two on Chinese and Japanese. Die 0's dense work
 (attention, the shared expert, hyper-connections) is about two thirds of a verify step and
 its wait for the CPU's experts a quarter; in a reply's first steps, before the cache has
 followed the prompt, that wait is about three times as long. Sampling adds one draw per
@@ -231,7 +242,7 @@ barely fit in two machines' RAM).
 
 - Which prompts represent real use? The placement and the cache's starting set depend on it.
 - Which GPU clock level is acceptable for power (sclk 6 for every measurement since step 48; 4-6 is the sweet spot; level 8
-  costs ~17-25% more energy per token for ~8-9% speed while CPU misses dominate)?
+  cost ~17-25% more energy per token for ~8-9% speed at step 27; not measured since)?
 - Should chat need Python and the model's `encoding.py` (as the server does), or stay inside
   the C++ program?
 - Is the remaining correctness risk acceptable: near-tie fp8 rounding flips make the top token
@@ -246,30 +257,23 @@ test programs, `tools/` the benchmarks, `ds-inspect` and `ds-tokenize`. `scripts
 for one step lies with its results.
 
 The directories do not say what is the product and what stands around it, so the map is in
-three parts (README step 169). The rule the first part should obey, and where it does not yet:
+three parts (README step 169). The rule: the product depends on neither of the other two.
 
 - **The product** is what runs when `scripts/serve.sh` or `scripts/chat.sh` runs:
   `bin-hip/ds-completion --rt ...`, the server in front of it, and `fp8pack`, which makes one
   of its files once. On this path no ggml graph is built or computed; from llama.cpp it takes
   the tokenizer, the GGUF reader and tensor metadata.
 - **What checks it** is the programs that compare and what they compare with: the tests,
-  `scripts/check.py`, the Python reference and its golden sets. It may depend on the product; the product
-  should not depend on it.
+  `scripts/check.py`, the Python reference and its golden sets. It may depend on the product.
 - **Tools** measure and inspect; nothing depends on them.
 
-The product does not reach into the second part (steps 171-173):
-
-- The runtime has headers of its own for what it once took from the CPU path (`src/engram.h`,
-  `src/taps.h`).
-- The rounding functions the runtime calls have no ggml in them (`src/fakequant.*`).
-- `ds-completion` has no CPU path: it needs `--rt`.
-
-What remains shared between the product and its tests is by design: the
+What is shared between the product and its tests is by design: the
 loader, the sampler and the CPU expert kernels. And one thing remains linked that the product
 does not use: ggml itself comes in with `libllama.a`, which the tokenizer needs.
 
 The Makefile has the three as targets (step 170): `make product`, `make tests`, `make tools`,
-each also with `HIP=1`; `make` builds all of them, as before.
+each also with `HIP=1`; `make` builds all of them. `ds-completion`, `ds-test` and the GPU benchmarks
+are built only with `HIP=1`, into `bin-hip/`; without it `make product` gives `fp8pack` alone.
 
 ### The product
 
@@ -303,6 +307,7 @@ each also with `HIP=1`; `make` builds all of them, as before.
 | `src/fp4_moe.{h,hip}` | the exact fp4 routed-expert kernel of the main model and the draft (`fp4_moe_canon_rows`: a block takes an expert with up to 8 of its tokens, steps 357-358) |
 | `src/expert_pool.{h,hip}` | expert slots per die, placement reading and assignment |
 | `src/expert_cache.{h,cpp}` | the adaptive cache: which experts to swap in and out, from recent use |
+| `src/expert_log.h` | `--log-experts`: every load and every change of the table of the routed experts, a line each ([experts.md](experts.md)) |
 | `src/expert_loader.{h,cpp}` | the background loads into pool slots, one thread per die |
 | `src/dspark.{h,cpp}` | the DSpark draft (3 layers, Markov and confidence heads) |
 | `docs/requests.md` | `--requests`: the protocol between the engine and a server's front (README step 152) |

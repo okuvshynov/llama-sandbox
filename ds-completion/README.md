@@ -42,8 +42,8 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
   `scripts/serve.sh` use it, and a prompt of fewer than 700 tokens still runs in chunks
   (step 232; [docs/prefill.md](docs/prefill.md)).
 - **The start:** the cache's first loads wait for the experts' memory to be registered with
-  the GPUs: 72-285 s with the model in the page cache, and with `--cache-wait` the engine is
-  loaded in 88 s and more. With the model's files on 2 MiB pages of the hugetlb pool
+  the GPUs: 35-285 s with the model in the page cache, and with `--cache-wait` the engine is
+  loaded in 50 s right after a boot's sequential read (step 371) and in up to five minutes when page faults brought the files in (step 199). With the model's files on 2 MiB pages of the hugetlb pool
   (`DS_MODEL`; an option, not the default) the registration is 27-29 s and the engine is
   loaded in 41 s (step 323).
 - **Long context:** 65,536 tokens by default, up to 1M; gated against the reference at 20,000
@@ -60,8 +60,8 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
   saved at the end of the shared system prompt and tools (step 160). A stream carries the
   reasoning and the text as they are generated (step 161). `GET /metrics` has counters and
   gauges in the Prometheus format (step 165).
-- **Checks:** `scripts/check.py` in four sizes: `unit` (30 s, no model), `default` (~5 min),
-  `speed` (30-50 min), `complete` (~72 min) (steps 186-190; [docs/testing.md](docs/testing.md));
+- **Checks:** `scripts/check.py` in four sizes: `unit` (30 s, no model), `default` (6-7 min),
+  `speed` (25-45 min), `complete` (1.5-2.5 h) (steps 186-190; [docs/testing.md](docs/testing.md));
   clang-tidy with 0 findings (step 269).
 - **Depends on** llama.cpp for the tokenizer, the GGUF reader and ggml's
   tensor types (no ggml graph is built or computed): upstream, at one commit of its main branch (steps 168, 270); ROCm 6.3.4; Python's

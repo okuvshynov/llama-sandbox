@@ -30,7 +30,7 @@ one's. Generation did not change, and every output is the same bytes as before.
 How to read a cell, for example "313 (-6.1%)":
 
 - **The speed** is the level after the step: one run, or the mean of a few, with `--canon
-  --prefill-load` on the static placement, on tomb at sclk 6. The short prompt and generation
+  --prefill-load` on the static placement, on tomb (the machine these documents describe) at sclk 6 (the GPU clock level). The short prompt and generation
   are the step's `scripts/check.py speed` run; the long prompt is in that check from step 357
   on, and before it is the step's own runs. Levels of different days differ by 1-2%, so a
   small step does not show in them (276 after 278).
@@ -40,7 +40,7 @@ How to read a cell, for example "313 (-6.1%)":
   `scripts/fastest.sh` (the draft and the cache), where the prompts are 3 tokens longer.
 - **Generation** is the mean of the 8 held-out prompts with the fastest settings. Its
   differences, 46.1 to 46.9, are inside the check's 2%: no step is claimed to change it.
-- † On the second machine, the model on huge pages. The 357 of step 350 is from tomb.
+- † On the second machine (the other workstation, which has the model on huge pages; the runs in issue 188), the model on huge pages. The 357 of step 350 is from tomb.
 - ‡ With the cache only; the plain setting of the speeds beside it does not run the change.
 - "-": not measured on tomb in the plain setting.
 

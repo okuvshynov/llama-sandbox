@@ -54,7 +54,8 @@ than speed does: kernels are written to give the same bits whatever the batch, a
 Words the code uses: a **die** is one of the four GPU chips, and die 0 is "the home die";
 an **expert** is one of a layer's 384 small networks (19 MB each, 15,360 in all); a
 **placement** is the list that says which experts are loaded on which die at the start.
-More words: [testing.md](testing.md), section 2.
+More words: [experts.md](experts.md), "The pieces" (the engine's), and [testing.md](testing.md),
+section 2 (the tests').
 
 The loop around this picture is in `apps/ds_completion.cpp`: `run()` loads the model and
 reads the prompt, then `generate_plain()` or `generate_spec()` produces tokens. Start
@@ -69,7 +70,8 @@ These are the hard parts. Each is more than its code shows, so read its explanat
    place for an expert, and only about 40% of the experts fit on the GPUs.
    Each layer sorts its 6 experts into a list per die and one for the CPU, all run at the
    same time, and the results come back to die 0. The care is in what waits for what:
-   nothing on a GPU waits for the host.
+   the dies start their experts without the host, and die 0 waits for the host only at the
+   layer's sum, when some of its experts ran on the CPU.
 2. **Which experts are loaded** (`src/expert_cache.cpp`, `src/expert_loader.cpp`). Which
    experts a text uses changes with the text, so a cache watches the router's choices and
    swaps experts in and out while tokens are generated, on threads of their own. This is
@@ -85,7 +87,8 @@ These are the hard parts. Each is more than its code shows, so read its explanat
    the same bits on the CPU and on any die. [numerics.md](numerics.md) is the short account.
 
 The prompt has a path of its own (`src/rt_prefill.cpp`, [prefill.md](prefill.md)): the same
-layers, run for hundreds of tokens at once, and for a long prompt the layers from 20 up run
+layers, run for hundreds of tokens at once. With `--prefill-load` (as `scripts/chat.sh` and
+`scripts/serve.sh` start it) and 700 tokens or more, the layers from 20 up run
 its last tokens only (nothing else of theirs is read later, but the compressed KV that layer 20
 builds from every token). It is the fifth hard part and can wait until
 the four above are clear.
@@ -93,8 +96,9 @@ the four above are clear.
 Two words from it show up in a trace. A layer takes the prompt in units of 256 tokens, and
 a unit has two halves:
 
-- **front**: attention and the router, on die 0;
-- **back**: the experts' results collected and summed.
+- **front**: attention, the router and the shared expert on die 0, and the start of the other
+  dies' experts;
+- **back**: the CPU's experts, if there are any, then all results collected and summed.
 
 The next unit's front starts before this unit's back, so die 0 works on attention while
 the other dies run experts.
@@ -114,12 +118,15 @@ Read these when you need them; they hold no surprises.
 
 Two things in the code that look like more than they are:
 
-- **`DS_...` environment variables.** Each switches on a measurement or a check of some
-  past experiment. None is set in normal use; when reading, take the branch where it is
-  not set. [switches.md](switches.md) lists them.
+- **`DS_...` environment variables.** In `src/` and `apps/` each switches on a measurement or a
+  check of some past experiment. None of those is set in normal use; when reading, take the branch where it is
+  not set. (Two are settings of the scripts: `DS_RELEASE`, which release of the model, and
+  `DS_MODEL`, where its file is.) [switches.md](switches.md) lists them.
 - **"step 101" in a comment.** The work was recorded as numbered steps, and a comment names
   the step that explains a choice. You rarely need it. When you do:
-  `grep -n '^## Step 101:' docs/steps.md` and read that section only.
+  `grep -n '^## Step 101:' docs/steps.md` and read that section only. Most comments say
+  "README step 101", as the steps were in README.md once: it is the same section. "PLAN.md" is
+  `docs/plan.md`.
 
 ## What to read next
 
@@ -127,12 +134,13 @@ Two things in the code that look like more than they are:
 |---|---|---|
 | to build and run it | [QUICKSTART.md](../QUICKSTART.md) | 10 minutes |
 | each stage above in more detail, and what was learned | [overview.md](overview.md), sections 3 to 5 | 15 minutes |
+| where the experts are and how they move | [experts.md](experts.md) | 10 minutes |
 | where a token's time goes | [timing.md](timing.md) | 10 minutes |
 | how the output is held equal to the reference's | [testing.md](testing.md), section 1 | 5 minutes |
 | every file | [overview.md](overview.md), section 9 | a table |
 | to change something | [CLAUDE.md](../CLAUDE.md), "How a change is made" | 5 minutes |
 
 A good first hour: this page, then `run()` and `generate_plain()` in
-`apps/ds_completion.cpp`, then `Runtime::decode` and `run_layer` in `src/rt.cpp`, then
-`moe_launch` and `moe_finish` in `src/rt_moe.cpp`. That is one token from end to end
+`apps/ds_completion.cpp`, then `Runtime::decode`, `block_pre` and `block_post` in `src/rt.cpp`
+(the attention is in `src/rt_attn.cpp`), then `moe_launch` and `moe_finish` in `src/rt_moe.cpp`. That is one token from end to end
 without the draft and without the cache, and the rest is added to it.

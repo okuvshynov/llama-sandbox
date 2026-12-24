@@ -18,9 +18,7 @@ Three parts, which need not be on one machine:
 1. Build the engine and check that a single prompt runs, as [QUICKSTART.md](../QUICKSTART.md)
    says (`make && make HIP=1`, the model files under `~/llms`). Two releases of the model run,
    1214 (the default) and 1017; the commands below are for the default, and a script serves
-   the other with `DS_RELEASE=1017` before it (QUICKSTART, "The two releases"). The checkout must be at step
-   158 or later: `git log --oneline -1` in `ds-completion` shows `bec889e` or a later commit
-   (step 160 for the saved point, 161 for the stream, under "What to expect").
+   the other with `DS_RELEASE=1017` before it (QUICKSTART, "The two releases").
 2. The server also reads the model's own chat format, which is not in the GGUF files:
    `~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/encoding.py`, from the release's Hugging Face repository
    (its directory `encoding`; [1214's](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main/encoding)). Another place: `--encoding PATH`.
@@ -47,7 +45,7 @@ Three parts, which need not be on one machine:
            --dspark $L/dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf --spec \
            --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
 
-   It prints `listening 8080` after about two minutes. Its log (stderr) has one line per
+   It prints `listening 8080` when the engine is loaded (one to five minutes). Its log (stderr) has one line per
    request. Ctrl-C stops the server and the engine.
 
    For pi on another machine add `--host 0.0.0.0` before the `--`: by default the server
@@ -118,7 +116,7 @@ What the file says, and why:
 | `reasoning`, `compat.forceAdaptiveThinking` | `true` | pi then sends a reasoning effort (low ... max), which the server maps to the model's 1-100; without the second one pi sends a token budget, which the server ignores |
 | `thinkingLevelMap` | pi's level -> effort | pi's `minimal` is the model's `low`; `xhigh` and `max` are passed on |
 | `input` | `["text"]` | the server refuses images |
-| `contextWindow` | 65536 | the engine's `--max-ctx` default; change both together |
+| `contextWindow` | 65536 | not more than the engine's `--max-ctx`. 65536 is its default; `scripts/serve.sh` starts it with 262144: set that here to use it, or pi compacts at about 49,000 tokens |
 | `maxTokens` | 16384 | the most pi asks for in one reply |
 | `cost` | zeros | pi requires the fields |
 
@@ -170,8 +168,8 @@ second one says `(1565 kept)` or a number near it.
 - **Reasoning and text appear as they are generated** (step 161; the speed: the status in README.md).
   **A tool call appears when it is complete:** while the model writes one (a file's contents
   in a `write`, for example) nothing arrives, and pi shows its working indicator.
-- **The first request of the first two conversations takes ~15 s before any reply** (~30 s
-  for the very first after the server's start): pi's system prompt and tools are ~1,500
+- **The first request of the first two conversations takes about 10 s before any reply** (a prompt of 1,989 tokens
+  takes 9.7 s, step 371): pi's system prompt and tools are ~1,500
   tokens, and a prompt of that length waits mostly for its experts' loads. A longer `AGENTS.md` or more tools add to it.
   From the third conversation on they are taken from a saved point (step 160) and the reply
   starts within a second, as long as the system prompt and tools stay the same (the same
@@ -204,7 +202,7 @@ second one says `(1565 kept)` or a number near it.
 | `No models available` | `models.json` is not in the agent directory pi uses, or is not valid JSON |
 | `node: command not found` in a script | nvm's PATH (section 2) |
 | an error naming a block type (`image`, `redacted_thinking`) | the server refuses it: [server.md](server.md); a conversation started with another model can carry such blocks |
-| `the prompt is N tokens; --max-ctx is 65536` | the conversation outgrew the context: compact it in pi (`/compact`) or raise both limits |
+| `the prompt is N tokens; --max-ctx is M` | the conversation outgrew the context: compact it in pi (`/compact`) or raise both limits |
 | every request `(0 kept)` | something else uses the server between pi's requests; or the server is older than step 158. The engine's `# context: they part at token N: ...` line in the server's log shows where the prompt and the context part (step 164) |
 | much slower than above | a cold page cache after a reboot (section 1, item 3) |
 | `malloc_consolidate(): invalid chunk size` when the server stops | a known abort at the engine's exit (steps 93, 96); nothing is lost |
@@ -216,7 +214,7 @@ For one line per request (its time, tokens kept and run, seconds, where the engi
 
 ## Not tested
 
-Only pi's print mode (`-p`) was run, on two small tasks. The interactive interface uses the
-same requests, but it was not driven here. Not tried: pi's extensions, MCP servers, sessions
-resumed across restarts of the server, conversations long enough to be compacted, and pi on a
-different machine than the server.
+pi's print mode (`-p`) was run, on small tasks and on long ones with over 100,000 tokens of context, also with the
+server on another machine ([attempts.md](attempts.md)). The interactive interface uses the
+same requests, but it was not driven here. Not tried: pi's extensions, MCP servers and sessions
+resumed across restarts of the server.
