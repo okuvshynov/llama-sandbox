@@ -72,7 +72,7 @@ void Runtime::moe_launch(int L, int M) {
       // (step 359) a prompt's layer with none of its pairs here (the loads took them, step 219): every
       // count is 0 and no row would be read; the kernels still quantized x and the activations of
       // M * k entries and started a block per entry and group of rows, next to die 0's own work
-      if (!ll.home_idle)
+      if (!prompt_loads.home_idle)
         fp4_moe_canon_rows(d.pool.view, xin, sel(d_moe.lists, i), KE, M, hp.swiglu_clamp[L], place_rows(i), d.scratch, s_local);
       CHECK(hipEventRecord(ev_local, s_local));
       if (tr_a) {

@@ -343,9 +343,9 @@ void Runtime::trace_write() {
     for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " cache loads (host view)");
     trace_loads(cache->loader_ptr()->take_trace());
   }
-  if (ll.loader) {  // README step 216: the prompt's loads, per die (with a cache they are the cache loader's, above: step 231)
+  if (prompt_loads.loader) {  // README step 216: the prompt's loads, per die (with a cache they are the cache loader's, above: step 231)
     for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " prompt loads (host view)");
-    trace_loads(ll.loader->take_trace());
+    trace_loads(prompt_loads.loader->take_trace());
   }
   // start and end rounded to 0.1 us each, so a span that ends where its parent ends still nests
   for (const TraceEv& e : trace_evs) {
