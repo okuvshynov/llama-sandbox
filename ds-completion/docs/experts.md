@@ -1,6 +1,6 @@
 # Where the experts are, and how they move
 
-A description of the code as it is (2026-12-22, step 368), for the fastest settings
+A description of the code as it is (2026-12-24, step 373), for the fastest settings
 (`scripts/fastest.sh`: a placement, the adaptive cache with `--cache-wait`, the draft and
 speculation, `--prefill-load`) and one request: a long prompt, then generated tokens.
 The reasons and the measurements are in [steps.md](steps.md); the prompt's path as a whole is
@@ -54,12 +54,12 @@ that is being written, and for the time of a load the pair that left runs on the
 ### 1. Startup
 
 1. **The pools are sized.** After the dense weights and the buffers are on the dies, each
-   die's free memory is measured and its pool gets the slots that fit: 1,765 on each of dies
-   1-3 and 1,159 on die 0 here, 384 of them the draft's. The dies are full from here on:
+   die's free memory is measured and its pool gets the slots that fit: 1,760 on each of dies
+   1-3 and 1,162 on die 0 here, 384 of them the draft's. The dies are full from here on:
    nothing below allocates.
 2. **The placement fills them** (`place_experts`). The file's pairs, most used first, each to
    a die: a layer's pairs go to the dies in turn, so that one layer's work is spread over all
-   four. 6,070 pairs, 40% of all (775 on die 0), loaded in 5 s by four threads through pinned
+   four. 6,058 pairs, 39% of all (778 on die 0), loaded in 5-6 s by four threads through pinned
    memory.
 3. **The table is written** from the placement and uploaded.
 4. **The expert tensors are registered** with the GPUs (289 GB of host memory, read-only), on
@@ -158,7 +158,7 @@ some experts more than once (the fastest settings, a 6,109-token prompt, step 35
 
 - The 768 pairs that lend their slots are loaded again when their layer comes, as any pair
   of the layer.
-- The 775 pairs die 0 holds are loaded onto dies 1-3 for their layer: die 0 does no experts
+- The 778 pairs die 0 holds are loaded onto dies 1-3 for their layer: die 0 does no experts
   in a prompt.
 - The 768 loaded at the prompt's end: most were on the dies earlier in the prompt, in a slot that a
   later layer's loads took.

@@ -10,7 +10,7 @@ the status in [README.md](README.md). Every option and which settings suit which
 Words used below: a **die** is one of the four GPU chips (two per Vega II Duo card). **sclk** is
 the GPU clock level, 0-8. A **placement** is a file ranking the routed experts by use; the top
 ones that fit are put on the GPUs at startup (`placements/study30.txt`, from a 30-prompt study).
-The **held-out prompts** are the 8 prompts `scripts/spec-measure.sh` runs, none of them used for
+The **held-out prompts** are the 8 prompts of `results/spec-heldout/prompts.txt`, none of them used for
 the placement. The output does not depend on where an expert runs. **Step N** (or "README step N") is a section
 of the lab notebook, [docs/steps.md](docs/steps.md): the evidence behind a statement, not needed to run the engine.
 
@@ -96,7 +96,7 @@ The scripts (`scripts/chat.sh`, `scripts/serve.sh`, `scripts/check.py`) find the
 themselves: the default release, or the one in the environment, `DS_RELEASE=1017 scripts/chat.sh`.
 
 `make` builds every program: the tests and the benchmarks too. To serve or to chat, the product
-alone is enough and about three times faster to build: `make HIP=1 product && bin-hip/fp8pack -m $M -o $F8`
+alone is enough: `make HIP=1 product && bin-hip/fp8pack -m $M -o $F8`
 (`ds-completion` and `fp8pack`; `make tests` and `make tools` are the other two groups, README
 "The product and the tools around it").
 
@@ -210,7 +210,7 @@ cache.
 - `-i` sessions: one line per turn, no system prompt, no tool calls.
 - Context: 65,536 tokens by default (prompt + generation), up to the model's
   1,048,576 with `--max-ctx N` (~6.4 KB of GPU 0 memory per position). A 30k-token prompt takes
-  a little over a minute with `--prefill-load` (its speed: the status in README.md) and 5-7.5 min in chunks.
+  about a minute with `--prefill-load` (its speed: the status in README.md) and 5-7.5 min in chunks.
 - The dense part uses one GPU; the others only hold experts with `--placement`.
 - At exit the process sometimes aborts (signal 6, exit code 134) inside the GPU runtime's
   shutdown, after `main` has returned: the output and the timing lines are complete by then
