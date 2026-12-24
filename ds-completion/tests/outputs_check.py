@@ -14,13 +14,15 @@ Without the cache because its start is what takes long: the model loads in ~13 s
 the 289 GB of expert tensors for the cache's loads takes 40 s and more, which --cache-wait waits
 for at the start and any run with --cache-loads at its exit.
 
-Then two starts without a placement (~10 s each), --chat and --think with -p: a user's text that
+Then --chat and --think with -p, up to the prompt's tokens (--max-ctx 1: the program says how many
+they are and that they do not fit, before it loads the model; ~1 s each): a user's text that
 spells a turn's end, <think> and ｜DSML｜ is text, so the prompt has the token count of the 1214
 release's tokenize_prompt for that conversation (44 and 70; with every spelling read as its
-token it would be 24 and 50). Three more: the text as two turns of -i in each mode, and as a
-raw prompt, where every spelling stays its token (the cases of a served model's attempt at this
+token it would be 24 and 50). Three more, with the model but without a placement (~10 s a start): the text as two turns
+of -i in each mode, the two sessions at once (each takes 11 of the home die's 34 GB), and as a raw prompt that runs and ends, where every spelling stays its token (the cases of a served model's attempt at this
 task, results/attempts/20261216-chat-literal.md, with the counts from the official code).
 """
+import concurrent.futures
 import os
 import re
 import subprocess
@@ -59,19 +61,30 @@ def main():
         print(f'      exit code {s.returncode}; what it printed: data/outputs_check-session.out (cmp with {SESSION_OUT}); the command:')
         print('      ' + ' '.join(c.replace(HOME, '~') for c in sess) + f' < {SESSION_Q}')
         print('# next: tests/cases_check.py default (the same loop without -i); if that passes, the difference is in the session\'s loop')
+    engine = ['bin-hip/ds-completion', '-m', M, '--rt', F8]
     for mode, want in SPELLED_TOKENS.items():
-        r = subprocess.run(['bin-hip/ds-completion', '-m', M, '--rt', F8, mode, '--effort', '75', '-p', SPELLED, '-n', '1'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        m = re.search(r'prompt (\d+) tokens', r.stderr.decode(errors='replace'))
-        good = r.returncode == 0 and m is not None and int(m.group(1)) == want
+        r = subprocess.run(engine + [mode, '--effort', '75', '-p', SPELLED, '-n', '1', '--max-ctx', '1'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        m = re.search(r'^prompt is (\d+) tokens; --max-ctx is 1$', r.stderr.decode(errors='replace'), re.M)
+        good = r.returncode == 1 and m is not None and int(m.group(1)) == want
         ok = ok and good
         print(('ok    ' if good else 'FAIL  ') + f'{mode} -p with a user\'s text that spells special tokens: the prompt is {m.group(1) if m else "?"} tokens; '
               f'the reference\'s count with the text as text: {want}', flush=True)
-    for name, args, lines, want in SPELLED_MORE:
-        r = subprocess.run(['bin-hip/ds-completion', '-m', M, '--rt', F8] + args, input=(SPELLED + '\n').encode() * lines, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def more(case):
+        name, args, lines, want = case
+        return subprocess.run(engine + args, input=(SPELLED + '\n').encode() * lines, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    sessions, single = [c for c in SPELLED_MORE if c[2]], [c for c in SPELLED_MORE if not c[2]]
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        ran = list(zip(sessions, pool.map(more, sessions)))
+    ran += [(c, more(c)) for c in single]
+    for (name, args, lines, want), r in ran:
         got = [int(x) for x in re.findall(r'^# prompt: (\d+) tokens', r.stderr.decode(errors='replace'), re.M)]
         good = r.returncode == 0 and got == want
         ok = ok and good
         print(('ok    ' if good else 'FAIL  ') + f'{name} with the same text{", two turns" if lines else ""}: prompt tokens {got}; the reference\'s: {want}', flush=True)
+        if not good:
+            print(f'      exit code {r.returncode}; its last lines: ' + ' | '.join(r.stderr.decode(errors='replace').strip().split('\n')[-3:]))
     print('FAILED' if not ok else 'all checks passed')
     return 0 if ok else 1
 
