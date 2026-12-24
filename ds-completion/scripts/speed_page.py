@@ -17,6 +17,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY = 'results/speed/history.tsv'
+# the commit that made release 1214 of the model the default one (step 335): a commit measured with it in its history ran 1214, one without it 1017
+RELEASE_1214 = '7dc2111'
 PREFILL = [('p20000', '6,106 tokens'), ('p6000', '1,989 tokens'), ('p30k', '30,504 tokens')]  # the series of the first chart, in their order (a new one last: a series keeps its colour)
 
 
@@ -52,6 +54,7 @@ def main():
         p['step'] = ((step.group(1) or step.group(2)) if step else sha) + ('+' if c.endswith('+') else '')
         p['summary'] = re.sub(r'^ds-completion: (step \d+(, |: ))?| \(step \d+\)$', '', subject) + (' (and changes not in a commit)' if c.endswith('+') else '')
         p['order'] = (int(git('rev-list', '--count', sha) or 0), c.endswith('+'))
+        p['release'] = '1214' if subprocess.run(['git', 'merge-base', '--is-ancestor', RELEASE_1214, sha]).returncode == 0 else '1017'
         d = [v['decode'] for v in p['heldout'].values() if v['decode']]
         p['mean'] = round(sum(d) / len(d), 2) if d else None
     data = {'points': sorted(points.values(), key=lambda p: p['order']), 'prefill': PREFILL,

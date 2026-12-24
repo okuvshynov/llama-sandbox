@@ -375,7 +375,7 @@ engine's sources (`src`, `apps`, `tools`, `Makefile`, `placements`) differed fro
 for a change about speed is: commit, then `scripts/check.py speed`, then commit the table's new
 lines on the same branch.
 `scripts/speed_page.py` (run by the check at its end) writes `data/speed-page/index.html` from the
-table: the prompt's speed and generation's by commit, and the points. That file is published as
+table: the prompt's speed and generation's by commit, with the switch from release 1017 to 1214 marked, and the points. That file is published as
 the artifact <https://claude.ai/artifact/8FdxLAnKUSZzNXmKEcU2EZ> (slug
 `3abb2837-6a8a-490b-a417-10690423a73e`); publishing is not part of the check: it is done from a
 Claude Code session, which republishes the file to that slug. The two measurements use different

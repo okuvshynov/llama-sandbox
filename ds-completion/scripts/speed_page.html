@@ -42,6 +42,7 @@ th.p { white-space: normal; font-size: 0.72rem; line-height: 1.2; max-width: 52p
 td.l, th.l { text-align: left; }
 td.what { white-space: normal; color: var(--ink-2); text-align: left; width: 99%; min-width: 0; overflow-wrap: anywhere; }
 td.none { color: var(--muted); }
+tr.switch td { border-top: 2px dashed var(--ink-2); }
 @container (max-width: 860px) { .c-prompt { display: none; } }
 @container (max-width: 560px) { .c-commit { display: none; } }
 #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis);
@@ -52,7 +53,7 @@ td.none { color: var(--muted); }
 <main>
   <header>
     <h1>Prompt and generation speed</h1>
-    <p class="lede">DeepSeek-V4.1-Flash on a Mac Pro 2019 (4 Vega II dies, a 16-core Xeon): release 1017 up to 2026-12-12, 1214 from 2026-12-15 (commit 39db1aa) on. Each point is one commit measured by <span class="mono">scripts/check.py speed</span>: every prompt in a fresh process, the second of two repeats, outputs checked against the stored bytes. The history starts with the work on prompt processing (step 211).</p>
+    <p class="lede">DeepSeek-V4.1-Flash on a Mac Pro 2019 (4 Vega II dies, a 16-core Xeon). The model changed once along the way: <b>release 1017</b> up to 2026-12-12, <b>release 1214</b> from 2026-12-15 on; the dashed line in the charts is the switch. Each point is one commit measured by <span class="mono">scripts/check.py speed</span>: every prompt in a fresh process, the second of two repeats, outputs checked against the stored bytes. The history starts with the work on prompt processing (step 211).</p>
     <div class="facts" id="facts"></div>
   </header>
   <section>
@@ -69,7 +70,7 @@ td.none { color: var(--muted); }
   <section>
     <h2>Points</h2>
     <div class="tablewrap"><table id="tbl"></table></div>
-    <p class="note">Tokens per second, newest first. A step with "+" was measured with engine changes not yet in a commit. On a narrow screen the per-prompt columns are left out.</p>
+    <p class="note">Tokens per second, newest first. The dashed line is the switch from release 1017 of the model to 1214. A step with "+" was measured with engine changes not yet in a commit. On a narrow screen the per-prompt columns are left out.</p>
   </section>
 </main>
 <div id="tip" hidden></div>
@@ -81,6 +82,8 @@ const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pts = DATA.points, fx = (v, d = 1) => v == null ? "" : v.toFixed(d);
 const pre = (p, name) => p.prefill[name] ? p.prefill[name].prefill : null;
+const sw = pts.findIndex(p => p.release === "1214");  // the first point on release 1214: the model changes before it
+const named = p => (/^\d+\+?$/.test(p.step) ? "step " : "commit ") + esc(p.step);
 const lastWith = f => [...pts].reverse().find(p => f(p) != null), firstWith = f => pts.find(p => f(p) != null);
 
 // the series of the two charts: name, colour variable, the value of a point
@@ -91,16 +94,16 @@ const S2 = [{label: "held-out prompts, mean", color: "--s1", get: p => p.mean}];
 (() => {
   const f = [];
   DATA.prefill.forEach(([name, label]) => { const a = firstWith(p => pre(p, name)), b = lastWith(p => pre(p, name));
-    if (b) f.push(`<span>prompt, ${esc(label)}: <b>${fx(pre(b, name))}</b> t/s (step ${esc(b.step)}; ${fx(pre(a, name))} at step ${esc(a.step)})</span>`); });
+    if (b) f.push(`<span>prompt, ${esc(label)}: <b>${fx(pre(b, name))}</b> t/s (${named(b)}; ${fx(pre(a, name))} at ${named(a)})</span>`); });
   const a = firstWith(p => p.mean), b = lastWith(p => p.mean);
-  if (b) f.push(`<span>generation: <b>${fx(b.mean, 2)}</b> t/s (step ${esc(b.step)}${a !== b ? `; ${fx(a.mean, 2)} at step ${esc(a.step)}` : ""})</span>`);
+  if (b) f.push(`<span>generation: <b>${fx(b.mean, 2)}</b> t/s (${named(b)}${a !== b ? `; ${fx(a.mean, 2)} at ${named(a)}` : ""})</span>`);
   document.getElementById("facts").innerHTML = f.join("");
   const lp = lastWith(p => p.flags.prefill), lh = lastWith(p => p.flags.heldout);
   document.getElementById("note1").innerHTML = "One document and two cuts of it, up to 128 tokens generated after each. The shortest prompt moves by 2.5% either way with nothing changed (step 371): its ups and downs of that size are not gains or losses. " +
     (lp ? `Latest flags: <span class="mono">${esc(lp.flags.prefill)}</span>. ` : "") +
     "Each point used the prompt path its step was about, so the flags change along the line; hovering a point shows them.";
   document.getElementById("note2").innerHTML = "Mean of the " + DATA.heldout.length + " held-out prompts, 300 generated tokens each (the reasoning prompt up to 500), with the fastest settings for generation" +
-    (lh ? `: <span class="mono">${esc(lh.flags.heldout)}</span>` : "") + ". The prompt chart's runs are without the cache and the draft; two long prompts with these settings are recorded since step 358 and not drawn here yet. The long prompts' own generation (the plain loop) is in the table.";
+    (lh ? `: <span class="mono">${esc(lh.flags.heldout)}</span>` : "") + ". The new release's replies are other texts, which the draft guesses better or worse, so the step at the dashed line is the model's and not the engine's. The prompt chart's runs are without the cache and the draft; two long prompts with these settings are recorded since step 358 and not drawn here yet. The long prompts' own generation (the plain loop) is in the table.";
   document.getElementById("legend1").innerHTML = S1.map(s => `<span><i style="background:var(${s.color})"></i>${esc(s.label)}</span>`).join("");
 })();
 
@@ -110,15 +113,20 @@ function moveTip(ev) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = 
   if (x + w > innerWidth - 8) x = ev.clientX - w - 14; if (y + h > innerHeight - 8) y = ev.clientY - h - 14; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
 function pointTip(p, series, which) {
   const vals = series.map(s => s.get(p) == null ? "" : `<div><i style="background:var(${s.color})"></i>${esc(s.label)}: <b>${fx(s.get(p), 2)}</b> t/s</div>`).join("");
-  return `<div><b>Step ${esc(p.step)}</b> <span class="mono">${esc(p.commit)}</span></div><div>${esc(p.summary)}</div>` +
+  return `<div><b>Step ${esc(p.step)}</b> <span class="mono">${esc(p.commit)}</span>, release ${esc(p.release)}</div><div>${esc(p.summary)}</div>` +
     (vals ? `<div style="margin-top:4px">${vals}</div><div class="mono" style="color:var(--ink-2);margin-top:4px">${esc(p.flags[which] || "")}</div>` : `<div style="margin-top:4px;color:var(--ink-2)">not measured at this commit</div>`);
 }
 
-// the labels that fit: every k-th slot, the last one always
-function labelSet(n, slot, need) {
-  const k = Math.max(1, Math.ceil(need / slot)), show = new Set();
-  for (let i = 0; i < n; i += k) show.add(i);
-  if (!show.has(n - 1)) { const prev = Math.floor((n - 1) / k) * k; if ((n - 1 - prev) * slot < need) show.delete(prev); show.add(n - 1); }
+// the axis labels that fit, from the last point back: the last one always, of the others only step numbers (a commit's name is long)
+function labelSet(slot) {
+  const show = new Set(), half = p => String(p.step).length * 3.6 + 4;
+  let left = Infinity;
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const at = slot * i, p = pts[i];
+    if (i < pts.length - 1 && (!/^\d+\+?$/.test(p.step) || at + half(p) > left)) continue;
+    show.add(i);
+    left = at - half(p) - 6;
+  }
   return show;
 }
 
@@ -132,17 +140,24 @@ function drawLines(svgId, boxId, series, which) {
   const maxV = Math.max(1, ...pts.flatMap(p => series.map(s => s.get(p) || 0)));
   const step = [1, 2, 5, 10, 20, 40, 50, 100, 200].find(s => maxV / s <= 5) || 500, top = Math.ceil(maxV / step) * step;
   const y = v => T + (H - T - B) * (1 - v / top), x = i => L + slot * i + slot / 2;
+  if (sw > 0) el("rect", {x: L, y: T, width: slot * sw, height: H - T - B, fill: css("--grid"), opacity: 0.4}, svg);  // release 1017's side
   for (let v = 0; v <= top; v += step) {
     el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v ? css("--grid") : css("--axis"), "stroke-width": 1}, svg);
     el("text", {x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: css("--muted")}, svg).textContent = v;
   }
   el("text", {x: 2, y: 11, "font-size": 11, fill: css("--muted")}, svg).textContent = "t/s";
-  const show = labelSet(pts.length, slot, 30);
+  const show = labelSet(slot);
   pts.forEach((p, i) => {
     el("line", {x1: x(i), x2: x(i), y1: y(0), y2: y(0) + (show.has(i) ? 5 : 3), stroke: css("--axis"), "stroke-width": 1}, svg);
     if (show.has(i)) el("text", {x: x(i), y: y(0) + 18, "text-anchor": "middle", "font-size": 11, fill: css("--ink-2")}, svg).textContent = p.step;
   });
   el("text", {x: L, y: H - 6, "font-size": 11, fill: css("--muted")}, svg).textContent = "step (commit)";
+  if (sw > 0) {
+    const xs = L + slot * sw, name = (dx, anchor, s) => { el("text", {x: xs + dx, y: 13, "text-anchor": anchor, "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = s; };
+    el("line", {x1: xs, x2: xs, y1: 2, y2: y(0), stroke: css("--ink-2"), "stroke-width": 1.5, "stroke-dasharray": "5 4"}, svg);
+    name(-7, "end", "release 1017");
+    name(7, "start", "release 1214");
+  }
   const cross = el("line", {y1: T, y2: y(0), stroke: css("--axis"), "stroke-width": 1, visibility: "hidden"}, svg);
   const ends = [];
   series.forEach(s => {
@@ -160,7 +175,7 @@ function drawLines(svgId, boxId, series, which) {
     e.ly = ly;
     if (series.length > 1 && !narrow) {
       el("text", {x: x(e.i) + 10, y: ly, "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fx(e.v);
-      el("text", {x: x(e.i) + 10 + 36, y: ly, "font-size": 11, fill: css("--ink-2")}, svg).textContent = e.s.label.replace(" tokens", "");
+      el("text", {x: x(e.i) + 10 + 42, y: ly, "font-size": 11, fill: css("--ink-2")}, svg).textContent = e.s.label.replace(" tokens", "");
     } else {
       el("text", {x: Math.min(W - 16, x(e.i)), y: y(e.v) - 9, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fx(e.v);
     }
@@ -176,12 +191,12 @@ function drawLines(svgId, boxId, series, which) {
 
 function drawTable() {
   const H = DATA.heldout, cell = (v, cls = "", d = 1) => `<td class="${cls}${v == null ? " none" : ""}">${v == null ? "&ndash;" : fx(v, d)}</td>`;
-  let h = `<thead><tr><th class="l">step</th><th class="l c-commit">commit</th><th class="l">change</th>` +
+  let h = `<thead><tr><th class="l">step</th><th class="l c-commit">commit</th><th class="l">release</th><th class="l">change</th>` +
     DATA.prefill.slice().reverse().map(([n, label]) => `<th class="p">prompt, ${esc(label)}</th>`).join("") +
     `<th class="p">plain gener&shy;ation</th><th class="p">gener&shy;ation, mean</th>${H.map(n => `<th class="p c-prompt">${esc(n).replace(/-/g, "-<wbr>")}</th>`).join("")}</tr></thead><tbody>`;
-  [...pts].reverse().forEach(p => {
+  [...pts].reverse().forEach((p, k) => {
     const plain = Object.values(p.prefill).map(v => v.decode).filter(v => v != null);
-    h += `<tr><td class="l">${esc(p.step)}</td><td class="l mono c-commit">${esc(p.commit)}</td><td class="what">${esc(p.summary)}</td>` +
+    h += `<tr${sw > 0 && pts.length - 1 - k === sw - 1 ? ' class="switch"' : ""}><td class="l">${esc(p.step)}</td><td class="l mono c-commit">${esc(p.commit)}</td><td class="l">${esc(p.release)}</td><td class="what">${esc(p.summary)}</td>` +
       DATA.prefill.slice().reverse().map(([n]) => cell(pre(p, n))).join("") + cell(plain.length ? plain.reduce((a, b) => a + b) / plain.length : null) +
       `<td${p.mean == null ? ' class="none"' : ""}>${p.mean == null ? "&ndash;" : "<b>" + fx(p.mean, 2) + "</b>"}</td>` +
       H.map(n => cell(p.heldout[n] ? p.heldout[n].decode : null, "c-prompt")).join("") + `</tr>`;
