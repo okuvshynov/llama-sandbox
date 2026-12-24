@@ -23,8 +23,8 @@ where an expert runs. The rest: `docs/testing.md` section 2.
     make HIP=1 product            # only ds-completion and fp8pack: about three times faster
     scripts/check.py unit         # no model files, 30 s (two of its checks use the GPUs): after every change, documents too
     scripts/check.py default      # 6-7 min, needs the model and the GPUs: after every change to what the engine runs
-    scripts/check.py speed        # 25-45 min: for a change about speed
-    scripts/check.py complete     # 1.5-2.5 h: only when the person asks for it; no change requires it
+    scripts/check.py speed        # ~15 min: for a change about speed
+    scripts/check.py complete     # 1-2 h: only when the person asks for it; no change requires it
     scripts/tidy.sh               # clang-tidy; 0 findings is the state to keep
 
 Each `check.py` run builds first and ends with "all checks passed" or names what failed and

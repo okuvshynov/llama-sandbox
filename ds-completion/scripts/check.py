@@ -5,7 +5,7 @@
   scripts/check.py default     unit, then the checks with the model: after every change to what the engine runs
   scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on three long ones (to 30,504
                                tokens), and two of them with the fastest settings (recorded); a line per prompt into results/speed/history.tsv
-                               (30-50 min, by how long a start waits)
+                               (~15 min; more when a start waits long)
   scripts/check.py complete    default, then everything else with a verdict, then speed: when the person asks for it (72 min right after a boot, step 210)
   scripts/check.py default|speed|complete --store    the same, and what the checks gave becomes what is expected
 
@@ -17,10 +17,10 @@ tests/data/cases/expected.json, and a second engine a long prompt with its exper
 (--prefill-load without a cache, step 249); then one interactive session in a fresh process, and the
 prompt's tokens of --chat, --think, -i and a raw prompt for a text that spells special tokens (tests/outputs_check.py, step 340).
 speed (step 190; tests/speed_check.py) is the measurement the documents quote: each held-out
-prompt in a fresh process, twice, the second repeat's mean against tests/data/speed/baseline.tsv.
-Since step 225 also the prompt's speed: three long prompts with --prefill-load, twice, each against
-tests/data/speed/prefill.tsv; then two of them as chat turns with the fastest settings, once, recorded
-(tests/data/speed/long.matrix); and every prompt's last repeat goes into results/speed/history.tsv,
+prompt once in a fresh process, their mean against tests/data/speed/baseline.tsv.
+Since step 225 also the prompt's speed: three long prompts with --prefill-load, each against
+tests/data/speed/prefill.tsv; then two of them as chat turns with the fastest settings, recorded
+(tests/data/speed/long.matrix); and every prompt's last run goes into results/speed/history.tsv,
 the table by commit that scripts/speed_page.py makes a page of.
 complete (step 190) adds what default leaves out: the logits at 20,000 tokens;
 the request test in both modes; six sessions; more cases (steps 205, 207, 208: on default's
@@ -142,7 +142,7 @@ COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), SESSION] + [
      [MODEL, F8], 'the logits check on readme1100 (the same chunks); then the prompt cut shorter'),
 ] + SPEED
 RUNS = {'unit': UNIT, 'default': DEFAULT, 'speed': SPEED, 'complete': COMPLETE}
-WAITS = {'default': 2, 'speed': 16, 'complete': 29}  # the starts of a run that wait for the registration of the expert tensors
+WAITS = {'default': 2, 'speed': 10, 'complete': 23}  # the starts of a run that wait for the registration of the expert tensors
 LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py')  # long: their lines are shown as they come
 STORING = ('speed_check.py', 'cases_check.py')  # the checks that keep their own expectation and take --store
 

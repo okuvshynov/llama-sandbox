@@ -13,7 +13,7 @@ them in (README steps 198-199). So, before runs that start the engine many times
      a rate per shard;
   3. a shard that registers below 2 GB/s is dropped from the page cache (posix_fadvise, no root)
      and read again, if that pays: when N starts would wait longer for it than the reading takes
-     (--waits N, default 16: what `scripts/check.py speed` starts; check.py passes its run's number). Then the probe again.
+     (--waits N, default 10: what `scripts/check.py speed` starts; check.py passes its run's number). Then the probe again.
      Only below 2 GB/s, because reading again gives 3 to 4 GB/s and no more: the 6 GB/s of a
      read right after a boot do not come back, and a shard at that rate would lose them.
 
@@ -97,7 +97,7 @@ def running():
     return [l for l in out.splitlines() if str(os.getpid()) != l.split()[0] and 'pgrep' not in l]
 
 
-def prepare(waits=16, first=MODEL, say=print, status=False):
+def prepare(waits=10, first=MODEL, say=print, status=False):
     """-> the seconds one registration is expected to take now; None if that could not be measured"""
     files = shards(first)
     if os.statvfs(first).f_bsize == 2 << 20:  # hugetlbfs: no page cache, and its pages register at one rate (step 323)
@@ -152,7 +152,7 @@ def main():
     if [x for i, x in enumerate(a) if x not in ('--waits', '--status', '-m') and (i == 0 or a[i - 1] not in ('--waits', '-m'))]:
         print(__doc__.split('\n\n')[1], file=sys.stderr)
         return 2
-    waits = int(a[a.index('--waits') + 1]) if '--waits' in a else 16
+    waits = int(a[a.index('--waits') + 1]) if '--waits' in a else 10
     first = a[a.index('-m') + 1] if '-m' in a else MODEL
     prepare(waits, first, lambda s: print(s, flush=True), status='--status' in a)
     return 0

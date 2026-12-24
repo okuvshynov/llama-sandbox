@@ -108,9 +108,9 @@ so it doubles as a check of the build and the model files.
     scripts/check.py default   # 6-7 min: builds; the checks without the model; logits against stored hashes;
                                # the product's outputs (held-out prompts, sampling, a second turn, a session) against stored ids
     scripts/check.py unit      # only the part without the model, 30 s
-    scripts/check.py speed     # 25-45 min: tokens per second against the stored baselines (generation on the held-out
+    scripts/check.py speed     # ~15 min: tokens per second against the stored baselines (generation on the held-out
                                # prompts, the prompt on three long ones to 30,504 tokens); adds the run to results/speed/history.tsv
-    scripts/check.py complete  # 1.5-2.5 h: default, long context, sessions, sampling, the request test, speed
+    scripts/check.py complete  # 1-2 h: default, long context, sessions, sampling, the request test, speed
 
 The checks are of the default release, 1214: the stored outputs they compare with are its own
 ("The two releases").

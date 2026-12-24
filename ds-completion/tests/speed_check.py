@@ -4,22 +4,25 @@
 
   python3 tests/speed_check.py [--out DIR] [--store]        exit code 1 if slower, or if an output differs
 
-Three sets of runs, each prompt in a fresh process. The first two run twice: the first repeat is a warm-up (after a
-boot prompts read from storage while generating, README step 178); the second is the measurement.
+Three sets of runs, each prompt once in a fresh process, after one run that is not measured (a long prompt of 1,989 tokens:
+the first GPU run after a boot is not a measurement). A run needs the model in the page cache: scripts/check.py reads what is
+missing before this check (scripts/model_cache.py). A prompt that still read more than 8 MB from storage runs once more, and its last run counts.
+(Until 2026-12-24 every prompt ran twice and the first was a warm-up, from the time before model_cache.py; in the
+last 30 runs of that kind the two passes' means differed by 1.0% at most and neither read from storage.)
 - Generation, the measurement the documents quote, unchanged: the eight held-out prompts with
   the fastest settings (tests/data/speed/heldout.matrix: placement, adaptive cache with
-  --cache-wait, the draft and speculation, --canon). ~41 minutes, most of it the 16 starts
-  (README step 189).
+  --cache-wait, the draft and speculation, --canon). ~8 minutes, most of it the 8 starts (longer when the
+  registration is slow: scripts/model_cache.py).
 - Prompt processing (step 225): three long prompts, 1,989, 6,106 and 30,504 tokens, on the fastest prompt
   path (tests/data/speed/prefill.matrix: --canon --prefill-load without the adaptive cache: with it generation
-  starts slower, step 230; so their generation is the plain loop's). ~9 minutes. The longest is the one
+  starts slower, step 230; so their generation is the plain loop's). ~3 minutes. The longest is the one
   that runs the indexer's two-level selection and shows what grows with the square of the length.
 - The long prompts as a chat turn with the fastest settings (tests/data/speed/long.matrix: the cache, the draft,
-  --prefill-load), 6,109 and 30,507 tokens, once: the prompt's speed with the cache's loads and the reply's
-  speed at a long context. ~6 minutes. Their outputs are checked; their speeds are printed and recorded,
+  --prefill-load), 6,109 and 30,507 tokens: the prompt's speed with the cache's loads and the reply's
+  speed at a long context. ~4 minutes. Their outputs are checked; their speeds are printed and recorded,
   with no verdict until their spread from run to run is known.
 
-Verdict for generation, on the mean of the second repeat against tests/data/speed/baseline.tsv:
+Verdict for generation, on the mean of the prompts against tests/data/speed/baseline.tsv:
   slower by more than 2%   FAIL
   within 2%                the same (run to run the mean moves ~0.5%; no difference is claimed)
   faster by more than 2%   ok, and it says so: --store makes it the baseline
@@ -30,13 +33,13 @@ has 3%: its loads wait for the CPU's copies, and it moves by 2.5% either way wit
 --store writes only what moved: the generation baseline when the mean differs by more than 2%, a
 prompt's when it does or has none. A baseline that is "the same" stays, so that runs do not walk it.
 Not a measurement, and so a failure whatever the numbers: a GPU clock level other than the
-baseline's, or a second-repeat held-out run that read more than 8 MB from storage while
-generating (a cold first pass reads 17-77 MB per prompt; a warm one 0 to ~1 MB).
+baseline's, or a prompt that read more than 8 MB from storage in its second run too: the held-out ones while
+generating, the long ones also in the prompt (a cold pass reads 17-77 MB per held-out prompt; a warm one 0 to ~1 MB).
 Every output must also be the stored bytes (results/1214/ref/heldout/,
 results/1214/ref/prefill/plain-canon-1-<prompt>.out, fastest-chat-<prompt>.out): a faster wrong answer is not a result.
 
 The table: a run that is a measurement (the outputs, the clock and the reads right; slower or
-faster) appends the last repeat of every prompt to results/speed/history.tsv, one line per
+faster) appends the last run of every prompt to results/speed/history.tsv, one line per
 prompt: commit, date, clock, which measurement and its flags, the prompt and its tokens, the
 prompt's and the generation's tokens per second. The commit has a "+" when the engine's sources
 differed from it. scripts/speed_page.py then writes the page that shows the table.
@@ -81,11 +84,38 @@ def read_base(path):
 
 def run_header(out):
     """the commit, clock and time of a directory of runs, and its flags: from the matrix.txt scripts/run_matrix.py left there"""
-    lines = open(out + '/matrix.txt').read().split('\n')
+    text = open(out + '/matrix.txt').read()
+    again = text.find('\n# scripts/run_matrix.py ')  # a prompt that ran again (run_matrix.py --resume) left a second header and copy
+    lines = (text if again < 0 else text[:again]).split('\n')
     commit, sclk, date = re.search(r'; commit (\S+), sclk (.*), (\S+)$', lines[0]).groups()
     words = [w for l in lines if l.startswith(('base ', 'config ')) for w in l.split()[2 if l.startswith('config ') else 1:]]
     flags = [w for i, w in enumerate(words) if not w.startswith('$') and w not in ('--rt', '--placement') and not (i and words[i - 1] == '--placement')]
     return commit, sclk.replace(' ', ','), date, ' '.join(flags)
+
+
+def last_runs(out):
+    """{prompt: the record of its last run} of a directory of runs"""
+    recs = {}
+    for f in sorted(glob.glob(out + '/*.json'), key=lambda f: int(f[:-5].rsplit('-', 1)[1])):
+        r = json.load(open(f))
+        recs[r['label']['prompt']] = r
+    return dict(sorted(recs.items()))
+
+
+def read_from_storage(name, r):
+    """bytes a run read while it was measured: a held-out prompt's number is its generation's, a long one's also the prompt's"""
+    return r['read_bytes']['gen'] + (0 if name == 'heldout' else r['read_bytes']['prompt'])
+
+
+def measure(out, name, matrix):
+    """every prompt of the matrix once, then once more those that read from storage; -> run_matrix.py's exit code"""
+    cmd = [sys.executable, 'scripts/run_matrix.py', matrix, '--keep-out', '--out', out]
+    rc = subprocess.run(cmd + ['--reps', '1']).returncode
+    cold = [p for p, r in last_runs(out).items() if read_from_storage(name, r) > READ_MAX] if rc == 0 else []
+    if cold:
+        print(f'#   read more than {READ_MAX >> 20} MB from storage, once more: {", ".join(cold)}', flush=True)
+        rc = subprocess.run(cmd + ['--reps', '2', '--resume', '--prompts', ','.join(cold)]).returncode
+    return rc
 
 
 def history_rows(out, name, fresh):
@@ -94,9 +124,7 @@ def history_rows(out, name, fresh):
         clean = fresh and subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'] + ENGINE).returncode == 0
         commit = commit[:-len('+changes')] + ('' if clean else '+')
     rows = []
-    last = max(int(f[:-5].rsplit('-', 1)[1]) for f in glob.glob(out + '/*.json'))
-    for f in sorted(glob.glob(out + f'/*-{last}.json')):
-        r = json.load(open(f))
+    for r in last_runs(out).values():
         c = r['counters']
         rows.append([commit, date, sclk, name, flags, r['label']['prompt'], str(r['prompt']['tokens']), f'{c["prompt_tps"]:.2f}', str(c['gen_tokens']), f'{c["gen_tps"]:.2f}'])
     return rows
@@ -123,10 +151,18 @@ def main():
     out = args[args.index('--out') + 1] if '--out' in args else f'data/check/speed-{time.strftime("%Y%m%d-%H%M%S")}/runs'
     pre_out, long_out = out.rstrip('/') + '-prefill', out.rstrip('/') + '-long'
     fresh = {}
-    for o, matrix, reps in ((out, MATRIX, 2), (pre_out, PRE_MATRIX, 2), (long_out, LONG_MATRIX, 1)):
+    sets = ((out, 'heldout', MATRIX), (pre_out, 'prefill', PRE_MATRIX), (long_out, 'long', LONG_MATRIX))
+    if not any(glob.glob(o + '/*.json') for o, _, _ in sets):
+        print('#   one run that is not measured', flush=True)
+        warm = out.rstrip('/') + '-warmup'
+        rc = subprocess.run([sys.executable, 'scripts/run_matrix.py', PRE_MATRIX, '--reps', '1', '--prompts', 'p6000', '--out', warm]).returncode
+        if rc != 0:
+            print(f'FAIL  the first run failed (scripts/run_matrix.py, exit code {rc}): see {warm}/')
+            return 1
+    for o, name, matrix in sets:
         fresh[o] = not glob.glob(o + '/*.json')
         if fresh[o]:
-            rc = subprocess.run([sys.executable, 'scripts/run_matrix.py', matrix, '--reps', str(reps), '--keep-out', '--out', o]).returncode
+            rc = measure(o, name, matrix)
             if rc != 0:
                 print(f'FAIL  a run failed (scripts/run_matrix.py, exit code {rc}): see {o}/')
                 return 1
@@ -150,36 +186,32 @@ def main():
         n_out = len(glob.glob(o + '/*.out'))
         check(not bad and n_out == n_recs, f'{n_out - len(bad)} of {n_out} outputs are the stored bytes ({stored}*)' + (f'; not: {", ".join(bad)}' if bad else ''))
 
-    rep2 = {r['label']['prompt']: r for r in recs if r['label']['rep'] == '2'}
-    rep1 = {r['label']['prompt']: r for r in recs if r['label']['rep'] == '1'}
-    tps = {p: r['counters']['gen_tps'] for p, r in rep2.items()}
+    held, pre, long_ = (last_runs(o) for o, _, _ in sets)
+    tps = {p: r['counters']['gen_tps'] for p, r in held.items()}
     mean = sum(tps.values()) / len(tps)
     sclk = sorted({json.dumps(r['env'].get('gpu_sclk')) for r in recs + pre_recs + long_recs})
-    read = max(r['read_bytes']['gen'] for r in rep2.values())
+    read = max(read_from_storage(name, r) for (_, name, _), s in zip(sets, (held, pre, long_)) for r in s.values())
     base, base_sclk = read_base(BASELINE)
-    print(f'#   prompt          t/s   baseline   difference     (first repeat, read from storage while generating)')
+    print(f'#   prompt          t/s   baseline   difference')
     for p in tps:
         d = tps[p] / base[p] - 1 if p in base else None
-        print(f'    {p:12s} {tps[p]:6.2f}   {base.get(p, float("nan")):8.2f}   {"" if d is None else f"{d:+7.1%}"}{"  <- beyond 5%" if d is not None and abs(d) > TOL_PROMPT else "":14s}'
-              f' ({rep1[p]["counters"]["gen_tps"]:.2f}, {rep1[p]["read_bytes"]["gen"] / 1e6:.1f} MB)' if p in rep1 else '')
-    pre2 = {r['label']['prompt']: r for r in pre_recs if r['label']['rep'] == '2'}
-    pre1 = {r['label']['prompt']: r for r in pre_recs if r['label']['rep'] == '1'}
-    pre_tps = {p: r['counters']['prompt_tps'] for p, r in pre2.items()}
+        print(f'    {p:12s} {tps[p]:6.2f}   {base.get(p, float("nan")):8.2f}   {"" if d is None else f"{d:+7.1%}"}{"  <- beyond 5%" if d is not None and abs(d) > TOL_PROMPT else ""}')
+    pre_tps = {p: r['counters']['prompt_tps'] for p, r in pre.items()}
     pre_base, pre_base_sclk = read_base(PRE_BASELINE)
     print(f'#   the prompt, {" ".join(run_header(pre_out)[3].split())}')
-    print(f'#   prompt        tokens     t/s   baseline   difference     (first repeat; generation t/s)')
+    print(f'#   prompt        tokens     t/s   baseline   difference     (generation t/s)')
     for p in pre_tps:
         d = pre_tps[p] / pre_base[p] - 1 if p in pre_base else None
-        print(f'    {p:12s} {pre2[p]["prompt"]["tokens"]:6d}  {pre_tps[p]:6.2f}   {pre_base.get(p, float("nan")):8.2f}   {"" if d is None else f"{d:+7.1%}"}       '
-              f' ({pre1[p]["counters"]["prompt_tps"]:.2f}; {pre2[p]["counters"]["gen_tps"]:.2f})' if p in pre1 else '')
+        print(f'    {p:12s} {pre[p]["prompt"]["tokens"]:6d}  {pre_tps[p]:6.2f}   {pre_base.get(p, float("nan")):8.2f}   {"" if d is None else f"{d:+7.1%}"}       '
+              f' ({pre[p]["counters"]["gen_tps"]:.2f})')
     print(f'#   the prompt as a chat turn and its reply, {" ".join(run_header(long_out)[3].split())}: recorded, no verdict')
     print(f'#   prompt        tokens  prompt t/s   reply tokens   reply t/s')
-    for r in long_recs:
+    for r in long_.values():
         c = r['counters']
         print(f'    {r["label"]["prompt"]:12s} {r["prompt"]["tokens"]:6d}  {c["prompt_tps"]:10.2f}   {c["gen_tokens"]:12d}   {c["gen_tps"]:9.2f}')
     want_sclk = {s for s in (base_sclk, pre_base_sclk) if s}
     check(len(sclk) == 1 and want_sclk <= {sclk[0]}, f'the GPU clock level: {", ".join(sclk)}' + (f' (the baselines\': {", ".join(sorted(want_sclk))})' if want_sclk else ''))
-    check(read <= READ_MAX, f'the second repeat read at most {read / 1e6:.1f} MB from storage while generating (over 8 MB: not a measurement, run it again)')
+    check(read <= READ_MAX, f'the runs that count read at most {read / 1e6:.1f} MB from storage (over 8 MB: not a measurement, run it again)')
     if not failed:  # a measurement, whatever it says: into the table
         n = history_append(history_rows(out, 'heldout', fresh[out]) + history_rows(pre_out, 'prefill', fresh[pre_out]) + history_rows(long_out, 'long', fresh[long_out]))
         print(f'#   {HISTORY}: {n} lines added' + ('' if n else ' (these runs are in it)'), flush=True)
@@ -191,7 +223,7 @@ def main():
     moved = lambda v, b, tol=TOL: b is None or abs(v / b - 1) > tol
     if store and not failed:  # only what moved: a baseline that is "the same" stays
         commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
-        head = lambda what: f'# tests/speed_check.py --store: the second repeat\'s {what}; commit {commit}; {time.strftime("%Y-%m-%d")}\n# sclk {sclk[0]}\n'
+        head = lambda what: f'# tests/speed_check.py --store: {what}; commit {commit}; {time.strftime("%Y-%m-%d")}\n# sclk {sclk[0]}\n'
         if moved(mean, bm):
             with open(BASELINE, 'w') as f:
                 f.write(head('generation speed (t/s) per held-out prompt') + ''.join(f'{p} {v:.3f}\n' for p, v in tps.items()))
@@ -217,7 +249,7 @@ def main():
                 continue
             d, tol = v / pre_base[p] - 1, TOL_PRE.get(p, TOL)
             word = 'slower' if d < -tol else 'faster: --store makes it the baseline' if d > tol else f'the same within {tol:.0%}, no difference claimed'
-            check(d >= -tol, f'the prompt {p} ({pre2[p]["prompt"]["tokens"]} tokens): {v:.2f} t/s against the baseline\'s {pre_base[p]:.2f}: {d:+.1%}, {word}')
+            check(d >= -tol, f'the prompt {p} ({pre[p]["prompt"]["tokens"]} tokens): {v:.2f} t/s against the baseline\'s {pre_base[p]:.2f}: {d:+.1%}, {word}')
     if failed:
         print(f'# the records and outputs: {out}/, {pre_out}/, {long_out}/')
         print('# next: scripts/records.py on these records against an earlier run\'s (docs/record.md); where a step\'s time went:\n'

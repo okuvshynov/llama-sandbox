@@ -1,6 +1,5 @@
 # Two long prompts with the settings of scripts/fastest.sh (the draft and speculation, the adaptive cache, --canon,
-# --prefill-load) as a chat turn, and the reply after each: `tests/speed_check.py` runs it last, once (the runs before it
-# have warmed the machine). What the other two matrices do not run: the prompt's loads with the cache, and generation at
+# --prefill-load) as a chat turn, and the reply after each: `tests/speed_check.py` runs it last. What the other two matrices do not run: the prompt's loads with the cache, and generation at
 # a long context. Recorded in results/speed/history.tsv (set `long`); the outputs are checked, the speeds have no verdict yet.
 set M  ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
 set F8 ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf
