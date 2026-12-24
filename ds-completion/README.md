@@ -34,7 +34,7 @@ at 3.5 t/s (llama.cpp with the model's pull request; steps 2-3).
 - **Prompt processing:** by default in chunks of 512: 68-69 t/s on a 1,989-token prompt
   (step 211); the CPU's experts set the pace. Layer by layer with each layer's
   experts loaded onto the GPUs first (`--prefill-load`, steps 215-233), and the layers from 20 up
-  run for the prompt's last tokens only (steps 347, 362; layer 20's compressor for all of them), a long prompt's shared expert on the other dies (step 372): 147 t/s at 1,989 tokens, 349 at 6,106 and 540 at 30,504
+  run for the prompt's last tokens only (steps 347, 362; layer 20's compressor for all of them), a long prompt's shared expert on the other dies (step 372): 144 t/s at 1,989 tokens, 349 at 6,106 and 540 at 30,504
   (the speed check's baselines; the first moves by 2.5% either way, step 371), the same bytes; as a chat turn with the adaptive cache and the
   draft (`scripts/fastest.sh`'s settings; the speed check's set `long`, step 363) 204 at 1,989 tokens (a raw prompt, step 371), 409 at 6,109
   tokens and 562 at 30,507, and the reply after 30,507 tokens at 45 t/s. Before step 347: 203 at 6,106 and 176 at 30,504, with

@@ -1,0 +1,53 @@
+diff --git a/ds-completion/src/rt_prefill_load.cpp b/ds-completion/src/rt_prefill_load.cpp
+index d3f1e6f..62c6ca9 100644
+--- a/ds-completion/src/rt_prefill_load.cpp
++++ b/ds-completion/src/rt_prefill_load.cpp
+@@ -158,10 +158,12 @@ void Runtime::setup_shared_away() {
+   for (int i = 0; i < (int)dies.size(); i++)
+     if (!is_home(dies[i])) others.push_back(i);
+   if (!opt.prefill_load || !rows_side || others.empty()) return;
++  const std::string X = getenv("DS_X") ? getenv("DS_X") : "hcae";
++  auto has = [&](char ch) { return X.find(ch) != std::string::npos; };
+   const int E = hp.n_embd, F = hp.n_ff_exp;
+   const SharedW w0 = shared_at(0, nullptr);
+   sh.layer_bytes = (size_t)w0.down.s + ((size_t)(w0.down.N / 32) * (w0.down.K / 32) + 255) / 256 * 256;
+-  CHECK(hipHostMalloc(&sh.h_w, sh.layer_bytes * n_run, 0));
++  if (has('h')) CHECK(hipHostMalloc(&sh.h_w, sh.layer_bytes * n_run, 0));
+   CHECK(hipHostMalloc(&sh.h_y, (size_t)kChunk * E * 4, 0));
+   // Which stream uses which copy engine matters (step 372). A die has two, and an engine runs its copies in the
+   // order of issue; a unit's x, or its lists, is issued a front (~18 ms) before it can go, and what is behind it on
+@@ -174,7 +176,7 @@ void Runtime::setup_shared_away() {
+   //   takes the other. Taking a free one, its waiting copies were on the loader's at times: loads of 40-130 ms, not 3.5.
+   hipStream_t st;
+   CHECK(hipStreamCreateWithFlags(&st, hipStreamNonBlocking));
+-  for (int L = 0; L < n_run; L++) {
++  for (int L = 0; L < n_run && has('c'); L++) {
+     const SharedW to = shared_at(L, sh.h_w + (size_t)L * sh.layer_bytes);
+     const Fp8W* from[] = {&W[L].gate_sh, &W[L].up_sh, &W[L].down_sh};
+     const Fp8W* dst[] = {&to.gate, &to.up, &to.down};
+@@ -190,6 +192,7 @@ void Runtime::setup_shared_away() {
+     SharedAway::OnDie o;
+     o.die = i;
+     use(dies[i]);
++    if (has('a')) {
+     for (uint8_t*& w : o.w) CHECK(hipMalloc(&w, sh.layer_bytes));
+     CHECK(hipMalloc(&o.a.q, U * E));
+     CHECK(hipMalloc(&o.a.s, U * E / 32 * 4));
+@@ -197,8 +200,16 @@ void Runtime::setup_shared_away() {
+     CHECK(hipMalloc(&o.b.s, U * F / 32 * 4));
+     for (float** f : {&o.gate, &o.up, &o.act}) CHECK(hipMalloc(f, U * F * 4));
+     CHECK(hipMalloc(&o.y, U * E * 4));
+-    CHECK(hipMemcpyAsync(dies[i].d_in, sh.h_y, moe_block_bytes(1), hipMemcpyHostToDevice, dies[i].st));  // its engine: above
++    }
++    hipStream_t first = nullptr;
++    if (has('l')) {
++      CHECK(hipStreamCreateWithFlags(&first, hipStreamNonBlocking));
++      CHECK(hipMemcpyAsync(dies[i].d_in, sh.h_y, moe_block_bytes(1), hipMemcpyHostToDevice, first));
++      CHECK(hipStreamSynchronize(first));
++    }
++    if (has('e')) CHECK(hipMemcpyAsync(dies[i].d_in, sh.h_y, moe_block_bytes(1), hipMemcpyHostToDevice, dies[i].st));  // its engine: above
+     CHECK(hipStreamSynchronize(dies[i].st));
++    if (first) CHECK(hipStreamDestroy(first));
+     sh.on.push_back(o);
+   }
+   use_home();
