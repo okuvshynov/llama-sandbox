@@ -4,7 +4,7 @@ benchmark with one tool (README step 153) and then the pi coding harness (conver
 tool results, a stream; steps 157-161) need it. docs/server.md.
 
   python3 server/ds_server.py [--port 8080] [--host 127.0.0.1] [--encoding ~/llms/DeepSeek-V4.1-Flash-1214/official/encoding/encoding.py]
-                      [--temp 1 --top-p 0.95 --seed 0] [--model-name NAME] [--log FILE] [--dump DIR] [--ping 10] [--progress 30]
+                      [--temp 1 --top-p 0.95 --seed 0] [--model-name NAME] [--log FILE [--commit TEXT]] [--dump DIR] [--ping 10] [--progress 30]
                       -- ENGINE COMMAND ...
 
   python3 server/ds_server.py -- bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt \\
@@ -61,7 +61,15 @@ def log(*a):
 # line has every key; null where the request did not get that far. docs/server.md "The log".
 RECORD = ('time', 'request', 'id', 'outcome', 'error', 'stream', 'mode', 'messages', 'tools', 'max_tokens', 'temperature', 'top_p', 'seed',
           'how', 'ctx', 'common', 'prompt_tokens', 'kept', 'saved', 'generated_tokens', 'prompt_s', 'generation_s', 'wait_s', 'first_token_s',
-          'total_s', 'stop_reason', 'blocks', 'note', 'spelled', 'client_left', 'stream_differs')
+          'total_s', 'stop_reason', 'blocks', 'note', 'spelled', 'client_left', 'stream_differs', 'host', 'commit', 'model', 'flags')
+
+
+def engine_flags(cmd, env):
+    """What the engine was started with, for --log, so that lines of different starts can be told apart and compared: its
+    options without the files' paths, and the DS_* switches set. The model is a key of its own, the paths are in info.txt."""
+    names = ('DS_MODEL', 'DS_RELEASE', 'DS_LOGS')  # which files, not how the engine runs
+    switches = [f'{k}={v}' for k, v in sorted(env.items()) if k.startswith('DS_') and k not in names]
+    return ' '.join(switches + [a for a in cmd[1:] if '/' not in a and a not in ('-m', '--rt', '--requests')])
 
 
 def release():
@@ -628,7 +636,7 @@ class Handler(BaseHTTPRequestHandler):
         mid = f'msg_{s.started:x}{number:06d}'
         rec = dict.fromkeys(RECORD)
         # (the time of day, for a person: every duration below is by the monotonic clock, t0)
-        rec.update(time=datetime.datetime.now().astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, client_left=False)
+        rec.update(time=datetime.datetime.now().astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, client_left=False, **s.log_start)
         kept_dump = {'request': None, 'prompt': None, 'reply': None, 'message': None, 'note': ''}
 
         def done(outcome, error=None):
@@ -869,6 +877,7 @@ def main():
     ap.add_argument('--ping', type=float, default=10, help='seconds between ping events of a stream while the engine works')
     ap.add_argument('--progress', type=float, default=30, help='seconds between progress lines of a running request in the log')
     ap.add_argument('--log', metavar='FILE', help='append one JSON line per request to FILE: its time, outcome, tokens, seconds, how the context was reached')
+    ap.add_argument('--commit', help='the commit the engine was built from, as text for the lines of --log (scripts/serve.sh gives it)')
     ap.add_argument('--dump', metavar='DIR', help='write every request, its prompt, the raw reply and the message to DIR/<message id>.json')
     a = ap.parse_args(argv[:cut])
     cmd = argv[cut + 1:]
@@ -890,6 +899,7 @@ def main():
     srv.progress = a.progress
     srv.counter, srv.started = itertools.count(1), int(time.time())
     srv.req_log, srv.req_log_lock = req_log, threading.Lock()
+    srv.log_start = {'host': socket.gethostname(), 'commit': a.commit, 'model': a.model_name, 'flags': engine_flags(cmd, os.environ)}  # the same in every line of this start
     srv.metrics = Metrics()
     srv.metrics.set('ds_start_time_seconds', srv.started)
     srv.metrics.set('ds_engine_load_seconds', round(engine.load_s, 3))
