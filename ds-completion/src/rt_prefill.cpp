@@ -37,7 +37,7 @@ std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
     return {};
   }
   for (size_t i = by_layer ? tokens.size() : 0; i + 1 < tokens.size();) {
-    if (prefill_stop && prefill_stop()) {  // (README step 154) the caller rewinds
+    if (prefill_stop && prefill_stop()) {  // (README step 154) the chunks that ran stay in the sequence
       in_prefill = false;
       return {};
     }
@@ -437,7 +437,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   // A prompt that can be stopped: a layer's state runs ahead of the layers after it, so a stop
   // between two layers puts the sequence back where the prompt began (the chunk path keeps its
   // finished chunks; here nothing of a stopped prompt is kept)
-  if (prefill_stop) mark(kMarks - 1);
+  if (prefill_stop) mark(kStopMark);
   // step 216: a layer's missing experts are on the dies before it runs; the next layer's are
   // loaded while it runs
   const bool load = opt.prefill_load && load_begin();
@@ -461,7 +461,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     }
     if (prefill_stop && prefill_stop()) {
       if (load) load_end(L);
-      rewind(kMarks - 1);
+      rewind(kStopMark);
       return false;
     }
     const auto t0 = Clock::now();

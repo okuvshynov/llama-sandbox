@@ -46,7 +46,7 @@ Features and limits
 | 34 | The product and the tools | the three small steps done (steps 169-171), `fakequant` in two (172), the CPU path as its own program `ds-ref` (173). Open: where `ds-test` belongs, directory moves, a tokenizer without libllama | say and then make true which code is the product and which checks or measures it: "The code" below |
 | 37 | Prompt processing, again | in progress (2026-12-01; measured in steps 211-214; `--prefill-load` in steps 215-233: 134-203 t/s against 69-84; step 347: the layers above 20 run a prompt's last tokens only, 1.3-1.8 times that from 6,000 tokens; steps 355-360: the indexer's scores, the experts' kernels and the attention core for a prompt's units; steps 361-363: the loads shared out by time, layer 20's compressor alone, the fp8 kernel; step 369: the engram rows copied ahead; step 372: a long prompt's shared expert on the other dies) | on the chunk path the CPU's experts set the pace and dies 1-3 are nearly idle; with `--prefill-load` die 0's dense work does, and dies 1-3 are idle half of the time: "Prompt processing, again" below |
 | 36 | The load, rethought | planned (2026-11-23; measured in steps 199-200); the person tests by hand first | a start is 12.9 s of load where the bus allows ~5, and then the cache waits 75-285 s for a registration its loads do not strictly need: "The load" below |
-| 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 8 are closed and 18 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
+| 38 | The code's hard places | in progress: the long functions cut in steps 275-300; of the 26 places readers found hard to follow 11 are closed and 15 open | each item closed when its invariant is a type, an assertion or a comment at the place of use: the list is in "The code" below |
 
 What is largest, by measurement (steps 324, 325, 329): the CPU's experts at the start of a reply
 ("The cache's start" below), then die 0's dense work (items 17, 18; "Further optimization
@@ -147,7 +147,7 @@ first: **A** names and comments (`check.py default`); **B** small mechanical cha
 same bits (`default`, and `speed` in a hot path); **C** changes of design, one at a time, each
 with its own plan. A question in a review of the kind "what does X do?" is answered in the
 code; if it names a pattern and not one line, it gets a row here. A closed item leaves the
-table (so far 7, 8, 9, 11, 13 in steps 302-306; then 2, 22, 26).
+table (so far 7, 8, 9, 11, 13 in steps 302-306; then 2, 10, 14, 15, 22, 26).
 
 | item | the place | tier, and where it stands |
 |---|---|---|
@@ -156,10 +156,7 @@ table (so far 7, 8, 9, 11, 13 in steps 302-306; then 2, 22, 26).
 | 4 | per-step state is ambient | C |
 | 5 | the destructor mirrors the constructor | C |
 | 6 | the MoE copy protocol | A: the table; B: a function per case |
-| 10 | the short forward's bound | A; since step 302 the uses call `early_rows(M)`, which stands under the reason for 3 |
 | 12 | deferred batched work | C |
-| 14 | what a stopped prompt leaves; the third mark | A |
-| 15 | `LayerCarry`'s pipeline | A; step 314 removed `stage()` and `same_slot`, the rest is as written |
 | 16 | `prefill_layers` as a driver | B |
 | 17 | `load_wait` polls and has no timeout | C |
 | 18 | verify / commit as a state machine | C |
