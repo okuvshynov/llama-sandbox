@@ -249,8 +249,9 @@ def main():
     ids, out, end = request('gen n=30 bytes=BYTES', body)
     t.join()
     ids5, _, end5 = request('gen n=30 bytes=BYTES', body)
-    check(end['stop'] == 'cancel' and int(end5['kept']) > 0 and int(end5['kept']) % 512 == 0 and ids5 == ref[0],
-          f'a prompt cancelled after 1 s and sent again: kept {end5["kept"]} of {end5["prompt_tokens"]} tokens, the reply of the empty context')
+    check(end['stop'] == 'cancel' and ids5 == ref[0], f'a prompt cancelled after 1 s (stop={end["stop"]}) and sent again: the reply of the empty context')
+    # (the prompt layer by layer keeps nothing of a cancelled prompt, so this one fails there: docs/testing.md)
+    check(int(end5['kept']) > 0 and int(end5['kept']) % 512 == 0, f'the chunks that ran before the cancel are kept: {end5["kept"]} of {end5["prompt_tokens"]} tokens')
     # README step 160: conversations that share their start (a system prompt) but do not go on from
     # one another. The second one puts a saved point at the end of what they share (saved=N); the
     # later ones return to it (kept=N). Every reply is the same request's on an empty context.

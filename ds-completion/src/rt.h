@@ -499,16 +499,44 @@ class Runtime {
   void mark_state(bool restore, int slot);  // for mark() and rewind() only: they say which
   void alloc_request_buffers();  // the marks' copies, verify's backups, the layer path's stages: at startup
 
-  // device scratch, per token of a chunk: [kChunk][...]
+  // Device scratch, a row per token of a chunk: [kChunk][...]. E = n_embd, HC = hc_mult.
+  // The residual stream (block_pre, block_post), HC copies of it per token:
+  //   h, h2     [HC][E]   the stream, and where a sublayer writes the next one; the two then change
+  //                       places (twice a layer), so h is always the current stream
+  //   pre       [HC]      how the copies mix into the attention's input: the layer before made it
+  //   mixes     [2+HC][HC] raw mixes of a sublayer, which k_hc_split turns into the three below
+  //   a_pre     [HC]      from the attention's mixes: how the copies mix into the FFN's input
+  //   a_post, a_comb      [HC], [HC][HC]: how the attention's output, and the copies, make the next stream
+  //   f_pre, f_post, f_comb  the same from the FFN's mixes; f_pre becomes the next layer's pre
   float *h, *h2, *pre, *a_pre, *a_post, *a_comb, *f_pre, *f_post, *f_comb, *mixes;
+  // A sublayer (attention; the experts read d_moe.x in place of x):
+  //   x         [E]       the attention's input, normalized
+  //   t1, qr    [q_lora]  the low-rank query, before and after its norm; the indexer reads qr too
+  //   q, o      [n_head][head_dim]  the queries; the attention's result per head
+  //   kvv       [head_dim]  the token's row for the window (key and value are one)
+  //   oa        [o_groups][o_lora]  the output projection's low-rank middle
+  //   y         [E]       the sublayer's output
+  //   ysh       [E]       the shared expert's output, before the routed experts' are added
+  // Not a row per token: logits_d [kMaxChunk][n_vocab], a verify chunk's; partial, the f32 and
+  // bf16 GEMVs' partial sums
   float *x, *t1, *qr, *q, *kvv, *o, *oa, *y, *ysh, *logits_d, *partial;
   int* next_d = nullptr;  // a verify chunk's argmax ids (README step 88)
   std::vector<float> verify_logits_;  // [chunk][n_vocab], with keep_verify_logits
   // activation codes + scales for the GEMVs, two sets: A holds a layer input (x) that several
   // GEMVs read, B the intermediate ones (qr, o, oa, act, engram rows); up to 32768 values each
   Codes A, B;
-  float *cmp_kvn, *cmp_sc, *lat, *ik, *iq, *iw, *iscore, *gate, *up, *act, *router_logits, *rw, *erows, *ekv;
-  int *rids, *iota;
+  // The compressor, a row per token: cmp_kvn [head_dim] the row it adds to its group, cmp_sc
+  // [head_dim] that row's scores. For the one group a token closes: lat [head_dim] the group's
+  // latent, ik [idx_dim] its index key
+  float *cmp_kvn, *cmp_sc, *lat, *ik;
+  // The indexer, one query at a time (a unit's slices: the *_m ones below): iq [idx_heads][idx_dim]
+  // the query, iw [idx_heads] the heads' weights, iscore [max_ctx] a score per compressed position
+  float *iq, *iw, *iscore;
+  // The experts, a row per token: gate, up, act [n_ff_exp] inside the shared expert; router_logits
+  // [n_expert]; rw, rids [kMoeIdStride] the chosen experts' weights and ids
+  float *gate, *up, *act, *router_logits, *rw;
+  float *erows, *ekv;  // the engram: its table's rows of the tokens; [HC + 1][E] its HC keys, then the value
+  int *rids, *iota;    // iota: 0, 1, 2, ..., the selection when every compressed position is attended to
   static constexpr int kIdxSlice = 32;  // queries per launch of a unit's indexer (README step 221)
   float *iscore_m = nullptr, *iq_m = nullptr, *iw_m = nullptr;  // [slice][..]; iscore_m: idx_m_floats in all
   size_t idx_m_floats = 0;
