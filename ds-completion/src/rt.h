@@ -298,7 +298,7 @@ class Runtime {
   // RtOptions::prefill_load. The borrowed slots (on the dies other than the home die, the
   // placement's lowest-ranked pairs there, the dies in turn), which of them are free, and what
   // each layer has in them. All of it changes only between two layers, after a synchronize
-  struct LayerLoad {
+  struct PromptLoads {
     bool tried = false;
     struct Slot { int die, slot; PairKey key; };  // key: the pair the slot holds between prompts
     std::vector<Slot> slots;
@@ -315,7 +315,7 @@ class Runtime {
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
     bool back_waited = true;              // false: the pairs' loads at the end were left to the cache (step 354)
     bool home_idle = false;               // the layer whose loads are in the table has no pair on the home die (step 359)
-  } ll;
+  } prompt_loads;
   // Step 372. With --prefill-load a layer's shared expert runs on the other dies, each taking a part
   // of a unit's tokens behind its routed experts of the unit, and the output comes home with their rows:
   // die 0's own work is what a long prompt waits for, and the other dies are busy half of the time. (All of a
@@ -357,7 +357,7 @@ class Runtime {
   void shared_load(int L);      // layer L's weights to the other dies; between two layers
   void shared_expert(const SharedW& w, int L, const float* x, const SharedAway::Bufs& b, int M, hipStream_t st);
   bool load_begin();            // false: not possible here (no placement, no slots)
-  using SlotsByDie = std::vector<std::vector<LayerLoad::Slot>>;  // [index in dies]
+  using SlotsByDie = std::vector<std::vector<PromptLoads::Slot>>;  // [index in dies]
   // without a cache: the slots of the placement's last pairs (its least used), `want` at most,
   // not the home die's when there are other dies
   SlotsByDie placement_last_slots(size_t want);

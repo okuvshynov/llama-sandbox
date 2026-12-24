@@ -539,7 +539,7 @@ Runtime::~Runtime() {
   fatal_phase("runtime: the last synchronize, trace and reports");
   (void)hipStreamSynchronize(s);
   trace_write();
-  ll.loader.reset();  // its threads, before the pools they load into
+  prompt_loads.loader.reset();  // its threads, before the pools they load into
   if (attn_check)
     fprintf(stderr, "# attention check (README step 68): %ld launches, %ld tokens, %ld differ from one-token launches\n",
             attn_check_calls, attn_check_tokens, attn_check_bad);

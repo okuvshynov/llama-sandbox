@@ -2,7 +2,7 @@
 // prompt runs, the experts of that layer that no die holds are loaded into borrowed slots, and
 // the slots are given back when the prompt ends. Runtime::prefill_layers (rt_prefill.cpp) drives it:
 // load_begin, then per layer load_submit / load_wait / load_table, then load_end. The state is
-// Runtime::ll (LayerLoad, rt.h).
+// Runtime::prompt_loads (PromptLoads, rt.h).
 #include "rt.h"
 
 #include <algorithm>
@@ -39,8 +39,8 @@ bool Runtime::load_begin() {
     picked = true;
     for (const ExpertCache::Lent& l : cache->lend(want)) per[l.die].push_back({l.die, l.slot, l.key});
   }
-  else if (!ll.tried) {  // step 216: the placement's last pairs, chosen once
-    ll.tried = true;
+  else if (!prompt_loads.tried) {  // step 216: the placement's last pairs, chosen once
+    prompt_loads.tried = true;
     if (!opt.placement.empty() && !dies.empty()) {
       picked = true;
       per = placement_last_slots(want);
@@ -49,44 +49,44 @@ bool Runtime::load_begin() {
   if (picked) {
     size_t n = 0;
     for (const auto& p : per) n += p.size();
-    ll.slots.clear();
-    ll.index.clear();
+    prompt_loads.slots.clear();
+    prompt_loads.index.clear();
     for (size_t k = 0; n > 0; k++)  // the dies in turn: a layer's loads and its pairs spread over them
       for (auto& p : per)
-        if (k < p.size()) ll.slots.push_back(p[k]), n--;
-    for (size_t i = 0; i < ll.slots.size(); i++) ll.index[table_entry(ll.slots[i].die, ll.slots[i].slot)] = (int)i;
-    if (!ll.slots.empty() && !ll.loader && !cache) {  // (with a cache: its loader, step 231)
+        if (k < p.size()) prompt_loads.slots.push_back(p[k]), n--;
+    for (size_t i = 0; i < prompt_loads.slots.size(); i++) prompt_loads.index[table_entry(prompt_loads.slots[i].die, prompt_loads.slots[i].slot)] = (int)i;
+    if (!prompt_loads.slots.empty() && !prompt_loads.loader && !cache) {  // (with a cache: its loader, step 231)
       std::vector<ExpertPool*> pools;
       pools.reserve(dies.size());
       for (Die& d : dies) pools.push_back(&d.pool);
-      ll.loader.reset(new ExpertLoader(m, pools, false));
-      if (!trace_path.empty()) ll.loader->trace_on = true;
+      prompt_loads.loader.reset(new ExpertLoader(m, pools, false));
+      if (!trace_path.empty()) prompt_loads.loader->trace_on = true;
       use_home();
     }
   }
-  if (ll.slots.empty()) return false;
-  ll.free.assign(dies.size(), {});
-  ll.tag.assign(ll.slots.size(), -1);
-  ll.waiting.assign(hp.n_layer + 1, 0);
-  ll.held.assign(hp.n_layer, {});
-  ll.loads = ll.short_of = ll.adopted = 0;
-  ll.wait_ms = ll.back_ms = 0;
-  for (size_t i = 0; i < ll.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
-    h_table[ll.slots[i].key] = kOnCpu;
-    if (g_expert_log) g_expert_log->ev("out", ll.slots[i].die, ll.slots[i].slot, pairs.layer(ll.slots[i].key), pairs.expert(ll.slots[i].key), "lend");
-    ll.free[ll.slots[i].die].push_back((int)i);
+  if (prompt_loads.slots.empty()) return false;
+  prompt_loads.free.assign(dies.size(), {});
+  prompt_loads.tag.assign(prompt_loads.slots.size(), -1);
+  prompt_loads.waiting.assign(hp.n_layer + 1, 0);
+  prompt_loads.held.assign(hp.n_layer, {});
+  prompt_loads.loads = prompt_loads.short_of = prompt_loads.adopted = 0;
+  prompt_loads.wait_ms = prompt_loads.back_ms = 0;
+  for (size_t i = 0; i < prompt_loads.slots.size(); i++) {  // the borrowed pairs leave the table (no forward is in flight)
+    h_table[prompt_loads.slots[i].key] = kOnCpu;
+    if (g_expert_log) g_expert_log->ev("out", prompt_loads.slots[i].die, prompt_loads.slots[i].slot, pairs.layer(prompt_loads.slots[i].key), pairs.expert(prompt_loads.slots[i].key), "lend");
+    prompt_loads.free[prompt_loads.slots[i].die].push_back((int)i);
   }
   upload_table();
   return true;
 }
 
 void Runtime::load_start(int i, int tag, int layer, int expert) {
-  ll.tag[i] = tag;
-  ll.waiting[tag]++;
-  const LayerLoad::Slot& sl = ll.slots[i];
+  prompt_loads.tag[i] = tag;
+  prompt_loads.waiting[tag]++;
+  const PromptLoads::Slot& sl = prompt_loads.slots[i];
   if (g_expert_log) g_expert_log->ev("load", sl.die, sl.slot, layer, expert, tag == hp.n_layer ? "back" : "prompt");
   if (cache) cache->lent_load(sl.die, sl.slot, layer, expert, trace_load_group);  // one loader for both (step 231)
-  else ll.loader->submit({sl.die, sl.slot, layer, expert, false, trace_load_group});
+  else prompt_loads.loader->submit({sl.die, sl.slot, layer, expert, false, trace_load_group});
 }
 
 // Step 361. The machine's two cards have two dies each (devices 0 and 1, 2 and 3) behind one bus
@@ -97,7 +97,7 @@ void Runtime::load_start(int i, int tag, int layer, int expert) {
 // (the output would be the same, a measurement would not).
 double Runtime::load_cost(int die) const {
   bool shared = false;
-  for (const LayerLoad::Slot& sl : ll.slots) shared |= sl.die != die && dies[sl.die].dev / 2 == dies[die].dev / 2;
+  for (const PromptLoads::Slot& sl : prompt_loads.slots) shared |= sl.die != die && dies[sl.die].dev / 2 == dies[die].dev / 2;
   if (!shared) return 1.0;
   if (load_shared_cost > 0) return load_shared_cost;
   return cache && cache->loader_ptr()->direct_ready() ? 1.5 : 1.15;
@@ -120,17 +120,17 @@ void Runtime::load_submit(int L) {
     if (on_die(was) && !(opt.prefill_load_home && others && is_home(dies[entry_die(was)]))) continue;
     int die = -1;  // the die that would be done with it first, of those with a free slot (step 361)
     for (int d = 0; d < (int)dies.size(); d++)
-      if (!ll.free[d].empty() && (die < 0 || busy[d] + cost[d] < busy[die] + cost[die])) die = d;
+      if (!prompt_loads.free[d].empty() && (die < 0 || busy[d] + cost[d] < busy[die] + cost[die])) die = d;
     if (die < 0) {  // (cannot happen with 2 x n_expert slots; the pair then runs on the CPU)
-      ll.short_of++;
+      prompt_loads.short_of++;
       continue;
     }
     busy[die] += cost[die];
-    const int i = ll.free[die].front();
-    ll.free[die].pop_front();
-    ll.held[L].push_back({pairs.key(L, e), i, was});
+    const int i = prompt_loads.free[die].front();
+    prompt_loads.free[die].pop_front();
+    prompt_loads.held[L].push_back({pairs.key(L, e), i, was});
     load_start(i, L, L, e);
-    ll.loads++;
+    prompt_loads.loads++;
   }
   if (!trace_path.empty()) {
     trace_host(("submit the loads of layer " + std::to_string(L)).c_str(), t0, Clock::now(), 3);
@@ -216,12 +216,12 @@ void Runtime::shared_load(int L) {
 
 void Runtime::load_wait(int tag) {
   for (;;) {
-    for (const ExpertLoader::Request& r : cache ? cache->lent_done() : ll.loader->take_done()) {
-      const int i = ll.index.at(table_entry(r.die, r.slot));
-      ll.waiting[ll.tag[i]]--;
-      ll.tag[i] = -1;
+    for (const ExpertLoader::Request& r : cache ? cache->lent_done() : prompt_loads.loader->take_done()) {
+      const int i = prompt_loads.index.at(table_entry(r.die, r.slot));
+      prompt_loads.waiting[prompt_loads.tag[i]]--;
+      prompt_loads.tag[i] = -1;
     }
-    if (ll.waiting[tag] <= 0) return;
+    if (prompt_loads.waiting[tag] <= 0) return;
     std::this_thread::sleep_for(std::chrono::microseconds(200));
   }
 }
@@ -236,27 +236,27 @@ void Runtime::load_table(int L, bool on) {
     }
     return true;
   };
-  if (ll.held[L].empty()) {
-    ll.home_idle = on && home_has_none();
+  if (prompt_loads.held[L].empty()) {
+    prompt_loads.home_idle = on && home_has_none();
     return;
   }
-  for (LayerLoad::Held& hd : ll.held[L]) {
+  for (PromptLoads::Held& hd : prompt_loads.held[L]) {
     // a swap that was in flight when the prompt began may have brought the pair into a slot of the
     // cache's since load_submit: it goes back there, or that slot would hold a pair no one finds (issue #221)
     if (on) hd.was = h_table[hd.key];
-    h_table[hd.key] = on ? table_entry(ll.slots[hd.slot].die, ll.slots[hd.slot].slot) : hd.was;
+    h_table[hd.key] = on ? table_entry(prompt_loads.slots[hd.slot].die, prompt_loads.slots[hd.slot].slot) : hd.was;
     if (g_expert_log) {  // (a home die's pair: its own slot keeps it while it runs from the borrowed one)
-      const LayerLoad::Slot& sl = ll.slots[hd.slot];
+      const PromptLoads::Slot& sl = prompt_loads.slots[hd.slot];
       const int Lk = pairs.layer(hd.key), ek = pairs.expert(hd.key);
       if (on && on_die(hd.was)) g_expert_log->ev("out", entry_die(hd.was), entry_slot(hd.was), Lk, ek, "moved");
       g_expert_log->ev(on ? "in" : "out", sl.die, sl.slot, Lk, ek, on ? "prompt" : "layer-done");
       if (!on && on_die(hd.was)) g_expert_log->ev("in", entry_die(hd.was), entry_slot(hd.was), Lk, ek, "home");
     }
-    if (cache) cache->lent_holds(ll.slots[hd.slot].die, ll.slots[hd.slot].slot, on ? hd.key : -1);  // its uses are counted
-    if (!on) ll.free[ll.slots[hd.slot].die].push_back(hd.slot);
+    if (cache) cache->lent_holds(prompt_loads.slots[hd.slot].die, prompt_loads.slots[hd.slot].slot, on ? hd.key : -1);  // its uses are counted
+    if (!on) prompt_loads.free[prompt_loads.slots[hd.slot].die].push_back(hd.slot);
   }
-  if (!on) ll.held[L].clear();
-  ll.home_idle = on && home_has_none();
+  if (!on) prompt_loads.held[L].clear();
+  prompt_loads.home_idle = on && home_has_none();
   upload_table(L);
 }
 
@@ -265,21 +265,21 @@ void Runtime::load_table(int L, bool on) {
 void Runtime::load_adopt(int L) {
   if (!cache || L < 0 || L >= n_run) return;
   cache->count_layer();
-  if (!cache_adopt || ll.held[L].empty()) return;
+  if (!cache_adopt || prompt_loads.held[L].empty()) return;
   std::vector<ExpertCache::Lent> held;
-  for (const LayerLoad::Held& hd : ll.held[L])
-    if (!on_die(hd.was)) held.push_back({ll.slots[hd.slot].die, ll.slots[hd.slot].slot, hd.key});  // (the others have a slot to go back to)
+  for (const PromptLoads::Held& hd : prompt_loads.held[L])
+    if (!on_die(hd.was)) held.push_back({prompt_loads.slots[hd.slot].die, prompt_loads.slots[hd.slot].slot, hd.key});  // (the others have a slot to go back to)
   for (const ExpertCache::Adopted& a : cache->adopt(L, held)) {
     // the borrowed slot i is now the victim's, and free: its pair left the table, and the
     // table without it is on the device (step_layer) before the next loads are submitted
-    const int i = ll.index.at(table_entry(a.die, a.slot));
-    ll.index.erase(table_entry(a.die, a.slot));
-    ll.slots[i] = {a.die, a.victim_slot, a.victim_key};
-    ll.index[table_entry(a.die, a.victim_slot)] = i;
-    ll.free[a.die].push_back(i);
-    auto& h = ll.held[L];
-    h.erase(std::find_if(h.begin(), h.end(), [&](const LayerLoad::Held& hd) { return hd.key == a.key; }));
-    ll.adopted++;
+    const int i = prompt_loads.index.at(table_entry(a.die, a.slot));
+    prompt_loads.index.erase(table_entry(a.die, a.slot));
+    prompt_loads.slots[i] = {a.die, a.victim_slot, a.victim_key};
+    prompt_loads.index[table_entry(a.die, a.victim_slot)] = i;
+    prompt_loads.free[a.die].push_back(i);
+    auto& h = prompt_loads.held[L];
+    h.erase(std::find_if(h.begin(), h.end(), [&](const PromptLoads::Held& hd) { return hd.key == a.key; }));
+    prompt_loads.adopted++;
     if (g_expert_log) {
       g_expert_log->ev("out", a.die, a.victim_slot, pairs.layer(a.victim_key), pairs.expert(a.victim_key), "adopt");
       g_expert_log->ev("in", a.die, a.slot, pairs.layer(a.key), pairs.expert(a.key), "adopt");
@@ -291,43 +291,43 @@ void Runtime::load_end(int L_on) {
   const auto t0 = Clock::now();
   load_table(L_on, false);
   for (int L = 0; L < n_run; L++) {  // loads still in flight (the next layer's): their slots are written in order, the pair after them
-    if (ll.waiting[L] > 0) load_wait(L);
-    ll.held[L].clear();
+    if (prompt_loads.waiting[L] > 0) load_wait(L);
+    prompt_loads.held[L].clear();
   }
   // step 230: not the lenders back but what the prompt used most (the cache has its counts). Also when the
   // prompt was stopped: the cache may have loaded a lender into another slot, and a pair has one place (issue #221)
   if (cache) {
     std::vector<ExpertCache::Lent> lent;
-    lent.reserve(ll.slots.size());
-    for (const LayerLoad::Slot& sl : ll.slots) lent.push_back({sl.die, sl.slot, sl.key});
+    lent.reserve(prompt_loads.slots.size());
+    for (const PromptLoads::Slot& sl : prompt_loads.slots) lent.push_back({sl.die, sl.slot, sl.key});
     const std::vector<int> keys = cache->refill(lent);  // (as many as slots)
-    ll.refilled = 0;
-    for (size_t i = 0; i < ll.slots.size() && i < keys.size(); i++) {
-      ll.refilled += keys[i] != ll.slots[i].key;
-      ll.slots[i].key = keys[i];
+    prompt_loads.refilled = 0;
+    for (size_t i = 0; i < prompt_loads.slots.size() && i < keys.size(); i++) {
+      prompt_loads.refilled += keys[i] != prompt_loads.slots[i].key;
+      prompt_loads.slots[i].key = keys[i];
     }
   }
-  ll.back_waited = !cache || refill_wait;
-  if (!ll.back_waited) {  // step 354: the cache enters them into the table as their loads finish, beside generation
+  prompt_loads.back_waited = !cache || refill_wait;
+  if (!prompt_loads.back_waited) {  // step 354: the cache enters them into the table as their loads finish, beside generation
     std::vector<ExpertCache::Lent> back;
-    back.reserve(ll.slots.size());
-    for (const LayerLoad::Slot& sl : ll.slots) {
+    back.reserve(prompt_loads.slots.size());
+    for (const PromptLoads::Slot& sl : prompt_loads.slots) {
       back.push_back({sl.die, sl.slot, sl.key});
       if (g_expert_log) g_expert_log->ev("load", sl.die, sl.slot, pairs.layer(sl.key), pairs.expert(sl.key), "back");
     }
     cache->lent_return(back);
-    ll.back_ms = ms_since(t0);
+    prompt_loads.back_ms = ms_since(t0);
     return;
   }
-  for (size_t i = 0; i < ll.slots.size(); i++) load_start((int)i, hp.n_layer, pairs.layer(ll.slots[i].key), pairs.expert(ll.slots[i].key));
+  for (size_t i = 0; i < prompt_loads.slots.size(); i++) load_start((int)i, hp.n_layer, pairs.layer(prompt_loads.slots[i].key), pairs.expert(prompt_loads.slots[i].key));
   load_wait(hp.n_layer);
-  for (const LayerLoad::Slot& sl : ll.slots) {
+  for (const PromptLoads::Slot& sl : prompt_loads.slots) {
     h_table[sl.key] = table_entry(sl.die, sl.slot);
     if (g_expert_log) g_expert_log->ev("in", sl.die, sl.slot, pairs.layer(sl.key), pairs.expert(sl.key), "back");
     if (cache) cache->lent_holds(sl.die, sl.slot, sl.key);
   }
   if (cache) cache->lent_end();
   upload_table();
-  ll.back_ms = ms_since(t0);
+  prompt_loads.back_ms = ms_since(t0);
   trace_host("the borrowed slots' experts back (loads)", t0, Clock::now(), 3);
 }

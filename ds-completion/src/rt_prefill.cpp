@@ -453,7 +453,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       if (cache && L > 0) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
       const auto tw = Clock::now();
       load_wait(L);
-      ll.wait_ms += ms_since(tw);
+      prompt_loads.wait_ms += ms_since(tw);
       if (!trace_path.empty()) trace_host(("waiting for the loads of layer " + std::to_string(L)).c_str(), tw, Clock::now(), 3);
       load_table(L, true);
       load_submit(L + 1);
@@ -539,16 +539,16 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   }
   if (load) {
     std::vector<int> lent(dies.size(), 0);  // the borrowed slots by die: a layer's loads can only be shared out as they allow
-    for (const LayerLoad::Slot& sl : ll.slots) lent[sl.die]++;
+    for (const PromptLoads::Slot& sl : prompt_loads.slots) lent[sl.die]++;
     std::string by;
     for (size_t d = 0; d < dies.size(); d++)
       if (lent[d]) by += (by.empty() ? "" : ", ") + std::to_string(lent[d]) + " on GPU " + std::to_string(dies[d].dev);
     fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%s; %.1f GB), the host waited %.0f ms for them; %s %.0f ms%s%s%s\n",
-            ll.loads, ll.slots.size(), by.c_str(), (ll.loads + ll.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, ll.wait_ms,
-            ll.back_waited ? "the borrowed pairs back in" : "the borrowed slots' loads left to the cache in", ll.back_ms,
-            cache ? (" (" + std::to_string(ll.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
-            cache ? ("; " + std::to_string(ll.adopted) + " loaded experts kept in place by the cache").c_str() : "",
-            ll.short_of ? (std::string("; ") + std::to_string(ll.short_of) + " pairs found no free slot").c_str() : "");
+            prompt_loads.loads, prompt_loads.slots.size(), by.c_str(), (prompt_loads.loads + prompt_loads.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, prompt_loads.wait_ms,
+            prompt_loads.back_waited ? "the borrowed pairs back in" : "the borrowed slots' loads left to the cache in", prompt_loads.back_ms,
+            cache ? (" (" + std::to_string(prompt_loads.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
+            cache ? ("; " + std::to_string(prompt_loads.adopted) + " loaded experts kept in place by the cache").c_str() : "",
+            prompt_loads.short_of ? (std::string("; ") + std::to_string(prompt_loads.short_of) + " pairs found no free slot").c_str() : "");
   }
   return true;
 }

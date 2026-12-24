@@ -162,7 +162,7 @@ table (7, 8, 9, 11, 13 so far: steps 302-306).
 | 14 | what a stopped prompt leaves; the third mark | A |
 | 15 | `LayerCarry`'s pipeline | A; step 314 removed `stage()` and `same_slot`, the rest is as written |
 | 16 | `prefill_layers` as a driver | B |
-| 17 | `load_wait`; the name `ll` | A: the name; C: the wait |
+| 17 | `load_wait` polls and has no timeout | C |
 | 18 | verify / commit as a state machine | C |
 | 19 | the `DS_*` switches | A; steps 311-318 removed sixteen, every one that chose an older path; those added since (steps 347-373) do so again: [switches.md](switches.md), the table "Paths that are not the default" |
 | 20 | `dalloc`'s synchronize; `CHECK` | C; for `CHECK`; step 320 moved the allocations inside a step to startup (they had run a die out of memory) |
