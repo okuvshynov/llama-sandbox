@@ -56,7 +56,7 @@ ifeq ($(HIP),1)
 PRODUCT += $(BIN)/ds-completion
 TESTS  += $(BIN)/ds-test $(BIN)/test-topk
 TOOLS  += $(BIN)/bench-fp8 $(BIN)/bench-kernels $(BIN)/bench-fp4-moe $(BIN)/bench-expert-pool $(BIN)/bench-expert-load \
-          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-fp8-tiles $(BIN)/bench-wave-slots $(BIN)/bench-index-scores $(BIN)/bench-expert-tokens $(BIN)/bench-attn-core
+          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-fp8-tiles $(BIN)/bench-wave-slots $(BIN)/bench-index-scores $(BIN)/bench-expert-tokens $(BIN)/bench-attn-core $(BIN)/bench-shared-die
 endif
 
 all: product tests tools
@@ -116,6 +116,10 @@ $(BIN)/bench-fp8-tiles: tools/bench_fp8_tiles.hip src/fp8_gemv.hip src/fp8_gemv.
 $(BIN)/bench-attn-core: tools/bench_attn_core.hip src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
 	@mkdir -p $(BIN)
 	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_attn_core.hip
+
+$(BIN)/bench-shared-die: tools/bench_shared_die.cpp src/kernels.hip src/kernels.h src/fp8_gemv.hip src/fp8_gemv.h src/env.h
+	@mkdir -p $(BIN)
+	$(HIPCC) $(HIPFLAGS) -o $@ tools/bench_shared_die.cpp src/kernels.hip src/fp8_gemv.hip
 
 $(BIN)/bench-index-scores: tools/bench_index_scores.hip src/kernels.hip src/kernels.h src/fp8_gemv.h src/env.h
 	@mkdir -p $(BIN)

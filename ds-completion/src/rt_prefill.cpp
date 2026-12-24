@@ -343,6 +343,17 @@ int Runtime::prompt_first_token(const PromptPass& p, int L) const {
   return std::max(0, T - prompt_margin(p) - hp.window * (hp.n_layer - L));
 }
 
+int Runtime::prompt_first_unit(const PromptPass& p, int L) const {
+  int k0 = 0;
+  for (const int t_first = prompt_first_token(p, L); k0 + 1 < (int)p.units.size() && p.units[k0].t0 + p.units[k0].n <= t_first;) k0++;
+  return k0;
+}
+
+// step 372 (SharedAway, rt.h).
+bool Runtime::shared_away(const PromptPass& p, int L) const {
+  return p.load && !sh.on.empty() && L < n_run && (int)p.units.size() - prompt_first_unit(p, L) >= SharedAway::kMinUnits;
+}
+
 // the prompt's units through layer p.L: pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., a unit's
 // front issued before the unit before it gets its back: the host computes one unit's CPU experts
 // while the GPU runs the next one's attention. Ends synchronized: the layer's results are in the carry
@@ -369,8 +380,7 @@ void Runtime::prompt_layer(PromptPass& p) {
     else unit_back(p, k);
     on_track(front ? "front L" : "back L", k, front ? " (issue)" : " (experts, issue)", ta);
   };
-  int k0 = 0;  // step 347: the unit of the first token this layer must run
-  for (const int t_first = prompt_first_token(p, L); k0 + 1 < U && p.units[k0].t0 + p.units[k0].n <= t_first;) k0++;
+  const int k0 = prompt_first_unit(p, L);  // step 347: the unit of the first token this layer must run
   const int k_in = kind.kv_source ? 0 : k0;  // step 362: a kv source compresses the units before it too
   // the tokens this layer ran, for the trace's "prompt layer" span (issue 199): in full from k0,
   // through the compressor alone before it (a kv source)
@@ -433,6 +443,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   const bool load = opt.prefill_load && load_begin();
   p.load = load;
   if (load) load_submit(0);
+  if (shared_away(p, 0)) shared_load(0);
   long ev_before = -1;  // --trace: the layer before, a block of trace_evs
   for (int L = 0; L < n_run; L++) {
     if (g_expert_log) g_expert_log->mark("layer", L, T);
@@ -445,6 +456,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       if (!trace_path.empty()) trace_host(("waiting for the loads of layer " + std::to_string(L)).c_str(), tw, Clock::now(), 3);
       load_table(L, true);
       load_submit(L + 1);
+      if (shared_away(p, L + 1)) shared_load(L + 1);
     }
     if (prefill_stop && prefill_stop()) {
       if (load) load_end(L);
@@ -453,7 +465,9 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     }
     const auto t0 = Clock::now();
     p.L = L;
+    sh.now = shared_away(p, L);
     prompt_layer(p);
+    sh.now = false;
     if (profile) {
       for (size_t i = 0; i + 1 < marks.size(); i++) {
         float ms;

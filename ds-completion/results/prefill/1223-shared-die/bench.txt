@@ -1,0 +1,24 @@
+# bin-hip/bench-shared-die, after commit b1bd4ee, sclk 6: 1608Mhz *, 2026-12-23
+## alone (medians of 15)
+die      shared ms output to host from host to die 0 the bytes of die 0
+0            2.231          0.385              0.400 same
+1            2.240          0.381              0.399 same
+2            2.234          0.381              0.395 same
+3            2.239          0.381              0.399 same
+
+the stand-ins really take: front 17.39 ms, experts 12.18 ms; a launch 0.38 ms
+
+## units: 60 of them, a front of 17.5 ms and 12.0 ms of experts a die; ms per unit, four rounds in turn
+on die 0 (today)         | wait: stream in 0.01 | front 18.95 | x to host 0.39 | shared 2.27 | wait: rows 0.20 | sum, out 1.58
+on die 1                 | wait: stream in 0.01 | front 18.92 | x to host 0.39 | shared 0.01 | wait: rows 0.29 | sum, out 1.63
+on die 2                 | wait: stream in 0.01 | front 18.91 | x to host 0.39 | shared 0.01 | wait: rows 0.28 | sum, out 1.62
+on die 3                 | wait: stream in 0.01 | front 18.92 | x to host 0.39 | shared 0.01 | wait: rows 0.27 | sum, out 1.62
+on the others in turn    | wait: stream in 0.01 | front 18.92 | x to host 0.39 | shared 0.01 | wait: rows 0.27 | sum, out 1.63
+nowhere (the bound)      | wait: stream in 0.01 | front 18.92 | x to host 0.39 | shared 0.01 | wait: rows 0.24 | sum, out 1.62
+
+on die 0 (today)          23.471  23.487  23.510  23.522   mean  23.497   +0.00%
+on die 1                  21.314  21.328  21.344  21.356   mean  21.335   -9.20%
+on die 2                  21.297  21.312  21.327  21.345   mean  21.320   -9.27%
+on die 3                  21.281  21.301  21.316  21.326   mean  21.306   -9.33%
+on the others in turn     21.295  21.310  21.324  21.343   mean  21.318   -9.27%
+nowhere (the bound)       21.266  21.284  21.296  21.306   mean  21.288   -9.40%

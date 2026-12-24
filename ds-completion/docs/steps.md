@@ -15564,3 +15564,54 @@ a much longer time, so it does not show there. Nobody who uses `scripts/fastest.
 147.45 t/s (today's 12 runs without traces give the same, 13.49 s), and its limit is 3% instead of 2%: every
 one of the 11 checks is inside it, and every run of today's in the check's setting. A change of less than 3% at this length needs builds run in turn
 (`scripts/ab.py`), better with the fastest settings.
+
+## Step 372: a long prompt's shared expert on the other dies
+
+**The question.** Die 0's own work sets a long prompt's pace and the other three dies are busy half of the time
+(prefill.md, "Open"). The smallest part of it that could move is the shared expert. Does it pay with the copies over PCIe, through
+host memory, or does it need the link between the dies (XGMI)?
+
+**The benchmark first** (`tools/bench_shared_die.cpp`: the kernels alone, then a prompt layer's units with stand-ins of the same
+length for the rest). The shared expert of a unit of 256 tokens takes 2.24 ms on any die, the same bytes; its output 0.38 ms to
+the host and 0.40 into die 0. In the pipeline a unit is 9.3% shorter; with no shared expert anywhere, 9.4%. So the copies are hidden
+behind die 0's next front, and a faster link has nothing left to give here.
+
+**What was tried in the engine** (6,106 tokens, traced; the reply the same bytes in every run of the step):
+
+| the shared expert | a unit | the prompt |
+|---|---|---|
+| on die 0, as before | 20.3 ms | 18.0-18.4 s |
+| a layer's on one other die | 18.7 | 17.8: that die was then often the last one |
+| **a unit's tokens over the three other dies** (80, 80, 96) | 18.1 | 17.4 |
+
+- **Short prompts lost 4% at first** (1,989 tokens, three runs of three): there the loads set the pace, and a layer's weights (36 MB to each
+  die) make them longer. So a layer does it only with 16 units or more, whose work on die 0 is longer than its loads. The
+  upper layers of a long prompt, which run its last tokens only, keep it on die 0 too.
+- **The copy engines** cost most of the time. A die has two, a copy that waits holds up the ones issued
+  after it on the same engine, and HIP decides which stream uses which by the order of the streams' first copies. One copy more at the
+  start put the rows' way home behind the next unit's input (a unit 22.5 ms); a stream of its own for the weights slowed the loads (30 ms each, not 3.5;
+  with the engines apart still twice as long, perhaps the compute queue: not looked into). The rule is in `setup_shared_away`
+  (`src/rt_prefill_load.cpp`), with a program that shows it without this engine in issue 216. The old build had it too: a load of 47 ms now and then.
+
+**The result** (`results/prefill/1223-shared-die/`, builds in turn; before = b1bd4ee):
+
+| tokens | plain (3 runs each) | with the settings of `scripts/fastest.sh` (2 each) |
+|---|---|---|
+| 1,989 | 149.6 -> 148.2 t/s (-0.9%, inside its spread) | 205.0 -> 204.4 |
+| 6,106 | 341.7 -> 355.9 (+4.2%) | 388.6 -> 408.8 (+5.2%) |
+| 30,504 | 502.6 -> 542.8 (+8.0%) | 519.0 -> 560.8 (+8.1%) |
+
+**The decision.** Kept. It costs 5 expert slots on each of the three dies and 1.4 GB of host memory; the 1,989-token
+prompt so loads 15 experts more (10,848, was 10,833), the number `tests/cases_check.py` asks for. Generation runs the shared expert on
+die 0 as before. The slack is used up: the rows are home 1.6 ms before die 0 needs them (6 before), so more work cannot move
+this way until the dies' experts are faster.
+
+**The checks** (2026-12-23, sclk 6):
+
+| check | result |
+|---|---|
+| `scripts/check.py default` | 13 of 14; in the last one the reply was right and the number of loads was the old one (above). With the new number that case passes |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all passed |
+| `scripts/check.py speed --store` | all passed, 24 replies the stored bytes. 6,106 tokens 336.5 -> 348.6 t/s, 30,504 501.4 -> 540.3 (new baselines); 1,989 143.6, 2.6% under its baseline, which stays: inside its 3%, though at its lower edge, and 0.9% in the A/B. As a chat turn 409 at 6,109, 562 at 30,507 |
+| generation, in the same | mean 48.56 t/s against 48.80 (-0.5%), seven of eight prompts 0.4-1.0% lower: inside the check's 2%; whether the 15 slots cost it was not measured |
+| the workstation with huge pages (issue 188), 30,507 tokens, three runs | 562.2 t/s, was 520.0 with #210 (+8.1%); generation 45.2, was 44.5 |

@@ -8,6 +8,8 @@
 #include <chrono>
 #include <thread>
 
+#include "rt_internal.h"
+
 // README step 216. The slots a prompt borrows: 2 x n_expert of them (a layer misses at most
 // n_expert, and the next layer's loads run while a layer computes), the placement's last pairs
 // on the dies other than the home die (its experts slow its dense work, step 213).
@@ -134,6 +136,81 @@ void Runtime::load_submit(int L) {
     trace_load_groups[trace_load_group].submit = (long)trace_evs.size() - 1;
     trace_load_group = -1;
   }
+}
+
+// ------------------------------------------------------------------ the shared expert on the other dies (step 372)
+
+Runtime::SharedW Runtime::shared_at(int L, uint8_t* base) const {
+  SharedW r{W[L].gate_sh, W[L].up_sh, W[L].down_sh};
+  for (Fp8W* w : {&r.gate, &r.up, &r.down}) {
+    w->q = base;
+    base += ((size_t)w->N * w->stride + 255) / 256 * 256;
+    w->s = base;
+    base += ((size_t)(w->N / 32) * (w->K / 32) + 255) / 256 * 256;
+  }
+  return r;
+}
+
+// before the dies' slots are counted (setup_experts): about 90 MB on each of the other dies, and the weights in host memory
+void Runtime::setup_shared_away() {
+  std::vector<int> others;
+  for (int i = 0; i < (int)dies.size(); i++)
+    if (!is_home(dies[i])) others.push_back(i);
+  if (!opt.prefill_load || !rows_side || others.empty()) return;
+  const int E = hp.n_embd, F = hp.n_ff_exp;
+  const SharedW w0 = shared_at(0, nullptr);
+  sh.layer_bytes = (size_t)w0.down.s + ((size_t)(w0.down.N / 32) * (w0.down.K / 32) + 255) / 256 * 256;
+  CHECK(hipHostMalloc(&sh.h_w, sh.layer_bytes * n_run, 0));
+  CHECK(hipHostMalloc(&sh.h_y, (size_t)kChunk * E * 4, 0));
+  // Which stream uses which copy engine matters (step 372). A die has two, and an engine runs its copies in the
+  // order of issue; a unit's x, or its lists, is issued a front (~18 ms) before it can go, and what is behind it on
+  // the engine waits. In HIP (rocclr 6.3: Device::fetchSDMAMask, DmaBlitManager::rocrCopyBuffer) the
+  // first streams of a die that copy to or from the host get an engine each until they are destroyed; any other
+  // takes, for each copy, one that is free when the copy is issued: also an owner's. So:
+  // - this copy is not on die 0's main stream: with it, that stream shared an engine with the rows' copies
+  //   home (s_gather), and a unit took 22.5 ms, not 20.3;
+  // - each other die's stream copies something now (below), which gives it an engine before the die's loader
+  //   takes the other. Taking a free one, its waiting copies were on the loader's at times: loads of 40-130 ms, not 3.5.
+  hipStream_t st;
+  CHECK(hipStreamCreateWithFlags(&st, hipStreamNonBlocking));
+  for (int L = 0; L < n_run; L++) {
+    const SharedW to = shared_at(L, sh.h_w + (size_t)L * sh.layer_bytes);
+    const Fp8W* from[] = {&W[L].gate_sh, &W[L].up_sh, &W[L].down_sh};
+    const Fp8W* dst[] = {&to.gate, &to.up, &to.down};
+    for (int k = 0; k < 3; k++) {
+      CHECK(hipMemcpyAsync(dst[k]->q, from[k]->q, (size_t)from[k]->N * from[k]->stride, hipMemcpyDeviceToHost, st));
+      CHECK(hipMemcpyAsync(dst[k]->s, from[k]->s, (size_t)(from[k]->N / 32) * (from[k]->K / 32), hipMemcpyDeviceToHost, st));
+    }
+  }
+  CHECK(hipStreamSynchronize(st));
+  CHECK(hipStreamDestroy(st));
+  const size_t U = kChunk / 2;  // a unit at most (one die may be the only other one)
+  for (const int i : others) {
+    SharedAway::OnDie o;
+    o.die = i;
+    use(dies[i]);
+    for (uint8_t*& w : o.w) CHECK(hipMalloc(&w, sh.layer_bytes));
+    CHECK(hipMalloc(&o.a.q, U * E));
+    CHECK(hipMalloc(&o.a.s, U * E / 32 * 4));
+    CHECK(hipMalloc(&o.b.q, U * F));
+    CHECK(hipMalloc(&o.b.s, U * F / 32 * 4));
+    for (float** f : {&o.gate, &o.up, &o.act}) CHECK(hipMalloc(f, U * F * 4));
+    CHECK(hipMalloc(&o.y, U * E * 4));
+    CHECK(hipMemcpyAsync(dies[i].d_in, sh.h_y, moe_block_bytes(1), hipMemcpyHostToDevice, dies[i].st));  // its engine: above
+    CHECK(hipStreamSynchronize(dies[i].st));
+    sh.on.push_back(o);
+  }
+  use_home();
+}
+
+// On each die's own stream: it is idle between two layers, and the first experts of the layer
+// that starts now come after die 0's first front. (On a stream of its own a die's loads took twice as long.)
+void Runtime::shared_load(int L) {
+  for (const SharedAway::OnDie& o : sh.on) {
+    use(dies[o.die]);
+    CHECK(hipMemcpyAsync(o.w[L & 1], sh.h_w + (size_t)L * sh.layer_bytes, sh.layer_bytes, hipMemcpyHostToDevice, dies[o.die].st));
+  }
+  use_home();
 }
 
 void Runtime::load_wait(int tag) {

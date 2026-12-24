@@ -455,6 +455,7 @@ void Runtime::setup_experts() {
       CHECK(hipEventRecord(d.taken, s));
     }
   rows_side = !env_has("DS_ROWS_MAIN_STREAM");
+  setup_shared_away();
   mem_mark("expert path buffers (per die: scratch, staging)");
   std::vector<int> cap;
   cap.reserve(dies.size());
@@ -605,6 +606,9 @@ Runtime::~Runtime() {
   for (Die& d : dies) {
     (void)hipSetDevice(d.dev);
     if (d.st) (void)hipStreamSynchronize(d.st);
+    for (const SharedAway::OnDie& p : sh.on)
+      if (&dies[p.die] == &d)
+        for (void* q : {(void*)p.w[0], (void*)p.w[1], (void*)p.a.q, (void*)p.a.s, (void*)p.b.q, (void*)p.b.s, (void*)p.gate, (void*)p.up, (void*)p.act, (void*)p.y}) (void)hipFree(q);
     pool_free(d.pool);
     (void)hipSetDevice(d.dev);
     (void)hipFree(d.scratch);
@@ -621,6 +625,8 @@ Runtime::~Runtime() {
   }
   fatal_phase("runtime: the home die's streams, events and buffers");
   (void)hipSetDevice(opt.gpu);
+  for (void* q : {(void*)sh.h_w, (void*)sh.h_y})
+    if (q) (void)hipHostFree(q);
   if (d_table) (void)hipFree(d_table);
   if (s_local) {
     (void)hipStreamSynchronize(s_local);

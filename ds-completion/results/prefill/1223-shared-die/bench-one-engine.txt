@@ -1,0 +1,24 @@
+# ENGINES=same bin-hip/bench-shared-die 30: die 0's copies of the rows on the copy engine of its main stream; otherwise as bench.txt
+## alone (medians of 15)
+die      shared ms output to host from host to die 0 the bytes of die 0
+0            2.232          0.385              0.398 same
+1            2.240          0.381              0.398 same
+2            2.234          0.384              0.397 same
+3            2.240          0.382              0.396 same
+
+the stand-ins really take: front 17.38 ms, experts 12.58 ms; a launch 0.37 ms
+
+## units: 30 of them, a front of 17.5 ms and 12.0 ms of experts a die; ms per unit, four rounds in turn
+on die 0 (today)         | wait: stream in 0.06 | front 17.84 | x to host 0.39 | shared 2.28 | wait: rows 0.87 | sum, out 0.11
+on die 1                 | wait: stream in 0.06 | front 17.44 | x to host 0.39 | shared 0.01 | wait: rows 3.54 | sum, out 0.11
+on die 2                 | wait: stream in 0.06 | front 17.43 | x to host 0.39 | shared 0.01 | wait: rows 3.50 | sum, out 0.11
+on die 3                 | wait: stream in 0.06 | front 17.44 | x to host 0.39 | shared 0.01 | wait: rows 3.48 | sum, out 0.11
+on the others in turn    | wait: stream in 0.06 | front 17.44 | x to host 0.39 | shared 0.01 | wait: rows 3.48 | sum, out 0.12
+nowhere (the bound)      | wait: stream in 0.06 | front 17.48 | x to host 0.39 | shared 0.01 | wait: rows 3.06 | sum, out 0.11
+
+on die 0 (today)          21.608  21.613  21.626  21.628   mean  21.619   +0.00%
+on die 1                  21.600  21.612  21.628  21.626   mean  21.616   -0.01%
+on die 2                  21.554  21.572  21.585  21.587   mean  21.575   -0.20%
+on die 3                  21.547  21.546  21.561  21.569   mean  21.556   -0.29%
+on the others in turn     21.551  21.554  21.563  21.571   mean  21.560   -0.27%
+nowhere (the bound)       21.167  21.179  21.197  21.194   mean  21.184   -2.01%

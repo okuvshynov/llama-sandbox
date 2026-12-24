@@ -144,7 +144,7 @@ for _tag, _file, _n, _stored, _k in (
 # the prompt's own loader, which the plain loop uses, was in no check. The reply: the bytes of step 211's
 # single run chunk by chunk; the engine must say that it loaded.
 CASES.append(case('default', 'plain-load', 'plain-load/prompt/p6000', ('file', 'results/prefill/1201/runs/p6000.txt', 128),
-                  text=stored_bytes(REF + '/prefill/plain-canon-1-p6000.out'), says='# prompt loads: 10833 experts'))
+                  text=stored_bytes(REF + '/prefill/plain-canon-1-p6000.out'), says='# prompt loads: 10848 experts'))
 assert len({c.key for c in CASES}) == len(CASES), 'two cases with one key'
 assert all(c.config in engine.CONFIGS for c in CASES)
 

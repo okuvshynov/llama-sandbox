@@ -1,0 +1,13 @@
+# ab.sh /tmp/claude-1000/s/298143823482/scratchpad/wt-base/ds-completion/bin-hip 2 p6000 p20000 p30k data/shared-die/ab2f; new: b1bd4ee+; sclk 6 6 6 6 ; 2026-12-23 22:45
+base p6000 1: prompt: 1989 tokens in 9.69 s = 205.17 t/s;  waited for loads 2742 ms, hottest 49 C after, reply 46629208
+new p6000 1: prompt: 1989 tokens in 9.75 s = 204.07 t/s;  waited for loads 3065 ms, hottest 46 C after, reply 46629208
+base p20000 1: prompt: 6106 tokens in 15.72 s = 388.50 t/s;  waited for loads 1332 ms, hottest 45 C after, reply b64d7a06
+new p20000 1: prompt: 6106 tokens in 14.96 s = 408.12 t/s;  waited for loads 1492 ms, hottest 45 C after, reply b64d7a06
+base p30k 1: prompt: 30504 tokens in 58.75 s = 519.24 t/s;  waited for loads 1238 ms, hottest 50 C after, reply f9697e47
+new p30k 1: prompt: 30504 tokens in 54.40 s = 560.75 t/s;  waited for loads 1343 ms, hottest 51 C after, reply f9697e47
+base p6000 2: prompt: 1989 tokens in 9.71 s = 204.86 t/s;  waited for loads 2736 ms, hottest 47 C after, reply 46629208
+new p6000 2: prompt: 1989 tokens in 9.71 s = 204.76 t/s;  waited for loads 3058 ms, hottest 45 C after, reply 46629208
+base p20000 2: prompt: 6106 tokens in 15.71 s = 388.69 t/s;  waited for loads 1351 ms, hottest 45 C after, reply b64d7a06
+new p20000 2: prompt: 6106 tokens in 14.91 s = 409.43 t/s;  waited for loads 1485 ms, hottest 45 C after, reply b64d7a06
+base p30k 2: prompt: 30504 tokens in 58.81 s = 518.72 t/s;  waited for loads 1224 ms, hottest 50 C after, reply f9697e47
+new p30k 2: prompt: 30504 tokens in 54.39 s = 560.81 t/s;  waited for loads 1325 ms, hottest 52 C after, reply f9697e47
