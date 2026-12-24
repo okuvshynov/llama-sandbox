@@ -98,8 +98,8 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   (README steps 215-233): layer by layer, each layer's experts loaded onto dies 1-3 before it
   runs, no expert on the CPU; the layers above the last source of compressed KV (layer 20) run
   the prompt's last tokens only (step 347), and that layer only its compressor for the tokens
-  before its own last ones (step 362). Die 0 then does the dense work alone and sets the
-  prompt's pace; dies 1-3 run the experts, an expert's weights decoded once for its tokens of a
+  before its own last ones (step 362). Die 0 then does the dense work, but for a long prompt's shared expert
+  (step 372: on dies 1-3), and sets the prompt's pace; dies 1-3 run the experts, an expert's weights decoded once for its tokens of a
   unit (step 358) ([prefill.md](prefill.md)).
 - **Speculative decoding** (`src/dspark.cpp`, `Runtime::verify/commit`): the release's DSpark
   draft (3 small layers reading the main model's layers 37-39, 8.0 GB on GPU 0) guesses the

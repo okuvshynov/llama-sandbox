@@ -204,6 +204,7 @@ class Runtime {
  private:
   friend class DSpark;
   std::unique_ptr<DSpark> dspark;
+  struct Codes { uint8_t* q; float* s; };  // activations for the GEMVs: codes and scales
   struct Fp8W { uint8_t* q = nullptr; uint8_t* s = nullptr; int N = 0, K = 0, stride = 0; };  // stride: fp8_row_stride (0 = K)
   struct LayerW {
     Fp8W q_a, q_b, kv, out_a, out_b, idx_q_b, gate_sh, up_sh, down_sh, engram_kv;
@@ -283,6 +284,8 @@ class Runtime {
   };
   int prompt_first_token(const PromptPass& p, int L) const;  // the first token layer L must run, a kv source in full (steps 347, 362)
   int prompt_margin(const PromptPass& p) const;  // the tokens at the prompt's end the draft or the cache reads (step 352)
+  int prompt_first_unit(const PromptPass& p, int L) const;  // the unit of that token
+  bool shared_away(const PromptPass& p, int L) const;       // layer L's shared expert runs on the other dies (step 372)
   void unit_at(const PromptUnit& u);
   void unit_fetch(const PromptPass& p, int k);
   void unit_take(const PromptUnit& u);
@@ -312,6 +315,46 @@ class Runtime {
     bool back_waited = true;              // false: the pairs' loads at the end were left to the cache (step 354)
     bool home_idle = false;               // the layer whose loads are in the table has no pair on the home die (step 359)
   } ll;
+  // Step 372. With --prefill-load a layer's shared expert runs on the other dies, each taking a part
+  // of a unit's tokens behind its routed experts of the unit, and the output comes home with their rows:
+  // die 0's own work is what a long prompt waits for, and the other dies are busy half of the time. (All of a
+  // unit on one die gained less than half as much: that die was then the last one more often.) A
+  // layer's weights come from host memory with its loads (shared_load), while the layer before
+  // runs from the die's other place for them. Only where die 0 is what a layer waits for
+  // (shared_away): in a layer of few units the loads are, and the weights only make them longer.
+  // Generation runs the shared expert on the home die.
+  struct SharedAway {
+    struct Bufs {  // what a unit's tokens go through
+      Codes a{}, b{};  // the input and the activations as codes
+      float *gate = nullptr, *up = nullptr, *act = nullptr, *y = nullptr;
+    };
+    struct OnDie : Bufs {
+      int die = -1;                               // index in dies
+      uint8_t* w[2] = {nullptr, nullptr};         // a layer's weights: the even layers', the odd ones'
+    };
+    static constexpr int kMinUnits = 16;  // a unit is ~18 ms of die 0, a layer's loads ~300 ms from the page cache, ~200 direct
+    std::vector<OnDie> on;     // empty: not possible here
+    uint8_t* h_w = nullptr;    // every layer's weights, pinned
+    size_t layer_bytes = 0;    // of one layer in it
+    float* h_y = nullptr;      // [kChunk][n_embd] pinned: the outputs on their way home
+    bool now = false;          // the layer in work runs it away from the home die
+    // die i's part of a unit's M tokens (index in dies): whole tiles of the kernel's 16 inputs
+    struct Part { const OnDie* at = nullptr; int t0 = 0, n = 0; };
+    Part part(int i, int M) const {
+      const int n_on = (int)on.size(), tiles = (M + 15) / 16;
+      for (int k = 0; now && k < n_on; k++)
+        if (on[k].die == i) {
+          const int a = std::min(M, tiles * k / n_on * 16), b = std::min(M, tiles * (k + 1) / n_on * 16);
+          return b > a ? Part{&on[k], a, b - a} : Part{};
+        }
+      return {};
+    }
+  } sh;
+  struct SharedW { Fp8W gate, up, down; };
+  SharedW shared_at(int L, uint8_t* base) const;  // layer L's three matrices as they lie in a block at base
+  void setup_shared_away();
+  void shared_load(int L);      // layer L's weights to the other dies; between two layers
+  void shared_expert(const SharedW& w, int L, const float* x, const SharedAway::Bufs& b, int M, hipStream_t st);
   bool load_begin();            // false: not possible here (no placement, no slots)
   using SlotsByDie = std::vector<std::vector<LayerLoad::Slot>>;  // [index in dies]
   // without a cache: the slots of the placement's last pairs (its least used), `want` at most,
@@ -455,7 +498,6 @@ class Runtime {
   std::vector<float> verify_logits_;  // [chunk][n_vocab], with keep_verify_logits
   // activation codes + scales for the GEMVs, two sets: A holds a layer input (x) that several
   // GEMVs read, B the intermediate ones (qr, o, oa, act, engram rows); up to 32768 values each
-  struct Codes { uint8_t* q; float* s; };
   Codes A, B;
   float *cmp_kvn, *cmp_sc, *lat, *ik, *iq, *iw, *iscore, *gate, *up, *act, *router_logits, *rw, *erows, *ekv;
   int *rids, *iota;
@@ -523,8 +565,8 @@ class Runtime {
   int32_t token = 0;
 
   // M rows at once (a chunk of tokens): every row as a single-row call would give, bit for bit
-  void quant(const float* xin, int n, Codes c, int M = 1);
-  void gemv8(const Fp8W& w, Codes c, float* yout, int rows_per_group = 0, int M = 1);
+  void quant(const float* xin, int n, Codes c, int M = 1, hipStream_t st = nullptr);
+  void gemv8(const Fp8W& w, Codes c, float* yout, int rows_per_group = 0, int M = 1, hipStream_t st = nullptr);  // st: nullptr: the main stream
   // the chunk's M tokens are at positions pos .. pos + M - 1; per-token buffers are [M][...]
   void attention(int L, const float* xin, float* out, int M = 1);
   void compress_token(int L, const float* cmp_kvn, const float* cmp_sc);  // the token at pos, a kv source

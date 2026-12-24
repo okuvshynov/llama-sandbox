@@ -66,6 +66,22 @@ the last is whole), each chunk into two halves; these units take the two buffer 
 turn and run as `front(u0) front(u1) back(u0) front(u2) back(u1) ...`. A layer's own state sees
 the tokens in order, as before.
 
+How the units overlap (layer 10 of a 6,106-token prompt, step 372's traces; a character is about 1 ms):
+
+```
+ms      0                 18                36                54
+GPU 0   [--- front 8 ---]7[--- front 9 ---]8[-- front 10 ---]9
+GPU 1-3 [ experts 7 ]>>>  [ experts 8 ]>>>  [ experts 9 ]>>>
+```
+
+`experts 8` starts when die 0 has ended front 8; `>>>` is their rows' way through host memory into die 0; the digit
+is die 0's sum of that unit. So the copies cost nothing while the other dies are done before die 0's next front is. At
+a layer's end there is no next front, and die 0 waits (about 14 ms a layer).
+
+**The shared expert** (`SharedAway`, step 372): in a layer of 16 units or more the other dies run it, each a third of a unit's
+tokens behind its routed experts. Its weights (36 MB a layer) come to each die with the layer's loads, into one of
+two places; die 0 keeps its own for all layers and uses them in shorter prompts, in the upper layers and in generation.
+
 What a token carries from one layer to the next waits in pinned host memory (`LayerCarry`),
 copied to die 0 before a unit's front and back after its back:
 - the residual stream and the next block's pre-mix (82 KB per token);
@@ -177,6 +193,7 @@ prompt's last tokens in full, so its time is spread over all of them):
 | the host waiting for loads between layers | 0.54 | 0.10 |
 | dies 1-3 busy with experts | 48-53% of the time | 46-51% |
 
+- (Before step 372, which took the shared expert off die 0 in the layers of 16 units or more: a unit from 20.3 ms to 18.1.)
 - Die 0's work at 30,504 tokens: the attention output 0.39, the attention core 0.45, the
   query 0.21, the shared expert 0.18, the stream mixing 0.19, the indexer 0.11, the router
   0.09, the engram layers 0.08, the compressor 0.05. At 6,106: 0.47, 0.52, 0.25, 0.22, 0.24,
@@ -230,9 +247,8 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
 
 - Die 0's wait for the other dies is gone (0.6 s of a 30,504-token prompt after steps 357 and
   358, about 14 ms a layer). The other three dies
-  are busy about half of the time (the table above): part of die 0's dense work could run on them. The smallest
-  part to try: the shared expert (about 0.2 ms a token) on a die that has the unit's input already
-  for the routed ones. The largest: the units of a layer in turn on two dies, a layer's dense
+  are busy about half of the time (the table above): part of die 0's dense work can run on them. The shared expert does since step 372, which used up
+  the slack inside a unit (1.6 ms left of 6). The largest left: the units of a layer in turn on two dies, a layer's dense
   weights loaded there as its experts are; whether a layer's units depend on each other only
   through state that is made from the layer's input is to be checked first.
 - The fp8 kernel of step 363 waits less for memory, but by its count of instructions the

@@ -17,7 +17,7 @@
 // the GPU part: router, dispatch, staging to the host, the dies' experts, the shared expert
 void Runtime::moe_launch(int L, int M) {
   const LayerW& w = W[L];
-  const int E = hp.n_embd, F = hp.n_ff_exp, KE = hp.n_expert_used;
+  const int E = hp.n_embd, KE = hp.n_expert_used;
   const float* xin = d_moe.x;  // [M][E]
   mark("ffn.router");
   k_gemv_f32_m(w.gate_inp, hp.n_expert, E, xin, M, router_logits, partial, s, f32_row_stride(E));
@@ -87,7 +87,8 @@ void Runtime::moe_launch(int L, int M) {
     const float* dx = (const float*)(d.d_in + moe_lists_bytes);
     // (by value: a deferred launch runs when the buffers are the other half's)
     auto issue = [this, i, L, M, KE, E, sel, dl, dx, n_early, lists_bytes, short_bytes, d_in = d.d_in, d_y = d.d_y, h_y = d.h_y,
-                  h_lists = h_moe.lists, h_x = h_moe.x, staged = ev_staged, early = early_gather, half = cur_half, unit = trace_unit()] {
+                  h_lists = h_moe.lists, h_x = h_moe.x, staged = ev_staged, early = early_gather, half = cur_half, unit = trace_unit(),
+                  away = sh.part(i, M), h_ysh = sh.h_y + (size_t)tok_base * E] {
       Die& d = dies[i];
       use(d);
       const double issued = trace_path.empty() ? 0 : trace_us();
@@ -101,6 +102,10 @@ void Runtime::moe_launch(int L, int M) {
         CHECK(hipMemcpyAsync(d_in + moe_lists_bytes, h_x, (size_t)M * E * 4, hipMemcpyHostToDevice, d.st));
       }
       fp4_moe_canon_rows(d.pool.view, dx, sel(dl, i), KE, M, hp.swiglu_clamp[L], d_y, d.scratch, d.st);
+      if (away.n) {  // its part of the shared expert (step 372); dies_gather brings it home, behind d.done
+        shared_expert(shared_at(L, away.at->w[L & 1]), L, dx + (size_t)away.t0 * E, *away.at, away.n, d.st);
+        CHECK(hipMemcpyAsync(h_ysh + (size_t)away.t0 * E, away.at->y, (size_t)away.n * E * 4, hipMemcpyDeviceToHost, d.st));
+      }
       if (early) {  // else the copy back waits for the counts (moe_finish)
         CHECK(hipMemcpyAsync(h_y, d_y, n_early * E * 4, hipMemcpyDeviceToHost, d.st));
         CHECK(hipEventRecord(d.done, d.st));
@@ -117,13 +122,20 @@ void Runtime::moe_launch(int L, int M) {
     else issue();
     use_home();
   }
+  if (sh.now) return;  // (step 372) the shared expert is on the other dies, launched above
   mark("ffn.shared");
-  quant(xin, E, A, M);
-  gemv8(w.gate_sh, A, gate, 0, M);
-  gemv8(w.up_sh, A, up, 0, M);
-  k_swiglu(gate, up, hp.swiglu_clamp_sh[L], M * F, act, s);
-  quant(act, F, B, M);
-  gemv8(w.down_sh, B, ysh, 0, M);
+  shared_expert({w.gate_sh, w.up_sh, w.down_sh}, L, xin, {A, B, gate, up, act, ysh}, M, s);
+}
+
+// layer L's shared expert for M tokens into b.y (b: the buffers it goes through), on stream st of the current device
+void Runtime::shared_expert(const SharedW& w, int L, const float* x, const SharedAway::Bufs& b, int M, hipStream_t st) {
+  const int E = hp.n_embd, F = hp.n_ff_exp;
+  quant(x, E, b.a, M, st);
+  gemv8(w.gate, b.a, b.gate, 0, M, st);
+  gemv8(w.up, b.a, b.up, 0, M, st);
+  k_swiglu(b.gate, b.up, hp.swiglu_clamp_sh[L], M * F, b.act, st);
+  quant(b.act, F, b.b, M, st);
+  gemv8(w.down, b.b, b.y, 0, M, st);
 }
 
 // the host part: the CPU's experts, the dies' results back, the sum
@@ -368,6 +380,8 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
       hipEvent_t tr_a = nullptr;
       if (tr) CHECK(hipEventRecord(tr_a = trace_ev(gather_trace), s_gather));
       if (n_rows[i]) CHECK(hipMemcpyAsync(place_rows(i), dies[i].h_y, (size_t)n_rows[i] * E * 4, hipMemcpyHostToDevice, s_gather));
+      if (const SharedAway::Part p = sh.part(i, M); p.n)  // its part of the shared expert's output (step 372)
+        CHECK(hipMemcpyAsync(ysh + (size_t)p.t0 * E, sh.h_y + (size_t)(tok_base + p.t0) * E, (size_t)p.n * E * 4, hipMemcpyHostToDevice, s_gather));
       if (tr) {
         hipEvent_t tr_b = trace_ev(gather_trace);
         CHECK(hipEventRecord(tr_b, s_gather));
@@ -405,7 +419,7 @@ void Runtime::trace_dies_experts(int L, int M) {
       pairs += l.count;
     }
     sps[si - 1].args = "\"distinct experts\":" + std::to_string(slots.size()) + ",\"pairs\":" + std::to_string(pairs) +
-                       ",\"tokens\":" + std::to_string(M);
+                       ",\"tokens\":" + std::to_string(M) + (sh.now ? ",\"tokens of the shared expert\":" + std::to_string(sh.part(i, M).n) : "");
   }
 }
 

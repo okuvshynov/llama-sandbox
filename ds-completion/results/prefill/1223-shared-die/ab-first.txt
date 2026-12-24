@@ -1,0 +1,19 @@
+# ab.sh /tmp/claude-1000/s/298143823482/scratchpad/wt-base/ds-completion/bin-hip 3 p6000 p20000 p30k data/shared-die/ab; new: b1bd4ee+; sclk 6 6 6 6 ; 2026-12-23 22:01
+base p6000 1: prompt: 1989 tokens in 13.45 s = 147.92 t/s;  waited for loads 6121 ms, hottest 48 C after, reply 46629208
+new p6000 1: prompt: 1989 tokens in 13.92 s = 142.92 t/s;  waited for loads 6858 ms, hottest 48 C after, reply 46629208
+base p20000 1: prompt: 6106 tokens in 17.97 s = 339.88 t/s;  waited for loads 3414 ms, hottest 50 C after, reply b64d7a06
+new p20000 1: prompt: 6106 tokens in 17.42 s = 350.45 t/s;  waited for loads 3704 ms, hottest 50 C after, reply b64d7a06
+base p30k 1: prompt: 30504 tokens in 60.74 s = 502.20 t/s;  waited for loads 3117 ms, hottest 55 C after, reply f9697e47
+new p30k 1: prompt: 30504 tokens in 56.40 s = 540.80 t/s;  waited for loads 3565 ms, hottest 59 C after, reply f9697e47
+base p6000 2: prompt: 1989 tokens in 13.40 s = 148.43 t/s;  waited for loads 6096 ms, hottest 56 C after, reply 46629208
+new p6000 2: prompt: 1989 tokens in 13.96 s = 142.45 t/s;  waited for loads 6908 ms, hottest 54 C after, reply 46629208
+base p20000 2: prompt: 6106 tokens in 17.97 s = 339.82 t/s;  waited for loads 3447 ms, hottest 54 C after, reply b64d7a06
+new p20000 2: prompt: 6106 tokens in 17.30 s = 352.94 t/s;  waited for loads 3721 ms, hottest 54 C after, reply b64d7a06
+base p30k 2: prompt: 30504 tokens in 60.78 s = 501.91 t/s;  waited for loads 3141 ms, hottest 58 C after, reply f9697e47
+new p30k 2: prompt: 30504 tokens in 56.37 s = 541.17 t/s;  waited for loads 3387 ms, hottest 61 C after, reply f9697e47
+base p6000 3: prompt: 1989 tokens in 13.37 s = 148.74 t/s;  waited for loads 6066 ms, hottest 57 C after, reply 46629208
+new p6000 3: prompt: 1989 tokens in 14.07 s = 141.36 t/s;  waited for loads 7056 ms, hottest 55 C after, reply 46629208
+base p20000 3: prompt: 6106 tokens in 18.04 s = 338.53 t/s;  waited for loads 3471 ms, hottest 55 C after, reply b64d7a06
+new p20000 3: prompt: 6106 tokens in 17.23 s = 354.43 t/s;  waited for loads 3605 ms, hottest 55 C after, reply b64d7a06
+base p30k 3: prompt: 30504 tokens in 60.66 s = 502.88 t/s;  waited for loads 3053 ms, hottest 59 C after, reply f9697e47
+new p30k 3: prompt: 30504 tokens in 56.59 s = 539.02 t/s;  waited for loads 3320 ms, hottest 61 C after, reply f9697e47
