@@ -59,8 +59,8 @@ void Runtime::moe_launch(int L, int M) {
     return ExpertSel{lists[die].ids, lists[die].w, &lists[die].count, LS};
   };
   // a short forward (decode, verify): the copies back to the home die are issued here, while the
-  // host is ahead of the GPU, a bound of rows each (early_rows_per_tok per token, step 97; every
-  // pair could be on one die) instead of the counts the host learns after staging. Only the copy to
+  // host is ahead of the GPU: early_rows(M) rows each, twice what a die has on average, instead of the
+  // counts the host learns after staging. A die with more gets a second copy. Only the copy to
   // the host: the one into the home die waits for the counts (dies_copy_back, step 307)
   const size_t n_early = (size_t)early_rows(M);
   for (int i = 0; i < n_dies; i++) {

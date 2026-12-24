@@ -93,9 +93,12 @@ class Runtime {
   // the prompt: all but its last token in chunks of up to kChunk (forward_chunk, no head), then
   // decode() for the last; its logits
   std::vector<float> prefill(const std::vector<int32_t>& tokens);
-  // Asked before every prompt chunk: true ends prefill() there, which then returns no logits
-  // (a cancelled request, README step 154). The sequence is left after the chunks that ran, so
-  // the caller must rewind() before anything else.
+  // Asked while a prompt runs: true ends prefill(), which then returns no logits (a cancelled
+  // request, README step 154). What is left depends on the prompt's path; n_past() says how much:
+  //   by chunks: asked before each chunk; the sequence holds the chunks that ran, and the same
+  //     prompt sent again can go on from them
+  //   layer by layer: asked before each layer; the layers done are ahead of the others, so
+  //     nothing can be kept: the sequence is where it was before prefill() (kStopMark)
   std::function<bool()> prefill_stop;
 
   // teacher-forced single layer (tests): begin_step(token), then run_layer for L = 0.. in
@@ -145,7 +148,8 @@ class Runtime {
   // kMarks such points (README step 160), each with its own copies. The caller keeps this true:
   // between mark(slot) and rewind(slot) the sequence held the same tokens at the positions
   // before the mark (else the compressed caches there are another sequence's).
-  static constexpr int kMarks = 3;  // the last one is the runtime's own (prefill_layers: where a stopped prompt returns to)
+  static constexpr int kMarks = 3;
+  static constexpr int kStopMark = kMarks - 1;  // the runtime's own, not for a caller: where prefill_layers returns to when it is stopped
   void mark(int slot = 0);
   void rewind(int slot = 0);
   DraftResult draft(int32_t anchor, bool keep_logits = false);
@@ -243,9 +247,16 @@ class Runtime {
     uint8_t* cand = nullptr;
     std::vector<uint8_t> cand_on;
     // README step 224: the residual stream's copies from and to host memory on a stream of their
-    // own, beside the compute. Per buffer slot a device stage each way: a unit's stream lands in
-    // `in` while the unit before it computes and is taken from there by a device copy; its result
-    // is put in `out` by a device copy and leaves from there
+    // own (st), beside the compute (s). Per buffer slot a device stage each way: a unit's stream
+    // lands in `in` while the unit before it computes and is taken from there by a device copy; its
+    // result is put in `out` by a device copy and leaves from there.
+    // Units alternate between the two slots, so unit k + 2 uses unit k's stages again. An event per
+    // slot and hand-over keeps the two apart, each recorded by one stream and waited for by the other:
+    //   ev_in     st: unit k's input is in `in`         before unit_take(k) reads it
+    //   ev_taken  s:  unit k has read `in`              before unit_fetch(k + 2) writes it
+    //   ev_out    s:  unit k's result is in `out`       before its copy to the host
+    //   ev_left   st: the result has left `out`         before unit_back(k + 2) writes it
+    // A layer ends with both streams empty (prompt_layer), so nothing is handed over between layers
     hipStream_t st = nullptr;
     float *in[2] = {nullptr, nullptr}, *out[2] = {nullptr, nullptr};
     float *pre_in[2] = {nullptr, nullptr}, *pre_out[2] = {nullptr, nullptr};  // the pre-mix, the same way
@@ -480,7 +491,8 @@ class Runtime {
   bool early_gather = false;  // this layer is a short forward: the dies' copies to the host were issued by moe_launch
   static constexpr int kEarlyGatherMaxM = 8;
   // README step 97: a short forward's early copies take this many rows per token and die (of up to
-  // n_expert_used: a die holds ~1.5 of a token's experts); a die with more gets a second copy
+  // n_expert_used). 3 because a die holds ~1.5 of a token's experts on average: at 3 only 3.5% of the
+  // dies' results needed a second copy when it was chosen (docs/steps.md, step 97)
   int early_rows_per_tok = 3;
   // the rows of one die that moe_launch's copy takes for a forward of M tokens (a row per
   // pair, of which a die may hold up to n_expert_used per token). A die with more rows than this
