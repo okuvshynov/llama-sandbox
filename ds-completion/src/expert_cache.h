@@ -78,14 +78,27 @@ class ExpertCache {
   // the first part of step(): the forward's M tokens enter the window. For a prompt with lent
   // slots, before refill(); the step() after it then takes 0 tokens
   void tokens_in(int M);
-  // what to load into n lent slots when the prompt ends: the most used experts that are on no
-  // die (the lenders among them), most used first (ties: most recent, then the lenders)
+  // what to load into the lent slots when the prompt ends, or is stopped: a pair for each, the
+  // most used that are on no die and not loading (the lenders among them), most used first
+  // (ties: most recent, then the lenders). A lender may be on a die by now: a swap of the prompt's
+  // (step_layer) brought it into another slot
   std::vector<int> refill(const std::vector<Lent>& lent) const;
   // README step 231. Between two layers of a prompt with lent slots, layer L done (and out of
   // the lent slots): its counts are final and no layer up to L is read again in the prompt, so
   // the swaps among those layers start now, at up to `rate` per second of the prompt, and
   // finished loads are published. Uploads the table: nothing may be in flight on the dies
   void step_layer(int L);
+  // Step 373. Before step_layer(L), while layer L's loaded pairs are still in the table at their
+  // lent slots: count_layer() takes the layer's use into the counts (step_layer's first part),
+  // and adopt() keeps the pairs worth a place where they are. Per die, the layer's pairs in lent
+  // slots (`held`), most used first, against the cache's pairs on that die among the layers up to
+  // L, least used first: while the newcomer was used more (and min_count times; not one a swap is loading), its slot becomes
+  // the cache's and the victim's slot the lent one. The victim leaves the table; no bytes move.
+  // On the same die, so that every die keeps its number of lent slots. The caller keeps its own
+  // record of the lent slots by what is returned; step_layer(L) must follow (it uploads the table)
+  struct Adopted { int die, slot, key, victim_slot, victim_key; };
+  void count_layer();
+  std::vector<Adopted> adopt(int L, const std::vector<Lent>& held);
   struct Stats {
     long loads_started = 0, loads_published = 0, rebalances = 0, swaps_planned = 0;
     long returned = 0, returned_published = 0;  // lent_return: loads started; in the table by now

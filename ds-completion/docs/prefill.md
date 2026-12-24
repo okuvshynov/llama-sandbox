@@ -147,7 +147,7 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
   that an expert's place does not change from run to run). About 111 / 74 / 74 of 260 with the
   cache. The slots allow it but where two layers fill all 768 (with the cache, in layers
   1, 3 and 5; no layer waits there). The prompt's line "# prompt loads:" has the slots by die.
-- At the end, or at a stop, the 768 borrowed experts are loaded back.
+- At the end, or at a stop, the 768 borrowed experts are loaded back (with the cache: below).
 - Step 347: a layer above the last kv source (layer 20) runs the prompt's last tokens only,
   from T - D - 128 (40 - L) on (`Runtime::prompt_first_token`). D is what something other
   than the next token's attention reads at the prompt's end (`prompt_margin`, step 352): 0
@@ -186,8 +186,9 @@ loads to it (step 219; the reason is not known).
 With the adaptive cache (`--cache-loads`, steps 230-231):
 - The cache's 768 least used experts lend the slots; at the end the slots get the experts
   the prompt's last 256 tokens used most, and the cache counts those tokens only.
-- Between two layers the cache starts its swaps among the layers done (they are not read
-  again in the prompt), at up to `--cache-loads` per second.
+- Between two layers the cache keeps the experts of the last layer that it wants where the prompt
+  loaded them and gives slots of its own for them (step 373); then it starts its swaps among the
+  layers done (they are not read again in the prompt), at up to `--cache-loads` per second.
 - The prompt's loads go through the cache's loader (one stream per die, the direct path from
   the registered mapping) and are served before the swaps.
 - With the draft and speculation, before step 347 (since then: the status in README.md): 201.6 t/s at 6,106 tokens and 162 at 1,989 (chunk by chunk
@@ -305,8 +306,7 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
   two layers; more slots are the item above on loads further ahead than one layer. With the cache the way back runs beside
   generation (step 354); to try: the same without a cache. Whatever shortens the upper layers' compute turns into this wait until then: step
   352 took 1.1 s of compute from a 6,106-token prompt and the prompt gained 0.14 s.
-  With the cache on, its own loads between the layers are not part of this wait: 1,600 of
-  them fetch what a borrowed slot holds, and removing those saved no time (step 353).
+  With the cache on, its own loads between the layers are not part of this wait (step 353).
 - What is on the dies when generation starts: the bus time the skipped layers leave could
   load for generation (it starts cold after a long prompt).
 - The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).

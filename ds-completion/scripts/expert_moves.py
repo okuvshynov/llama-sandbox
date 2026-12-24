@@ -13,7 +13,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WHAT = {'place': 0, 'out': 1, 'load': 2, 'done': 3, 'in': 4}
-WHY = {'': 0, 'prompt': 1, 'swap': 2, 'back': 3, 'lend': 4, 'layer-done': 5, 'moved': 6, 'home': 7}
+WHY = {'': 0, 'prompt': 1, 'swap': 2, 'back': 3, 'lend': 4, 'layer-done': 5, 'moved': 6, 'home': 7, 'adopt': 8}
 
 
 def main():

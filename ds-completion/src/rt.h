@@ -306,11 +306,12 @@ class Runtime {
     std::vector<std::deque<int>> free;    // [index in dies]
     std::vector<int> tag;                 // [slot index]: the layer a load in flight is for (n_layer: its own pair, back)
     std::vector<int> waiting;             // [layer, or n_layer]: loads not finished
-    struct Held { PairKey key; int slot; TableEntry was; };  // slot: an index in slots; was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot on the home die)
+    struct Held { PairKey key; int slot; TableEntry was; };  // slot: an index in slots; was: the pair's table entry outside the prompt's layer (kOnCpu, or its slot: on the home die, or one a swap has just filled)
     std::vector<std::vector<Held>> held;  // [layer]: loaded or loading for it
     std::unique_ptr<ExpertLoader> loader;
     int refilled = 0;                     // with a cache: slots that got another expert than they lent
     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
+    long adopted = 0;                     // this prompt: loaded pairs the cache kept in place (step 373)
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
     bool back_waited = true;              // false: the pairs' loads at the end were left to the cache (step 354)
     bool home_idle = false;               // the layer whose loads are in the table has no pair on the home die (step 359)
@@ -367,9 +368,14 @@ class Runtime {
   double load_cost(int die) const;  // a load's time on that die, 1 for a die with a bus link to itself (step 361)
   void load_wait(int tag);
   void load_table(int L, bool on);  // put layer L's loaded experts into the table, or take them out and free their slots
-  // everything back as load_begin found it (L_on: the layer in the table, or -1). adapt, with a
+  // step 373, with a cache, before load_table(L, false): the cache keeps those of layer L's loaded
+  // pairs it wants where they are (ExpertCache::adopt) and gives a slot of its own for each; the
+  // borrowed slots' record follows
+  void load_adopt(int L);
+  bool cache_adopt = true;  // false (DS_CACHE_NO_ADOPT): the cache loads them again, as before step 373
+  // everything back as load_begin found it (L_on: the layer in the table, or -1). With a
   // cache: the slots get the experts the prompt used most instead (step 230)
-  void load_end(int L_on, bool adapt = false);
+  void load_end(int L_on);
   bool has_engram = false;  // an engram layer among the loaded ones (else no rows are fetched)
   int mark_past[kMarks] = {-1, -1, -1};  // mark()'s positions
   std::vector<int32_t> tokens_;  // all tokens so far

@@ -41,6 +41,10 @@ def main():
                 fail(n, f'{pair} enters the table at {slot}, whose bytes are {held.get(slot)}')
             if slot in pending:
                 fail(n, f'{pair} enters the table at {slot} while a load into it is not finished')
+            if why == 'adopt':
+                if at.get(pair) != slot:
+                    fail(n, f'{pair} is adopted at {slot} and is not in the table there')
+                continue
             if pair in at:
                 fail(n, f'{pair} enters the table at {slot} and is in it at {at[pair]}')
             if slot in table:

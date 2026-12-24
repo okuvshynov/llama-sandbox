@@ -44,7 +44,8 @@ that is being written, and for the time of a load the pair that left runs on the
  placement          L-1's loaded pairs leave the table, slots free      CPU swap with the least
  (5 s)              wait for L's loads; they enter the table            used on dies 1-3,
                     L+1's loads start, run while L computes             up to 800 loads a second
- the expert         the cache swaps pairs of the layers done
+ the expert         the cache keeps pairs of L-1 where they are,
+                    and swaps pairs of the layers done
  tensors          end: the 768 slots get the pairs the prompt's
  registered         last 256 tokens used most
  (--cache-wait)
@@ -79,7 +80,11 @@ no expert kernel (step 359).
    least used pairs (`ExpertCache::lend`). These pairs leave the table. (Without a cache: the
    placement's lowest-ranked pairs on dies 1-3.) 768 is two layers' worth.
 2. **Per layer L**, between two layers, when nothing is in flight on a die (`prefill_layers`):
-   - layer L-1's loaded pairs leave the table and their slots are free again; die 0's own
+   - the cache keeps the pairs of L-1 it wants where the prompt loaded them (`load_adopt`, step
+     373): one used more in the window than the cache's least used pair of the layers done, on the
+     same die, changes places with it. That pair leaves the table and its slot becomes the borrowed one; no
+     bytes move (`DS_CACHE_NO_ADOPT=1`: without it, the cache loads them again);
+   - layer L-1's other loaded pairs leave the table and their slots are free again; die 0's own
      pairs of L-1 point at die 0 again;
    - the cache publishes its finished swaps and starts new ones among the layers already
      done, which the prompt does not read again (`step_layer`);
@@ -93,10 +98,10 @@ no expert kernel (step 359).
    prompt's last 256 tokens used most that are on no die (`ExpertCache::refill`). The host
    does not wait for these loads (step 354): the cache takes them (`lent_return`) and each
    pair enters the table when its load is done, as a swap's does; the CPU runs it until
-   then, in the reply's first tokens. (Without a cache the host waits, and the lenders
-   come back.)
+   then, in the reply's first tokens. A cancelled prompt ends the same way. (Without a cache
+   the host waits, and the lenders come back.)
 
-Per prompt, whatever its length: 10,833 loads and 768 at the end, 218 GB over the bus. A
+Per prompt, whatever its length: about 10,850 loads and 768 at the end, 218 GB over the bus. A
 layer from 20 up runs its experts only for the prompt's last tokens (steps 347, 362) but loads
 all its pairs.
 
@@ -143,7 +148,8 @@ share "generation N% on GPUs" says.
 ([running.md](running.md), "Options"); `scripts/expert_moves.py FILE` makes a page of it: the
 loads per second by kind, and each die's slots at the moment its slider is on.
 `tests/expert_log_check.py FILE` replays the log against the table's rule above and fails at
-the first line that breaks it.
+the first line that breaks it. `tests/moves_check.py`, a part of `scripts/check.py default`, does that
+around a long prompt and a cancelled one, and counts the slots without an expert.
 
 ## What is loaded twice
 
@@ -154,11 +160,9 @@ some experts more than once (the fastest settings, a 6,109-token prompt, step 35
   of the layer.
 - The 775 pairs die 0 holds are loaded onto dies 1-3 for their layer: die 0 does no experts
   in a prompt.
-- Between the layers the cache loads the pairs it now wants into its own slots: 1,425 of its
-  4,034 loads fetched a pair that was in a borrowed slot of dies 1-3 at that moment. A pair
-  can so be on dies 1-3 twice, and in the table once.
-- The 768 loaded at the prompt's end were all on the dies earlier in the prompt.
+- The 768 loaded at the prompt's end: most were on the dies earlier in the prompt, in a slot that a
+  later layer's loads took.
 
-Removing the third kind (the cache keeps the pair where the prompt loaded it) took 1,600
-loads from a prompt and no time: those loads run on loaders with nothing else to do
-(step 353, not kept). What a prompt waits for is the upper layers' loads.
+Until step 373 there was a third kind: between the layers the cache loaded the pairs it wanted into
+its own slots while the prompt's loads of them were still on the dies. It saves the prompt no time
+to leave them out (step 353), but those of the upper layers were still under way when the reply began.

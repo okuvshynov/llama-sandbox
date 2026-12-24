@@ -448,6 +448,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   for (int L = 0; L < n_run; L++) {
     if (g_expert_log) g_expert_log->mark("layer", L, T);
     if (load) {  // between two layers: nothing is in flight on any die
+      load_adopt(L - 1);
       load_table(L - 1, false);
       if (cache && L > 0) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
       const auto tw = Clock::now();
@@ -501,12 +502,13 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   chunked = false;
   if (load) {
     if (cache) {
+      load_adopt(n_run - 1);
       load_table(n_run - 1, false);
       cache->step_layer(n_run - 1);
     }
     if (cache) cache->tokens_in(std::min(T, opt.cache_window));
     if (g_expert_log) g_expert_log->mark("prompt-end", T);
-    load_end(n_run - 1, true);
+    load_end(n_run - 1);
     if (g_expert_log) g_expert_log->mark("back-done", T);
   }
   if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk
@@ -541,10 +543,11 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     std::string by;
     for (size_t d = 0; d < dies.size(); d++)
       if (lent[d]) by += (by.empty() ? "" : ", ") + std::to_string(lent[d]) + " on GPU " + std::to_string(dies[d].dev);
-    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%s; %.1f GB), the host waited %.0f ms for them; %s %.0f ms%s%s\n",
+    fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%s; %.1f GB), the host waited %.0f ms for them; %s %.0f ms%s%s%s\n",
             ll.loads, ll.slots.size(), by.c_str(), (ll.loads + ll.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, ll.wait_ms,
             ll.back_waited ? "the borrowed pairs back in" : "the borrowed slots' loads left to the cache in", ll.back_ms,
             cache ? (" (" + std::to_string(ll.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
+            cache ? ("; " + std::to_string(ll.adopted) + " loaded experts kept in place by the cache").c_str() : "",
             ll.short_of ? (std::string("; ") + std::to_string(ll.short_of) + " pairs found no free slot").c_str() : "");
   }
   return true;

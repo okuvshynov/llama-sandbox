@@ -1,0 +1,32 @@
+# step 373: python3 results/prefill/1224-keep-in-place/ab.py 3; the build of the step's commit (parent 8b3fb00's fixes in both arms)
+# without = DS_CACHE_NO_ADOPT=1; fastest settings + --canon --prefill-load, a fresh engine per arm and round; sclk 6; 2026-12-24
+0 without  code        prompt  5749 tok  14.38 s  loads waited  1492 ms  kept     0  reply 300 tok  7.74 s  first 75  2.57 s  ids f7cb6160  60 C
+0 without  chinese     prompt  4860 tok  12.83 s  loads waited  1541 ms  kept     0  reply 300 tok  7.43 s  first 75  2.61 s  ids eb450a46  63 C
+0 without  barriers    prompt  5938 tok  14.47 s  loads waited  1584 ms  kept     0  reply 300 tok  8.77 s  first 75  2.75 s  ids f4360b8b  65 C
+0 without  licence     prompt  6370 tok  15.23 s  loads waited  1537 ms  kept     0  reply 300 tok  8.16 s  first 75  2.45 s  ids 21329367  66 C
+0 without  readme-30k  prompt 30507 tok  54.38 s  loads waited  1350 ms  kept     0  reply 300 tok  6.59 s  first 75  2.27 s  ids 72919b20  76 C
+0 with     code        prompt  5749 tok  14.43 s  loads waited  1501 ms  kept  2423  reply 300 tok  7.34 s  first 75  2.17 s  ids f7cb6160  70 C
+0 with     chinese     prompt  4860 tok  12.75 s  loads waited  1518 ms  kept  1320  reply 300 tok  7.49 s  first 75  2.50 s  ids eb450a46  71 C
+0 with     barriers    prompt  5938 tok  14.42 s  loads waited  1595 ms  kept  1369  reply 300 tok  8.74 s  first 75  2.68 s  ids f4360b8b  73 C
+0 with     licence     prompt  6370 tok  15.05 s  loads waited  1451 ms  kept  1182  reply 300 tok  8.01 s  first 75  2.36 s  ids 21329367  74 C
+0 with     readme-30k  prompt 30507 tok  54.70 s  loads waited  1304 ms  kept  1245  reply 300 tok  6.53 s  first 75  2.20 s  ids 72919b20  86 C
+1 with     code        prompt  5749 tok  14.40 s  loads waited  1486 ms  kept  2423  reply 300 tok  7.34 s  first 75  2.16 s  ids f7cb6160  73 C
+1 with     chinese     prompt  4860 tok  12.85 s  loads waited  1598 ms  kept  1330  reply 300 tok  7.48 s  first 75  2.51 s  ids eb450a46  75 C
+1 with     barriers    prompt  5938 tok  14.44 s  loads waited  1602 ms  kept  1372  reply 300 tok  8.63 s  first 75  2.63 s  ids f4360b8b  75 C
+1 with     licence     prompt  6370 tok  15.19 s  loads waited  1448 ms  kept  1188  reply 300 tok  8.01 s  first 75  2.38 s  ids 21329367  77 C
+1 with     readme-30k  prompt 30507 tok  55.54 s  loads waited  1274 ms  kept  1269  reply 300 tok  6.51 s  first 75  2.19 s  ids 72919b20  88 C
+1 without  code        prompt  5749 tok  14.41 s  loads waited  1496 ms  kept     0  reply 300 tok  7.74 s  first 75  2.59 s  ids f7cb6160  73 C
+1 without  chinese     prompt  4860 tok  12.84 s  loads waited  1583 ms  kept     0  reply 300 tok  7.45 s  first 75  2.60 s  ids eb450a46  75 C
+1 without  barriers    prompt  5938 tok  14.56 s  loads waited  1654 ms  kept     0  reply 300 tok  8.74 s  first 75  2.73 s  ids f4360b8b  76 C
+1 without  licence     prompt  6370 tok  15.25 s  loads waited  1528 ms  kept     0  reply 300 tok  8.17 s  first 75  2.47 s  ids 21329367  77 C
+1 without  readme-30k  prompt 30507 tok  55.83 s  loads waited  1350 ms  kept     0  reply 300 tok  6.58 s  first 75  2.27 s  ids 72919b20  88 C
+2 without  code        prompt  5749 tok  14.35 s  loads waited  1461 ms  kept     0  reply 300 tok  7.72 s  first 75  2.57 s  ids f7cb6160  74 C
+2 without  chinese     prompt  4860 tok  12.87 s  loads waited  1610 ms  kept     0  reply 300 tok  7.48 s  first 75  2.66 s  ids eb450a46  75 C
+2 without  barriers    prompt  5938 tok  14.67 s  loads waited  1808 ms  kept     0  reply 300 tok  8.77 s  first 75  2.72 s  ids f4360b8b  76 C
+2 without  licence     prompt  6370 tok  15.16 s  loads waited  1483 ms  kept     0  reply 300 tok  8.15 s  first 75  2.47 s  ids 21329367  78 C
+2 without  readme-30k  prompt 30507 tok  55.96 s  loads waited  1248 ms  kept     0  reply 300 tok  6.56 s  first 75  2.26 s  ids 72919b20  88 C
+2 with     code        prompt  5749 tok  14.42 s  loads waited  1491 ms  kept  2423  reply 300 tok  7.34 s  first 75  2.17 s  ids f7cb6160  75 C
+2 with     chinese     prompt  4860 tok  12.80 s  loads waited  1578 ms  kept  1338  reply 300 tok  7.41 s  first 75  2.51 s  ids eb450a46  76 C
+2 with     barriers    prompt  5938 tok  14.46 s  loads waited  1616 ms  kept  1369  reply 300 tok  8.71 s  first 75  2.65 s  ids f4360b8b  77 C
+2 with     licence     prompt  6370 tok  15.06 s  loads waited  1428 ms  kept  1210  reply 300 tok  8.02 s  first 75  2.36 s  ids 21329367  79 C
+2 with     readme-30k  prompt 30507 tok  56.57 s  loads waited  1204 ms  kept  1266  reply 300 tok  6.52 s  first 75  2.20 s  ids 72919b20  88 C

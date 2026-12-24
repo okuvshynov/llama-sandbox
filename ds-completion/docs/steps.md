@@ -15615,3 +15615,64 @@ this way until the dies' experts are faster.
 | `scripts/check.py speed --store` | all passed, 24 replies the stored bytes. 6,106 tokens 336.5 -> 348.6 t/s, 30,504 501.4 -> 540.3 (new baselines); 1,989 143.6, 2.6% under its baseline, which stays: inside its 3%, though at its lower edge, and 0.9% in the A/B. As a chat turn 409 at 6,109, 562 at 30,507 |
 | generation, in the same | mean 48.56 t/s against 48.80 (-0.5%), seven of eight prompts 0.4-1.0% lower: inside the check's 2%; whether the 15 slots cost it was not measured |
 | the workstation with huge pages (issue 188), 30,507 tokens, three runs | 562.2 t/s, was 520.0 with #210 (+8.1%); generation 45.2, was 44.5 |
+
+## Step 373: a prompt's loaded experts kept in place by the cache
+
+**The question.** The start of a reply after a long prompt is its slowest part (29% of the expert uses on the CPU in its first
+fifth, 8% in the last), and 1,200-2,100 loads are under way then. What are they, and can they be avoided?
+
+**What the logs say** (`--log-experts` and `--log-routing` of the same replies, replayed). 83% of these loads at 30,507 tokens and
+96-98% on four prompts of about 6,000 fetch an expert that the prompt itself had on a die, in a borrowed slot that a later layer took. The
+upper 20 layers run in the last 4-5 s, when the loaders of dies 2 and 3 are full with the prompt's own loads, so the cache's wait
+behind them. Loading earlier is not possible: a layer's choices are known when it has run.
+
+**Step 353 again.** The cache keeps such an expert where it is and gives a slot of its own for it. Step 353 built that and dropped it: 1,600
+loads fewer and no time. That was so while the prompt waited 0.7 s for its last loads, which let the others finish too; step 354
+took that wait out right after, and since then the reply pays. The patch of step 353, on today's code: `ExpertCache::adopt`,
+`Runtime::load_adopt`; `DS_CACHE_NO_ADOPT=1` is the run without it.
+
+**The runs** (`results/prefill/1224-keep-in-place/`: `ab.py`, a fresh engine each, three rounds in turn; the same ids in all 30 replies; means):
+
+| prompt | tokens | kept | the first 75 tokens | 300 tokens | the prompt |
+|---|---|---|---|---|---|
+| C++ code | 5,749 | 2,423 | 2.58 -> 2.17 s, **+18.9%** | 7.73 -> 7.34 s, **+5.4%** | -0.3% |
+| Chinese document | 4,860 | 1,329 | 2.62 -> 2.51, +4.7% | 7.45 -> 7.46, -0.1% (overlap) | +0.4% |
+| kernel document | 5,938 | 1,370 | 2.73 -> 2.65, +3.0% | 8.76 -> 8.69, +0.8% (overlap) | +0.9% |
+| licence | 6,370 | 1,193 | 2.46 -> 2.37, +4.1% | 8.16 -> 8.01, +1.8% | +0.8% |
+| README | 30,507 | 1,260 | 2.27 -> 2.20, +3.2% | 6.58 -> 6.52, +0.9% | -0.4% |
+| all | | | **+6.5%** | **+1.7%** | 0.0% |
+
+The first 75 tokens are faster on every prompt with no overlap. The replay had said +2.4% for 300 tokens of the four shorter ones and +2.6% for the
+README: too much, most of all there. The gain is at the start only, so a long reply does not see it.
+
+**Two ways to lose a slot, found on the way** (issue #221; both in the code before). An expert has one place in the table, so a second
+slot with it is used by nothing until the cache happens to take it:
+- a cancelled prompt loaded the lenders back without looking whether a swap had brought one into another slot by then (up to 87
+  slots of 6,058 after one cancel). It now chooses as at a normal end;
+- a swap still under way when a prompt begins: the prompt loads the same expert, and after its layer the table forgot the slot the swap had
+  filled. No cancel needed, only requests close together.
+Keeping experts in place would have made the first one common. `tests/moves_check.py`, new in `default`, replays the log of a
+cancelled prompt and what follows; it failed on the code before and on the first fix alone.
+
+**A third, in the first form of this change**, found by that check in `default`: a swap from before the prompt ended while layer 0 ran, after
+the cache had looked; the cache kept the prompt's copy, and then the swap's entered the table too. An expert that a swap is loading is
+now never kept in place. It passed the check twice before it failed, so the check now makes the case common: eight short prompts of
+different text, each followed by a long one, and more loads a second (5-11 such overlaps a run; the first form fails).
+
+**Not kept, or not tried** (replays only, less generation time): more loads a second, victims balanced over the dies, another window: 0-0.3%;
+the end's refill 0.2 s earlier: +0.4% more; die 0's fixed experts changed once before the reply: +1-2% without the cost of its loads;
+experts chosen anew in the pause between two turns: +0.2%, with die 0's +1.3% (five conversations of four turns).
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all 15 passed (465 s) |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all 15 passed (622 s) |
+| `scripts/check.py speed`: generation, the held-out prompts | 48.46 t/s against 48.80: the same; the same bytes |
+| the prompt, 6,106 / 30,504 tokens | 350.5 / 541.1 t/s against 348.6 / 540.3: the same |
+| the prompt, 1,989 tokens | 142.2 t/s against 147.45: 3.6% slower, limit 3%. Not this step (below) |
+| a chat turn after 6,109 / 30,507 tokens (recorded) | the reply 33.62 -> 35.86 / 44.95 -> 45.36 t/s; the prompt 409.3 -> 408.2 / 562.0 -> 561.5 |
+
+**The 1,989-token prompt**, which runs without the cache here. Three builds in turn, four runs each: before step 372 (46627eb) 145.5 t/s,
+after it (151f520) 143.4, this step 142.7. This step's runs and those of the build before it overlap (141.5-144.3 and 141.9-145.3), and it changes nothing without the cache. Step 372
+did cost this prompt about 1.5%, in the wait for the loads (6.3 -> 6.7 s): it had been read as unchanged. The baseline is left as it is.
