@@ -15533,3 +15533,34 @@ still pays is still open.
 | `scripts/check.py unit`, `scripts/tidy.sh` | pass, 0 findings |
 | `scripts/check.py default` | pass (364 s; `results/draft-prior/check-default.txt`) |
 | `scripts/check.py speed --store` | pass (1,480 s): mean 46.94 -> 48.80 t/s, 16/16 held-out, 6/6 prefill and 2/2 long outputs the stored bytes; `tests/data/speed/baseline.tsv`, `results/speed/history.tsv` and the README status updated. p6000's prefill 149.03 t/s (was 144.42, +3.2%) was also stored; the draft rule does not touch prefill, so that is a rerun difference. `results/timing/run.sh` rerun for `results/timing/step.txt` and `docs/timing.md`. |
+
+## Step 371: why the 1,989-token prompt moves between 144 and 151 t/s
+
+**The question.** The speed check's shortest prompt goes back and forth: 144.42 to 150.70 t/s in the 11 checks
+since step 361, with nothing in between that touched it, while a check's two repeats at 6,106 and 30,504 tokens are within 1%. Steps 359
+and 360 saw "two levels" and took them for the machine's state. The baseline followed whichever came last: lowered in
+step 360, raised in step 370. What moves it, does it matter to a user, and what should be stored?
+
+**The runs** (`results/prefill/1223-short-prompt-levels/`, its `README.txt` names each file). The whole difference is in the host's
+wait for the prompt's loads: 5.7 to 6.4 s of 13.1 to 13.8. In that setting, without the cache, a loader thread per die
+copies each expert into a pinned buffer and the die fetches it from there.
+
+| tried | found |
+|---|---|
+| the loader threads on cores of their own, against free (4 runs each) | not it: both have fast and slow runs (13.24-13.71 s, 13.37-13.75). All three on one core: 24 s |
+| the loads by die, 12 traced runs | all three dies slow down together, by about 0.15 ms of 2.7-3.5 a load, from the first quarter of the prompt to the last. The runs fill the range: there are no two levels |
+| the pinned buffers' place in memory: 40 sets of them, each measured twice | not it: a set that was slow is not slow again (correlation 0.3 for a load, 0 for its copy); 2 MB pages the same |
+| 7 prompts in each of 4 processes | it moves inside a process too (13.28-13.69 s). The first prompt is the slowest of its process in all four, in three of them by 0.2-0.35 s against the others' mean; the check only sees first prompts |
+| the parts of a load | the CPU's copy is 2.3-2.45 ms of 3.0-3.55, and the slower prompts are those with slower copies |
+| four other cores kept busy, without memory work, during every second prompt | 13.39-13.53 s (7 prompts) against 13.46-13.71 (7, without the first): 0.8% faster and half the spread |
+| the fastest settings, whose loads are direct (no CPU copy), 7 processes | **9.69-9.77 s, 204 t/s: 0.4% either way** |
+
+**The answer.** This prompt spends almost half of its time waiting for loads, and most of a load is one CPU thread's
+copy, whose speed moves by a few percent. The CPU's own power management is a part of it (the busy cores); the rest
+was not separated: the clock of the CPU's memory side can be read by root only. The long prompts wait as many seconds or fewer in
+a much longer time, so it does not show there. Nobody who uses `scripts/fastest.sh` sees it.
+
+**The decision.** The engine stays as it is. The baseline of this prompt is the mean of the 11 checks since step 361,
+147.45 t/s (today's 12 runs without traces give the same, 13.49 s), and its limit is 3% instead of 2%: every
+one of the 11 checks is inside it, and every run of today's in the check's setting. A change of less than 3% at this length needs builds run in turn
+(`scripts/ab.py`), better with the fastest settings.

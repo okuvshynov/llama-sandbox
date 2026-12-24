@@ -96,7 +96,7 @@ const S2 = [{label: "held-out prompts, mean", color: "--s1", get: p => p.mean}];
   if (b) f.push(`<span>generation: <b>${fx(b.mean, 2)}</b> t/s (step ${esc(b.step)}${a !== b ? `; ${fx(a.mean, 2)} at step ${esc(a.step)}` : ""})</span>`);
   document.getElementById("facts").innerHTML = f.join("");
   const lp = lastWith(p => p.flags.prefill), lh = lastWith(p => p.flags.heldout);
-  document.getElementById("note1").innerHTML = "Two prompts cut from one document, 128 tokens generated after each. " +
+  document.getElementById("note1").innerHTML = "One document and two cuts of it, up to 128 tokens generated after each. The shortest prompt moves by 2.5% either way with nothing changed (step 371): its ups and downs of that size are not gains or losses. " +
     (lp ? `Latest flags: <span class="mono">${esc(lp.flags.prefill)}</span>. ` : "") +
     "Each point used the prompt path its step was about, so the flags change along the line; hovering a point shows them.";
   document.getElementById("note2").innerHTML = "Mean of the " + DATA.heldout.length + " held-out prompts, 300 generated tokens each (the reasoning prompt up to 500), with the fastest settings for generation" +

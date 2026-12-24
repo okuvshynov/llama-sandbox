@@ -50,8 +50,8 @@ How to read a cell, for example "313 (-6.1%)":
   tokens, as its steps score their tokens against the same 30,000 keys.
 - **A prompt of 1,989 tokens** did not get faster: 138 t/s before, 136 after step 360, and
   135 to 140 between. The upper layers skip little at that length, and the loads of the
-  experts set its time. It has two levels, about 135 and 139.5, whose cause is not known
-  (steps 359, 360).
+  experts set its time. What looked like two levels, about 135 and 139.5 (steps 359, 360), is
+  the spread of the CPU's copies in those loads (step 371).
 - **With the fastest settings**, as a chat turn (step 360): 355 t/s at 6,109 tokens and 460
   at 30,507.
 

@@ -1,0 +1,58 @@
+diff --git a/ds-completion/src/expert_loader.cpp b/ds-completion/src/expert_loader.cpp
+index 6c4e94a..3efbb0c 100644
+--- a/ds-completion/src/expert_loader.cpp
++++ b/ds-completion/src/expert_loader.cpp
+@@ -57,6 +57,8 @@ void load_stage_free(LoadStage& st) {
+   st.dev = -1;
+ }
+ 
++double g_x_wait[4], g_x_copy[4], g_x_all[4];
++long g_x_n[4];
+ void load_expert(LoadStage& st, ExpertPool& p, int slot, const Layer& l, int e, bool direct) {
+   if (slot < 0 || slot >= p.n_slots) throw std::runtime_error("load_expert: bad slot");
+   const size_t base = (size_t)slot * p.slot_bytes;
+@@ -66,11 +68,15 @@ void load_expert(LoadStage& st, ExpertPool& p, int slot, const Layer& l, int e,
+     const uint8_t* src = (const uint8_t*)t->data + (size_t)e * t->nb[2];
+     const int b = st.next;
+     st.next ^= 1;
++    const auto x0 = Clock::now();
+     CHECK(hipEventSynchronize(st.free[b]));  // at most 2 matrices in flight
++    const auto x1 = Clock::now();
+     if (!direct) {
+       memcpy(st.host[b], src, bytes);
+       src = st.host[b];
+     }
++    g_x_wait[st.dev] += std::chrono::duration<double, std::milli>(x1 - x0).count();
++    g_x_copy[st.dev] += ms_since(x1);
+     if (direct) {  // one copy per registered piece the matrix touches (a copy may not span two)
+       const uintptr_t a0 = (uintptr_t)src, a1 = a0 + bytes;
+       uintptr_t a = a0;
+@@ -240,6 +246,7 @@ void ExpertLoader::work_loop(int d) {
+     load_expert(st, p, r.slot, m.layers[r.layer], r.expert, registered);
+     CHECK(hipEventRecord(fin, st.s));
+     CHECK(hipEventSynchronize(fin));
++    g_x_all[p.dev] += ms_since(ta), g_x_n[p.dev]++;
+     if (d < kFatalDies) g_fatal_loads_done[d]++;
+     if (g_expert_log) g_expert_log->ev("done", d, r.slot, r.layer, r.expert);
+     std::lock_guard<std::mutex> lk(mu);
+diff --git a/ds-completion/src/rt_prefill.cpp b/ds-completion/src/rt_prefill.cpp
+index 8fd8b44..2c42419 100644
+--- a/ds-completion/src/rt_prefill.cpp
++++ b/ds-completion/src/rt_prefill.cpp
+@@ -527,6 +527,16 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+     std::string by;
+     for (size_t d = 0; d < dies.size(); d++)
+       if (lent[d]) by += (by.empty() ? "" : ", ") + std::to_string(lent[d]) + " on GPU " + std::to_string(dies[d].dev);
++    {
++      extern double g_x_wait[4], g_x_copy[4], g_x_all[4];
++      extern long g_x_n[4];
++      fprintf(stderr, "# timers");
++      for (int d = 1; d < 4; d++) {
++        fprintf(stderr, " | GPU %d: load %.3f copy %.3f wait %.3f", d, g_x_all[d] / g_x_n[d], g_x_copy[d] / g_x_n[d], g_x_wait[d] / g_x_n[d]);
++        g_x_all[d] = g_x_copy[d] = g_x_wait[d] = 0, g_x_n[d] = 0;
++      }
++      fprintf(stderr, "\n");
++    }
+     fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%s; %.1f GB), the host waited %.0f ms for them; %s %.0f ms%s%s\n",
+             ll.loads, ll.slots.size(), by.c_str(), (ll.loads + ll.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, ll.wait_ms,
+             ll.back_waited ? "the borrowed pairs back in" : "the borrowed slots' loads left to the cache in", ll.back_ms,
