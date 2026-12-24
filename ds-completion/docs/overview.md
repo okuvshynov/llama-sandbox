@@ -1,4 +1,4 @@
-# ds-completion: overview (2026-12-22)
+# ds-completion: overview (2026-12-24)
 
 A ~20-minute read: what was built, how it works, what we measured, what we learned, and what
 is next, as things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
@@ -80,8 +80,8 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   block before has computed (the *pre-mix*).
 - **Routed experts on GPUs** (`src/expert_pool.hip`, `src/fp4_moe.hip`): each die holds a pool of
   expert slots (18.8 MB each). A placement file ranks (layer, expert) pairs by how often the router
-  chose them in a 30-prompt study; at startup the top ones that fit are uploaded (6,070 of the 15,360 experts =
-  39.5%, with the draft at the default context; the rest of the dies' memory: [timing.md](timing.md), "Memory"). The fp4 kernel is exact too: a block's products are summed as integers, so an expert gives the same bits on any die and on the CPU ([numerics.md](numerics.md)).
+  chose them in a 30-prompt study; at startup the top ones that fit are uploaded (6,058 of the 15,360 experts =
+  39.4%, with the draft at the default context; the rest of the dies' memory: [timing.md](timing.md), "Memory"). The fp4 kernel is exact too: a block's products are summed as integers, so an expert gives the same bits on any die and on the CPU ([numerics.md](numerics.md)).
 - **Routed experts on the CPU** (`src/cpu_moe.cpp`): an AVX-512 kernel reading the mxfp4 weights in
   place from the memory-mapped GGUF; exact; a cold call ~0.25-0.3 ms per expert after the
   runtime's wait for the GPU (README steps 77-82: neither DRAM nor arithmetic alone sets it).
@@ -210,7 +210,7 @@ accepted draft and one more.
 ## 7. What is next
 
 The list with each item's status is [docs/plan.md](plan.md); this is what is open in it at
-step 369, largest first. Nothing here is decided beyond what the plan says.
+step 373, largest first. Nothing here is decided beyond what the plan says.
 
 1. **The CPU's experts at the start of a reply.** The largest measured gap: +24% on the held-out
    mean with the right experts on the dies from the first token (step 325, a bound). Open, not
@@ -220,8 +220,8 @@ step 369, largest first. Nothing here is decided beyond what the plan says.
    items 17, 18: planned; step 76's first try gave +0.6%). Fusing the small kernels is not
    planned (step 324: 1-4% by estimate).
 3. **The prompt** (plan item 37, in progress): with `--prefill-load` die 0's dense work is the
-   limit and the other three dies are idle half of the time (step 363); next is to try parts
-   of its work on the other dies; the whole list is at the end of [prefill.md](prefill.md).
+   limit and the other three dies are idle about half of the time. A long prompt's shared expert runs on them since
+   step 372, which used up the slack inside a unit; what could move next is a layer's units in turn on two dies; the whole list is at the end of [prefill.md](prefill.md).
 4. **The load** (plan item 36): the model on huge pages is an option (step 323); whether it
    becomes the default, and the pool reserved at boot, is open.
 5. **The code's hard places** (plan item 38, in progress): the list of places readers found hard to

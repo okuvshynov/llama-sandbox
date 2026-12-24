@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-23, step 369)
+# How the prompt is processed (2026-12-24, step 373)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-363 for the rest); what is planned is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-373 for the rest); what is planned is
 in [plan.md](plan.md), item 37. What each of steps 347-360 gave, in one table:
 [prefill-improvements.md](prefill-improvements.md).
 
@@ -15,7 +15,7 @@ the first part in one of three ways and always ends with `decode(last token)`.
 The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. (The words for
 the layers' attention, kv source, compressor, indexer, reader, candidate blocks, and the pre-mix: [overview.md](overview.md), section 3.) Die 0
 does the dense work of every layer (attention, router, shared expert). The routed experts run
-where they are: on a die that holds them (6,523 of the 15,360 with `placements/study30.txt` and no draft, 6,070 with it) or
+where they are: on a die that holds them (6,484 of the 15,360 with `placements/study30.txt` and no draft, 6,058 with it) or
 on the CPU.
 
 | | option | 1,989 tokens | what limits it |
@@ -161,7 +161,7 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
   layer's input, the compressor's projections, the compressed KV and the index keys. No
   attention, no indexer, no experts, and nothing written back to the carry.
 
-Per prompt 10,833 loads and 768 on the way back, 218 GB over the bus, whatever the length.
+Per prompt 10,848 loads and 768 on the way back, 218 GB over the bus, whatever the length.
 The host waits 2.9-3.3 s for them in all at 30,504 and at 6,106 tokens, 1.2 with the cache (step 361's traces), nearly all of it in the
 layers above 20, which run few tokens (0.3 s before step 347); at 2,000
 tokens 5.7-5.8 s of 13.3 without the cache: a faster prompt of that length waits for the bus. The way back
@@ -197,7 +197,7 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-`--prefill-load`, per prompt token (step 363's traces,
+`--prefill-load`, per prompt token (step 363's traces, from before step 372 moved the shared expert off die 0;
 `results/prefill/1222-fp8-ahead/`, one run each from a cool start; a layer from 20 up runs only the
 prompt's last tokens in full, so its time is spread over all of them):
 

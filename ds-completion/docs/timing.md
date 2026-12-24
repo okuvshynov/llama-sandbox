@@ -142,8 +142,8 @@ Die 0's work per prompt token: the attention core 1.9 ms, its output 1.35, the i
 CPU sets the pace; dies 1-3 run their experts 10-12% of the time (step 212's traces, `results/trace/prefill/`).
 The host issues the fronts for 0.74 ms per token and never waits for a GPU.
 
-**Scale:** a 30,000-token document takes ~6.5 min at ~77 t/s, a little over a minute with `--prefill-load` (its speed: the status in README.md; 2.9 min at 176 t/s before step 347; it took ~30 min token by token).
-10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.7 min
+**Scale:** a 30,000-token document takes ~6.5 min at ~77 t/s, about a minute with `--prefill-load` (its speed: the status in README.md; 2.9 min at 176 t/s before step 347; it took ~30 min token by token).
+10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.4 min
 at the held-out mean).
 
 ## A request through the server
@@ -210,7 +210,7 @@ overwritten, so outputs never depend on load timing.
 **What the cache asks for:** every 8 tokens it swaps the most-used experts not on a GPU for the
 least-used ones that are, at up to 800 loads/s. In 300-token runs it starts 310-465 loads/s,
 **~11-12 per generated token**, about a quarter of what the links could carry (README step 62's
-runs). A token takes ~22 ms (at ~45 t/s); a missed expert costs the CPU ~0.25-0.3 ms on the critical path, a load
+runs). A token takes ~20 ms (at the held-out mean); a missed expert costs the CPU ~0.25-0.3 ms on the critical path, a load
 ~2 ms of one GPU's copy engine in the background.
 
 **What loads cost generation:** not nothing. Loading at 100 / 200 loads/s cost a decode 1-2% / 5%
@@ -231,14 +231,15 @@ decode time at best against a 10% bound for perfect guesses (step 64).
 
 ## Memory
 
-Expert slots fill 88% of the four GPUs: 21.8 GB on die 0 and 33.2 GB on each other die, a slot
+Expert slots fill 88% of the four GPUs: 21.9 GB on die 0 and 33.1 GB on each other die, a slot
 18.8 MB. Die 0 also holds the dense fp8 weights (6.88 GB), the small weights (1.92),
-activations and scratch (0.99), the sequence's state at 65,536 tokens of context (0.50), the
+activations and scratch (0.98), the sequence's state at 65,536 tokens of context (0.50), the
 draft's own weights (0.79; its 384 routed experts are 384 slots of die 0's pool, step 123) and
-what requests need (0.34, step 320), so the model's experts have 775 slots there against
-1,765 on each other die: 6,070 pairs at startup, 39.5% (the ledger of step 325's runs, with
-the model on the hugetlb pool; from the page cache the registration's page tables take
-0.3-0.5 GB per die and die 0 has 708, steps 201, 320). The runtime prints this ledger at
+what requests need (0.34, step 320), so the model's experts have 778 slots there against
+1,760 on each other die (5 fewer since step 372, for the shared expert's weights and buffers): 6,058 pairs at
+startup, 39.4% (the ledger of a run of 2026-12-24, the model in the page cache after a boot's sequential
+read). The registration's page tables come out of the 0.75 GB left free on each die: 0.03-0.06 GB in
+that run, 0.3-0.5 when the page cache was laid out badly (step 201). The runtime prints this ledger at
 startup, with each die's free memory by the kernel's count (step 321).
 
 ## Fixed costs
