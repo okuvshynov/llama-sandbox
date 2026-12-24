@@ -274,18 +274,3 @@ void ExpertCache::step(int M) {
   }
   start_loads(start);
 }
-
-std::vector<int> ExpertCache::top_nonresident(int L, int n) const {
-  std::vector<int> e;
-  for (int x = 0; x < n_expert; x++) {
-    const int k = pairs.key(L, x);
-    if (!on_die(table[k]) && count[k] > 0) e.push_back(x);
-  }
-  const int n_take = std::min(n, (int)e.size());
-  std::partial_sort(e.begin(), e.begin() + n_take, e.end(), [&](int a, int b) {
-    const int ka = pairs.key(L, a), kb = pairs.key(L, b);
-    return count[ka] != count[kb] ? count[ka] > count[kb] : last_use[ka] > last_use[kb];
-  });
-  e.resize(n_take);
-  return e;
-}
