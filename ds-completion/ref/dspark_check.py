@@ -2,7 +2,7 @@
 """The official DSpark draft (model.py forward_spec) fed with *our* main hidden states, to tell a
 difference in the draft head from a difference in what the main model hands it.
 
-    ~/venvs/ds-ref/bin/python ref/dspark_check.py data/ref/x-dspark.pt ours.bin --dspark DIR
+    ~/venvs/ds-ref/bin/python ref/dspark_check.py data/ref-1214/x-dspark.pt ours.bin --dspark DIR
 
 ours.bin and ours.bin.hidden come from ds-test --e2e ... --dspark-out ours.bin; x-dspark.pt
 from ds_ref.py --dspark (its token sequence and anchors). Runs in the fp32 + fake-quant variant.

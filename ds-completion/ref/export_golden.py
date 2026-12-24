@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convert a ds_ref.py golden file (.pt) into a flat format the C++ tests read without torch.
 
-    ~/venvs/ds-ref/bin/python ref/export_golden.py data/ref/hello.pt data/golden/hello
+    ~/venvs/ds-ref/bin/python ref/export_golden.py data/ref-1214/hello.pt data/golden-1214/hello
 
 Writes <dir>/data.bin (all tensors back to back) and <dir>/index.txt, one line per tensor:
 

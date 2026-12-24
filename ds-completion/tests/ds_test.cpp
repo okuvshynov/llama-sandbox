@@ -1,7 +1,7 @@
 // ds-test: the GPU Runtime against the official reference's golden runs (ref/ds_ref.py, exported
 // with ref/export_golden.py). Built with make HIP=1 only (bin-hip/ds-test).
 //
-//   ds-test -m <model> -g data/golden/hello-fp32 --runtime <dense-fp8.gguf> [--layers 0-39] [-t 16] [--gpu 0]
+//   ds-test -m <model> -g data/golden-1214/hello-fp32 --runtime <dense-fp8.gguf> [--layers 0-39] [-t 16] [--gpu 0]
 //       Teacher-forced, per layer: every block gets the reference's own input for every step
 //       (the prompt, then each decoded token), and its outputs are compared to the reference's.
 //       Errors cannot accumulate across layers, so each row tests one layer's arithmetic in
@@ -195,7 +195,7 @@ int main(int argc, char** argv) {
     return 0;
   }
   if (!G.get(0, 0, "attn_in")) {  // (a set cut by ref/trim_golden.py has the tokens and logits only)
-    fprintf(stderr, "golden %s has no per-layer tensors: it serves --e2e only; the per-layer table needs the whole set (data/golden/)\n", gdir.c_str());
+    fprintf(stderr, "golden %s has no per-layer tensors: it serves --e2e only; the per-layer table needs the whole set (data/golden-1214/)\n", gdir.c_str());
     return 1;
   }
 

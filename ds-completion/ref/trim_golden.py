@@ -2,7 +2,7 @@
 """A golden set cut down to what an end-to-end run reads: per step the token ids and the
 reference's logits (README step 187). No torch.
 
-    python3 ref/trim_golden.py data/golden/readme1100 tests/data/e2e/readme1100
+    python3 ref/trim_golden.py data/golden-1214/readme1100 tests/data/e2e/readme1100
 
 A golden set (export_golden.py) holds every layer's tensors: 0.1 to 65 GB, not in git.
 `ds-test --e2e` reads only each step's `tokens` (what to run) and `logits` (to print the

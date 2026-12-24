@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare per-step logits of a ds_ref.py golden file against another implementation's.
 
-    ~/venvs/ds-ref/bin/python ref/compare_logits.py data/ref/hello.pt data/llama/hello.f32
+    ~/venvs/ds-ref/bin/python ref/compare_logits.py data/ref-1214/hello.pt data/llama/hello.f32
 
 The other side is a raw float32 file of [steps][n_vocab] (llama-logits --out, later
 ds-test --e2e). Per step: argmax agreement, top-5 overlap, KL(ref || other) of the
