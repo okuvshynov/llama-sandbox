@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
   time("fp8_quant_act 5120", R, [&] { fp8_quant_act(x, q8, s8, 1, 5120, s); });
   time("fp8_quant_act 32768", R, [&] { fp8_quant_act(x, q8, s8, 1, 32768, s); });
   time("rms_norm 1280", R, [&] { k_rms_norm(x, small, y, 1280, 1, 1e-20f, s); });
-  time("rope 64 heads", R, [&] { k_rope(y, 64, 512, 64, freqs, 100, false, s); });
+  time("rope 64 heads", R, [&] { k_rope(y, 64, 512, 64, freqs, 100, Rope::Apply, s); });
   time("kv_finish 512", R, [&] { k_kv_finish(x, small, 512, 64, freqs, 100, 1e-20f, ring, s); });
   time("gemv_f32 hc_fn 24 x 20480", R, [&] { k_gemv_f32(hcfn, 24, 4 * E, h, small, part, s); });
   time("hc_split", R, [&] { k_hc_split(h, 4 * E, small, small, small, 1e-20f, 1e-6f, 20, small, small + 4, small + 8, s); });

@@ -341,18 +341,18 @@ __global__ void rope_kernel(float* x, int n_heads, int head_dim, int rope_dim, c
   p[1] = a * sn + b * c;
 }
 
-void k_rope(float* x, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos, bool inverse, hipStream_t s) {
+void k_rope(float* x, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos, Rope dir, hipStream_t s) {
   const int n = n_heads * rope_dim / 2;
-  rope_kernel<<<cdiv(n, 256), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos, inverse, 0, 1);
+  rope_kernel<<<cdiv(n, 256), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos, dir == Rope::Undo, 0, 1);
 }
-void k_rope_m(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, bool inverse,
+void k_rope_m(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, Rope dir,
               hipStream_t s) {
   const int n = n_heads * rope_dim / 2;
-  rope_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos0, inverse, n_heads * head_dim, 1);
+  rope_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos0, dir == Rope::Undo, n_heads * head_dim, 1);
 }
 void k_rope_step(float* x, int M, int n_heads, int head_dim, int rope_dim, const float* freqs, int pos0, int pos_step, hipStream_t s) {
   const int n = n_heads * rope_dim / 2;
-  rope_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos0, false, n_heads * head_dim, pos_step);
+  rope_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(x, n_heads, head_dim, rope_dim, freqs, pos0, /*inverse=*/false, n_heads * head_dim, pos_step);
 }
 
 // ================================================================== hyper-connections

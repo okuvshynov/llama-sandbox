@@ -1,8 +1,8 @@
 // The prompt's loads (--prefill-load; README steps 216, 219, 230, 231): before a layer of the
 // prompt runs, the experts of that layer that no die holds are loaded into borrowed slots, and
 // the slots are given back when the prompt ends. Runtime::prefill_layers (rt_prefill.cpp) drives it:
-// load_begin, then per layer load_submit / load_wait / load_table, then load_end. The state is
-// Runtime::prompt_loads (PromptLoads, rt.h).
+// load_begin, then per layer load_submit / load_wait / loads_into_table / loads_out_of_table,
+// then load_end. The state is Runtime::prompt_loads (PromptLoads, rt.h).
 #include "rt.h"
 
 #include <algorithm>
@@ -289,7 +289,7 @@ void Runtime::load_adopt(int L) {
 
 void Runtime::load_end(int L_on) {
   const auto t0 = Clock::now();
-  load_table(L_on, false);
+  loads_out_of_table(L_on);
   for (int L = 0; L < n_run; L++) {  // loads still in flight (the next layer's): their slots are written in order, the pair after them
     if (prompt_loads.waiting[L] > 0) load_wait(L);
     prompt_loads.held[L].clear();

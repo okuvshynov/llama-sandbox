@@ -176,10 +176,10 @@ std::vector<int32_t> Runtime::forward_chunk(const std::vector<int32_t>& toks, bo
   return next;
 }
 
-void Runtime::mark(int slot) { mark_state(false, slot); }
+void Runtime::mark(int slot) { mark_state(/*restore=*/false, slot); }
 void Runtime::rewind(int slot) {
   if (slot < 0 || slot >= kMarks || mark_past[slot] < 0) throw std::runtime_error("rewind without a mark");
-  mark_state(true, slot);
+  mark_state(/*restore=*/true, slot);
 }
 
 // What a request can need on the home die beyond the per-token buffers, allocated at startup:

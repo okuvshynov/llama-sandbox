@@ -437,7 +437,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   // A prompt that can be stopped: a layer's state runs ahead of the layers after it, so a stop
   // between two layers puts the sequence back where the prompt began (the chunk path keeps its
   // finished chunks; here nothing of a stopped prompt is kept)
-  if (prefill_stop) mark_state(false, kMarks - 1);
+  if (prefill_stop) mark(kMarks - 1);
   // step 216: a layer's missing experts are on the dies before it runs; the next layer's are
   // loaded while it runs
   const bool load = opt.prefill_load && load_begin();
@@ -449,19 +449,19 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
     if (g_expert_log) g_expert_log->mark("layer", L, T);
     if (load) {  // between two layers: nothing is in flight on any die
       load_adopt(L - 1);
-      load_table(L - 1, false);
+      loads_out_of_table(L - 1);
       if (cache && L > 0) cache->step_layer(L - 1);  // step 231: the cache's swaps among the layers done
       const auto tw = Clock::now();
       load_wait(L);
       prompt_loads.wait_ms += ms_since(tw);
       if (!trace_path.empty()) trace_host(("waiting for the loads of layer " + std::to_string(L)).c_str(), tw, Clock::now(), 3);
-      load_table(L, true);
+      loads_into_table(L);
       load_submit(L + 1);
       if (shared_away(p, L + 1)) shared_load(L + 1);
     }
     if (prefill_stop && prefill_stop()) {
       if (load) load_end(L);
-      mark_state(true, kMarks - 1);
+      rewind(kMarks - 1);
       return false;
     }
     const auto t0 = Clock::now();
@@ -503,7 +503,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   if (load) {
     if (cache) {
       load_adopt(n_run - 1);
-      load_table(n_run - 1, false);
+      loads_out_of_table(n_run - 1);
       cache->step_layer(n_run - 1);
     }
     if (cache) cache->tokens_in(std::min(T, opt.cache_window));
