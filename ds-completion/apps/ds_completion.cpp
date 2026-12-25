@@ -2,7 +2,7 @@
 //
 //   ds-completion -m <model-00001-of-000NN.gguf> --rt <dense-fp8.gguf> (-p "prompt" | -f prompt.txt | -i | --requests)
 //                 [--chat | --think [--effort 75]] [-n 128] [-t 16] [--max-ctx 65536] [--record run.json [--record-label k=v,...]]
-//                 [--gpu D] [--placement file [--moe-dies 0,1,2,3] [--cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]]] [--profile]
+//                 [--gpu D] [--placement file [--moe-dies 0,1,2,3] [--split-head] [--cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]]] [--profile]
 //
 // The prompt first, then the reply: the prompt in chunks of --prefill-chunk, then one token per
 // step or, with --dspark --spec, several (the same output). Greedy unless --temp is given. --chat wraps the
@@ -194,6 +194,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--cache-window") args.rt.cache_window = atoi(next());
     else if (a == "--cache-min") args.rt.cache_min = atoi(next());  // runtime: a newcomer's least uses in the window
     else if (a == "--cache-wait") args.rt.cache_wait = true;
+    else if (a == "--split-head") args.rt.split_head = true;  // runtime: the output head's rows over the dies (split_head.h)
     else if (a == "--moe-dies") {
       args.rt.moe_dies.clear();
       for (char* q = (char*)next(); *q;) { args.rt.moe_dies.push_back((int)strtol(q, &q, 10)); if (*q == ',') q++; }
@@ -237,7 +238,7 @@ static int parse_args(int argc, char** argv, Args& args) {
             "usage: ds-completion -m <model.gguf> --rt <dense-fp8.gguf> (-p \"prompt\" | -f prompt.txt | -i | --requests) [options]\n"
             "  the prompt's format:   --chat | --think [--effort 1-100|low|high|max] [--think-show all|line|none]\n"
             "  generation:            -n N   --temp T [--top-p P] [--seed S]   --max-ctx N   -t N\n"
-            "  GPUs and experts:      --gpu D   --placement FILE [--moe-dies 0,1,2,3]\n"
+            "  GPUs and experts:      --gpu D   --placement FILE [--moe-dies 0,1,2,3] [--split-head]\n"
             "  the expert cache:      --cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]\n"
             "  speculative decoding:  --dspark <draft.gguf> --spec [--spec-n N]\n"
             "  the prompt's path:     --prefill-load [--prefill-load-min N] | --prefill-layers   --prefill-chunk N\n"
@@ -270,12 +271,12 @@ static bool write_record(FILE* record, const Args& args, const RtOptions& ro, co
   fprintf(record, "  \"args\": {\"mode\": %s, \"effort\": %d, \"n\": %d, \"threads\": %d, \"runtime\": %s, \"canon\": true, \"spec\": %s,\n"
                   "           \"placement\": %s, \"cache_loads\": %g, \"cache_period\": %d, \"cache_window\": %d, \"cache_min\": %d,\n"
                   "           \"cache_wait\": %s, \"spec_n\": %d, \"temp\": %g, \"top_p\": %g, \"seed\": %llu,\n"
-                  "           \"max_ctx\": %d, \"prefill_load\": %s, \"prefill_load_min\": %d,\n"
+                  "           \"max_ctx\": %d, \"prefill_load\": %s, \"prefill_load_min\": %d, \"split_head\": %s,\n"
                   "           \"profile\": %s, \"trace\": %s, \"spec_log\": %s, \"log_routing\": %s},\n",
           json_string(args.mode).c_str(), args.effort, args.n_predict, args.rt.n_threads, args.rt_path.empty() ? "false" : "true",
           args.spec ? "true" : "false", json_string(args.rt.placement).c_str(), args.rt.cache_loads, args.rt.cache_period, args.rt.cache_window, args.rt.cache_min,
           args.rt.cache_wait ? "true" : "false", args.spec_n, args.sampler.temp, args.sampler.top_p, (unsigned long long)args.sampler.seed,
-          ro.max_ctx, ro.prefill_load ? "true" : "false", ro.prefill_load_min,  // as they took effect: an option not given has its default
+          ro.max_ctx, ro.prefill_load ? "true" : "false", ro.prefill_load_min, rt->split_head_on() ? "true" : "false",  // as they took effect: an option not given has its default
           // the options that add work to a run (a record with one of them on is not a clean timing): on or off
           args.profile ? "true" : "false", args.trace_path.empty() ? "false" : "true", args.spec_log_path.empty() ? "false" : "true",
           args.route_log.empty() ? "false" : "true");

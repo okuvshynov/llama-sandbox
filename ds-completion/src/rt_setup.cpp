@@ -53,6 +53,9 @@ static std::vector<float> rope_freqs(int dim, int original_seq_len, float base, 
 Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_path)
     : m(model), hp(model.hp), opt(std::move(options)), pairs{model.hp.n_expert} {
   use_home();
+  const bool other_die = !opt.placement.empty() && std::any_of(opt.moe_dies.begin(), opt.moe_dies.end(), [&](int d) { return d != opt.gpu; });
+  if (opt.split_head && !other_die) throw std::runtime_error("--split-head needs --placement with another die than --gpu's");
+  if (env_has("DS_SPLIT_HEAD") && other_die) opt.split_head = true;  // (for running the checks on this path: ignored where it cannot be)
   CHECK(hipStreamCreateWithFlags(&s, hipStreamNonBlocking));
   CHECK(hipStreamCreateWithFlags(&s_engram, hipStreamNonBlocking));
   CHECK(hipEventCreateWithFlags(&ev_engram, hipEventDisableTiming));
@@ -229,7 +232,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   }
   gguf_free(g);
   if (has_head()) {  // without the last layer there is no use for the 1.3 GB head
-    out_w = bf16(m.output);
+    if (!opt.split_head) out_w = bf16(m.output);  // (else its rows go to the dies: setup_experts)
     out_norm = f32(m.output_norm);
   }
   fprintf(stderr, "# runtime: %s of small weights on GPU %d\n", fmt_bytes((double)small_bytes).c_str(), opt.gpu);
@@ -458,6 +461,15 @@ void Runtime::setup_experts() {
   rows_side = !env_has("DS_ROWS_MAIN_STREAM");
   setup_shared_away();
   mem_mark("expert path buffers (per die: scratch, staging)");
+  if (opt.split_head && has_head()) {  // before the pools take the rest
+    if (m.output->type != GGML_TYPE_BF16) throw std::runtime_error("expected bf16: the output head");
+    std::vector<std::pair<int, hipStream_t>> on = {{opt.gpu, s}};
+    for (const Die& d : dies)
+      if (d.st) on.emplace_back(d.dev, d.st);  // (a die's experts of a step are done when its head starts)
+    split_head.reset(new SplitHead((const uint16_t*)m.output->data, hp.n_vocab, E, DSpark::kMaxChunk, on, s_gather));
+    fprintf(stderr, "# runtime: the output head's rows split over %zu dies\n", on.size());
+    mem_mark("output head, split over the dies");
+  }
   std::vector<int> cap;
   cap.reserve(dies.size());
   // the home die's pool also holds the draft's experts, after the main model's slots
@@ -584,6 +596,7 @@ Runtime::~Runtime() {
   }
   fatal_phase("runtime: the draft");
   dspark.reset();
+  split_head.reset();  // before the streams it uses
   fatal_phase("runtime: the CPU expert kernel");
   cpu_moe.reset();
   fatal_phase("runtime: the dies' pools, buffers and streams");

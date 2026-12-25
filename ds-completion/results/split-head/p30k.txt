@@ -1,0 +1,33 @@
+# --split-head with die 0's part uploaded on its main stream (the first pushed version, 57ae95f): the prompt 12.5% slower
+# ab.py --bins whole=bin-hip/ds-completion,split=bin-hip/ds-completion --env split:DS_SPLIT_HEAD=1 --files p30k=prompts/ds-completion-readme-ddf9b43.md --reps 2 --out data/split-head/long; commit 57ae95f; sclk 6,6,6,6; 2026-12-25 12:45
+run rep 0 p30k         whole    rc=0   46.03 t/s  4.05 tokens/step  out 388e67b1  the prompt: 30507 tokens in 54.41 s
+run rep 0 p30k         split    rc=0   47.18 t/s  4.00 tokens/step  out 388e67b1  the prompt: 30507 tokens in 61.19 s
+run rep 1 p30k         whole    rc=0   46.01 t/s  4.05 tokens/step  out 388e67b1  the prompt: 30507 tokens in 54.34 s
+run rep 1 p30k         split    rc=0   47.32 t/s  4.05 tokens/step  out 388e67b1  the prompt: 30507 tokens in 61.18 s
+
+prompt       build    t/s by repeat                     mean spread  against whole
+p30k         whole    46.03 46.01                      46.02   0.0%  
+p30k         split    47.18 47.32                      47.25   0.3%  +2.7% (by repeat: +2.5 +2.8); same bytes
+all          whole    mean of the prompts 46.02 t/s
+all          split    mean of the prompts 47.25 t/s  +2.7%
+
+prompt       build    the prompt, s by repeat           mean spread  against whole
+p30k         whole    54.41 54.34                      54.38   0.1%  
+p30k         split    61.19 61.18                      61.19   0.0%  +12.5% (by repeat: +12.5 +12.6)
+
+# the same with that part uploaded as die 0's other weights (64d0416; the header's commit is the checkout's before the commit)
+# ab.py --bins whole=bin-hip/ds-completion,split=bin-hip/ds-completion --env split:DS_SPLIT_HEAD=1 --files p30k=prompts/ds-completion-readme-ddf9b43.md --reps 2 --out data/split-head/long2; commit 57ae95f; sclk 6,6,6,6; 2026-12-25 13:08
+run rep 0 p30k         whole    rc=0   46.42 t/s  4.05 tokens/step  out 388e67b1  the prompt: 30507 tokens in 54.40 s
+run rep 0 p30k         split    rc=0   47.79 t/s  4.05 tokens/step  out 388e67b1  the prompt: 30507 tokens in 54.49 s
+run rep 1 p30k         whole    rc=0   46.37 t/s  4.05 tokens/step  out 388e67b1  the prompt: 30507 tokens in 54.41 s
+run rep 1 p30k         split    rc=0   47.60 t/s  4.05 tokens/step  out 388e67b1  the prompt: 30507 tokens in 54.45 s
+
+prompt       build    t/s by repeat                     mean spread  against whole
+p30k         whole    46.42 46.37                      46.39   0.1%  
+p30k         split    47.79 47.60                      47.70   0.4%  +2.8% (by repeat: +3.0 +2.7); same bytes
+all          whole    mean of the prompts 46.39 t/s
+all          split    mean of the prompts 47.70 t/s  +2.8%
+
+prompt       build    the prompt, s by repeat           mean spread  against whole
+p30k         whole    54.40 54.41                      54.41   0.0%  
+p30k         split    54.49 54.45                      54.47   0.1%  +0.1% (by repeat: +0.2 +0.1)

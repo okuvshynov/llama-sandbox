@@ -1451,6 +1451,38 @@ void k_argmax_rows(const float* x, int n, int rows, int* out, hipStream_t s) {
   if (rows > 0) argmax_kernel<<<rows, 1024, 0, s>>>(x, n, out);
 }
 
+__global__ void max_rows_kernel(const float* x, int n, RowMax* out) {
+  static_assert(sizeof(RowMax) == 8, "an index and a value");
+  x += (size_t)blockIdx.x * n;
+  __shared__ RowMax b[1024];
+  RowMax v{n, -INFINITY};
+  for (int i = threadIdx.x; i < n; i += blockDim.x)
+    if (x[i] > v.v) v = {i, x[i]};
+  b[threadIdx.x] = v;
+  __syncthreads();
+  for (int o = blockDim.x / 2; o > 0; o >>= 1) {  // as argmax_kernel
+    if (threadIdx.x < o) {
+      const RowMax w = b[threadIdx.x + o], u = b[threadIdx.x];
+      if (w.v > u.v || (w.v == u.v && w.id < u.id)) b[threadIdx.x] = w;
+    }
+    __syncthreads();
+  }
+  if (threadIdx.x == 0) out[blockIdx.x] = b[0];
+}
+
+void k_max_rows(const float* x, int n, int rows, RowMax* out, hipStream_t s) {
+  if (rows > 0) max_rows_kernel<<<rows, 1024, 0, s>>>(x, n, out);
+}
+
+__global__ void place_cols_kernel(const float* part, int n, float* y, int stride, int c0) {
+  const int i = blockIdx.x * blockDim.x + threadIdx.x, m = blockIdx.y;
+  if (i < n) y[(size_t)m * stride + c0 + i] = part[(size_t)m * n + i];
+}
+
+void k_place_cols(const float* part, int n, int M, float* y, int stride, int c0, hipStream_t s) {
+  place_cols_kernel<<<dim3(cdiv(n, 256), M), 256, 0, s>>>(part, n, y, stride, c0);
+}
+
 __global__ void gather_bf16_row_kernel(const uint16_t* table, const int* row, int dim, float* y) {
   const int k = blockIdx.x * blockDim.x + threadIdx.x;
   if (k < dim) y[k] = __uint_as_float((uint32_t)table[(size_t)*row * dim + k] << 16);

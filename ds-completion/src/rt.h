@@ -22,6 +22,7 @@
 #include "expert_pool.h"
 #include "kernels.h"
 #include "model.h"
+#include "split_head.h"
 
 #include <algorithm>
 #include <atomic>
@@ -79,6 +80,9 @@ struct RtOptions {
   double cache_loads = 0;
   int cache_period = 16, cache_window = 256, cache_min = 2;
   bool cache_wait = false;  // wait at startup until the cache can load (expert_cache.h)
+  // the output head's rows split over the home die and the other dies of the placement (split_head.h);
+  // false: the whole matrix, 1.3 GB, on the home die
+  bool split_head = false;
 };
 
 class Runtime {
@@ -115,6 +119,7 @@ class Runtime {
   // ds-test with --layers: it loads layers 0 .. k only (Model::load's `layers`) and checks them
   // one by one; such a runtime has no head, so its decode() returns no logits.
   bool has_head() const { return n_run == hp.n_layer; }
+  bool split_head_on() const { return split_head != nullptr; }
 
   // DSpark draft (RtOptions::dspark): after a decode step produced `anchor` (the next token),
   // the draft's block_size guesses for the tokens after it. Does not change the sequence state.
@@ -218,7 +223,10 @@ class Runtime {
   const Hparams& hp;
   RtOptions opt;
   std::vector<void*> owned;  // device copies of the small weights
-  const uint16_t* out_w = nullptr;  // head, bf16
+  const uint16_t* out_w = nullptr;  // head, bf16; null with split_head
+  std::unique_ptr<SplitHead> split_head;
+  // logits [M][n_vocab] on the home die of the normed x [M][n_embd], for what follows on s: verify's, decode's and the draft's
+  void head_logits(const float* x, int M, float* y);
   const float* out_norm = nullptr;
   // the sequence state, per loaded layer (device)
   struct LayerState {

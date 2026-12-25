@@ -39,6 +39,7 @@ otherwise turn on (docs/prefill.md, docs/testing.md section 1).
 |---|---|---|---|---|
 | `DS_PREFILL_LAYERS` | set / unset | the prompt layer by layer, as `--prefill-layers` | 215 | `apps/ds_completion.cpp` |
 | `DS_PREFILL_LOAD` | set / unset | the prompt layer by layer with each layer's experts loaded first, as `--prefill-load`, but without the least prompt length (the option runs a prompt of fewer than 700 tokens chunk by chunk; the checks' prompts are short) | 216, 232 | `apps/ds_completion.cpp` |
+| `DS_SPLIT_HEAD` | set / unset | the output head's rows split over the dies, as `--split-head`; without a placement on another die it does nothing (the option is an error there) | 376 | `src/rt_setup.cpp` |
 | `DS_ROWS_MAIN_STREAM` | set / unset | a chunk's rows from the other dies are copied into the home die in its main stream, as before step 350 (default: on the gather stream, beside the next unit's front) | 350 | `src/rt_setup.cpp` (used in `src/rt_moe.cpp`) |
 | `DS_PREFILL_MARGIN` | N | with the loads: the tokens at the prompt's end that the layers from the last kv source up keep right beyond the windows (default: by what reads them, 0 / 128 with the draft / the cache's units, step 352; 512 is what it was before) | 352 | `src/rt_setup.cpp` (used in `src/rt_prefill.cpp`) |
 | `DS_REFILL_WAIT` | set / unset | with the loads and the cache: a prompt ends when its borrowed slots hold experts again, as before step 354 (default: their loads are left to the cache and the reply starts) | 354 | `src/rt_setup.cpp` (used in `src/rt_prefill_load.cpp`) |

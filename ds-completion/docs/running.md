@@ -157,6 +157,10 @@ Options:
 - `--gpu D`: the die for the runtime (default 0).
 - `--placement FILE`: routed experts on GPUs, the file's top-ranked ones that fit (about 5 s with the model in memory).
 - `--moe-dies 0,1,2,3`: the dies that hold experts (default all four).
+- `--split-head`: the output head's rows split over GPU 0 and the other GPUs of `--moe-dies`, in place of the whole
+  matrix (1.3 GB) on GPU 0; the same outputs. Off by default. Needs `--placement` with another GPU than `--gpu`'s. GPU 0 then
+  has room for ~52 experts more and each other GPU for ~18 fewer. README steps 375, 376. `DS_SPLIT_HEAD=1` in the
+  environment does the same, for running the checks on this path.
 - `--dspark FILE`: the DSpark draft GGUF (an 8.5 GB file, 8.0 GB on GPU 0). Alone: shadow mode, drafts are
   measured but not used.
 - `--spec`: speculative decoding (needs `--dspark`); the number of guesses verified per step

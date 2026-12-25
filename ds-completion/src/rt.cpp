@@ -66,6 +66,11 @@ std::vector<int32_t> Runtime::verify(const std::vector<int32_t>& chunk) {
   return next;
 }
 
+void Runtime::head_logits(const float* xn, int M, float* out) {
+  if (split_head) split_head->logits(xn, M, out, partial);
+  else k_gemv_bf16_m(out_w, hp.n_vocab, hp.n_embd, xn, M, out, partial, s);
+}
+
 // M tokens at positions n_past .. in one forward: every token computed exactly as decode()
 // would compute it alone (batched kernels are bit-identical per row), the greedy next token
 // after each. The sequence advances by M.
@@ -135,14 +140,21 @@ std::vector<int32_t> Runtime::forward_chunk(const std::vector<int32_t>& toks, bo
     mark("head");
     k_hc_pre(h, pre, E, x, s, M);
     k_rms_norm(x, out_norm, x, E, M, hp.rms_eps, s);
-    k_gemv_bf16_m(out_w, (int)V, E, x, M, logits_d, partial, s);
-    // the argmax on the GPU, M ids back (README step 88: the host's copy of all the logits and
-    // its scan took ~0.5-1 ms per step); the first maximum, as std::max_element
-    k_argmax_rows(logits_d, (int)V, M, next_d, s);
+    // greedy with the split head: each die finds its rows' greatest, the host the greatest of those. Else the
+    // logits on the home die (a sampler reads them on the host) and the argmax there, M ids back (README step 88:
+    // the host's copy of all the logits and its scan took ~0.5-1 ms per step); the first maximum, as std::max_element
+    const bool by_die = split_head && !keep_verify_logits;
+    if (by_die) {
+      split_head->greedy(x, M, partial);
+    } else {
+      head_logits(x, M, logits_d);
+      k_argmax_rows(logits_d, (int)V, M, next_d, s);
+    }
     mark("end");
     const auto t_h0 = Clock::now();  // README step 87: the verify step's tail on the steps track
     next.resize(M);
-    CHECK(hipMemcpyAsync(next.data(), next_d, (size_t)M * 4, hipMemcpyDeviceToHost, s));
+    if (by_die) next = split_head->greedy_ids(M);
+    else CHECK(hipMemcpyAsync(next.data(), next_d, (size_t)M * 4, hipMemcpyDeviceToHost, s));
     if (keep_verify_logits) {
       verify_logits_.resize((size_t)M * V);
       CHECK(hipMemcpyAsync(verify_logits_.data(), logits_d, (size_t)M * V * 4, hipMemcpyDeviceToHost, s));
@@ -545,7 +557,7 @@ std::vector<float> Runtime::decode(int32_t tok, bool want_logits) {
   mark("head");
   k_hc_pre(h, pre, E, x, s);
   k_rms_norm(x, out_norm, x, E, 1, hp.rms_eps, s);
-  k_gemv_bf16(out_w, hp.n_vocab, E, x, logits_d, partial, s);
+  head_logits(x, 1, logits_d);
   std::vector<float> logits(hp.n_vocab);
   mark("end");
   CHECK(hipMemcpyAsync(logits.data(), logits_d, logits.size() * 4, hipMemcpyDeviceToHost, s));
