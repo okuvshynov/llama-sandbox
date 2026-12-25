@@ -137,7 +137,7 @@ Two things in the code that look like more than they are:
 | where the experts are and how they move | [experts.md](experts.md) | 10 minutes |
 | where a token's time goes | [timing.md](timing.md) | 10 minutes |
 | how the output is held equal to the reference's | [testing.md](testing.md), section 1 | 5 minutes |
-| every file | [overview.md](overview.md), section 9 | a table |
+| every file | [overview.md](overview.md), section 7 | a table |
 | to change something | [CLAUDE.md](../CLAUDE.md), "How a change is made" | 5 minutes |
 
 A good first hour: this page, then `run()` and `generate_plain()` in

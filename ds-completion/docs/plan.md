@@ -243,6 +243,19 @@ person, 2026-12-15: a quality benchmark is to run on both); `DS_RELEASE` chooses
 - Seen in step 334: the draft's comparison with the official `forward_spec` gives 5 of 12
   steps on 1017 where step 19 had agreement to ~8e-8.
 
+## Open questions
+
+For the person to decide; none blocks an item above.
+
+- Which prompts represent real use? The placement and the cache's starting set depend on it.
+- Which GPU clock level is acceptable for power (sclk 6 for every measurement since step 48; 4-6 is the sweet spot; level 8
+  cost ~17-25% more energy per token for ~8-9% speed at step 27; not measured since)?
+- Should chat need Python and the model's `encoding.py` (as the server does), or stay inside
+  the C++ program?
+- Is the remaining correctness risk acceptable: near-tie fp8 rounding flips make the top token
+  differ from the reference occasionally (1 of 17 steps on the test prompt), in every
+  implementation we compared, llama.cpp with the DeepSeek-V4.1 PR included.
+
 ## Further optimization ideas (2026-10-29)
 
 Brief; each needs its own measurement first. They came from step 49's profile; what of the list was
