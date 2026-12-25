@@ -12,7 +12,7 @@
           "thinkingLevelMap": { "minimal": "low", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max" },
           "input": ["text"],
           "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
-          "contextWindow": 65536,
+          "contextWindow": 262144,
           "maxTokens": 16384,
           "compat": { "forceAdaptiveThinking": true }
         },
@@ -23,7 +23,7 @@
           "thinkingLevelMap": { "minimal": "low", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max" },
           "input": ["text"],
           "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
-          "contextWindow": 65536,
+          "contextWindow": 262144,
           "maxTokens": 16384,
           "compat": { "forceAdaptiveThinking": true }
         }

@@ -96,8 +96,8 @@ the four above are clear.
 Two words from it show up in a trace. A layer takes the prompt in units of 256 tokens, and
 a unit has two halves:
 
-- **front**: attention, the router and the shared expert on die 0, and the start of the other
-  dies' experts;
+- **front**: attention, the router and the shared expert on die 0 (in a layer that
+  runs about 4,000 of the prompt's tokens or more, the other dies run the shared expert), and the start of the other dies' experts;
 - **back**: the CPU's experts, if there are any, then all results collected and summed.
 
 The next unit's front starts before this unit's back, so die 0 works on attention while
