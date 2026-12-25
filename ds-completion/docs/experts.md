@@ -148,7 +148,7 @@ share "generation N% on GPUs" says.
 ([running.md](running.md), "Options"); `scripts/expert_moves.py FILE` makes a page of it: the
 loads per second by kind, and each die's slots at the moment its slider is on.
 `tests/expert_log_check.py FILE` replays the log against the table's rule above and fails at
-the first line that breaks it. `tests/moves_check.py`, a part of `scripts/check.py default`, does that
+the first line that breaks it. `tests/moves_check.py`, a part of `scripts/check.py default` and `complete`, does that
 around a long prompt and a cancelled one, and counts the slots without an expert.
 
 ## What is loaded twice
