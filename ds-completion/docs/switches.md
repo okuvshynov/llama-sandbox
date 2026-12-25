@@ -33,7 +33,7 @@ The three a user may want; the rest of this page is for measuring and checking.
 ## Paths that are not the default
 
 For running a command, most often `scripts/check.py`, on a path that an option would
-otherwise turn on (docs/prefill.md, docs/testing.md section 7).
+otherwise turn on (docs/prefill.md, docs/testing.md section 1).
 
 | variable | read as | what it does | step | read in |
 |---|---|---|---|---|

@@ -98,7 +98,7 @@ Live ones say what holds today and change with the code. The history is not brou
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | how a change is made, what to run, where things are |
 | [docs/plan.md](docs/plan.md) | what is open: the items, the plans in progress, the ideas, the places of the code readers found hard to follow |
-| [docs/testing.md](docs/testing.md) | what checks the engine: the terms, every test, what it needs and how long it takes |
+| [docs/testing.md](docs/testing.md) | what checks the engine: what to run, the terms, every test, what it needs and how long it takes |
 | [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read |
 | [docs/requests.md](docs/requests.md) | `--requests`, the protocol between the engine and the server |
 | [docs/record.md](docs/record.md) | `--record`: a run as one JSON object |

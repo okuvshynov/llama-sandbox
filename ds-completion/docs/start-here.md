@@ -55,7 +55,7 @@ Words the code uses: a **die** is one of the four GPU chips, and die 0 is "the h
 an **expert** is one of a layer's 384 small networks (19 MB each, 15,360 in all); a
 **placement** is the list that says which experts are loaded on which die at the start.
 More words: [experts.md](experts.md), "The pieces" (the engine's), and [testing.md](testing.md),
-section 2 (the tests').
+section 3 (the tests').
 
 The loop around this picture is in `apps/ds_completion.cpp`: `run()` loads the model and
 reads the prompt, then `generate_plain()` or `generate_spec()` produces tokens. Start
@@ -136,7 +136,7 @@ Two things in the code that look like more than they are:
 | each stage above in more detail, and what was learned | [overview.md](overview.md), sections 3 to 5 | 15 minutes |
 | where the experts are and how they move | [experts.md](experts.md) | 10 minutes |
 | where a token's time goes | [timing.md](timing.md) | 10 minutes |
-| how the output is held equal to the reference's | [testing.md](testing.md), section 1 | 5 minutes |
+| how the output is held equal to the reference's | [testing.md](testing.md), section 2 | 5 minutes |
 | every file | [overview.md](overview.md), section 7 | a table |
 | to change something | [CLAUDE.md](../CLAUDE.md), "How a change is made" | 5 minutes |
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # The golden sets of another release of the model (the move to 1214): the official code on the CPU
 # (ref/ds_ref.py) over the same token ids, variants and step counts as the 1017 sets of
-# docs/testing.md section 3.2, with the weights of DS_RELEASE.
+# docs/testing.md section 4.2, with the weights of DS_RELEASE.
 #   DS_RELEASE=1214 results/1214/golden.sh [NAME...]     (default: the five short sets)
 # Writes data/ref-$DS_RELEASE/NAME.pt and data/golden-$DS_RELEASE/NAME/ (not in git), and each run's
 # log to data/$DS_RELEASE/golden-NAME.log. The prompt's ids are the stored sets' (tests/data/e2e/*/index.txt,
