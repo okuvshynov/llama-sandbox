@@ -448,6 +448,11 @@ void Runtime::setup_experts() {
   CHECK(hipEventCreateWithFlags(&ev_local, hipEventDisableTiming));
   if (const char* e = getenv("DS_EARLY_ROWS")) early_rows_per_tok = std::max(1, atoi(e));  // tests: 1 forces second copies
   CHECK(hipStreamCreateWithFlags(&s_gather, hipStreamNonBlocking));
+  // A copy now, before any on the main stream, so that this stream keeps a copy engine of its own (setup_shared_away has the
+  // rule). When a short request came first the main stream kept it, and in a long prompt the rows of two dies waited on one
+  // engine behind the next unit's x, for a whole front: 61 s, not 54, for 30,507 tokens (step 380).
+  CHECK(hipMemcpyAsync(d_moe.x, h_moe.x, (size_t)std::min(kChunk, 64) * E * 4, hipMemcpyHostToDevice, s_gather));
+  CHECK(hipStreamSynchronize(s_gather));
   CHECK(hipEventCreateWithFlags(&ev_gathered, hipEventDisableTiming));
   for (hipEvent_t* e : {&ev_combined, &ev_rows_home}) {
     CHECK(hipEventCreateWithFlags(e, hipEventDisableTiming));

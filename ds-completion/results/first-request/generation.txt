@@ -1,0 +1,18 @@
+# results/first-request/ab.py generation before,new; sclk 6: 1608Mhz; 2026-12-25 17:37; before = 3d40943, new = the change of step 380
+round 0 before: 47.44 49.31 52.39 63.54 55.01 57.51 40.73 46.24 51.01; exit 0
+round 0 new: 47.51 49.46 52.56 63.83 54.68 57.75 40.80 46.05 51.08; exit 0
+round 1 new: 47.56 49.30 52.44 63.65 55.02 57.83 40.89 46.06 51.01; exit 0
+round 1 before: 47.64 49.41 52.48 63.91 55.07 57.69 40.52 46.13 51.12; exit 0
+
+prompt, tokens                             before                   new   t/s
+warm-up                   8           47.44 47.64           47.51 47.56  -0.0%
+tcp-udp                  20           49.31 49.41           49.46 49.30  +0.0%
+py-lru                   27           52.39 52.48           52.56 52.44  +0.1%
+cpp-matrix               25           63.54 63.91           63.83 63.65  +0.0%
+sql-report               49           55.01 55.07           54.68 55.02  -0.3%
+geometry                 55           57.51 57.69           57.75 57.83  +0.3%
+zh-travel                17           40.73 40.52           40.80 40.89  +0.5%
+ja-email                 31           46.24 46.13           46.05 46.06  -0.3%
+summary-json             91           51.01 51.12           51.08 51.01  -0.0%
+mean of the eight: before 52.00 t/s, new 52.02 t/s
+replies: the same ids in every run

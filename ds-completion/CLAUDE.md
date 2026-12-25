@@ -23,7 +23,7 @@ where an expert runs. The rest: `docs/testing.md`, "Terms".
     make HIP=1 product            # only ds-completion and fp8pack
     scripts/check.py unit         # no model files, 10 s (two of its checks use the GPUs): after every change, documents too
     scripts/check.py default      # 6-7 min, needs the model and the GPUs: after every change to what the engine runs
-    scripts/check.py speed        # ~15 min: for a change about speed
+    scripts/check.py speed        # ~17 min: for a change about speed
     scripts/check.py complete     # 1-2 h: only when the person asks for it; no change requires it
     scripts/tidy.sh               # clang-tidy; 0 findings is the state to keep
 

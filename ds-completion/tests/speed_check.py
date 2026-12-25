@@ -22,6 +22,9 @@ last 30 runs of that kind the two passes' means differed by 1.0% at most and nei
   speed at a long context. ~4 minutes. Their outputs are checked; their speeds are printed and recorded,
   with no verdict until their spread from run to run is known.
 
+- The longer of the two once more in an engine whose first request was a short one, as a server's or a chat's is: at most 5%
+  slower than as the first (step 380: it was 12%, and every other run here starts an engine for its prompt). ~2 minutes.
+
 Verdict for generation, on the mean of the prompts against tests/data/speed/baseline.tsv:
   slower by more than 2%   FAIL
   within 2%                the same (run to run the mean moves ~0.5%; no difference is claimed)
@@ -59,6 +62,7 @@ LONG_MATRIX, LONG_STORED_OUT = 'tests/data/speed/long.matrix', 'results/1214/ref
 HISTORY = 'results/speed/history.tsv'
 ENGINE = ['src', 'apps', 'tools', 'Makefile', 'placements']  # what a binary and its runs are made of: a difference here is a "+" after the commit
 TOL, TOL_PROMPT, READ_MAX = 0.02, 0.05, 8 << 20
+TOL_AFTER_SHORT = 0.05  # the prompt p30k after a short request against the same as an engine's first (step 380: it was 12% slower)
 TOL_PRE = {'p6000': 0.03}  # a long prompt whose speed moves more than TOL by itself (step 371); its baseline is a mean of many runs
 HISTORY_HEAD = (
     '# The last repeat of every prompt of tests/speed_check.py (scripts/check.py speed), a line per prompt and run (README step 225).\n'
@@ -118,6 +122,24 @@ def measure(out, name, matrix):
     return rc
 
 
+def after_short(path):
+    """the seconds of the prompt p30k as a chat turn in an engine whose first request was a short one (step 380); kept in `path`"""
+    if not os.path.exists(path):
+        import engine
+        text = open('prompts/ds-completion-readme-ddf9b43.md', encoding='utf-8').read()
+        engine.CONFIGS['serving'] = engine.CONFIGS['full'] + ['--prefill-load']
+        e = engine.Engine('serving')
+        first = e.request('gen n=60', engine.render('chat', 'Name five rivers.'))
+        r = first and e.request('gen n=1', engine.render('chat', text))
+        rc = e.close()
+        if not r or rc != 0:
+            print(f'#   the prompt after a short request: no reply ({e.said}), exit code {rc}')
+            return None
+        with open(path, 'w') as f:
+            f.write(r.end['prompt_s'] + '\n')
+    return float(open(path).read())
+
+
 def history_rows(out, name, fresh):
     commit, sclk, date, flags = run_header(out)
     if commit.endswith('+changes'):  # run_matrix.py says it of any tracked file; the engine's own decide
@@ -166,6 +188,8 @@ def main():
             if rc != 0:
                 print(f'FAIL  a run failed (scripts/run_matrix.py, exit code {rc}): see {o}/')
                 return 1
+    print('#   the prompt p30k once more, after a short request in the same engine', flush=True)
+    after_s = after_short(long_out + '-after-short.txt')
     recs = [json.load(open(f)) for f in sorted(glob.glob(out + '/*.json'))]
     pre_recs = [json.load(open(f)) for f in sorted(glob.glob(pre_out + '/*.json'))]
     long_recs = [json.load(open(f)) for f in sorted(glob.glob(long_out + '/*.json'))]
@@ -219,6 +243,9 @@ def main():
         print('#   ' + (page.stdout.strip() or 'scripts/speed_page.py failed: ' + page.stderr.strip()[-300:]), flush=True)
     else:
         print(f'#   not a measurement: nothing added to {HISTORY}')
+    first_s = long_['p30k']['prompt']['tokens'] / long_['p30k']['counters']['prompt_tps']
+    check(after_s is not None and after_s <= first_s * (1 + TOL_AFTER_SHORT),
+          f'the prompt p30k after a short request: {after_s or float("nan"):.2f} s against {first_s:.2f} as an engine\'s first (at most {TOL_AFTER_SHORT:.0%} more)')
     bm = sum(base.values()) / len(base) if base else None
     moved = lambda v, b, tol=TOL: b is None or abs(v / b - 1) > tol
     if store and not failed:  # only what moved: a baseline that is "the same" stays

@@ -15885,7 +15885,7 @@ error at the start; before, the pool would have taken them from the reserve with
 
 **Found on the way, not from this change:** that prompt takes 54.3 s in a new engine. Here it came after short requests and took 61. The first request
 decides: long first, then every long prompt takes 53.5-54.4 s, also after a short one; short first, and the next long one takes 60.8. The same with
-the head whole or split. Probably which streams copy first and so keep the copy engines (steps 372, 376). Open.
+the head whole or split. Probably which streams copy first and so keep the copy engines (steps 372, 376). Fixed in step 380.
 
 Much smaller cards (16 and 12 GiB, where die 0 has no room for the draft's experts): [issue 251](https://github.com/okuvshynov/llama-sandbox/issues/251).
 
@@ -15894,3 +15894,35 @@ Much smaller cards (16 and 12 GiB, where die 0 has no room for the draft's exper
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `scripts/check.py default` | all passed (376 s) |
 | `scripts/check.py speed` | generation 50.71 t/s against 50.99, the same; the prompts 142.3 / 349.4 / 540.9 against 144.0 / 348.6 / 540.3, the same |
+
+## Step 380: a long prompt after a short first request: 61 s, not 54
+
+Found in step 379: in an engine whose first request is a short one, as a server's or a chat's is, a 30,507-token prompt took 12% longer than as the first
+request, with the head whole or split. No check saw it: the speed check starts an engine for every long prompt.
+
+**Where the time went** (`results/first-request/spans.txt`, a trace of each order): the other dies' rows on their way home. The copies from
+dies 2 and 3 took 17.6 and 14.9 s in all, not 2.4 and 2.3; die 0 waited 3.2 ms for them in a typical unit, not 0.02. Its own work took the same.
+
+**Why, by step 372's rule for copy engines:** a die has two, the first streams that copy keep one each, and any other takes one that is free when the
+copy is issued. A short request copies on die 0's main stream first. The rows' stream then took what was free: the first die's copy found
+an engine, and the next ones were put behind x of the next unit, which waits for a whole front. This is my reading of the traces; what is
+measured is that the change below removes it.
+
+**The change:** the rows' stream makes a small copy at startup, before any on the main stream, and so has an engine of its own.
+
+The builds in turn, two rounds, a short request first (`prompt.txt`), seconds of the prompt:
+
+| prompt | before | with the change | |
+|---|---|---|---|
+| 4,297 tokens | 13.17, 13.34 | 12.42, 12.31 | -6.7% |
+| 30,507 tokens | 61.03, 60.96 | 54.27, 54.42 | **-10.9%** |
+
+Generation on the held-out prompts is the same (`generation.txt`: 52.00 and 52.02 t/s), and so are all replies.
+
+**The check:** `scripts/check.py speed` runs the long prompt once more after a short request, and fails when that is more than 5% slower than as an engine's
+first. ~2 minutes.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default`, `speed` | after the first commit: below |
