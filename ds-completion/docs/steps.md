@@ -15820,3 +15820,43 @@ configurations keep the whole head on die 0: both ways stay checked. The engine 
 | `tests/requests_test.py`, `tests/sessions_check.py` | all passed, the stored replies |
 | `scripts/check.py speed --store` | generation 50.99 t/s against 48.80, stored; the prompts 149.6 / 356.7 / 543.2 against 144.0 / 348.6 / 540.3, not stored |
 | the prompt with the fastest settings | 410 t/s at 6,109 tokens, 561 at 30,507; the reply after it 47.1 t/s |
+
+## Step 378: a long prompt's attention output on the other dies, a benchmark
+
+Step 377 left one other large piece of die 0's work without state behind it: in a prompt's unit of 256 tokens the attention's output
+(`attn_output_a`, `attn_output_b`) takes 4.8 of the front's 17 ms. The other dies would need o's codes (36 KB a token) and send 20 KB a token back. But
+they are at the experts of the unit before for ~12 ms, and their rows come home only ~1.6 ms before die 0 wants them (step 372). So the pipeline first.
+
+`bench-shared-die out` (`results/prefill/1225-attn-out/bench.txt`): the output's own kernels on matrices of its shapes, stand-ins for the rest of
+die 0's front, and each other die's experts for as long as a trace of a 30,507-token prompt has them, unit by unit. Today's unit takes 17.24 ms
+there and 17.65 in the trace. The split gives the same bytes. Three rounds, 0.1% apart:
+
+| the output of a unit's 256 tokens | ms per unit | |
+|---|---|---|
+| all on die 0 (today) | 17.24 | |
+| all on dies 1-3, on the experts' stream | 19.10 | +10.8% |
+| all on dies 1-3, on a stream beside it | 18.00 | +4.4% |
+| 64 on die 0, 64 on each other | 17.48 | +1.4% |
+| 88 on die 0, 56 on each other | 16.65 | -3.4% |
+| 112 on die 0, 48 on each other | 16.34 | -5.2% |
+| 136 on die 0, 40 on each other | 16.27 | **-5.6%** |
+| 112 on die 0, 48 on each other, on the experts' stream | 18.23 | +5.7% |
+| nowhere (the bound) | 14.30 | -17.0% |
+
+- Most of the bound is out of reach: the other dies share themselves between the output and the experts, and die 0 waits. A higher priority for the
+  output's stream changed nothing (tried in an earlier run).
+- **At best ~2.3 s of a 30,507-token prompt's 54** (4%): 0.96 ms for each of 119 units in 20 layers. The experts' loads are not in the benchmark, and they use
+  the copy engine that the output's stream would need. They can only make it less.
+- **Copy engines again.** The first two versions were wrong: the best split was 3.7% slower in one and 11% faster in the other. `hipMemcpy` had left the dies' default
+  streams an engine each, so on dies 1-3 the output waited behind the experts' rows, and on die 0 the rows waited behind x, a whole front. What
+  showed it: today's unit had to take what the trace says, and did not.
+- **Heat.** Runs of 80-115 s without a rest brought die 0 to 101 C and then dies 0 and 1 to 1000 MHz. Setting the clock again did not
+  bring it back; a reboot did. The benchmark now rests 4 s before each run (at most 66 C) and refuses its result when a clock has fallen.
+
+**Decision:** not put into the engine for now: a second set of streams and buffers on every die for at most 4% of a long prompt, and less with the loads. The
+benchmark is kept.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `default`, `speed` | not run: the engine is not changed |
