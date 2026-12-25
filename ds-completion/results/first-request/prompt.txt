@@ -1,0 +1,11 @@
+# results/first-request/ab.py prompt before,new; sclk 6: 1608Mhz; 2026-12-25 17:44; before = 3d40943, new = the change of step 380
+round 0 before: 0.60 13.17 61.03; exit 0
+round 0 new: 0.63 12.42 54.27; exit 0
+round 1 new: 0.60 12.31 54.42; exit 0
+round 1 before: 0.62 13.34 60.96; exit 0
+
+prompt, tokens                             before                   new   seconds of the prompt
+tcp-udp                  20             0.60 0.62             0.63 0.60  +0.9%
+ds-v41-readme          4297           13.17 13.34           12.42 12.31  -6.7%
+ds-completion-readme  30507           61.03 60.96           54.27 54.42  -10.9%
+replies: the same ids in every run

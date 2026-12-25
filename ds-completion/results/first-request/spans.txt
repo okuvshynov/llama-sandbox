@@ -1,0 +1,12 @@
+# results/first-request/spans.py; the build of 3d40943 with --trace; sclk 6; 2026-12-25
+long prompt span 53.6 s
+short-long prompt span 62.7 s
+ +15.25 s  rows of GPU 2                        tid  5 GPU 0 rows from the other dies (ga  long    2.36 s med    905 p90   1168 | short first   17.61 s med   5375 p90  12696 us
+ +12.60 s  rows of GPU 3                        tid  5 GPU 0 rows from the other dies (ga  long    2.29 s med    891 p90   1110 | short first   14.89 s med   1058 p90  15805 us
+  +8.71 s  prompt : 30506 tokens                tid  3 steps (host)                        long   46.57 s med 2176765 p90 3364023 | short first   55.27 s med 2510551 p90 3731917 us
+  +7.51 s   back                                tid  2 GPU 0 main stream (dense part)      long    2.76 s med    626 p90   2004 | short first   10.28 s med   3791 p90   4305 us
+  +7.25 s  ffn.wait_for_gpu_experts             tid  2 GPU 0 main stream (dense part)      long    1.20 s med     16 p90   1302 | short first    8.45 s med   3203 p90   3678 us
+  +6.86 s  wait for the staged block            tid  1 host thread                         long   45.84 s med  16461 p90  26035 | short first   52.70 s med  19361 p90  27439 us
+  +3.21 s  rows of GPU 1                        tid  5 GPU 0 rows from the other dies (ga  long    2.79 s med   1054 p90   1484 | short first    6.00 s med   1090 p90   1550 us
+  +1.64 s  experts                              tid 11 GPU 1 experts                       long   32.98 s med  13086 p90  15690 | short first   34.63 s med  13326 p90  15544 us
+  -1.55 s  experts                              tid 12 GPU 2 experts                       long   29.72 s med  11583 p90  14523 | short first   28.17 s med  10634 p90  12987 us

@@ -5,7 +5,7 @@
   scripts/check.py default     unit, then the checks with the model: after every change to what the engine runs
   scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on three long ones (to 30,504
                                tokens), and two of them with the fastest settings (recorded); a line per prompt into results/speed/history.tsv
-                               (~15 min; more when a start waits long)
+                               (~17 min; more when a start waits long)
   scripts/check.py complete    default, then everything else with a verdict, then speed: when the person asks for it (72 min right after a boot, step 210)
   scripts/check.py default|speed|complete --store    the same, and what the checks gave becomes what is expected
 
@@ -144,7 +144,7 @@ COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), MOVES, SESSION] + [
      [MODEL, F8], 'the logits check on readme1100 (the same chunks); then the prompt cut shorter'),
 ] + SPEED
 RUNS = {'unit': UNIT, 'default': DEFAULT, 'speed': SPEED, 'complete': COMPLETE}
-WAITS = {'default': 2, 'speed': 10, 'complete': 23}  # the starts of a run that wait for the registration of the expert tensors
+WAITS = {'default': 2, 'speed': 11, 'complete': 24}  # the starts of a run that wait for the registration of the expert tensors
 LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py')  # long: their lines are shown as they come
 # the checks that use neither the GPUs nor many threads: started together at the beginning, beside the others (their lines come as
 # they end). Before the first check whose engine's replies are timed (cases, moves, speed), the run waits for all of them
