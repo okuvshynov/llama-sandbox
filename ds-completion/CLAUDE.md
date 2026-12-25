@@ -15,7 +15,7 @@ hardware and many users at once are not goals.
 Words: a **die** is one of the four GPU chips; **sclk** is the GPU clock level (0-8, 6 in
 use); a **placement** is a file ranking the routed experts by use; the **held-out prompts**
 are the 8 prompts every speed number is quoted on; the output is independent of
-where an expert runs. The rest: `docs/testing.md` section 2.
+where an expert runs. The rest: `docs/testing.md`, "Terms".
 
 ## Build and check
 

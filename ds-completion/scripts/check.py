@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The checks of this repository as a few fixed runs (docs/testing.md, "The runs"; README step 186).
+"""The checks of this repository as a few fixed runs (docs/testing.md, "What to run"; README step 186).
 
   scripts/check.py unit        no model files, 10 s
   scripts/check.py default     unit, then the checks with the model: after every change to what the engine runs
