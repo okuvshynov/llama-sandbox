@@ -15799,3 +15799,24 @@ The held-out prompts, one engine per run, whole / split / split / whole (`result
 | `scripts/check.py default` | all passed (376 s) |
 | `DS_SPLIT_HEAD=1 scripts/check.py default` | all passed (377 s); the case that counts a prompt's loads takes any number with the variable |
 | `scripts/check.py speed` (without the option) | generation 48.96 t/s against 48.80: the same; the prompts 149.5 / 354.6 / 541.9 against 144.0 / 348.6 / 540.3: the same but the first, +3.8%, not taken as a baseline: this change does nothing for it |
+
+## Step 377: `--split-head` is in the fastest settings
+
+`scripts/fastest.sh` has the option, and so `scripts/chat.sh` and `scripts/serve.sh` do; the commands in the documents too. The checks' `full`
+configuration and the speed check's held-out and long runs take it, so that what is checked and measured is what serves. The plain
+configurations keep the whole head on die 0: both ways stay checked. The engine is not changed.
+
+- The speed check's baseline is stored again: 48.80 -> 50.99 t/s on the mean, 3.8-5.6% by prompt. That compares two days; the two
+  settings in turn on one day gave +3.8% (step 376), and that is the option's gain.
+- `docs/timing.md`'s tables are of new runs (`results/timing/step.txt`): a draft takes 5.7-6.2 ms, not 6.8-7.3, and the head's part of a verify
+  step 0.5-0.7 ms.
+- The plain prompts, which do not have the option, ran 0.5-3.9% above their baselines; those baselines stay.
+- Not run on the workstation with huge pages yet.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed |
+| `scripts/check.py default` | all passed |
+| `tests/requests_test.py`, `tests/sessions_check.py` | all passed, the stored replies |
+| `scripts/check.py speed --store` | generation 50.99 t/s against 48.80, stored; the prompts 149.6 / 356.7 / 543.2 against 144.0 / 348.6 / 540.3, not stored |
+| the prompt with the fastest settings | 410 t/s at 6,109 tokens, 561 at 30,507; the reply after it 47.1 t/s |
