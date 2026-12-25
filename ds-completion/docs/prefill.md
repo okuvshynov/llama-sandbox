@@ -315,5 +315,6 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
   Most of a load there is the CPU's copy into the pinned buffer, 2.4 ms of 3.0-3.5, and its speed
   moves the prompt by 2.5% either way; with direct loads by 0.4% (step 371).
 - About half of a unit's attention output on the other dies: 5.6% less per unit in a benchmark, at best 2.3 s of a 30,507-token prompt,
-  and the experts' loads would take part of that (step 378; not built).
+  and the experts' loads would take part of that (step 378; not built; low priority, after faster experts and loads:
+  [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249)).
 - Why a small copy from host memory holds the main stream 3 ms (step 224).
