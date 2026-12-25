@@ -15925,4 +15925,6 @@ first. ~2 minutes.
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
-| `scripts/check.py default`, `speed` | after the first commit: below |
+| `scripts/check.py default` | passed |
+| `scripts/check.py speed` | passed: held-out mean 51.04 t/s against 50.99; the prompts 148.5, 355.7 and 541.9 t/s against 144.0, 348.6 and 540.3; no baseline changed |
+| its new run: 30,507 tokens after a short request | 53.96 s, against 54.36 as an engine's first; the build before this step, timed by `ab.py`, is 12% over and so beyond the 5% |
