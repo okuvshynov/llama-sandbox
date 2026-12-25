@@ -188,8 +188,7 @@ Options:
   `--record-label key=value[,key=value...]` (repeatable): names for the run, written back as
   `label` and never read by the program. Many runs: `scripts/run_matrix.py MATRIX` starts
   prompts x configurations x repeats with a record each, `scripts/records.py` reads them
-  (README steps 128-129). A first version, to grow
-  ([docs/record.md](record.md), README steps 115-119). One prompt only (not with `-i`); a run that does not
+  (README steps 128-129). Field by field: [docs/record.md](record.md). One prompt only (not with `-i`); a run that does not
   finish leaves the file empty.
 
 `ds-completion` needs `--rt`: there is no program for the model on the CPU alone.
