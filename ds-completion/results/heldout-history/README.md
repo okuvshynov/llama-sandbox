@@ -1,5 +1,7 @@
 # Held-out history (README step 72)
 
+These points are also on the page of `scripts/speed_page.py`, which goes on to today (`results/speed/backfill.py` takes them from here).
+
 Every decode change as one point: its commit, a one-line summary, and the generation speed on the
 8 held-out prompts (`results/spec-heldout/prompts.txt`, 300 tokens each, `--chat`, sclk 6), mean
 and per prompt. Per prompt shows whether a change is universal (every prompt gains alike) or
