@@ -34,8 +34,9 @@ CACHE = ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']
 # A configuration: the engine's arguments that a request cannot change. --canon in all of them:
 # only with it a reply does not depend on where an expert ran, so stored ids can be expected.
 CONFIGS = {
-    # the fastest settings (QUICKSTART): the placement, the adaptive cache, the draft and speculation
-    'full': BASE + ['--placement', 'placements/study30.txt'] + CACHE + ['--dspark', D, '--spec'],
+    # the fastest settings (QUICKSTART): the placement, the adaptive cache, the draft and speculation, the split head
+    # (the plain ones have the whole head on die 0, so both are checked)
+    'full': BASE + ['--placement', 'placements/study30.txt'] + CACHE + ['--dspark', D, '--spec', '--split-head'],
     # the same, every step verifying all five drafts: another sequence of steps, the same replies (step 151)
     'spec-n5': BASE + ['--placement', 'placements/study30.txt'] + CACHE + ['--dspark', D, '--spec', '--spec-n', '5'],
     # the plain loop, one token per step, on a fixed placement (no registration: it starts in ~13 s)

@@ -11,7 +11,7 @@ missing before this check (scripts/model_cache.py). A prompt that still read mor
 last 30 runs of that kind the two passes' means differed by 1.0% at most and neither read from storage.)
 - Generation, the measurement the documents quote, unchanged: the eight held-out prompts with
   the fastest settings (tests/data/speed/heldout.matrix: placement, adaptive cache with
-  --cache-wait, the draft and speculation, --canon). ~8 minutes, most of it the 8 starts (longer when the
+  --cache-wait, the draft and speculation, --split-head since step 377, --canon). ~8 minutes, most of it the 8 starts (longer when the
   registration is slow: scripts/model_cache.py).
 - Prompt processing (step 225): three long prompts, 1,989, 6,106 and 30,504 tokens, on the fastest prompt
   path (tests/data/speed/prefill.matrix: --canon --prefill-load without the adaptive cache: with it generation

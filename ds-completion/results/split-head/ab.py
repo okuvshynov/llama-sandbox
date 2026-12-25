@@ -15,8 +15,8 @@ import engine as eng  # noqa: E402
 
 os.chdir(ROOT)
 order = (sys.argv[1] if len(sys.argv) > 1 else 'whole,split,split,whole').split(',')
-eng.CONFIGS['whole'] = eng.CONFIGS['full']
-eng.CONFIGS['split'] = eng.CONFIGS['full'] + ['--split-head']
+eng.CONFIGS['whole'] = [a for a in eng.CONFIGS['full'] if a != '--split-head']  # (in 'full' since step 377)
+eng.CONFIGS['split'] = eng.CONFIGS['whole'] + ['--split-head']
 commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 sclk = open('/sys/class/drm/card0/device/pp_dpm_sclk').read().split('*')[0].split('\n')[-1].strip()
 print(f'# results/split-head/ab.py {",".join(order)}; commit {commit} and the change of step 376; sclk {sclk}; {time.strftime("%Y-%m-%d %H:%M")}', flush=True)

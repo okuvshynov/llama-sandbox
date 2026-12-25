@@ -2,7 +2,8 @@
 # start it (chat.sh, serve.sh), from the ds-completion directory, so that the two cannot differ.
 # What each setting is: docs/running.md, "Options". The speculative draft, the adaptive expert
 # cache with outputs that do not depend on it, and a long prompt layer by layer with
-# its experts loaded (--prefill-load, README step 232). --cache-wait: the engine waits for the
+# its experts loaded (--prefill-load, README step 232), the output head split over the dies
+# (--split-head, README steps 376, 377: +3.8% generation). --cache-wait: the engine waits for the
 # experts' registration before the first prompt, so every prompt's loads take the direct path
 # (165 against 121 t/s at 1,989 tokens); half a minute with the model on huge pages, about
 # 100 s from the page cache (docs/running.md).
@@ -20,4 +21,4 @@ if [ "$pool_gib" -gt 200 ] && [ "$(stat -f -c %T "$M" 2>/dev/null)" != hugetlbfs
   exit 1
 fi
 FASTEST=(bin-hip/ds-completion -m "$M" --rt "$F8" --placement placements/study30.txt --dspark "$D" --spec
-         --cache-loads 800 --cache-period 8 --cache-wait --prefill-load)
+         --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --split-head)

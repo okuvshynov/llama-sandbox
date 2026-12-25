@@ -15,7 +15,7 @@ loads).
 
 ## Generation (one sequence, speculative decoding with the adaptive cache)
 
-The settings: `--spec --cache-loads 800 --cache-period 8` on `placements/study30.txt`
+The settings: `--spec --cache-loads 800 --cache-period 8 --split-head` on `placements/study30.txt`
 (`scripts/fastest.sh`). A step drafts up to 5 tokens, then verifies the anchor and n drafts in
 one forward, and yields the accepted drafts plus one token of its own. The numbers of this
 section are step 370's runs of these settings on the 1214 release (`results/timing/run.sh`:

@@ -267,7 +267,7 @@ are built only with `HIP=1`, into `bin-hip/`; without it `make product` gives `f
 | `src/expert_pool.{h,hip}` | expert slots per die, placement reading and assignment |
 | `src/expert_cache.{h,cpp}` | the adaptive cache: which experts to swap in and out, from recent use |
 | `src/expert_log.h` | `--log-experts`: every load and every change of the table of the routed experts, a line each ([experts.md](experts.md)) |
-| `src/split_head.{h,cpp}` | the output head's rows split over the dies (`--split-head`, off by default; step 376) |
+| `src/split_head.{h,cpp}` | the output head's rows split over the dies (`--split-head`, on in `scripts/fastest.sh`; steps 376, 377) |
 | `src/expert_loader.{h,cpp}` | the background loads into pool slots, one thread per die |
 | `src/dspark.{h,cpp}` | the DSpark draft (3 layers, Markov and confidence heads) |
 | `docs/requests.md` | `--requests`: the protocol between the engine and a server's front (README step 152) |
