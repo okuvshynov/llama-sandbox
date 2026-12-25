@@ -33,7 +33,7 @@ Three parts, which need not be on one machine:
        ~/projects/llama-sandbox/ds-completion/scripts/serve.sh                      # the 1214 release
        DS_RELEASE=1017 ~/projects/llama-sandbox/ds-completion/scripts/serve.sh      # or the 1017 release
 
-   What it starts, written out (the script adds `--max-ctx 262144` and the logs' files): the server starts the engine itself; everything after `--` is
+   What it starts, written out (the script adds the logs' files): the server starts the engine itself; everything after `--` is
    the engine's command.
 
        cd ~/projects/llama-sandbox/ds-completion
@@ -43,7 +43,8 @@ Three parts, which need not be on one machine:
            bin-hip/ds-completion -m $M --rt $L/ds-$R-fp8/dense-fp8.gguf \
            --placement placements/study30.txt \
            --dspark $L/dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf --spec \
-           --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
+           --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
+           --max-ctx 262144 --requests
 
    It prints `listening 8080` when the engine is loaded (one to five minutes). Its log (stderr) has one line per
    request. Ctrl-C stops the server and the engine.
@@ -116,7 +117,7 @@ What the file says, and why:
 | `reasoning`, `compat.forceAdaptiveThinking` | `true` | pi then sends a reasoning effort (low ... max), which the server maps to the model's 1-100; without the second one pi sends a token budget, which the server ignores |
 | `thinkingLevelMap` | pi's level -> effort | pi's `minimal` is the model's `low`; `xhigh` and `max` are passed on |
 | `input` | `["text"]` | the server refuses images |
-| `contextWindow` | 65536 | not more than the engine's `--max-ctx`. 65536 is its default; `scripts/serve.sh` starts it with 262144: set that here to use it, or pi compacts at about 49,000 tokens |
+| `contextWindow` | 262144 | the `--max-ctx` that `scripts/serve.sh` starts the engine with; never more than the engine's, whose own default is 65536 |
 | `maxTokens` | 16384 | the most pi asks for in one reply |
 | `cost` | zeros | pi requires the fields |
 
@@ -124,7 +125,7 @@ Check that pi sees it:
 
     ~/projects/pi/pi-test.sh --offline --list-models ds
 
-prints a line per model: `ds  deepseek-v4.1-flash-1214  65.5K  16.4K  yes  no` and the same for
+prints a line per model: `ds  deepseek-v4.1-flash-1214  262.1K  16.4K  yes  no` and the same for
 `deepseek-v4.1-flash-1017`.
 
 **The two names are pi's labels.** The file lists both releases, but the server serves the
@@ -182,15 +183,18 @@ second one says `(1565 kept)` or a number near it.
 - **One request at a time.** A second one waits for the first.
 - **Esc in pi cancels a request:** pi closes the connection and the server stops the engine
   within a second (a prompt being processed: within ~10 s).
-- **The context is 65,536 tokens** by the engine's default, and the repository's `models.json`
-  says the same; `scripts/serve.sh` starts the engine with 262,144. `contextWindow` in
-  `models.json` must not be larger than the engine's `--max-ctx` (the script warns if it is):
-  set it to the same number. A position costs ~6.4 KB of GPU 0: the home die holds 802 of the
-  model's experts at 65,536, 734 at 262,144 and 480 at 1,000,000 (step 167; what that costs
-  in speed was not measured). pi compacts a conversation (summarizes its older part,
-  with a request to the same server) when it passes `contextWindow` minus 16,384, so at about
-  49,000 tokens. A longer context: the engine's `--max-ctx N` (up to 1M) and the same number in
-  `models.json`.
+- **The context is 262,144 tokens**, in `scripts/serve.sh` and in the repository's `models.json`.
+  pi compacts a conversation (summarizes its older part, with a request to the same server) when it
+  passes `contextWindow` minus 16,384, so at about 246,000 tokens. Until then only new tokens run,
+  but a conversation whose context was lost (another request in between, a restart) runs whole again:
+  about a minute at 30,000 tokens, and minutes at the lengths beyond. A smaller `contextWindow`
+  makes pi compact earlier.
+- **Another size:** `MAX_CTX=N scripts/serve.sh` (up to 1,048,576) and the same number as
+  `contextWindow`, which must not be larger than the engine's `--max-ctx`: pi would not compact in
+  time and the engine would refuse the prompt (the script warns). The engine started by hand without
+  `--max-ctx` has 65,536. A position costs ~6.4 KB of GPU 0: the home die held 802 of the model's
+  experts at 65,536, 734 at 262,144 and 480 at 1,000,000 (step 167; what that costs in speed was not
+  measured).
 - **Replies are sampled** (temperature 1, top-p 0.95) with one fixed seed: the same
   conversation gives the same replies. Another seed: the server's `--seed N`.
 

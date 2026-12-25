@@ -229,7 +229,7 @@ step, for a machine that has none of it: [pi.md](pi.md). In short: its side is
 `server/pi-models.json`: copy it to pi's agent directory as `models.json` (`~/.pi/agent`, or
 `PI_CODING_AGENT_DIR`) and set `baseUrl` to the server's address, without `/v1`. Then
 `~/projects/pi/pi-test.sh --model ds/deepseek-v4.1-flash-1214` (pi from its sources; the file names both releases, and the name is pi's label: the server serves the release it was started with). What the file says: the Anthropic Messages API, any
-key, text only, a 65,536-token context (`--max-ctx`), pi's thinking levels as efforts
+key, text only, a 262,144-token context (`scripts/serve.sh`'s `--max-ctx`), pi's thinking levels as efforts
 (`forceAdaptiveThinking`; `--thinking off` is the model's chat mode). `results/server/pi.txt`:
 two tasks in pi's print mode, 47 and 71 s; `results/server/pi-kept.txt`: 33 and 30 s with the
 context kept between a task's requests (step 158); `results/server/pi-saved.txt`: a third task

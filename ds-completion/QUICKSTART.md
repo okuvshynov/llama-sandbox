@@ -171,12 +171,12 @@ DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
     bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --requests
+    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --max-ctx 262144 --requests
 ```
 
 `DS_RELEASE` gives the server the release's `encoding.py` and the model's name in replies
 (`--encoding`, `--model-name` to say them outright). `scripts/serve.sh` is this command with every log kept in a new directory under
-`~/ds-serve-logs/` per start, and `--max-ctx 262144`. It prints `listening 8080` when the model
+`~/ds-serve-logs/` per start. It prints `listening 8080` when the model
 is loaded (one to five minutes: "The start" in README's status). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
 any API key, or the [pi](https://github.com/earendil-works/pi) coding harness
 ([docs/pi.md](docs/pi.md)). One request at a time; no authentication, so a private network
