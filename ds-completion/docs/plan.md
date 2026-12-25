@@ -207,6 +207,12 @@ And from "To improve" (2026-11-23), not looked at again since steps 204-210 chan
 `complete`'s repeated runs; the draft against the reference as a check with a verdict; the code
 findings of step 182's review.
 
+What a record ([record.md](record.md)) lacks, each a small change, none decided: `--prefill-load`, `--max-ctx`
+and the draft's file among its arguments; the commit the program was built from and the input files'
+identity; a hash of the drafted ids; expert uses and memory per die. Later, a checksum of the logits: on
+the speculative path they stay on the GPU, so it would be computed there, and which positions and bits it
+covers has to be fixed before one is stored.
+
 ## The server: what is left (items 29, 33)
 
 Item 33's steps 1-3 are done (steps 164-166: the engine's choice of context reported, `GET
