@@ -126,7 +126,7 @@ SPEED = [('speed: the held-out prompts and the long prompts in fresh processes',
           'its output has each prompt against its baseline and says how to look further')]
 PROD = ['bin-hip/ds-completion', '-m', MODEL, '--rt', F8, '--placement', 'placements/study30.txt', '--canon']
 CACHE = ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']
-COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), SESSION] + [
+COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), MOVES, SESSION] + [
     logits('readme20k-s'),
     ('requests: the protocol on one engine, with speculation', [PY, 'tests/requests_test.py'], FULL, 'its output names the check; docs/requests.md'),
     ('requests: the same in the plain loop', [PY, 'tests/requests_test.py', '--no-spec'], [MODEL, F8], 'its output names the check'),

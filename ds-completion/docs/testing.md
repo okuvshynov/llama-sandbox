@@ -45,7 +45,7 @@ It also fails if an output is not the stored bytes, if the clock level is not th
 run that counts read more than 8 MB from storage (such a prompt first runs once more by itself). A
 claim under 2%, or on a path this check does not run, rests on `scripts/ab.py` (two builds in turn).
 
-**`complete`** is `default` without `tests/moves_check.py`, then the logits at 20,000 tokens; the
+**`complete`** is `default`, then the logits at 20,000 tokens; the
 request test with and without speculation; six sessions; 43 more cases; two sampled runs with the
 flags on the command line; a 2,731-token prompt from a file; and `speed`.
 
@@ -282,7 +282,7 @@ a running engine (section 1, "Cases").
 |---|---|---|---|---|---|
 | `python3 tests/cases_check.py default` | 15 replies: greedy, sampled, a short `n`, a second turn, a long prompt with its experts loaded | the ids in `tests/data/cases/expected.json`; the hashes of single runs | M, F8, D, GPU | 2 min 40 s with its two starts | default, complete |
 | `python3 tests/cases_check.py complete` | 43 more: one seed gives one reply across the plain loop, two placements, the cache, speculation and `--spec-n 5`; a session's reply equals the reply to its conversation as one prompt | as above; the sessions' stored replies | M, F8, D, GPU | 13 min for 57 (step 208) | complete |
-| `python3 tests/moves_check.py` (step 373) | the experts' moves around long prompts, cancelled and not: a pair is used only at a slot that holds its bytes; at the end no slot without an expert or a load | the rules of `tests/expert_log_check.py`, on the engine's log | M, F8, D, GPU | 105 s | default |
+| `python3 tests/moves_check.py` (step 373) | the experts' moves around long prompts, cancelled and not: a pair is used only at a slot that holds its bytes; at the end no slot without an expert or a load | the rules of `tests/expert_log_check.py`, on the engine's log | M, F8, D, GPU | 105 s | default, complete |
 | `python3 tests/outputs_check.py` | one session in a fresh process; the prompt's tokens for a user's text that spells special tokens (step 340) | the stored session; the official code's token counts | M, F8, D, GPU | one start with the cache, five short ones | default, complete |
 | `python3 tests/sessions_check.py` | chat and thinking over three turns, rewinds, the context kept between turns: six sessions of `-i` | the stored replies (`results/1214/ref/chat/*.out`) | M, F8, D, GPU | 20 min (step 181) | complete |
 | `tests/record_check.py HASH COMMAND...`, three runs | the command line's `--temp`, `--top-p`, `--seed`, `-p` in both loops; a 2,731-token prompt from a file | a stored `output.hash` | M, F8, D, GPU | ~2 min each | complete |
@@ -340,7 +340,7 @@ What each test says when it fails, and what only says where:
 | `scripts/records.py` on two sets of records | a comparison outside the repeats' spread | the prompt and configuration, not the cause |
 | the engine's `# context:` lines, the server's `--log` and `--dump` | none | what a request did and why |
 | `--log-experts FILE` with `tests/expert_log_check.py FILE` (step 353) | yes: a pair enters the table only at a slot whose bytes are its own and once; a load only into a slot with no pair in the table | the log's line, the pair and the slot |
-| `tests/moves_check.py` (step 373; in `default`) | yes: the row above, for long prompts, cancelled and not, with short ones between them, on one engine with the fastest settings; and at the end no slot without an expert or a load | the log's line; `data/moves-check/moves.log` |
+| `tests/moves_check.py` (step 373; in `default` and `complete`) | yes: the row above, for long prompts, cancelled and not, with short ones between them, on one engine with the fastest settings; and at the end no slot without an expert or a load | the log's line; `data/moves-check/moves.log` |
 
 ## 6. What each test needs
 
