@@ -15690,3 +15690,37 @@ experts chosen anew in the pause between two turns: +0.2%, with die 0's +1.3% (f
 **The 1,989-token prompt**, which runs without the cache here. Three builds in turn, four runs each: before step 372 (46627eb) 145.5 t/s,
 after it (151f520) 143.4, this step 142.7. This step's runs and those of the build before it overlap (141.5-144.3 and 141.9-145.3), and it changes nothing without the cache. Step 372
 did cost this prompt about 1.5%, in the wait for the loads (6.3 -> 6.7 s): it had been read as unchanged. The baseline is left as it is.
+
+## Step 374: the CPU kernel reads the scales without a gather; the uncore's clock changes nothing
+
+The question was whether a setting of the system could make the CPU's experts faster. Steps 56, 81 and 307 had tried the governor, C6,
+pinned and spinning threads and 2 MB pages, with nothing end to end. Two were left.
+
+**The uncore's least clock** (L3 and memory controller: 1.2 to 2.4 GHz, by load). A CPU call loses ~0.03-0.04 ms after the wait for the GPU
+(step 81), and a clock that comes up slowly could have been why. It is not: with the least clock at 2.4 GHz the calls after a 1.5 ms gap
+are no faster, and four real prompts give 47.92 t/s against 47.94, the same bytes (`results/cpu-decode/uncore-clock.txt`). Left at its default.
+
+**The microcode against Downfall** (gather data sampling) makes `gather` slow, and the kernel used one per row and 16 blocks for the scale
+bytes, 17 bytes apart: 30 cycles at 3.2 GHz with 16 threads. The mitigation can be turned off, but the gather was not needed. Block b's
+scale is at byte 17 b, that is byte b of the 16 bytes from 16 b: so 64 bytes hold four scales, one per 16-byte lane, and four loads
+under byte masks collect all 16; a shuffle, a shift and a permute put them in order (`scale_exp`, `src/canon_dot.cpp`). The same bits.
+
+`bench-cpu-moe --decode`, both builds in turn, the median of four rounds, ms per expert (`results/cpu-decode/scale-loads.txt`):
+
+| experts per call | back to back | after a 1.5 ms gap |
+|---|---|---|
+| 1 | 0.290 -> 0.276 (-5%) | 0.371 -> 0.331 (rounds overlap) |
+| 2 | 0.253 -> 0.240 (-5%) | 0.298 -> 0.278 (-7%) |
+| 6 | 0.222 -> 0.213 (-4%) | 0.238 -> 0.228 (-4%) |
+
+**On real prompts it is about 1%, near what can be measured.** Four prompts, both builds in turn, two rounds: 47.49 -> 48.19 t/s, +1.5%, the new
+build ahead in all eight pairs. But the old build was slow there: the same program had given 47.94 half an hour before, and against that the
+gain is 0.5%. The speed check sees no difference from its baseline.
+
+| check | result |
+|---|---|
+| `scale_exp` against a byte read, 2.56 M lanes, every even count of blocks, the row's end at an unmapped page | none wrong |
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all passed (379 s) |
+| `scripts/check.py speed`: generation, the held-out prompts | 48.74 t/s against 48.80: the same; the same bytes |
+| the prompt, 1,989 / 6,106 / 30,504 tokens | 143.5 / 349.1 / 539.4 t/s against 144.0 / 348.6 / 540.3: the same |

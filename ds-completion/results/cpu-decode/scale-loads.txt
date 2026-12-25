@@ -1,0 +1,101 @@
+# the scales read by four masked loads instead of a gather (README step 374)
+# old: commit 0287c59, new: 014d610; sclk 6; 2026-12-25; microcode 0x5003901, 'gather_data_sampling: Mitigation: Microcode'
+
+## reading 16 scales 17 bytes apart, data in L1, cycles at 3.2 GHz (a loop of its own; 16 processes on 16 cores, the median): gather 30.2, 16 byte inserts 17.5, one contiguous 16-byte load 13.7 (alone on one core: 25.4, 15.8, 6.2)
+
+## bench-cpu-moe -t 16 --check-layers "" --decode 1,2,6 --layers 2 --steps 40 --gap-us 0|1500: round, gap, build
+== 1 0 old
+D 1: 4 KB pages: dynamic 0.291 ( 65)  static 0.256 ( 73)  control 0.208 ( 90)
+D 2: 4 KB pages: dynamic 0.252 ( 75)  static 0.213 ( 88)  control 0.178 (106)
+D 6: 4 KB pages: dynamic 0.222 ( 85)  static 0.193 ( 98)  control 0.167 (113)
+== 1 0 new
+D 1: 4 KB pages: dynamic 0.276 ( 68)  static 0.249 ( 76)  control 0.209 ( 90)
+D 2: 4 KB pages: dynamic 0.239 ( 79)  static 0.206 ( 91)  control 0.178 (106)
+D 6: 4 KB pages: dynamic 0.213 ( 88)  static 0.185 (102)  control 0.166 (113)
+== 1 1500 old
+D 1: 4 KB pages: dynamic 0.374 ( 50)  static 0.430 ( 44)  control 0.222 ( 85)
+D 2: 4 KB pages: dynamic 0.299 ( 63)  static 0.376 ( 50)  control 0.186 (101)
+D 6: 4 KB pages: dynamic 0.238 ( 79)  static 0.399 ( 47)  control 0.204 ( 92)
+== 1 1500 new
+D 1: 4 KB pages: dynamic 0.358 ( 52)  static 0.422 ( 45)  control 0.246 ( 76)
+D 2: 4 KB pages: dynamic 0.285 ( 66)  static 0.369 ( 51)  control 0.187 (101)
+D 6: 4 KB pages: dynamic 0.229 ( 82)  static 0.310 ( 61)  control 0.176 (107)
+== 2 0 old
+D 1: 4 KB pages: dynamic 0.290 ( 65)  static 0.265 ( 71)  control 0.209 ( 90)
+D 2: 4 KB pages: dynamic 0.253 ( 74)  static 0.213 ( 88)  control 0.180 (105)
+D 6: 4 KB pages: dynamic 0.220 ( 85)  static 0.194 ( 97)  control 0.167 (113)
+== 2 0 new
+D 1: 4 KB pages: dynamic 0.275 ( 68)  static 0.249 ( 76)  control 0.208 ( 90)
+D 2: 4 KB pages: dynamic 0.239 ( 79)  static 0.208 ( 91)  control 0.178 (106)
+D 6: 4 KB pages: dynamic 0.212 ( 89)  static 0.185 (102)  control 0.167 (113)
+== 2 1500 old
+D 1: 4 KB pages: dynamic 0.338 ( 56)  static 0.371 ( 51)  control 0.250 ( 75)
+D 2: 4 KB pages: dynamic 0.301 ( 62)  static 0.449 ( 42)  control 0.189 ( 99)
+D 6: 4 KB pages: dynamic 0.238 ( 79)  static 0.363 ( 52)  control 0.178 (106)
+== 2 1500 new
+D 1: 4 KB pages: dynamic 0.309 ( 61)  static 0.375 ( 50)  control 0.242 ( 78)
+D 2: 4 KB pages: dynamic 0.262 ( 72)  static 0.317 ( 59)  control 0.238 ( 79)
+D 6: 4 KB pages: dynamic 0.228 ( 83)  static 0.333 ( 56)  control 0.179 (105)
+== 3 0 old
+D 1: 4 KB pages: dynamic 0.290 ( 65)  static 0.254 ( 74)  control 0.209 ( 90)
+D 2: 4 KB pages: dynamic 0.253 ( 74)  static 0.215 ( 87)  control 0.178 (106)
+D 6: 4 KB pages: dynamic 0.222 ( 85)  static 0.192 ( 98)  control 0.166 (113)
+== 3 0 new
+D 1: 4 KB pages: dynamic 0.276 ( 68)  static 0.273 ( 69)  control 0.208 ( 90)
+D 2: 4 KB pages: dynamic 0.241 ( 78)  static 0.209 ( 90)  control 0.178 (106)
+D 6: 4 KB pages: dynamic 0.213 ( 88)  static 0.186 (101)  control 0.166 (113)
+== 3 1500 old
+D 1: 4 KB pages: dynamic 0.369 ( 51)  static 0.386 ( 49)  control 0.250 ( 75)
+D 2: 4 KB pages: dynamic 0.297 ( 63)  static 0.322 ( 58)  control 0.236 ( 80)
+D 6: 4 KB pages: dynamic 0.240 ( 78)  static 0.400 ( 47)  control 0.176 (107)
+== 3 1500 new
+D 1: 4 KB pages: dynamic 0.309 ( 61)  static 0.393 ( 48)  control 0.245 ( 77)
+D 2: 4 KB pages: dynamic 0.270 ( 70)  static 0.311 ( 61)  control 0.217 ( 87)
+D 6: 4 KB pages: dynamic 0.228 ( 82)  static 0.322 ( 58)  control 0.228 ( 82)
+== 4 0 old
+D 1: 4 KB pages: dynamic 0.290 ( 65)  static 0.264 ( 71)  control 0.209 ( 90)
+D 2: 4 KB pages: dynamic 0.252 ( 75)  static 0.217 ( 87)  control 0.178 (106)
+D 6: 4 KB pages: dynamic 0.222 ( 85)  static 0.198 ( 95)  control 0.167 (113)
+== 4 0 new
+D 1: 4 KB pages: dynamic 0.276 ( 68)  static 0.248 ( 76)  control 0.208 ( 90)
+D 2: 4 KB pages: dynamic 0.240 ( 78)  static 0.206 ( 91)  control 0.179 (105)
+D 6: 4 KB pages: dynamic 0.212 ( 89)  static 0.185 (102)  control 0.166 (113)
+== 4 1500 old
+D 1: 4 KB pages: dynamic 0.373 ( 50)  static 0.483 ( 39)  control 0.226 ( 83)
+D 2: 4 KB pages: dynamic 0.288 ( 65)  static 0.436 ( 43)  control 0.190 ( 99)
+D 6: 4 KB pages: dynamic 0.235 ( 80)  static 0.392 ( 48)  control 0.210 ( 89)
+== 4 1500 new
+D 1: 4 KB pages: dynamic 0.352 ( 53)  static 0.382 ( 49)  control 0.219 ( 86)
+D 2: 4 KB pages: dynamic 0.287 ( 66)  static 0.337 ( 56)  control 0.186 (101)
+D 6: 4 KB pages: dynamic 0.228 ( 82)  static 0.326 ( 58)  control 0.176 (107)
+
+## real prompts
+# ab.py --bins old=bins/engine.old,new=bins/engine.new --reps 2 --out gather-ab; commit 014d610; sclk 6,6,6,6; 2026-12-25 01:38
+run rep 0 cpp-matrix   old      rc=0   52.99 t/s  4.11 tokens/step  out 44b04717
+run rep 0 cpp-matrix   new      rc=0   53.43 t/s  4.11 tokens/step  out 44b04717
+run rep 0 tcp-udp      old      rc=0   47.20 t/s  2.91 tokens/step  out cfe497b1
+run rep 0 tcp-udp      new      rc=0   48.02 t/s  2.91 tokens/step  out cfe497b1
+run rep 0 ja-email     old      rc=0   41.97 t/s  2.31 tokens/step  out ced8b80e
+run rep 0 ja-email     new      rc=0   42.22 t/s  2.31 tokens/step  out ced8b80e
+run rep 0 sql-report   old      rc=0   48.21 t/s  4.00 tokens/step  out b4e8db69
+run rep 0 sql-report   new      rc=0   48.35 t/s  4.00 tokens/step  out b4e8db69
+run rep 1 cpp-matrix   old      rc=0   52.95 t/s  4.11 tokens/step  out 44b04717
+run rep 1 cpp-matrix   new      rc=0   54.16 t/s  4.23 tokens/step  out 44b04717
+run rep 1 tcp-udp      old      rc=0   46.74 t/s  2.91 tokens/step  out cfe497b1
+run rep 1 tcp-udp      new      rc=0   47.94 t/s  2.91 tokens/step  out cfe497b1
+run rep 1 ja-email     old      rc=0   41.77 t/s  2.31 tokens/step  out ced8b80e
+run rep 1 ja-email     new      rc=0   42.27 t/s  2.34 tokens/step  out ced8b80e
+run rep 1 sql-report   old      rc=0   48.11 t/s  4.00 tokens/step  out b4e8db69
+run rep 1 sql-report   new      rc=0   49.09 t/s  4.05 tokens/step  out b4e8db69
+
+prompt       build    t/s by repeat                     mean spread  against old
+cpp-matrix   old      52.99 52.95                      52.97   0.1%  
+cpp-matrix   new      53.43 54.16                      53.80   1.4%  +1.6% (by repeat: +0.8 +2.3); same bytes
+tcp-udp      old      47.20 46.74                      46.97   1.0%  
+tcp-udp      new      48.02 47.94                      47.98   0.2%  +2.2% (by repeat: +1.7 +2.6); same bytes
+ja-email     old      41.97 41.77                      41.87   0.5%  
+ja-email     new      42.22 42.27                      42.25   0.1%  +0.9% (by repeat: +0.6 +1.2); same bytes
+sql-report   old      48.21 48.11                      48.16   0.2%  
+sql-report   new      48.35 49.09                      48.72   1.5%  +1.2% (by repeat: +0.3 +2.0); same bytes
+all          old      mean of the prompts 47.49 t/s
+all          new      mean of the prompts 48.19 t/s  +1.5%

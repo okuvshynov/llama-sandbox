@@ -1,0 +1,116 @@
+# the uncore's least clock, 1.2 GHz (default) against 2.4 (its maximum), set in /sys/devices/system/cpu/intel_uncore_frequency/package_00_die_00/min_freq_khz (README step 374)
+# commit 0287c59; sclk 6; 2026-12-25; in this order: bench at 1.2, bench and prompts at 2.4, bench and prompts at 1.2
+
+## bin/bench-cpu-moe -m $M -t 16 --check-layers "" --decode 1,2,6 --steps 20 --gap-us 0|1500, three rounds: base1
+== rep 1 gap 0 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.285 ( 66)  static 0.270 ( 70)  control 0.221 ( 85)
+D 2: 4 KB pages: dynamic 0.251 ( 75)  static 0.220 ( 86)  control 0.189 ( 99)
+D 6: 4 KB pages: dynamic 0.223 ( 84)  static 0.203 ( 93)  control 0.176 (107)
+== rep 1 gap 1500 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.358 ( 53)  static 0.454 ( 41)  control 0.238 ( 79)
+D 2: 4 KB pages: dynamic 0.272 ( 69)  static 0.331 ( 57)  control 0.252 ( 75)
+D 6: 4 KB pages: dynamic 0.239 ( 79)  static 0.399 ( 47)  control 0.186 (101)
+== rep 2 gap 0 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.283 ( 66)  static 0.272 ( 69)  control 0.221 ( 85)
+D 2: 4 KB pages: dynamic 0.250 ( 75)  static 0.222 ( 85)  control 0.189 ( 99)
+D 6: 4 KB pages: dynamic 0.222 ( 85)  static 0.200 ( 94)  control 0.176 (107)
+== rep 2 gap 1500 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.323 ( 58)  static 0.460 ( 41)  control 0.238 ( 79)
+D 2: 4 KB pages: dynamic 0.283 ( 66)  static 0.441 ( 43)  control 0.201 ( 93)
+D 6: 4 KB pages: dynamic 0.241 ( 78)  static 0.358 ( 53)  control 0.189 (100)
+== rep 3 gap 0 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.280 ( 67)  static 0.267 ( 70)  control 0.221 ( 85)
+D 2: 4 KB pages: dynamic 0.248 ( 76)  static 0.221 ( 85)  control 0.188 (100)
+D 6: 4 KB pages: dynamic 0.223 ( 84)  static 0.201 ( 94)  control 0.176 (107)
+== rep 3 gap 1500 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.370 ( 51)  static 0.447 ( 42)  control 0.233 ( 81)
+D 2: 4 KB pages: dynamic 0.299 ( 63)  static 0.397 ( 47)  control 0.244 ( 77)
+D 6: 4 KB pages: dynamic 0.240 ( 78)  static 0.404 ( 47)  control 0.184 (102)
+
+## bin/bench-cpu-moe -m $M -t 16 --check-layers "" --decode 1,2,6 --steps 20 --gap-us 0|1500, three rounds: max1
+== rep 1 gap 0 uncore min 2400000
+D 1: 4 KB pages: dynamic 0.290 ( 65)  static 0.299 ( 63)  control 0.227 ( 83)
+D 2: 4 KB pages: dynamic 0.252 ( 74)  static 0.225 ( 84)  control 0.194 ( 97)
+D 6: 4 KB pages: dynamic 0.224 ( 84)  static 0.206 ( 91)  control 0.180 (105)
+== rep 1 gap 1500 uncore min 2400000
+D 1: 4 KB pages: dynamic 0.381 ( 49)  static 0.503 ( 37)  control 0.266 ( 71)
+D 2: 4 KB pages: dynamic 0.299 ( 63)  static 0.452 ( 42)  control 0.204 ( 92)
+D 6: 4 KB pages: dynamic 0.242 ( 78)  static 0.405 ( 46)  control 0.191 ( 99)
+== rep 2 gap 0 uncore min 2400000
+D 1: 4 KB pages: dynamic 0.286 ( 66)  static 0.273 ( 69)  control 0.226 ( 83)
+D 2: 4 KB pages: dynamic 0.250 ( 75)  static 0.224 ( 84)  control 0.194 ( 97)
+D 6: 4 KB pages: dynamic 0.225 ( 84)  static 0.202 ( 93)  control 0.181 (104)
+== rep 2 gap 1500 uncore min 2400000
+D 1: 4 KB pages: dynamic 0.371 ( 51)  static 0.494 ( 38)  control 0.242 ( 78)
+D 2: 4 KB pages: dynamic 0.297 ( 63)  static 0.436 ( 43)  control 0.201 ( 94)
+D 6: 4 KB pages: dynamic 0.236 ( 80)  static 0.399 ( 47)  control 0.187 (100)
+== rep 3 gap 0 uncore min 2400000
+D 1: 4 KB pages: dynamic 0.287 ( 66)  static 0.272 ( 69)  control 0.226 ( 83)
+D 2: 4 KB pages: dynamic 0.252 ( 75)  static 0.225 ( 84)  control 0.193 ( 97)
+D 6: 4 KB pages: dynamic 0.225 ( 84)  static 0.209 ( 90)  control 0.179 (105)
+== rep 3 gap 1500 uncore min 2400000
+D 1: 4 KB pages: dynamic 0.366 ( 51)  static 0.510 ( 37)  control 0.240 ( 78)
+D 2: 4 KB pages: dynamic 0.272 ( 69)  static 0.353 ( 53)  control 0.235 ( 80)
+D 6: 4 KB pages: dynamic 0.242 ( 78)  static 0.374 ( 50)  control 0.210 ( 90)
+
+## bin/bench-cpu-moe -m $M -t 16 --check-layers "" --decode 1,2,6 --steps 20 --gap-us 0|1500, three rounds: base2
+== rep 1 gap 0 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.280 ( 67)  static 0.262 ( 72)  control 0.207 ( 91)
+D 2: 4 KB pages: dynamic 0.248 ( 76)  static 0.212 ( 89)  control 0.177 (106)
+D 6: 4 KB pages: dynamic 0.219 ( 86)  static 0.194 ( 97)  control 0.167 (113)
+== rep 1 gap 1500 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.324 ( 58)  static 0.506 ( 37)  control 0.249 ( 75)
+D 2: 4 KB pages: dynamic 0.296 ( 64)  static 0.440 ( 43)  control 0.187 (101)
+D 6: 4 KB pages: dynamic 0.237 ( 79)  static 0.414 ( 45)  control 0.175 (107)
+== rep 2 gap 0 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.283 ( 66)  static 0.263 ( 72)  control 0.207 ( 91)
+D 2: 4 KB pages: dynamic 0.248 ( 76)  static 0.212 ( 89)  control 0.177 (106)
+D 6: 4 KB pages: dynamic 0.218 ( 86)  static 0.200 ( 94)  control 0.166 (113)
+== rep 2 gap 1500 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.326 ( 58)  static 0.383 ( 49)  control 0.222 ( 85)
+D 2: 4 KB pages: dynamic 0.294 ( 64)  static 0.438 ( 43)  control 0.189 (100)
+D 6: 4 KB pages: dynamic 0.239 ( 79)  static 0.404 ( 47)  control 0.179 (105)
+== rep 3 gap 0 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.282 ( 67)  static 0.263 ( 71)  control 0.207 ( 91)
+D 2: 4 KB pages: dynamic 0.250 ( 75)  static 0.217 ( 87)  control 0.177 (106)
+D 6: 4 KB pages: dynamic 0.220 ( 86)  static 0.206 ( 91)  control 0.167 (113)
+== rep 3 gap 1500 uncore min 1200000
+D 1: 4 KB pages: dynamic 0.373 ( 50)  static 0.485 ( 39)  control 0.242 ( 78)
+D 2: 4 KB pages: dynamic 0.296 ( 64)  static 0.434 ( 43)  control 0.189 ( 99)
+D 6: 4 KB pages: dynamic 0.237 ( 79)  static 0.398 ( 47)  control 0.178 (106)
+
+## real prompts: max
+# ab.py --bins max=bin-hip/ds-completion --reps 2 --out uncore-ab-max; commit 0287c59; sclk 6,6,6,6; 2026-12-25 01:14
+run rep 0 cpp-matrix   max      rc=0   53.66 t/s  4.11 tokens/step  out 44b04717
+run rep 0 tcp-udp      max      rc=0   47.53 t/s  2.91 tokens/step  out cfe497b1
+run rep 0 ja-email     max      rc=0   42.27 t/s  2.31 tokens/step  out ced8b80e
+run rep 0 sql-report   max      rc=0   48.57 t/s  4.00 tokens/step  out b4e8db69
+run rep 1 cpp-matrix   max      rc=0   53.39 t/s  4.11 tokens/step  out 44b04717
+run rep 1 tcp-udp      max      rc=0   47.33 t/s  2.91 tokens/step  out cfe497b1
+run rep 1 ja-email     max      rc=0   41.97 t/s  2.31 tokens/step  out ced8b80e
+run rep 1 sql-report   max      rc=0   48.66 t/s  4.00 tokens/step  out b4e8db69
+
+prompt       build    t/s by repeat                     mean spread  against max
+cpp-matrix   max      53.66 53.39                      53.52   0.5%  
+tcp-udp      max      47.53 47.33                      47.43   0.4%  
+ja-email     max      42.27 41.97                      42.12   0.7%  
+sql-report   max      48.57 48.66                      48.61   0.2%  
+all          max      mean of the prompts 47.92 t/s
+
+## real prompts: def
+# ab.py --bins default=bin-hip/ds-completion --reps 2 --out uncore-ab-def; commit 0287c59; sclk 6,6,6,6; 2026-12-25 01:24
+run rep 0 cpp-matrix   default  rc=0   53.62 t/s  4.11 tokens/step  out 44b04717
+run rep 0 tcp-udp      default  rc=0   47.42 t/s  2.91 tokens/step  out cfe497b1
+run rep 0 ja-email     default  rc=0   42.15 t/s  2.31 tokens/step  out ced8b80e
+run rep 0 sql-report   default  rc=0   48.74 t/s  4.00 tokens/step  out b4e8db69
+run rep 1 cpp-matrix   default  rc=0   53.35 t/s  4.11 tokens/step  out 44b04717
+run rep 1 tcp-udp      default  rc=0   47.48 t/s  2.91 tokens/step  out cfe497b1
+run rep 1 ja-email     default  rc=0   42.12 t/s  2.31 tokens/step  out ced8b80e
+run rep 1 sql-report   default  rc=0   48.60 t/s  4.00 tokens/step  out b4e8db69
+
+prompt       build    t/s by repeat                     mean spread  against default
+cpp-matrix   default  53.62 53.35                      53.48   0.5%  
+tcp-udp      default  47.42 47.48                      47.45   0.1%  
+ja-email     default  42.15 42.12                      42.13   0.1%  
+sql-report   default  48.74 48.60                      48.67   0.3%  
+all          default  mean of the prompts 47.94 t/s
