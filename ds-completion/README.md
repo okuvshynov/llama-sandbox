@@ -12,7 +12,7 @@ many users at once.
 New to the code: [docs/start-here.md](docs/start-here.md), two pages. How to build and run it:
 [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-12-24, step 373)
+## Status (2026-12-25, step 377)
 
 The one place for today's numbers: the other documents link here. `scripts/check.py unit`
 compares the first two rows with the speed check's baselines (`tests/status_check.py`).
@@ -21,9 +21,9 @@ Speed in tokens per second, on the 1214 release at sclk 6 (the GPU clock level):
 
 | | t/s | |
 |---|---|---|
-| **generation**, the fastest settings | **48.8** mean (39-56) | the 8 held-out prompts; speculative decoding and the adaptive expert cache |
+| **generation**, the fastest settings | **51.0** mean (41-58) | the 8 held-out prompts; speculative decoding, the adaptive expert cache, the output head split over the dies |
 | **a long prompt**, `--prefill-load` | **144** at 1,989 tokens, **349** at 6,106, **540** at 30,504 | the first moves by 2.5% either way (step 371) |
-| the same with the fastest settings | 204 at 1,989 tokens, 409 at 6,109, 562 at 30,507 | the draft and the cache on; the reply after 30,507 tokens runs at 45 (steps 371-373) |
+| the same with the fastest settings | 204 at 1,989 tokens, 410 at 6,109, 561 at 30,507 | the draft and the cache on; the reply after 30,507 tokens runs at 47 (steps 371-377) |
 | a prompt in chunks of 512 | 68-69 at 1,989 tokens | the engine's default, and what a prompt of fewer than 700 tokens gets with `--prefill-load` too (steps 211, 232) |
 | generation without the cache | 30.5 mean (21.6-36.0) | speculative decoding, experts where the placement put them (step 325, on 1017) |
 | plain generation | 22-23 | no speculative decoding, no cache; after a long prompt |

@@ -43,7 +43,7 @@ Three parts, which need not be on one machine:
            bin-hip/ds-completion -m $M --rt $L/ds-$R-fp8/dense-fp8.gguf \
            --placement placements/study30.txt \
            --dspark $L/dspark/dspark-DeepSeek-V4.1-Flash-$R-BF16.gguf --spec \
-           --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
+           --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --split-head \
            --max-ctx 262144 --requests
 
    It prints `listening 8080` when the engine is loaded (one to five minutes). Its log (stderr) has one line per

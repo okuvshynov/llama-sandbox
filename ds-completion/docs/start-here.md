@@ -45,7 +45,7 @@ than speed does: kernels are written to give the same bits whatever the batch, a
  +-------------------------------------------------------------------------------+
     |
     v
- head: a score for each of 129,280 tokens    GPU 0
+ head: a score for each of 129,280 tokens    GPU 0, or a quarter of its rows on each GPU
     |
     v
  the next token                              host           src/sampler.cpp

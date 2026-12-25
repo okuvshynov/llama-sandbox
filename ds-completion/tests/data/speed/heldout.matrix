@@ -7,5 +7,5 @@ prompts results/spec-heldout/prompts.txt
 out data/speed-heldout
 reps 1
 base --rt $F8 --placement placements/study30.txt --dspark $D --spec --canon
-base --cache-loads 800 --cache-period 8 --cache-wait
+base --cache-loads 800 --cache-period 8 --cache-wait --split-head
 config cleanup

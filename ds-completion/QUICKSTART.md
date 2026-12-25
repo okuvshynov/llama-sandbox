@@ -142,13 +142,13 @@ From this directory (the placement path is relative). Two scripts start the fast
     DS_RELEASE=1017 scripts/serve.sh             # the same for the other release
 
 One prompt, with the same settings (speculative decoding, the adaptive expert cache, the
-prompt's experts loaded onto the GPUs):
+prompt's experts loaded onto the GPUs, the output head split over them):
 
 ```bash
 bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load \
+    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --split-head \
     -f prompt.txt --think --effort max -n 60000 --temp 1 --top-p 0.95
 ```
 
@@ -171,7 +171,7 @@ DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
     bin-hip/ds-completion -m $M --rt $F8 \
     --placement placements/study30.txt \
     --dspark $D --spec \
-    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --max-ctx 262144 --requests
+    --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --split-head --max-ctx 262144 --requests
 ```
 
 `DS_RELEASE` gives the server the release's `encoding.py` and the model's name in replies

@@ -33,7 +33,6 @@ Speed
 | 22a | Router + dispatch fusion, copy only what dies need | idea | the per-layer expert overhead (dispatch, copies, waits) is ~7 ms per token at high hit rates |
 | 23 | Weight interleaving for TP (C3) | idea | lay out weights so each die's slice is contiguous |
 | 24 | fp8 output head | idea | halves the 2.3 ms head, but is no longer exact vs the reference |
-| 41 | The output head's rows split over the dies, as an option | started | `--split-head` (step 376): +3.8% on the held-out prompts, the same outputs; off by default. Open: whether `scripts/fastest.sh` and the speed check take it, after a run on the workstation with huge pages |
 | 25 | Clock level by phase | idea | sclk 4-6 for decode with CPU experts, 8 once GPU experts dominate |
 | 40 | Tuned values measured again ([issue 206](https://github.com/okuvshynov/llama-sandbox/issues/206)) | idea | the constants set by an old sweep, in one table; first the least prompt length of `--prefill-load`, 700 since step 232, though a prompt that loads takes less time since step 361 |
 | 32 | Further optimization ideas (2026-10-29) | ideas | cache tuning, the dense part of a verify step and TP, speculation tuning, a faster draft: see the section below |
@@ -419,3 +418,4 @@ had none: items 2-12 are of steps 1-18, item 27 of the long context (steps 34-35
 | 28 | Full 1017 checkpoint | not needed |
 | 35 | The testing process: the same guarantees in less time | done as a split (steps 186-190) |
 | 39 | The move to DeepSeek-V4.1-Flash-1214 | done (steps 334-340): the engine runs it unchanged; the stored outputs, the speed baselines and the default release are 1214's; the placement stays; a special token's spelling in a text is text (the request's spans, the server by release, `-i`). 1017 stays beside it: "Two releases of the model" |
+| 41 | The output head's rows split over the dies, as an option | done (steps 375-377): `--split-head`, +3.8% generation, the same outputs; in `scripts/fastest.sh` and the speed check. Not yet run on the workstation with huge pages |
