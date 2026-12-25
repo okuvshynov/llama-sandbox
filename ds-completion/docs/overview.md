@@ -1,7 +1,7 @@
 # ds-completion: overview (2026-12-24)
 
-A ~20-minute read: what was built, how it works, what we measured, what we learned, and what
-is next, as things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
+A ~20-minute read: what was built, how it works, what we measured and what we learned, as
+things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
 [docs/steps.md](steps.md). What is open: [docs/plan.md](plan.md). Operand types and accumulation:
 [docs/numerics.md](numerics.md).
 
@@ -207,49 +207,7 @@ its wait for the CPU's experts a quarter; in a reply's first steps, before the c
 followed the prompt, that wait is about three times as long. Sampling adds one draw per
 accepted draft and one more.
 
-## 7. What is next
-
-The list with each item's status is [docs/plan.md](plan.md); this is what is open in it at
-step 373, largest first. Nothing here is decided beyond what the plan says.
-
-1. **The CPU's experts at the start of a reply.** The largest measured gap: +24% on the held-out
-   mean with the right experts on the dies from the first token (step 325, a bound). Open, not
-   planned: a start a request could have, from the prompt's own tokens or by kind of prompt;
-   the cache's tuning for it (as tuned it loses 3% once the start is right).
-2. **Die 0's dense work**, two thirds of a verify step: the dense GEMVs split over dies (plan
-   items 17, 18: planned; step 76's first try gave +0.6%). Fusing the small kernels is not
-   planned (step 324: 1-4% by estimate).
-3. **The prompt** (plan item 37, in progress): with `--prefill-load` die 0's dense work is the
-   limit and the other three dies are idle about half of the time. A long prompt's shared expert runs on them since
-   step 372, which used up the slack inside a unit; what could move next is a layer's units in turn on two dies; the whole list is at the end of [prefill.md](prefill.md).
-4. **The load** (plan item 36): the model on huge pages is an option (step 323); whether it
-   becomes the default, and the pool reserved at boot, is open.
-5. **The code's hard places** (plan item 38, in progress): the list of places readers found hard to
-   follow is in [docs/plan.md](plan.md), "The code". Talked about and not started: complexity through
-   clang-tidy, clang-format fitted to the present style, ruff for the Python (step 326).
-6. **The server** (plan items 29, 33): the last step of its observability; the OpenAI endpoint
-   if wanted.
-7. **Long context** (steps 34-35): runs to 1M with `--max-ctx`, gated against the reference at
-   20k tokens. Left: compressed caches in fp8/fp4 (far beyond 64k).
-8. **The tuned values** (issue #206; #204 was step 370): which constants were chosen by
-   a measurement and whether they still fit; first the least prompt length of `--prefill-load` (700).
-
-Explored, not planned: an MI210 for the dense part (~33 t/s estimated),
-more hardware for the experts, and a hypothetical V4.1-Pro (engram on SSD is easy; experts
-barely fit in two machines' RAM).
-
-## 8. Open questions for review
-
-- Which prompts represent real use? The placement and the cache's starting set depend on it.
-- Which GPU clock level is acceptable for power (sclk 6 for every measurement since step 48; 4-6 is the sweet spot; level 8
-  cost ~17-25% more energy per token for ~8-9% speed at step 27; not measured since)?
-- Should chat need Python and the model's `encoding.py` (as the server does), or stay inside
-  the C++ program?
-- Is the remaining correctness risk acceptable: near-tie fp8 rounding flips make the top token
-  differ from the reference occasionally (1 of 17 steps on the test prompt), in every
-  implementation we compared, llama.cpp with the DeepSeek-V4.1 PR included.
-
-## 9. Code map
+## 7. Code map
 
 Libraries and programs are apart (README step 139): `src/` is the engine, without a `main`
 (the Makefile knows which files need ROCm); `apps/` has the programs one runs, `tests/` the
