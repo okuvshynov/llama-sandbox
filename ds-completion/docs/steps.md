@@ -15887,7 +15887,10 @@ error at the start; before, the pool would have taken them from the reserve with
 decides: long first, then every long prompt takes 53.5-54.4 s, also after a short one; short first, and the next long one takes 60.8. The same with
 the head whole or split. Probably which streams copy first and so keep the copy engines (steps 372, 376). Open.
 
+Much smaller cards (16 and 12 GiB, where die 0 has no room for the draft's experts): [issue 251](https://github.com/okuvshynov/llama-sandbox/issues/251).
+
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
-| `scripts/check.py default`, `speed` | after the first commit: below |
+| `scripts/check.py default` | all passed (376 s) |
+| `scripts/check.py speed` | generation 50.71 t/s against 50.99, the same; the prompts 142.3 / 349.4 / 540.9 against 144.0 / 348.6 / 540.3, the same |
