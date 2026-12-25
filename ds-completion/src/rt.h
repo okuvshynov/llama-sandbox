@@ -72,7 +72,9 @@ struct RtOptions {
   // memory, keeping `reserve_gb` free on each; empty = every routed expert on the CPU
   std::string placement;
   std::vector<int> moe_dies = {0, 1, 2, 3};
-  double reserve_gb = 0.75;  // GPU memory left free on each die when the expert pools are sized (no command-line option)
+  // --reserve-gb: GPU memory (10^9 bytes) left free on each die when the expert pools are sized. The default is for the page
+  // tables of the registered expert tensors, up to 0.6 GB with the model in the page cache (step 201), 0.05 on huge pages
+  double reserve_gb = 0.75;
   // the DSpark draft head's GGUF (dspark.h); empty = none
   std::string dspark;
   // adaptive expert cache (expert_cache.h): > 0 = load rate in experts per second, rebalancing

@@ -28,7 +28,7 @@ The three a user may want; the rest of this page is for measuring and checking.
 | `DS_RELEASE` | a text (default `1214`) | the files of another release of the model, by the date in its name (`~/llms/DeepSeek-V4.1-Flash-<release>/`): the model, `dense-fp8.gguf`, the draft, for the server its `encoding.py` and the model's name (`docs/server.md`, "Two releases"), and for `ref/` the checkpoint on Hugging Face. The stored outputs of the checks are the default release's | | the same, `server/ds_server.py` and `ref/weights.py` |
 | `DS_LOGS` | a path | where `scripts/serve.sh` makes its directory of logs per start (default `~/ds-serve-logs`) | 167 | `scripts/serve.sh` |
 
-`scripts/serve.sh` also reads `PORT`, `MAX_CTX` and `PI_CODING_AGENT_DIR`: its head says what they are.
+`scripts/serve.sh` also reads `PORT`, `MAX_CTX`, `RESERVE_GB` (the engine's `--reserve-gb`) and `PI_CODING_AGENT_DIR`: its head says what they are.
 
 ## Paths that are not the default
 

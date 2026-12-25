@@ -161,6 +161,12 @@ Options:
   matrix (1.3 GB) on GPU 0; the same outputs, generation 3.8% faster. Off by default; `scripts/fastest.sh` has it. Needs `--placement` with another GPU than `--gpu`'s. GPU 0 then
   has room for ~52 experts more and each other GPU for ~18 fewer. README steps 375-377. `DS_SPLIT_HEAD=1` in the
   environment does the same, for running the checks on this path.
+- `--reserve-gb G`: GPU memory (10^9 bytes) left free on each GPU; the experts take the rest, 18.8 MB each. Default 0.75, for the
+  page tables of the registered expert tensors, which come out of it: up to 0.6 GB a GPU with the model in the page cache, by
+  how it was filled, and 0.02-0.05 on huge pages. So less than 0.75 is for huge pages; the start prints what is really free
+  once the registration is done ("GPU memory free after the registration"). More leaves room for another program, or shows what
+  smaller cards would do: 9.34 is a card of 24 GiB. The outputs are the same. Too much is an error at the start: GPU 0 must hold
+  the draft's 384 experts. README step 379.
 - `--dspark FILE`: the DSpark draft GGUF (an 8.5 GB file, 8.0 GB on GPU 0). Alone: shadow mode, drafts are
   measured but not used.
 - `--spec`: speculative decoding (needs `--dspark`); the number of guesses verified per step

@@ -1,0 +1,8 @@
+# results/reserve/sweep.py 0.75,0.3,4.75,9.34,0.75; commit f6dd665+; sclk 6,6,6,6; 2026-12-25 15:53; the model: ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+  fields: {'tokens': '30507', 'n': '300', 'kept': '0', 'ctx': '348', 'common': '2', 'how': 'empty'} {'stop': 'length', 'prompt_tokens': '30507', 'kept': '0', 'saved': '0', 'gen_tokens': '300', 'prompt_s': '61.0517', 'gen_s': '6.3541'}
+ 0.75 GB: 6060 experts (0: 831, 1: 1743, 2: 1743, 3: 1743); held-out mean 49.08 t/s (55.28 46.81 44.45 49.79); p30k: prompt 61.05 s, reply 47.21 t/s; least free 0.66 0.68 0.68 0.68 GB; at most 70 C; exit 0
+  0.3 GB: 6156 experts (0: 855, 1: 1767, 2: 1767, 3: 1767); held-out mean 49.25 t/s (54.92 47.41 44.81 49.84); p30k: prompt 61.00 s, reply 47.66 t/s; least free 0.21 0.23 0.23 0.23 GB; at most 75 C; exit 0
+ 4.75 GB: 5208 experts (0: 618, 1: 1530, 2: 1530, 3: 1530); held-out mean 45.93 t/s (52.07 43.54 41.37 46.76); p30k: prompt 61.36 s, reply 43.69 t/s; least free 4.67 4.68 4.68 4.68 GB; at most 76 C; exit 0
+ 9.34 GB: 4232 experts (0: 374, 1: 1286, 2: 1286, 3: 1286); held-out mean 42.41 t/s (47.72 40.18 40.12 41.64); p30k: prompt 61.59 s, reply 38.47 t/s; least free 9.26 9.27 9.27 9.27 GB; at most 77 C; exit 0
+ 0.75 GB: 6060 experts (0: 831, 1: 1743, 2: 1743, 3: 1743); held-out mean 49.37 t/s (54.97 47.24 45.02 50.25); p30k: prompt 61.00 s, reply 47.66 t/s; least free 0.66 0.68 0.68 0.68 GB; at most 78 C; exit 0
+replies: the same ids at every value

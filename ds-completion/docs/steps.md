@@ -15860,3 +15860,34 @@ benchmark is kept.
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `default`, `speed` | not run: the engine is not changed |
+
+## Step 379: `--reserve-gb`: how much GPU memory is left free
+
+The engine left 0.75 GB free on each die, a constant, mostly for the page tables of the registered expert tensors (step 201). It is an option now, for two
+uses: less on the workstation with huge pages, where the tables take 0.02-0.05 GB, and more, to leave room for another program or to see what
+smaller cards would do. The default is the same. `scripts/serve.sh` takes it as `RESERVE_GB`. Too much for the draft's 384 experts on die 0 is an
+error at the start; before, the pool would have taken them from the reserve without a word. It is in the record (`reserve_gb`).
+
+`results/reserve/sweep.py`, the fastest settings, one engine per value, the model in the page cache (this boot's tables: 0.07-0.09 GB a die):
+
+| left free | experts on the GPUs | generation, 4 held-out prompts | a reply after 30,507 tokens | least really free |
+|---|---|---|---|---|
+| 0.75 GB (first, last run) | 6,060 | 49.1, 49.4 t/s | 47.2, 47.7 t/s | 0.66 GB |
+| 0.3 GB | 6,156 | 49.3 | 47.7 | 0.21 GB |
+| 4.75 GB | 5,208 | 45.9 (-7%) | 43.7 (-8%) | 4.67 GB |
+| 9.34 GB, a card of 24 GiB | 4,232 | 42.4 (-14%) | 38.5 (-19%) | 9.26 GB |
+
+- **Less than 0.75 GB gives nothing**: 96 experts more, and the speed is between the two runs of 0.75, as in step 203.
+- **Cards of 24 GiB would keep 86% of the speed** on short prompts and 81% after a long one, with 30% fewer experts on them. Their bus and clocks are not
+  in this: only the memory is.
+- A long prompt's own time hardly depends on it (61.0 to 61.6 s): it loads its experts anyway.
+- The replies are the same ids at every value, and nothing was allocated after the start: the least free memory is the reserve less the tables.
+
+**Found on the way, not from this change:** that prompt takes 54.3 s in a new engine. Here it came after short requests and took 61. The first request
+decides: long first, then every long prompt takes 53.5-54.4 s, also after a short one; short first, and the next long one takes 60.8. The same with
+the head whole or split. Probably which streams copy first and so keep the copy engines (steps 372, 376). Open.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default`, `speed` | after the first commit: below |

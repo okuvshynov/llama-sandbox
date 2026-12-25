@@ -359,7 +359,7 @@ Busy share is exposure, not predicted loss: step 30 measured +17% on the CPU ker
    about a third of the time in these runs. One speed run with victims preferred on dies 2 and 3
    says whether the placement's loss outweighs it.
 5. **Do not lower the 0.75 GB reserve** while registration exists. It is page tables, and how
-   much depends on the page cache's layout.
+   much depends on the page cache's layout. (On huge pages it is 0.02-0.05 GB: there `--reserve-gb` can be less, step 379.)
 6. **Keep step 86's rule.** Nothing about how a load is issued changes the stalls.
 7. **Trace the kernel driver during a copy to die 0.** A recurring 93 µs is specific enough that
    the driver's own trace events and the interrupts should show what it is.

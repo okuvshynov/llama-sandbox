@@ -17,7 +17,7 @@ draft.
 | piece | what it is | where |
 |---|---|---|
 | a **slot** | room for one pair on a die, in the layout the expert kernel reads | `ExpertPool`, `src/expert_pool.*` |
-| a die's **pool** | its slots: as many as fit in the die's free memory at startup, less 0.75 GB | `pool_slots_that_fit` |
+| a die's **pool** | its slots: as many as fit in the die's free memory at startup, less 0.75 GB (`--reserve-gb`) | `pool_slots_that_fit` |
 | the **table** | per pair: the die and slot that hold it, or "on the CPU". The dispatch kernel reads the device copy and splits each token's 6 experts by it | `h_table`, `d_table`, `upload_table` |
 | the **placement** | a file that ranks the pairs by use over 30 study prompts; it decides what the dies hold at startup | `placements/study30.txt`, `place_experts` |
 | a **loader** | one thread and one stream per die: copies a pair's three matrices from host memory to the die and unpacks them into a slot | `ExpertLoader`, `src/expert_loader.*` |
