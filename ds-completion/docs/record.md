@@ -12,8 +12,8 @@ does not exist is reported in the first second, not after the load.
 
 ## An example
 
-A prompt of 30,507 tokens and 300 tokens of reply with the fastest settings (a run of
-`scripts/check.py speed`, 2026-12-24):
+A prompt of 30,507 tokens and 300 tokens of reply with the fastest settings (the
+prompt `p30k` of `tests/data/speed/long.matrix`, 2026-12-24):
 
 ```json
 {
@@ -22,16 +22,17 @@ A prompt of 30,507 tokens and 300 tokens of reply with the fastest settings (a r
   "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
            "placement": "placements/study30.txt", "cache_loads": 800, "cache_period": 8, "cache_window": 256, "cache_min": 2,
            "cache_wait": true, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "max_ctx": 65536, "prefill_load": true, "prefill_load_min": 700,
            "profile": false, "trace": false, "spec_log": false, "log_routing": false},
   "prompt": {"tokens": 30507, "hash": "fnv1a64:a3e80448e0fbff7a"},
   "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {}},
   "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
-  "spec": {"steps": 74, "plain_steps": 1, "accepted": 227, "verified": [2, 2, 6, 20, 21, 23], "draft_ms": 535.0, "verify_ms": 5998.4},
-  "experts": {"gpu_uses": 3932753, "cpu_uses": 11167, "dies": [0, 1, 2, 3], "placed": [778, 1760, 1760, 1760],
-               "cache": {"rebalances": 34, "swaps_planned": 5971, "loads_started": 3997, "loads_published": 3994,
-                         "loads_started_by_die": [0, 1250, 1308, 1439]}},
+  "spec": {"steps": 72, "plain_steps": 1, "accepted": 229, "verified": [2, 1, 6, 17, 25, 21], "draft_ms": 520.2, "verify_ms": 5882.0},
+  "experts": {"gpu_uses": 3931589, "cpu_uses": 10891, "dies": [0, 1, 2, 3], "placed": [778, 1760, 1760, 1760],
+               "cache": {"rebalances": 34, "swaps_planned": 6074, "loads_started": 3862, "loads_published": 3808,
+                         "loads_started_by_die": [0, 1198, 1270, 1394]}},
   "output": {"tokens": 300, "hash": "fnv1a64:38770da203d5e097"},
-  "counters": {"load_s": 51.788, "prompt_s": 54.4121, "prompt_tps": 560.666, "gen_tokens": 300, "gen_s": 6.5654, "gen_tps": 45.694}
+  "counters": {"load_s": 53.307, "prompt_s": 54.3251, "prompt_tps": 561.564, "gen_tokens": 300, "gen_s": 6.4337, "gen_tps": 46.630}
 }
 ```
 
@@ -41,7 +42,7 @@ A prompt of 30,507 tokens and 300 tokens of reply with the fastest settings (a r
 |---|---|
 | `schema` | 1 |
 | `label` | the names given with `--record-label key=value[,key=value...]` (repeatable), as strings in the order given; `{}` without it. The program never reads them. A key twice, a part without `=`, or a label without `--record` is refused before the load |
-| `args` | options as they took effect: one not given has its default, and `n` is the limit after `--max-ctx` capped it. `spec_n` 0: the number of drafts verified is chosen per step. `temp` 0: greedy. `runtime` and `canon` are always true today. **Not every option is here**: below |
+| `args` | options as they took effect: one not given has its default, and `n` is the limit after `--max-ctx` capped it. `spec_n` 0: the number of drafts verified is chosen per step. `temp` 0: greedy. `runtime` and `canon` are always true today. `prefill_load`: a prompt's missing experts are loaded before each layer; a prompt shorter than `prefill_load_min` tokens runs without the loads (the number means nothing when `prefill_load` is false). `max_ctx`, `prefill_load` and `prefill_load_min` are in records since 2026-12-24. **Not every option is here**: below |
 | `prompt` | the number of tokens, and a hash of their ids after the chat template (FNV-1a, 64 bits, each id as four bytes, least significant first). Equal hashes: the same tokens ran, whatever text or options produced them |
 | `env.gpu_sclk` | the GPU clock setting per AMD card as the run started: the level (0-8) where it is fixed, `"auto"` (or another mode's name) where the driver moves it, as after a reboot, `"unknown"` if it could not be read |
 | `env.ds` | every environment variable named `DS_*` with its value ([switches.md](switches.md)), read by the program or not, so a misspelt one shows too |
@@ -55,9 +56,8 @@ A prompt of 30,507 tokens and 300 tokens of reply with the fastest settings (a r
 A record with `profile`, `trace`, `spec_log` or `log_routing` on, or with a `DS_*` switch that does
 extra work, is not a clean timing.
 
-**What a record does not say:** `--prefill-load` and `--max-ctx` (the example ran with the first,
-and only its label could say so), the draft's file, the commit the program was built from, and
-which model files it read. `scripts/run_matrix.py` writes the commit, the clock and the whole
+**What a record does not say:** `--prefill-layers` and `--prefill-chunk`, the draft's file, the commit
+the program was built from, and which model files it read. `scripts/run_matrix.py` writes the commit, the clock and the whole
 matrix, with every option, to `matrix.txt` beside its records. What is to be added:
 [plan.md](plan.md), "The checks: what is left".
 
