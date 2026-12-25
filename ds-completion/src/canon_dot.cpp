@@ -138,12 +138,18 @@ namespace {
 constexpr int kPrefetch = 16384;
 
 struct Consts {
-  __m512i lut, sh, low4, gidx, unperm, xor_idx[4];
+  __m512i lut, sh, low4, unperm, xor_idx[4], scale_shuf, scale_perm;
   Consts() {
     lut = _mm512_broadcast_i32x4(_mm_setr_epi8(12, 13, 14, 15, 16, 18, 20, 24, 12, 11, 10, 9, 8, 6, 4, 0));
     sh = _mm512_setr_epi64(0, 0, 4, 4, 0, 0, 4, 4);
     low4 = _mm512_set1_epi8(0x0F);
-    gidx = _mm512_mullo_epi32(_mm512_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15), _mm512_set1_epi32(BLK));
+    // scale_exp's: in 16-byte lane l the scales of blocks l, 4 + l, 8 + l, 12 + l are at bytes l, 4 + l, 8 + l, 12 + l
+    alignas(64) uint8_t sb[64];
+    for (int l = 0; l < 4; l++)
+      for (int j = 0; j < 4; j++)
+        for (int n = 0; n < 4; n++) sb[16 * l + 4 * j + n] = n == 2 ? (uint8_t)(4 * j + l) : 0x80;
+    scale_shuf = _mm512_load_si512(sb);
+    scale_perm = _mm512_setr_epi32(0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15);
     // the transpose-reduce leaves blocks in the order 0 2 4 6 1 3 5 7 8 10 12 14 9 11 13 15
     unperm = _mm512_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7, 8, 12, 9, 13, 10, 14, 11, 15);
     for (int i = 0, o = 8; o > 0; i++, o >>= 1) {
@@ -162,6 +168,30 @@ inline __m512i reduce8(const __m512i* T) {
     V[k] = _mm512_add_epi32(_mm512_unpacklo_epi64(U[2 * k], U[2 * k + 1]), _mm512_unpackhi_epi64(U[2 * k], U[2 * k + 1]));
   return _mm512_add_epi32(_mm512_shuffle_i32x4(V[0], V[1], _MM_SHUFFLE(2, 0, 2, 0)),
                           _mm512_shuffle_i32x4(V[0], V[1], _MM_SHUFFLE(3, 1, 3, 1)));
+}
+
+// The scale bytes (e8m0) of 16 blocks, each as the exponent of a float (e << 23), in block order;
+// 0 where `live` has no block, and nothing is read there. Block b's scale is at byte 17 b, that is
+// byte b of the 16 bytes from 16 b: so the 64 bytes from 64 j have the scales of blocks 4 j to
+// 4 j + 3, one per 16-byte lane, and four loads under byte masks collect all of them. (A gather of
+// the 16 bytes is several times slower on Intel CPUs with the microcode against Downfall.)
+inline __m512 scale_exp(const Consts& K, const uint8_t* p, __mmask16 live) {
+  constexpr __mmask64 kLane = 1ull | 1ull << 17 | 1ull << 34 | 1ull << 51;  // byte l of lane l
+  __m512i v;
+  if (live == 0xFFFF) {
+    v = _mm512_maskz_loadu_epi8(kLane, p);
+    v = _mm512_mask_loadu_epi8(v, kLane << 4, p + 64);
+    v = _mm512_mask_loadu_epi8(v, kLane << 8, p + 128);
+    v = _mm512_mask_loadu_epi8(v, kLane << 12, p + 192);
+  } else {
+    v = _mm512_setzero_si512();
+    for (int b = 0; b < 16; b += 4) {
+      const int n = _mm_popcnt_u32((live >> b) & 0xF);  // (the live blocks are the first ones)
+      if (n) v = _mm512_mask_loadu_epi8(v, (kLane << b) & (~0ull >> (64 - 16 * n)), p + (size_t)16 * b);
+    }
+  }
+  // byte b to bits 16-23 of its dword, up by 7, and the dwords from lane order to block order
+  return _mm512_castsi512_ps(_mm512_permutexvar_epi32(K.scale_perm, _mm512_slli_epi32(_mm512_shuffle_epi8(v, K.scale_shuf), 7)));
 }
 
 template <int R>
@@ -202,11 +232,7 @@ inline void dot_rows_r(const Consts& K, const uint8_t* rows, size_t row_bytes, c
     for (int i = 0; i < R; i++) {
       const uint8_t* row = rows + i * row_bytes;
       const __m512i S = _mm512_sub_epi32(_mm512_permutexvar_epi32(K.unperm, reduce8(T[i])), corr);
-      // the 16 scale bytes (17 apart); the gather reads 4 bytes each, so the last one reads 3
-      // bytes past its block (inside the row's next block or the next row)
-      const __m512i e = _mm512_and_si512(_mm512_mask_i32gather_epi32(_mm512_setzero_si512(), live, K.gidx, row + (size_t)b0 * BLK, 1),
-                                         _mm512_set1_epi32(0xFF));
-      const __m512 scale = _mm512_mul_ps(_mm512_castsi512_ps(_mm512_slli_epi32(e, 23)), c);
+      const __m512 scale = _mm512_mul_ps(scale_exp(K, row + (size_t)b0 * BLK, live), c);
       acc[i] = _mm512_mask_add_ps(acc[i], live, acc[i], _mm512_mul_ps(_mm512_cvtepi32_ps(S), scale));
     }
   }
@@ -252,9 +278,7 @@ inline void dot_rows_tile(const Consts& K, const uint8_t* rows, size_t row_bytes
                                              _mm256_broadcastsi128_si256(c1), 1);
         wb[i][k] = _mm512_shuffle_epi8(K.lut, _mm512_and_si512(_mm512_srlv_epi64(v, K.sh), K.low4));
       }
-      const __m512i e = _mm512_and_si512(_mm512_mask_i32gather_epi32(_mm512_setzero_si512(), live, K.gidx, row + (size_t)b0 * BLK, 1),
-                                         _mm512_set1_epi32(0xFF));
-      escale[i] = _mm512_castsi512_ps(_mm512_slli_epi32(e, 23));
+      escale[i] = scale_exp(K, row + (size_t)b0 * BLK, live);
     }
     for (int j = 0; j < nx; j++) {
       const CanonAct& aj = *a[j];
