@@ -18,6 +18,7 @@
 # PORT (default 8080): as baseUrl in pi's models.json.
 # MAX_CTX (default 262144): the engine's --max-ctx. A position costs ~6.4 KB on GPU 0: 262,144
 # take 1.7 GB of the room the home die otherwise gives to experts, 1,000,000 take 6.4 GB.
+# RESERVE_GB (default: the engine's 0.75): GPU memory left free on each GPU, --reserve-gb (docs/running.md).
 # contextWindow in pi's models.json (~/.pi/agent/models.json, or under $PI_CODING_AGENT_DIR) must not be larger, or pi does not
 # compact a conversation before the engine refuses its prompt: the script warns if it is.
 set -u
@@ -35,6 +36,7 @@ DIR=${DS_LOGS:-$HOME/ds-serve-logs}/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$DIR/dump" || exit 1
 # (--cache-wait, in FASTEST: the first request finds the cache ready; the server says it listens only then)
 ENGINE=("${FASTEST[@]}" --max-ctx "$MAX_CTX" --requests)
+[ -n "${RESERVE_GB:-}" ] && ENGINE+=(--reserve-gb "$RESERVE_GB")
 COMMIT=$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo '+changes')
 SERVER=(python3 server/ds_server.py --port "$PORT" --log "$DIR/requests.jsonl" --commit "$COMMIT" --dump "$DIR/dump" "$@" -- "${ENGINE[@]}")
 cached_gb=$(awk '/^Cached:/ {printf "%d", $2 / 1048576}' /proc/meminfo)

@@ -474,8 +474,13 @@ void Runtime::setup_experts() {
   cap.reserve(dies.size());
   // the home die's pool also holds the draft's experts, after the main model's slots
   const int n_draft = dspark ? dspark->pool_slots() : 0;
-  for (const Die& d : dies)
-    cap.push_back(std::max(0, pool_slots_that_fit(d.dev, E, F, (size_t)(opt.reserve_gb * 1e9)) - (is_home(d) ? n_draft : 0)));
+  for (const Die& d : dies) {
+    const int fit = pool_slots_that_fit(d.dev, E, F, (size_t)(opt.reserve_gb * 1e9)), draft = is_home(d) ? n_draft : 0;
+    if (fit < draft)  // (they are not optional: without this the pool would take them from the reserve)
+      throw std::runtime_error("--reserve-gb: with that much left free GPU " + std::to_string(d.dev) + " has room for " + std::to_string(fit) +
+                               " experts, and the draft alone needs " + std::to_string(draft));
+    cap.push_back(fit - draft);
+  }
   std::vector<bool> loaded(hp.n_layer);
   for (int L = 0; L < hp.n_layer; L++) loaded[L] = m.layers[L].loaded;
   placement = place_experts(read_placement(opt.placement), hp.n_layer, X, cap, loaded);
