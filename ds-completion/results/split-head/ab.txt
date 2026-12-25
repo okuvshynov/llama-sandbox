@@ -1,64 +1,64 @@
-# results/split-head/ab.py whole,split,split,whole; commit 992e520 and the change of step 376; sclk 6: 1608Mhz; 2026-12-25 12:24
+# results/split-head/ab.py whole,split,split,whole; commit 64d0416 and the change of step 376; sclk 6: 1608Mhz; 2026-12-25 13:16
 run 0 whole: ready True in 48 s
-  the fields of an end line: {'stop': 'length', 'prompt_tokens': '20', 'kept': '0', 'saved': '0', 'gen_tokens': '300', 'prompt_s': '0.3526', 'gen_s': '6.3678'}
-  tcp-udp               300 tokens  47.11 t/s same
-  py-lru                300 tokens  50.43 t/s same
-  cpp-matrix            300 tokens  61.37 t/s same
-  sql-report            300 tokens  54.07 t/s same
-  geometry              350 tokens  55.35 t/s same
-  zh-travel             300 tokens  38.99 t/s same
-  ja-email              206 tokens  43.77 t/s same
-  summary-json          103 tokens  49.78 t/s same
-  cpp-matrix/sampled    300 tokens  50.54 t/s same
-  tcp-udp/sampled       300 tokens  40.94 t/s same
+  the fields of an end line: {'stop': 'length', 'prompt_tokens': '20', 'kept': '0', 'saved': '0', 'gen_tokens': '300', 'prompt_s': '0.3501', 'gen_s': '6.2766'}
+  tcp-udp               300 tokens  47.80 t/s same
+  py-lru                300 tokens  50.54 t/s same
+  cpp-matrix            300 tokens  61.51 t/s same
+  sql-report            300 tokens  54.11 t/s same
+  geometry              350 tokens  55.72 t/s same
+  zh-travel             300 tokens  39.13 t/s same
+  ja-email              206 tokens  43.76 t/s same
+  summary-json          103 tokens  50.00 t/s same
+  cpp-matrix/sampled    300 tokens  51.31 t/s same
+  tcp-udp/sampled       300 tokens  41.19 t/s same
   exit code 0
-run 1 split: ready True in 47 s
-  tcp-udp               300 tokens  49.48 t/s same
-  py-lru                300 tokens  52.55 t/s same
-  cpp-matrix            300 tokens  63.89 t/s same
-  sql-report            300 tokens  55.13 t/s same
-  geometry              350 tokens  57.80 t/s same
-  zh-travel             300 tokens  40.99 t/s same
-  ja-email              206 tokens  46.03 t/s same
-  summary-json          103 tokens  51.12 t/s same
-  cpp-matrix/sampled    300 tokens  52.63 t/s same
-  tcp-udp/sampled       300 tokens  42.22 t/s same
+run 1 split: ready True in 48 s
+  tcp-udp               300 tokens  49.55 t/s same
+  py-lru                300 tokens  52.62 t/s same
+  cpp-matrix            300 tokens  64.02 t/s same
+  sql-report            300 tokens  55.46 t/s same
+  geometry              350 tokens  57.92 t/s same
+  zh-travel             300 tokens  40.84 t/s same
+  ja-email              206 tokens  46.40 t/s same
+  summary-json          103 tokens  51.15 t/s same
+  cpp-matrix/sampled    300 tokens  52.13 t/s same
+  tcp-udp/sampled       300 tokens  42.29 t/s same
   exit code 0
 run 2 split: ready True in 48 s
-  tcp-udp               300 tokens  49.53 t/s same
-  py-lru                300 tokens  52.50 t/s same
-  cpp-matrix            300 tokens  63.31 t/s same
-  sql-report            300 tokens  55.13 t/s same
-  geometry              350 tokens  57.63 t/s same
-  zh-travel             300 tokens  40.67 t/s same
-  ja-email              206 tokens  46.16 t/s same
-  summary-json          103 tokens  51.03 t/s same
-  cpp-matrix/sampled    300 tokens  51.91 t/s same
-  tcp-udp/sampled       300 tokens  42.05 t/s same
+  tcp-udp               300 tokens  49.43 t/s same
+  py-lru                300 tokens  52.48 t/s same
+  cpp-matrix            300 tokens  64.27 t/s same
+  sql-report            300 tokens  55.28 t/s same
+  geometry              350 tokens  57.81 t/s same
+  zh-travel             300 tokens  40.84 t/s same
+  ja-email              206 tokens  46.23 t/s same
+  summary-json          103 tokens  51.28 t/s same
+  cpp-matrix/sampled    300 tokens  51.84 t/s same
+  tcp-udp/sampled       300 tokens  42.37 t/s same
   exit code 0
-run 3 whole: ready True in 48 s
-  tcp-udp               300 tokens  47.67 t/s same
-  py-lru                300 tokens  50.59 t/s same
-  cpp-matrix            300 tokens  61.51 t/s same
-  sql-report            300 tokens  53.35 t/s same
-  geometry              350 tokens  55.84 t/s same
-  zh-travel             300 tokens  39.27 t/s same
-  ja-email              206 tokens  43.67 t/s same
-  summary-json          103 tokens  49.98 t/s same
-  cpp-matrix/sampled    300 tokens  50.41 t/s same
-  tcp-udp/sampled       300 tokens  40.91 t/s same
+run 3 whole: ready True in 47 s
+  tcp-udp               300 tokens  47.93 t/s same
+  py-lru                300 tokens  50.56 t/s same
+  cpp-matrix            300 tokens  61.12 t/s same
+  sql-report            300 tokens  53.30 t/s same
+  geometry              350 tokens  56.19 t/s same
+  zh-travel             300 tokens  39.12 t/s same
+  ja-email              206 tokens  44.37 t/s same
+  summary-json          103 tokens  50.09 t/s same
+  cpp-matrix/sampled    300 tokens  51.89 t/s same
+  tcp-udp/sampled       300 tokens  40.90 t/s same
   exit code 0
 
 prompt                          whole            split
-tcp-udp                   47.11 47.67      49.48 49.53   +4.5%
-py-lru                    50.43 50.59      52.55 52.50   +4.0%
-cpp-matrix                61.37 61.51      63.89 63.31   +3.5%
-sql-report                54.07 53.35      55.13 55.13   +2.6%
-geometry                  55.35 55.84      57.80 57.63   +3.8%
-zh-travel                 38.99 39.27      40.99 40.67   +4.3%
-ja-email                  43.77 43.67      46.03 46.16   +5.4%
-summary-json              49.78 49.98      51.12 51.03   +2.4%
-cpp-matrix/sampled        50.54 50.41      52.63 51.91   +3.6%
-tcp-udp/sampled           40.94 40.91      42.22 42.05   +3.0%
-held-out, greedy: mean +3.8% (from +2.4 to +5.4)
+tcp-udp                   47.80 47.93      49.55 49.43   +3.4%
+py-lru                    50.54 50.56      52.62 52.48   +4.0%
+cpp-matrix                61.51 61.12      64.02 64.27   +4.6%
+sql-report                54.11 53.30      55.46 55.28   +3.1%
+geometry                  55.72 56.19      57.92 57.81   +3.4%
+zh-travel                 39.13 39.12      40.84 40.84   +4.4%
+ja-email                  43.76 44.37      46.40 46.23   +5.1%
+summary-json              50.00 50.09      51.15 51.28   +2.3%
+cpp-matrix/sampled        51.31 51.89      52.13 51.84   +0.7%
+tcp-udp/sampled           41.19 40.90      42.29 42.37   +3.1%
+held-out, greedy: mean +3.8% (from +2.3 to +5.1)
 replies: the same ids in every run

@@ -15761,28 +15761,41 @@ Step 375's split in the engine (`src/split_head.{h,cpp}`): the rows shared out e
 verify step brings home each die's greatest logit and its id; the draft, a plain decode step and a sampler, which need every
 logit, get them on die 0. Off by default, and then the matrix is whole on die 0 as before. Expected: about 3%.
 
-**The first version was 2.3% slower**, with the same replies (`results/split-head/ab-default-stream.txt`). A trace of `tcp-udp` had the gain in the
-heads (verify 2.0 -> 0.6 ms, the draft's 2.2 -> 1.0) and a larger loss elsewhere: the experts of a layer that ran during one of
-the cache's loads took 1.2-1.3 ms at the 90th percentile on dies 2 and 3, not 0.43. The matrix's parts had been uploaded with `hipMemcpy`, which copies on a die's default
-stream; a die's first streams that copy keep one of its two copy engines each (step 372), so the default stream had one for good, and
-the loader shared the other with the experts' copies. Uploaded on the experts' own stream, the experts are as fast as before.
+**Two uploads in the wrong place, both about copy engines.** A die has two, and its first streams that copy keep one each (step 372).
+
+1. The first version uploaded the parts with `hipMemcpy`, which copies on a die's default stream. Generation was 2.3% slower
+   (`results/split-head/ab-default-stream.txt`). A trace of `tcp-udp` had the gain in the heads (verify 2.0 -> 0.6 ms, the draft's 2.2 -> 1.0) and a
+   larger loss elsewhere: a layer's experts that ran during one of the cache's loads took 1.2-1.3 ms at the 90th percentile on dies 2 and 3, not
+   0.43. The default stream had an engine for good, and the loader shared the other with the experts' copies.
+2. The second uploaded every part on its die's working stream. That is right for the other dies, but on die 0 the main stream then had
+   an engine that the experts' rows need on their way home: a 30,507-token prompt took 61.2 s, not 54.4. The held-out prompts are short and did
+   not show it. Die 0's part now goes up by `hipMemcpy`, as its other weights.
 
 The held-out prompts, one engine per run, whole / split / split / whole (`results/split-head/ab.py`, `ab.txt`), t/s, the mean of two:
 
 | prompt | whole on die 0 | `--split-head` | |
 |---|---|---|---|
-| tcp-udp | 47.4 | 49.5 | +4.5% |
-| py-lru | 50.5 | 52.5 | +4.0% |
-| cpp-matrix | 61.4 | 63.6 | +3.5% |
-| sql-report | 53.7 | 55.1 | +2.6% |
-| geometry | 55.6 | 57.7 | +3.8% |
-| zh-travel | 39.1 | 40.8 | +4.3% |
-| ja-email | 43.7 | 46.1 | +5.4% |
-| summary-json | 49.9 | 51.1 | +2.4% |
+| tcp-udp | 47.9 | 49.5 | +3.4% |
+| py-lru | 50.6 | 52.6 | +4.0% |
+| cpp-matrix | 61.3 | 64.1 | +4.6% |
+| sql-report | 53.7 | 55.4 | +3.1% |
+| geometry | 56.0 | 57.9 | +3.4% |
+| zh-travel | 39.1 | 40.8 | +4.4% |
+| ja-email | 44.1 | 46.3 | +5.1% |
+| summary-json | 50.0 | 51.2 | +2.3% |
 | **mean** | | | **+3.8%** |
 
-- The ids are the same in all four runs, for two sampled replies too (+3.0 and +3.6%).
-- Both runs with the split are faster than both without it, for every prompt.
-- Experts on the dies: 835 / 1,747 / 1,747 / 1,747 against 783 / 1,765 / 1,765 / 1,765: two fewer in all.
+- The ids are the same in all four runs, for two sampled replies too (+0.7 and +3.1%: there every logit goes to the host).
+- Both runs with the split are faster than both without it, for each of the eight.
+- A 30,507-token prompt and 300 tokens of reply, two runs each: the prompt 54.4 -> 54.5 s, the reply 46.4 -> 47.7 t/s, +2.8%, the same bytes
+  (`results/split-head/p30k.txt`).
+- Experts on the dies: 835 / 1,747 / 1,747 / 1,747 against 783 / 1,765 / 1,765 / 1,765, two fewer in all. A long prompt so loads a few more (10,899, not 10,848).
 
 **Decision:** kept as an option, off by default. `scripts/fastest.sh` does not have it yet (plan item 41).
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all passed (376 s) |
+| `DS_SPLIT_HEAD=1 scripts/check.py default` | all passed (377 s); the case that counts a prompt's loads takes any number with the variable |
+| `scripts/check.py speed` (without the option) | generation 48.96 t/s against 48.80: the same; the prompts 149.5 / 354.6 / 541.9 against 144.0 / 348.6 / 540.3: the same but the first, +3.8%, not taken as a baseline: this change does nothing for it |
