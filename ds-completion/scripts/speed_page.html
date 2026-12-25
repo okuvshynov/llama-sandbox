@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prompt and Generation Speed</title>
 <meta name="claude:search" content="Two line charts of an inference engine's speed by commit: tokens per second for long prompts and for generation, with a table of the points and what each commit changed. A benchmark history, or performance timeline, of step-by-step optimizations.">
-<!-- the template of scripts/speed_page.py (README step 225): the script puts results/speed/history.tsv, read into
+<!-- the template of scripts/speed_page.py (README step 225): the script puts results/speed/backfill.tsv and history.tsv, read into
      points per commit, in place of the DATA placeholder below. Layout: one reading column; the charts are drawn to
      the column's width with one slot per commit, so the two charts line up; the table drops columns as it narrows -->
 <style>
@@ -53,7 +53,7 @@ tr.switch td { border-top: 2px dashed var(--ink-2); }
 <main>
   <header>
     <h1>Prompt and generation speed</h1>
-    <p class="lede">DeepSeek-V4.1-Flash on a Mac Pro 2019 (4 Vega II dies, a 16-core Xeon). The model changed once along the way: <b>release 1017</b> up to 2026-12-12, <b>release 1214</b> from 2026-12-15 on; the dashed line in the charts is the switch. Each point is one commit measured by <span class="mono">scripts/check.py speed</span>: every prompt in a fresh process, the second of two repeats, outputs checked against the stored bytes. The history starts with the work on prompt processing (step 211).</p>
+    <p class="lede">DeepSeek-V4.1-Flash on a Mac Pro 2019 (4 Vega II dies, a 16-core Xeon). The model changed once along the way: <b>release 1017</b> up to 2026-12-12, <b>release 1214</b> from 2026-12-15 on; the dashed line in the charts is the switch. Each point is one commit, measured on the same prompts throughout. From step 211 on the points are runs of <span class="mono">scripts/check.py speed</span>, with outputs checked against the stored bytes; the earlier ones are measurements of their time, or old commits rebuilt and run later.</p>
     <div class="facts" id="facts"></div>
   </header>
   <section>
@@ -70,7 +70,7 @@ tr.switch td { border-top: 2px dashed var(--ink-2); }
   <section>
     <h2>Points</h2>
     <div class="tablewrap"><table id="tbl"></table></div>
-    <p class="note">Tokens per second, newest first. The dashed line is the switch from release 1017 of the model to 1214. A step with "+" was measured with engine changes not yet in a commit. On a narrow screen the per-prompt columns are left out.</p>
+    <p class="note">Tokens per second, newest first. The dashed line is the switch from release 1017 of the model to 1214. Steps 36 to 41 were measured at a lower GPU clock. A step with "+" was measured with engine changes not yet in a commit. On a narrow screen the per-prompt columns are left out.</p>
   </section>
 </main>
 <div id="tip" hidden></div>
@@ -99,13 +99,16 @@ const S2 = [{label: "held-out prompts, mean", color: "--s1", get: p => p.mean}];
   if (b) f.push(`<span>generation: <b>${fx(b.mean, 2)}</b> t/s (${named(b)}${a !== b ? `; ${fx(a.mean, 2)} at ${named(a)}` : ""})</span>`);
   document.getElementById("facts").innerHTML = f.join("");
   const lp = lastWith(p => p.flags.prefill), lh = lastWith(p => p.flags.heldout);
-  document.getElementById("note1").innerHTML = "One document and two cuts of it, up to 128 tokens generated after each. The shortest prompt moves by 2.5% either way with nothing changed (step 371): its ups and downs of that size are not gains or losses. " +
+  document.getElementById("note1").innerHTML = "One document and two cuts of it. Hollow points (steps 36 to 41) ran at a lower GPU clock, level 2 instead of 6. A dashed stretch: this prompt was not measured there, so the change may lie anywhere in it. Most of the 30,504-token points before step 357 are single runs. The shortest prompt moves by 2.5% either way with nothing changed (step 371): its ups and downs of that size are not gains or losses. " +
     (lp ? `Latest flags: <span class="mono">${esc(lp.flags.prefill)}</span>. ` : "") +
     "Each point used the prompt path its step was about, so the flags change along the line; hovering a point shows them.";
-  document.getElementById("note2").innerHTML = "Mean of the " + DATA.heldout.length + " held-out prompts, 300 generated tokens each (the reasoning prompt up to 500), with the fastest settings for generation" +
+  document.getElementById("note2").innerHTML = "Mean of the " + DATA.heldout.length + " held-out prompts, 300 generated tokens each (the reasoning prompt up to 500), with the fastest settings each commit had; the speculative draft starts at step 20 and the expert cache at step 32. Today" +
     (lh ? `: <span class="mono">${esc(lh.flags.heldout)}</span>` : "") + ". The new release's replies are other texts, which the draft guesses better or worse, so the step at the dashed line is the model's and not the engine's. The prompt chart's runs are without the cache and the draft; two long prompts with these settings are recorded since step 358 and not drawn here yet. The long prompts' own generation (the plain loop) is in the table.";
   document.getElementById("legend1").innerHTML = S1.map(s => `<span><i style="background:var(${s.color})"></i>${esc(s.label)}</span>`).join("");
 })();
+
+// measured at another GPU clock than level 6
+const low = (p, which) => p.sclk[which] != null && p.sclk[which] !== "6";
 
 // tooltip
 const tip = document.getElementById("tip");
@@ -114,7 +117,7 @@ function moveTip(ev) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = 
 function pointTip(p, series, which) {
   const vals = series.map(s => s.get(p) == null ? "" : `<div><i style="background:var(${s.color})"></i>${esc(s.label)}: <b>${fx(s.get(p), 2)}</b> t/s</div>`).join("");
   return `<div><b>Step ${esc(p.step)}</b> <span class="mono">${esc(p.commit)}</span>, release ${esc(p.release)}</div><div>${esc(p.summary)}</div>` +
-    (vals ? `<div style="margin-top:4px">${vals}</div><div class="mono" style="color:var(--ink-2);margin-top:4px">${esc(p.flags[which] || "")}</div>` : `<div style="margin-top:4px;color:var(--ink-2)">not measured at this commit</div>`);
+    (vals ? `<div style="margin-top:4px">${vals}</div><div class="mono" style="color:var(--ink-2);margin-top:4px">${esc(p.flags[which] || "")}</div>` + (low(p, which) ? `<div>GPU clock level ${esc(p.sclk[which])}, not 6</div>` : "") : `<div style="margin-top:4px;color:var(--ink-2)">not measured at this commit</div>`);
 }
 
 // the axis labels that fit, from the last point back: the last one always, of the others only step numbers (a commit's name is long)
@@ -134,8 +137,8 @@ function labelSet(slot) {
 function drawLines(svgId, boxId, series, which) {
   const svg = document.getElementById(svgId); svg.innerHTML = "";
   const W = Math.max(300, Math.floor(document.getElementById(boxId).clientWidth)), narrow = W < 560;
-  const L = 38, R = series.length > 1 ? (narrow ? 22 : 96) : 22, T = 22, B = 44, H = narrow ? 210 : 250;
-  const slot = (W - L - R) / pts.length, r = slot < 20 ? 3.5 : 4.5;
+  const L = 38, R = series.length > 1 ? (narrow ? 22 : 96) : 22, T = 22, B = 44, H = narrow ? 210 : 280;
+  const slot = (W - L - R) / pts.length, r = slot < 5 ? 2 : slot < 12 ? 3 : slot < 20 ? 3.5 : 4.5;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const maxV = Math.max(1, ...pts.flatMap(p => series.map(s => s.get(p) || 0)));
   const step = [1, 2, 5, 10, 20, 40, 50, 100, 200].find(s => maxV / s <= 5) || 500, top = Math.ceil(maxV / step) * step;
@@ -161,11 +164,15 @@ function drawLines(svgId, boxId, series, which) {
   const cross = el("line", {y1: T, y2: y(0), stroke: css("--axis"), "stroke-width": 1, visibility: "hidden"}, svg);
   const ends = [];
   series.forEach(s => {
-    let d = "", lastI = -1;
-    pts.forEach((p, i) => { const v = s.get(p); if (v != null) { d += (d ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); lastI = i; } });
+    let d = "", gaps = "", lastI = -1, lastAt = "";
+    pts.forEach((p, i) => { const v = s.get(p); if (v == null) return;
+      const at = x(i).toFixed(1) + "," + y(v).toFixed(1), gap = lastI >= 0 && i - lastI > 10;  // over ten commits without a measurement: dashed
+      if (gap) gaps += "M" + lastAt + "L" + at;
+      d += (d && !gap ? "L" : "M") + at; lastI = i; lastAt = at; });
     if (lastI < 0) return;
+    if (gaps) el("path", {d: gaps, fill: "none", stroke: css(s.color), "stroke-width": 1.5, "stroke-dasharray": "3 4", opacity: 0.7}, svg);
     el("path", {d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round"}, svg);
-    pts.forEach((p, i) => { const v = s.get(p); if (v != null) el("circle", {cx: x(i), cy: y(v), r, fill: css(s.color), stroke: css("--surface"), "stroke-width": 2}, svg); });
+    pts.forEach((p, i) => { const v = s.get(p); if (v != null) el("circle", low(p, which) ? {cx: x(i), cy: y(v), r, fill: css("--surface"), stroke: css(s.color), "stroke-width": 1.5} : {cx: x(i), cy: y(v), r, fill: css(s.color), stroke: css("--surface"), "stroke-width": slot < 12 ? 1 : 2}, svg); });
     ends.push({s, i: lastI, v: s.get(pts[lastI])});
   });
   // direct labels at the line ends: the value, and the series' name where there are several and room for it
@@ -177,7 +184,7 @@ function drawLines(svgId, boxId, series, which) {
       el("text", {x: x(e.i) + 10, y: ly, "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fx(e.v);
       el("text", {x: x(e.i) + 10 + 42, y: ly, "font-size": 11, fill: css("--ink-2")}, svg).textContent = e.s.label.replace(" tokens", "");
     } else {
-      el("text", {x: Math.min(W - 16, x(e.i)), y: y(e.v) - 9, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fx(e.v);
+      el("text", {x: Math.min(W - 16, x(e.i)), y: y(e.v) + (narrow && series.length === 1 ? 20 : -9), "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fx(e.v);
     }
   });
   pts.forEach((p, i) => {

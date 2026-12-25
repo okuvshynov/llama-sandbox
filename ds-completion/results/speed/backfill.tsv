@@ -1,0 +1,349 @@
+# Speeds measured before history.tsv, in its columns; written by results/speed/backfill.py, which says what is in it.
+# step: the step whose change the commit holds. source: the file or directory in git that has the number.
+commit	date	sclk	set	flags	prompt	prompt_tokens	prefill_tps	gen_tokens	decode_tps	step	source
+73b6891	2026-10-30	2,2,2,2	prefill	--canon	p6000	1989	17.39			36	results/prefill/gate.txt
+9c07848	2026-10-30	2,2,2,2	prefill	--canon	p6000	1989	26.34			37	results/prefill/gate.txt
+230f77c	2026-10-30	2,2,2,2	prefill	--canon	p6000	1989	39.98			38	results/prefill/overlap.txt
+f7a78a8	2026-10-30	2,2,2,2	prefill	--canon	p6000	1989	40.46			39	results/prefill/gemm-e2e.txt
+0ff9097	2026-10-30	2,2,2,2	prefill	--canon	p6000	1989	48.76			41	results/prefill/canon-e2e.txt
+0d234ea	2026-11-01	6,6,6,6	prefill	--canon	p6000	1989	56.71			45	results/prefill/o3.txt
+97844c8	2026-11-02	6,6,6,6	prefill	--canon	p6000	1989	58.56			52	results/prefill/router-batched-ab.txt
+97844c8	2026-11-02	6,6,6,6	prefill	--canon	p20000	6106	66.86			52	results/prefill/router-batched-ab.txt
+da19a4f	2026-11-02	6,6,6,6	prefill	--canon	p6000	1989	59.46			53	results/prefill/router-batched-ab.txt
+da19a4f	2026-11-02	6,6,6,6	prefill	--canon	p20000	6106	68.19			53	results/prefill/router-batched-ab.txt
+d7bbabd	2026-11-03	6,6,6,6	prefill	--canon	p6000	1989	62.96			68	results/attn-batch/stage3.txt
+d7bbabd	2026-11-03	6,6,6,6	prefill	--canon	p20000	6106	73.20			68	results/attn-batch/stage3.txt
+52959ce	2026-11-03	6,6,6,6	prefill	--canon	p6000	1989	63.65			71	results/decode-next/handoff.txt
+52959ce	2026-11-03	6,6,6,6	prefill	--canon	p20000	6106	73.63			71	results/decode-next/handoff.txt
+8138b22	2026-11-03	6,6,6,6	prefill	--canon	p6000	1989	63.67			73	results/decode-next/engram.txt
+8138b22	2026-11-03	6,6,6,6	prefill	--canon	p20000	6106	73.69			73	results/decode-next/engram.txt
+c4bd99b	2026-11-03	6,6,6,6	prefill	--canon	p6000	1989	63.48			74	results/decode-next/indexer.txt
+c4bd99b	2026-11-03	6,6,6,6	prefill	--canon	p20000	6106	73.81			74	results/decode-next/indexer.txt
+05b2831	2026-12-01	6,6,6,6	prefill	--canon --prefill-layers	p30k	30504	74.66			215	results/prefill/1201-layers/run.txt
+a7b35a1	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	90.53			216	results/prefill/1201-load/run.txt
+8187954	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	117.75			219	results/prefill/1201-home/run.txt
+f6efdcd	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	128.30			221	results/prefill/1201-indexer/runs/long.err
+bd1195d	2026-12-01	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	130.13			222	results/prefill/1202-compressor/runs/long.err
+f28b1ac	2026-12-02	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	137.29			224	results/prefill/1202-copies/runs/long.err
+85e93ff	2026-12-02	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	153.18			226	results/prefill/1202-fp8/runs/long.err
+24a0a82	2026-12-02	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	167.95			227	results/prefill/1202-attn/runs/long.err
+c65cae5	2026-12-02	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	176.10			228	results/prefill/1202-attn-pv/runs/long.err
+642bd44	2026-12-05	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	176.36			295	results/fans/long/full.err
+530e791	2026-12-17	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	321.18			347	docs/steps.md
+57b7fe4	2026-12-17	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	343.03			348	docs/steps.md
+4128bce	2026-12-18	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	356.57			350	results/prefill/1218-margin/runs.txt
+a19c72a	2026-12-18	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	360.10			352	results/prefill/1218-margin/runs.txt
+77c00c0	2026-12-20	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	359.63			354	results/prefill/1220-index-scores/runs.txt
+d972206	2026-12-20	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	389.00			355	results/prefill/1220-index-scores/runs.txt
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		tcp-udp	20		300	9.85	6	results/heldout-history/runs/6-69474c2
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		py-lru	27		300	10.05	6	results/heldout-history/runs/6-69474c2
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		cpp-matrix	25		300	10.11	6	results/heldout-history/runs/6-69474c2
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		sql-report	49		300	9.97	6	results/heldout-history/runs/6-69474c2
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		geometry	55		347	10.15	6	results/heldout-history/runs/6-69474c2
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		zh-travel	17		300	10.12	6	results/heldout-history/runs/6-69474c2
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		ja-email	31		300	10.15	6	results/heldout-history/runs/6-69474c2
+69474c2	2026-11-03T14:13:21-05:00	6,6,6,6	heldout		summary-json	91		103	10.06	6	results/heldout-history/runs/6-69474c2
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		tcp-udp	20		300	12.28	7	results/heldout-history/runs/7-8cd730f
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		py-lru	27		300	12.28	7	results/heldout-history/runs/7-8cd730f
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		cpp-matrix	25		300	12.24	7	results/heldout-history/runs/7-8cd730f
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		sql-report	49		300	12.34	7	results/heldout-history/runs/7-8cd730f
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		geometry	55		370	12.52	7	results/heldout-history/runs/7-8cd730f
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		zh-travel	17		300	12.28	7	results/heldout-history/runs/7-8cd730f
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		ja-email	31		300	12.34	7	results/heldout-history/runs/7-8cd730f
+8cd730f	2026-11-03T14:18:44-05:00	6,6,6,6	heldout		summary-json	91		109	12.30	7	results/heldout-history/runs/7-8cd730f
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		tcp-udp	20		300	19.65	14	results/heldout-history/runs/14-a8648ad
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		py-lru	27		300	18.76	14	results/heldout-history/runs/14-a8648ad
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		cpp-matrix	25		300	18.17	14	results/heldout-history/runs/14-a8648ad
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		sql-report	49		300	17.84	14	results/heldout-history/runs/14-a8648ad
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		geometry	55		345	19.06	14	results/heldout-history/runs/14-a8648ad
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		zh-travel	17		300	16.60	14	results/heldout-history/runs/14-a8648ad
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		ja-email	31		300	15.91	14	results/heldout-history/runs/14-a8648ad
+a8648ad	2026-11-03T14:23:27-05:00	6,6,6,6	heldout		summary-json	91		109	18.62	14	results/heldout-history/runs/14-a8648ad
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		tcp-udp	20		300	20.98	16	results/heldout-history/runs/16-ecd1381
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		py-lru	27		300	19.97	16	results/heldout-history/runs/16-ecd1381
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		cpp-matrix	25		300	19.50	16	results/heldout-history/runs/16-ecd1381
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		sql-report	49		300	19.00	16	results/heldout-history/runs/16-ecd1381
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		geometry	55		345	20.43	16	results/heldout-history/runs/16-ecd1381
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		zh-travel	17		300	17.55	16	results/heldout-history/runs/16-ecd1381
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		ja-email	31		300	16.80	16	results/heldout-history/runs/16-ecd1381
+ecd1381	2026-11-03T14:28:56-05:00	6,6,6,6	heldout		summary-json	91		110	20.14	16	results/heldout-history/runs/16-ecd1381
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		tcp-udp	20		300	21.26	17	results/heldout-history/runs/17-d58e6c1
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		py-lru	27		300	20.36	17	results/heldout-history/runs/17-d58e6c1
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		cpp-matrix	25		300	19.56	17	results/heldout-history/runs/17-d58e6c1
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		sql-report	49		300	19.11	17	results/heldout-history/runs/17-d58e6c1
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		geometry	55		348	20.56	17	results/heldout-history/runs/17-d58e6c1
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		zh-travel	17		300	17.45	17	results/heldout-history/runs/17-d58e6c1
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		ja-email	31		300	16.80	17	results/heldout-history/runs/17-d58e6c1
+d58e6c1	2026-11-03T14:34:16-05:00	6,6,6,6	heldout		summary-json	91		106	20.32	17	results/heldout-history/runs/17-d58e6c1
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		tcp-udp	20		300	21.19	18	results/heldout-history/runs/18-964d515
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		py-lru	27		300	20.26	18	results/heldout-history/runs/18-964d515
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		cpp-matrix	25		300	19.52	18	results/heldout-history/runs/18-964d515
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		sql-report	49		300	19.13	18	results/heldout-history/runs/18-964d515
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		geometry	55		348	20.44	18	results/heldout-history/runs/18-964d515
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		zh-travel	17		300	17.38	18	results/heldout-history/runs/18-964d515
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		ja-email	31		300	16.74	18	results/heldout-history/runs/18-964d515
+964d515	2026-11-03T14:39:36-05:00	6,6,6,6	heldout		summary-json	91		106	20.21	18	results/heldout-history/runs/18-964d515
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	tcp-udp	20		300	9.54	20	results/heldout-history/runs/20-329d7d2
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	py-lru	27		300	12.14	20	results/heldout-history/runs/20-329d7d2
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	cpp-matrix	25		300	13.94	20	results/heldout-history/runs/20-329d7d2
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	sql-report	49		300	12.79	20	results/heldout-history/runs/20-329d7d2
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	geometry	55		347	14.03	20	results/heldout-history/runs/20-329d7d2
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	zh-travel	17		300	7.49	20	results/heldout-history/runs/20-329d7d2
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	ja-email	31		300	6.88	20	results/heldout-history/runs/20-329d7d2
+329d7d2	2026-11-03T14:44:57-05:00	6,6,6,6	heldout	--dspark --spec	summary-json	91		110	14.68	20	results/heldout-history/runs/20-329d7d2
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	tcp-udp	20		300	10.68	21a	results/heldout-history/runs/21a-2146bf6
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	py-lru	27		300	13.27	21a	results/heldout-history/runs/21a-2146bf6
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	cpp-matrix	25		300	14.81	21a	results/heldout-history/runs/21a-2146bf6
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	sql-report	49		300	13.78	21a	results/heldout-history/runs/21a-2146bf6
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	geometry	55		347	15.22	21a	results/heldout-history/runs/21a-2146bf6
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	zh-travel	17		300	7.87	21a	results/heldout-history/runs/21a-2146bf6
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	ja-email	31		300	7.16	21a	results/heldout-history/runs/21a-2146bf6
+2146bf6	2026-11-03T14:52:09-05:00	6,6,6,6	heldout	--dspark --spec	summary-json	91		110	15.72	21a	results/heldout-history/runs/21a-2146bf6
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	tcp-udp	20		300	13.26	21b	results/heldout-history/runs/21b-7f982af
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	py-lru	27		300	16.45	21b	results/heldout-history/runs/21b-7f982af
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	cpp-matrix	25		300	18.65	21b	results/heldout-history/runs/21b-7f982af
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	sql-report	49		300	16.80	21b	results/heldout-history/runs/21b-7f982af
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	geometry	55		347	18.88	21b	results/heldout-history/runs/21b-7f982af
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	zh-travel	17		300	9.58	21b	results/heldout-history/runs/21b-7f982af
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	ja-email	31		300	8.72	21b	results/heldout-history/runs/21b-7f982af
+7f982af	2026-11-03T14:59:08-05:00	6,6,6,6	heldout	--dspark --spec	summary-json	91		110	19.49	21b	results/heldout-history/runs/21b-7f982af
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	tcp-udp	20		300	15.45	22	results/heldout-history/runs/22-a1ea344
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	py-lru	27		300	17.72	22	results/heldout-history/runs/22-a1ea344
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	cpp-matrix	25		300	19.89	22	results/heldout-history/runs/22-a1ea344
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	sql-report	49		300	18.11	22	results/heldout-history/runs/22-a1ea344
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	geometry	55		336	19.83	22	results/heldout-history/runs/22-a1ea344
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	zh-travel	17		300	10.30	22	results/heldout-history/runs/22-a1ea344
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	ja-email	31		300	9.80	22	results/heldout-history/runs/22-a1ea344
+a1ea344	2026-11-03T15:04:23-05:00	6,6,6,6	heldout	--dspark --spec	summary-json	91		110	21.30	22	results/heldout-history/runs/22-a1ea344
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	tcp-udp	20		300	16.75	23	results/heldout-history/runs/23-7eb7acd
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	py-lru	27		300	19.03	23	results/heldout-history/runs/23-7eb7acd
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	cpp-matrix	25		300	21.29	23	results/heldout-history/runs/23-7eb7acd
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	sql-report	49		300	19.45	23	results/heldout-history/runs/23-7eb7acd
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	geometry	55		336	21.39	23	results/heldout-history/runs/23-7eb7acd
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	zh-travel	17		300	10.95	23	results/heldout-history/runs/23-7eb7acd
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	ja-email	31		300	10.40	23	results/heldout-history/runs/23-7eb7acd
+7eb7acd	2026-11-03T15:09:25-05:00	6,6,6,6	heldout	--dspark --spec	summary-json	91		110	23.23	23	results/heldout-history/runs/23-7eb7acd
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	tcp-udp	20		300	17.58	24	results/heldout-history/runs/24-e697e5a
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	py-lru	27		300	19.92	24	results/heldout-history/runs/24-e697e5a
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	cpp-matrix	25		300	22.19	24	results/heldout-history/runs/24-e697e5a
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	sql-report	49		300	20.32	24	results/heldout-history/runs/24-e697e5a
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	geometry	55		336	22.58	24	results/heldout-history/runs/24-e697e5a
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	zh-travel	17		300	11.43	24	results/heldout-history/runs/24-e697e5a
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	ja-email	31		300	10.76	24	results/heldout-history/runs/24-e697e5a
+e697e5a	2026-11-03T15:14:16-05:00	6,6,6,6	heldout	--dspark --spec	summary-json	91		110	24.14	24	results/heldout-history/runs/24-e697e5a
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	tcp-udp	20		300	23.42	25	results/heldout-history/runs/25-cc9820f
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	py-lru	27		300	23.85	25	results/heldout-history/runs/25-cc9820f
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	cpp-matrix	25		300	25.12	25	results/heldout-history/runs/25-cc9820f
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	sql-report	49		300	22.66	25	results/heldout-history/runs/25-cc9820f
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	geometry	55		336	25.86	25	results/heldout-history/runs/25-cc9820f
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	zh-travel	17		300	18.27	25	results/heldout-history/runs/25-cc9820f
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	ja-email	31		300	17.62	25	results/heldout-history/runs/25-cc9820f
+cc9820f	2026-11-03T15:19:01-05:00	6,6,6,6	heldout	--dspark --spec	summary-json	91		110	26.52	25	results/heldout-history/runs/25-cc9820f
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	tcp-udp	20		300	21.27	31	results/heldout-history/runs/31-51bce5d
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	py-lru	27		300	23.01	31	results/heldout-history/runs/31-51bce5d
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	cpp-matrix	25		300	22.78	31	results/heldout-history/runs/31-51bce5d
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	sql-report	49		300	20.75	31	results/heldout-history/runs/31-51bce5d
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	geometry	55		345	23.89	31	results/heldout-history/runs/31-51bce5d
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	zh-travel	17		300	15.68	31	results/heldout-history/runs/31-51bce5d
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	ja-email	31		300	15.63	31	results/heldout-history/runs/31-51bce5d
+51bce5d	2026-11-03T15:23:13-05:00	6,6,6,6	heldout	--dspark --spec --canon	summary-json	91		98	22.57	31	results/heldout-history/runs/31-51bce5d
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	tcp-udp	20		300	27.22	32	results/heldout-history/runs/32-5ec0716
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	py-lru	27		300	29.98	32	results/heldout-history/runs/32-5ec0716
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	cpp-matrix	25		300	31.80	32	results/heldout-history/runs/32-5ec0716
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	sql-report	49		300	29.40	32	results/heldout-history/runs/32-5ec0716
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	geometry	55		345	33.57	32	results/heldout-history/runs/32-5ec0716
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	zh-travel	17		300	24.23	32	results/heldout-history/runs/32-5ec0716
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	ja-email	31		300	26.60	32	results/heldout-history/runs/32-5ec0716
+5ec0716	2026-11-03T15:27:38-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	summary-json	91		98	29.37	32	results/heldout-history/runs/32-5ec0716
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	tcp-udp	20		300	25.96	45	results/heldout-history/runs/45-0d234ea
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	py-lru	27		300	28.70	45	results/heldout-history/runs/45-0d234ea
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	cpp-matrix	25		300	30.59	45	results/heldout-history/runs/45-0d234ea
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	sql-report	49		300	28.22	45	results/heldout-history/runs/45-0d234ea
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	geometry	55		345	32.52	45	results/heldout-history/runs/45-0d234ea
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	zh-travel	17		300	22.98	45	results/heldout-history/runs/45-0d234ea
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	ja-email	31		300	24.36	45	results/heldout-history/runs/45-0d234ea
+0d234ea	2026-11-03T15:44:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	summary-json	91		98	27.08	45	results/heldout-history/runs/45-0d234ea
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	tcp-udp	20		300	26.43	48	results/heldout-history/runs/48-0ec746d
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	py-lru	27		300	29.22	48	results/heldout-history/runs/48-0ec746d
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	cpp-matrix	25		300	30.93	48	results/heldout-history/runs/48-0ec746d
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	sql-report	49		300	28.22	48	results/heldout-history/runs/48-0ec746d
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	geometry	55		345	33.35	48	results/heldout-history/runs/48-0ec746d
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	zh-travel	17		300	23.69	48	results/heldout-history/runs/48-0ec746d
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	ja-email	31		300	25.30	48	results/heldout-history/runs/48-0ec746d
+0ec746d	2026-11-03T16:02:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 200 --cache-wait	summary-json	91		98	27.41	48	results/heldout-history/runs/48-0ec746d
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	27.76	50	results/heldout-history/runs/50-cb73732
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	31.94	50	results/heldout-history/runs/50-cb73732
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	34.89	50	results/heldout-history/runs/50-cb73732
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	30.49	50	results/heldout-history/runs/50-cb73732
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	36.51	50	results/heldout-history/runs/50-cb73732
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	25.78	50	results/heldout-history/runs/50-cb73732
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	27.46	50	results/heldout-history/runs/50-cb73732
+cb73732	2026-11-03T16:20:06-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	28.52	50	results/heldout-history/runs/50-cb73732
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	28.84	53	results/heldout-history/runs/53-da19a4f
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	33.52	53	results/heldout-history/runs/53-da19a4f
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	36.50	53	results/heldout-history/runs/53-da19a4f
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	32.04	53	results/heldout-history/runs/53-da19a4f
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	38.18	53	results/heldout-history/runs/53-da19a4f
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	26.37	53	results/heldout-history/runs/53-da19a4f
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	28.32	53	results/heldout-history/runs/53-da19a4f
+da19a4f	2026-11-03T16:37:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	30.09	53	results/heldout-history/runs/53-da19a4f
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	28.84	57	results/heldout-history/runs/57-d1a2de8
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	34.00	57	results/heldout-history/runs/57-d1a2de8
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	36.80	57	results/heldout-history/runs/57-d1a2de8
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	32.54	57	results/heldout-history/runs/57-d1a2de8
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	38.55	57	results/heldout-history/runs/57-d1a2de8
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	26.69	57	results/heldout-history/runs/57-d1a2de8
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	28.88	57	results/heldout-history/runs/57-d1a2de8
+d1a2de8	2026-11-03T16:55:52-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	29.91	57	results/heldout-history/runs/57-d1a2de8
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	29.50	62	results/heldout-history/runs/62-2650c04
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	34.25	62	results/heldout-history/runs/62-2650c04
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	37.52	62	results/heldout-history/runs/62-2650c04
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	33.10	62	results/heldout-history/runs/62-2650c04
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	39.33	62	results/heldout-history/runs/62-2650c04
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	27.36	62	results/heldout-history/runs/62-2650c04
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	29.44	62	results/heldout-history/runs/62-2650c04
+2650c04	2026-11-03T17:13:43-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	30.39	62	results/heldout-history/runs/62-2650c04
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	29.56	66	results/heldout-history/runs/66-6e7126a
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	34.34	66	results/heldout-history/runs/66-6e7126a
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	37.90	66	results/heldout-history/runs/66-6e7126a
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	33.45	66	results/heldout-history/runs/66-6e7126a
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	39.72	66	results/heldout-history/runs/66-6e7126a
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	27.42	66	results/heldout-history/runs/66-6e7126a
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	29.53	66	results/heldout-history/runs/66-6e7126a
+6e7126a	2026-11-03T17:31:33-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	30.52	66	results/heldout-history/runs/66-6e7126a
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	30.81	68	results/heldout-history/runs/68-d7bbabd
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	35.92	68	results/heldout-history/runs/68-d7bbabd
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	41.60	68	results/heldout-history/runs/68-d7bbabd
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	35.15	68	results/heldout-history/runs/68-d7bbabd
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	41.96	68	results/heldout-history/runs/68-d7bbabd
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	27.81	68	results/heldout-history/runs/68-d7bbabd
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	30.42	68	results/heldout-history/runs/68-d7bbabd
+d7bbabd	2026-11-03T17:49:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	32.04	68	results/heldout-history/runs/68-d7bbabd
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	31.08	71	results/heldout-history/runs/71-52959ce
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	36.60	71	results/heldout-history/runs/71-52959ce
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	41.88	71	results/heldout-history/runs/71-52959ce
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	35.36	71	results/heldout-history/runs/71-52959ce
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	41.74	71	results/heldout-history/runs/71-52959ce
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	28.44	71	results/heldout-history/runs/71-52959ce
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	31.08	71	results/heldout-history/runs/71-52959ce
+52959ce	2026-11-03T18:07:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	32.20	71	results/heldout-history/runs/71-52959ce
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	31.58	73	results/heldout-history/runs/73-8138b22
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	36.68	73	results/heldout-history/runs/73-8138b22
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	41.96	73	results/heldout-history/runs/73-8138b22
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	35.43	73	results/heldout-history/runs/73-8138b22
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	42.46	73	results/heldout-history/runs/73-8138b22
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	28.61	73	results/heldout-history/runs/73-8138b22
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	31.23	73	results/heldout-history/runs/73-8138b22
+8138b22	2026-11-03T18:24:59-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	32.72	73	results/heldout-history/runs/73-8138b22
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	32.32	74	results/heldout-history/runs/74-c4bd99b
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	37.08	74	results/heldout-history/runs/74-c4bd99b
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	43.09	74	results/heldout-history/runs/74-c4bd99b
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	36.86	74	results/heldout-history/runs/74-c4bd99b
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	43.88	74	results/heldout-history/runs/74-c4bd99b
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	29.41	74	results/heldout-history/runs/74-c4bd99b
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	31.85	74	results/heldout-history/runs/74-c4bd99b
+c4bd99b	2026-11-03T18:42:45-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	33.04	74	results/heldout-history/runs/74-c4bd99b
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	32.25	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	38.20	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	43.41	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	37.60	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	43.95	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	29.58	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	32.31	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+81432f4	2026-11-06T19:42:34-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	33.14	80	results/spec-measure-sclk6-cacheloads800cacheperiod8-actsingle
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	33.38	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	38.71	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	44.95	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	38.16	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	45.14	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	30.00	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	32.38	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+8a80448	2026-11-06T22:36:13-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	34.58	82	results/spec-measure-sclk6-cacheloads800cacheperiod8-taskpair
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	33.41	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	39.55	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	45.60	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	38.69	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	45.45	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	29.96	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	32.81	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+ecb5af9	2026-11-07T01:05:50-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	35.12	84	results/spec-measure-sclk6-cacheloads800cacheperiod8-kcopy
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	35.28	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	42.62	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	50.08	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	43.14	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	49.73	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	31.52	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	33.34	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+035e23e	2026-11-07T03:12:30-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	40.87	86	results/spec-measure-sclk6-cacheloads800cacheperiod8-homefixed
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	35.74	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	43.07	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	50.80	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	43.78	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	49.73	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	31.71	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	33.53	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+f0a6fa1	2026-11-07T04:44:37-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	41.12	88	results/spec-measure-sclk6-cacheloads800cacheperiod8-gpuargmax
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	36.80	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	43.70	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	51.41	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	44.08	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	50.98	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	32.42	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	34.51	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+a199faf	2026-11-11T12:03:25-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	41.80	97	results/spec-measure-sclk6-cacheloads800cacheperiod8-gather
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	36.85	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	44.46	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	52.41	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	45.05	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	51.92	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	32.63	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	34.47	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+6287dc2	2026-11-11T12:17:08-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	42.37	98	results/spec-measure-sclk6-cacheloads800cacheperiod8-compressor
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	37.99	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	44.91	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	52.66	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	45.77	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	53.56	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	33.58	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	36.41	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+85a9e32	2026-11-11T14:44:46-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	43.53	101	results/spec-measure-sclk6-cacheloads800cacheperiod8-rowpad
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	38.61	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	45.85	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	53.24	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	46.16	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	53.81	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	33.91	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	36.58	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+15394f2	2026-11-11T17:28:12-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	43.84	102	results/spec-measure-sclk6-cacheloads800cacheperiod8-stall
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	38.89	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	46.65	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	54.03	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	46.63	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	54.99	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	33.88	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	36.92	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+5c39457	2026-11-11T18:51:53-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	44.58	104	results/spec-measure-sclk6-cacheloads800cacheperiod8-virt
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	54.60	137	results/cleanup/heldout
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	55.08	137	results/cleanup/heldout
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	36.59	137	results/cleanup/heldout
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	46.52	137	results/cleanup/heldout
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	47.01	137	results/cleanup/heldout
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	44.79	137	results/cleanup/heldout
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	38.87	137	results/cleanup/heldout
+b9fe8fe	2026-11-16T13:13:05-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	34.04	137	results/cleanup/heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	54.60	151	results/sampler/step151/spec-heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	55.49	151	results/sampler/step151/spec-heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	37.12	151	results/sampler/step151/spec-heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	46.37	151	results/sampler/step151/spec-heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	47.64	151	results/sampler/step151/spec-heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	45.09	151	results/sampler/step151/spec-heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	38.86	151	results/sampler/step151/spec-heldout
+a169a46	2026-11-17T08:58:15-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	34.33	151	results/sampler/step151/spec-heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	cpp-matrix	25		300	54.85	202	results/pinned/1124/heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	geometry	55		345	55.03	202	results/pinned/1124/heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	ja-email	31		300	37.29	202	results/pinned/1124/heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	py-lru	27		300	46.63	202	results/pinned/1124/heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	sql-report	49		300	47.29	202	results/pinned/1124/heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	summary-json	91		98	45.09	202	results/pinned/1124/heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	tcp-udp	20		300	39.02	202	results/pinned/1124/heldout
+042e890	2026-11-24T14:33:20-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait	zh-travel	17		300	33.94	202	results/pinned/1124/heldout
