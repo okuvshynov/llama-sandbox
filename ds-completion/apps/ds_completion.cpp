@@ -262,17 +262,20 @@ struct RecordRun {
 };
 
 // The run as one JSON object (docs/record.md, schema 1), and the file closed.
+// ro: the options the runtime was made with (the prompt's path is settled in run()).
 // false: the file could not be written.
-static bool write_record(FILE* record, const Args& args, const RecordRun& r, const Runtime* rt) {
+static bool write_record(FILE* record, const Args& args, const RtOptions& ro, const RecordRun& r, const Runtime* rt) {
   fprintf(record, "{\n  \"schema\": 1,\n");
   fprintf(record, "  \"label\": %s,\n", label_json(args.record_label).c_str());
   fprintf(record, "  \"args\": {\"mode\": %s, \"effort\": %d, \"n\": %d, \"threads\": %d, \"runtime\": %s, \"canon\": true, \"spec\": %s,\n"
                   "           \"placement\": %s, \"cache_loads\": %g, \"cache_period\": %d, \"cache_window\": %d, \"cache_min\": %d,\n"
                   "           \"cache_wait\": %s, \"spec_n\": %d, \"temp\": %g, \"top_p\": %g, \"seed\": %llu,\n"
+                  "           \"max_ctx\": %d, \"prefill_load\": %s, \"prefill_load_min\": %d,\n"
                   "           \"profile\": %s, \"trace\": %s, \"spec_log\": %s, \"log_routing\": %s},\n",
           json_string(args.mode).c_str(), args.effort, args.n_predict, args.rt.n_threads, args.rt_path.empty() ? "false" : "true",
           args.spec ? "true" : "false", json_string(args.rt.placement).c_str(), args.rt.cache_loads, args.rt.cache_period, args.rt.cache_window, args.rt.cache_min,
-          args.rt.cache_wait ? "true" : "false", args.spec_n, args.sampler.temp, args.sampler.top_p, (unsigned long long)args.sampler.seed,  // as they took effect: an option not given has its default
+          args.rt.cache_wait ? "true" : "false", args.spec_n, args.sampler.temp, args.sampler.top_p, (unsigned long long)args.sampler.seed,
+          ro.max_ctx, ro.prefill_load ? "true" : "false", ro.prefill_load_min,  // as they took effect: an option not given has its default
           // the options that add work to a run (a record with one of them on is not a clean timing): on or off
           args.profile ? "true" : "false", args.trace_path.empty() ? "false" : "true", args.spec_log_path.empty() ? "false" : "true",
           args.route_log.empty() ? "false" : "true");
@@ -1066,7 +1069,7 @@ static int run(int argc, char** argv) {
     if (record) {
       const RecordRun r{toks, sclk, rd, t_load, t_pp, t_tg, turn.n_gen, turn.gen, turn.spec_steps, turn.spec_plain, turn.spec_accepted, turn.spec_hist, turn.draft_ms, turn.verify_ms};
       const Runtime* rtp = rt.get();
-      if (!write_record(record, args, r, rtp)) { fprintf(stderr, "cannot write %s\n", args.record_path.c_str()); return 1; }
+      if (!write_record(record, args, ro, r, rtp)) { fprintf(stderr, "cannot write %s\n", args.record_path.c_str()); return 1; }
       record = nullptr;
     }
     if (!args.interactive && !args.requests) break;
