@@ -57,7 +57,7 @@ ifeq ($(HIP),1)
 PRODUCT += $(BIN)/ds-completion
 TESTS  += $(BIN)/ds-test $(BIN)/test-topk
 TOOLS  += $(BIN)/bench-fp8 $(BIN)/bench-kernels $(BIN)/bench-fp4-moe $(BIN)/bench-expert-pool $(BIN)/bench-expert-load \
-          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-fp8-tiles $(BIN)/bench-wave-slots $(BIN)/bench-index-scores $(BIN)/bench-expert-tokens $(BIN)/bench-attn-core $(BIN)/bench-shared-die
+          $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-fp8-tiles $(BIN)/bench-wave-slots $(BIN)/bench-index-scores $(BIN)/bench-expert-tokens $(BIN)/bench-attn-core $(BIN)/bench-shared-die $(BIN)/bench-split-head
 endif
 
 all: product tests tools
@@ -149,11 +149,11 @@ $(BIN)/test-topk: $(OBJ)/hip/test_topk.o $(OBJ)/kernels.o
 # hipcc's: bench-NAME from tools/bench_NAME.cpp or .hip, and the kernels' objects each one names here. (bench-attn-core,
 # bench-expert-tokens and bench-fp8-tiles include a kernel file instead: they use what it does not declare.)
 HIP_TOOLS = bench-fp8 bench-kernels bench-slices bench-row-stride bench-wave-slots bench-expert-tokens bench-fp8-tiles bench-attn-core \
-            bench-shared-die bench-index-scores bench-loader-exit bench-launch bench-register
+            bench-shared-die bench-split-head bench-index-scores bench-loader-exit bench-launch bench-register
 $(foreach t,$(HIP_TOOLS),$(eval $(BIN)/$(t): $(OBJ)/hip/$(subst -,_,$(t)).o))
 $(BIN)/bench-fp8: $(OBJ)/fp8_gemv.o $(HOST)/fakequant.o
 $(BIN)/bench-kernels $(BIN)/bench-shared-die: $(OBJ)/kernels.o $(OBJ)/fp8_gemv.o
-$(BIN)/bench-slices $(BIN)/bench-index-scores: $(OBJ)/kernels.o
+$(BIN)/bench-slices $(BIN)/bench-index-scores $(BIN)/bench-split-head: $(OBJ)/kernels.o
 $(HIP_TOOLS:%=$(BIN)/%) $(BIN)/test-topk:
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(HIP_LINK) $(LDLIBS)
 

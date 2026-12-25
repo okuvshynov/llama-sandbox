@@ -15724,3 +15724,33 @@ gain is 0.5%. The speed check sees no difference from its baseline.
 | `scripts/check.py default` | all passed (379 s) |
 | `scripts/check.py speed`: generation, the held-out prompts | 48.74 t/s against 48.80: the same; the same bytes |
 | the prompt, 1,989 / 6,106 / 30,504 tokens | 143.5 / 349.1 / 539.4 t/s against 144.0 / 348.6 / 540.3: the same |
+
+## Step 375: the output head with its rows split over the dies, a benchmark
+
+A trace of a 300-token reply after a 30,507-token prompt has the output head at 1.8-2.5 ms in a verify step of 1-6 tokens, and at 2.2 ms in the
+draft: the same matrix (129,280 x 5,120, bf16, 1.32 GB on die 0), which the draft always runs on its 5 positions. One read of it sets the time, so
+the number of tokens matters little. With the draft's Markov part (0.9 ms) that is 5.3 of a step's 100 ms, and the other three dies have
+no expert to compute then. Each row is computed alone, so a split by rows cannot change a bit (the fp8 head of plan item 24 would).
+The question: what is left of the gain after the copies.
+
+`tools/bench_split_head.hip`: random weights, no model, every copy through host memory. **Verify**: the activations go to the other dies,
+each finds the greatest logit of its rows, the host takes the greatest of the four. **Draft**: the other dies' logits come back to die 0,
+because its Markov part needs all of them, one position after another. us at the host, the engine's way against the split, medians of 40,
+the host 0.26 ms ahead of the GPU; a second run is within 10 us (`results/split-head/bench.txt`):
+
+| rows | verify 1 | verify 4 | verify 5 | verify 6 | draft, with its Markov part |
+|---|---|---|---|---|---|
+| whole on die 0 (today) | 1844 | 1942 | 2213 | 2428 | 3186 |
+| a quarter on each die | 550 | 577 | 641 | 697 | 1855 |
+| 35% on die 0, 22% on each other | 730 | 766 | 856 | 933 | 1705 |
+
+- **The logits and the ids are the same bytes** for every split and 1-6 tokens.
+- **A quarter on each saves 1.3-1.7 ms of a verify step and 1.3 ms of a draft**: with the trace's mix of sizes 2.9 ms of a 100 ms step, so
+  about 3% if all of it arrives. The copies are small: 15-27 us for the activations, ~100 us for a die's logits on their way to the host.
+- With the host not ahead at all, a verify step still saves 1.2-1.7 ms.
+- The draft would like more rows on die 0 (0.15 ms); one split has to serve both, and a quarter is better for the two together.
+- **Memory**: die 0 gives 0.99 GB back (52 expert slots) and each other die takes 0.33 GB (17-18 slots): none gained or lost in total.
+
+**What it does not say:** the other dies do nothing else in the benchmark; in the engine the cache's loads run on them.
+
+**Decision:** worth trying in the engine, as an option (plan item 41). Nothing of the engine is changed here.

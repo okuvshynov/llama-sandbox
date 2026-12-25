@@ -1,0 +1,75 @@
+# bin-hip/bench-split-head, twice; tools/bench_split_head.hip of step 375 on 8e96515; sclk 6:1608Mhz; 2026-12-25; tomb, no model loaded
+
+# run 1
+ids of the draft: 5321 104322 107588 101625 85757
+logits and ids of every split against the whole matrix: the same bytes
+
+## the host ahead of die 0 by 0 us; median us of 40 (and what the split saves)
+                                       verify 1           verify 3           verify 4           verify 5           verify 6  draft, Markov too
+whole on die 0 (today)                     1859               1864               1956               2225               2443               3188
+1/4 on each                       648 ( +1211)      622 ( +1243)      638 ( +1318)      715 ( +1510)      776 ( +1667)     1884 ( +1304)
+die 0 35%, others 22%             743 ( +1116)      756 ( +1108)      772 ( +1184)      867 ( +1358)      942 ( +1501)     1725 ( +1463)
+die 0 45%, others 18%             921 (  +938)      945 (  +919)      975 (  +981)     1075 ( +1150)     1172 ( +1271)     1970 ( +1218)
+dies 1-3, a third each            763 ( +1096)      779 ( +1086)      801 ( +1155)      896 ( +1329)      972 ( +1471)     2086 ( +1102)
+dies 0 and 1, a half each        1000 (  +859)     1012 (  +853)     1051 (  +906)     1194 ( +1031)     1320 ( +1123)     2391 (  +797)
+
+## the host ahead of die 0 by 260 us; median us of 40 (and what the split saves)
+                                       verify 1           verify 3           verify 4           verify 5           verify 6  draft, Markov too
+whole on die 0 (today)                     1844               1850               1942               2213               2428               3186
+1/4 on each                       550 ( +1294)      557 ( +1293)      577 ( +1365)      641 ( +1572)      697 ( +1731)     1855 ( +1331)
+die 0 35%, others 22%             730 ( +1114)      741 ( +1109)      766 ( +1175)      856 ( +1357)      933 ( +1495)     1705 ( +1481)
+die 0 45%, others 18%             907 (  +937)      920 (  +930)      954 (  +988)     1068 ( +1145)     1164 ( +1264)     1999 ( +1187)
+dies 1-3, a third each            699 ( +1145)      711 ( +1139)      740 ( +1202)      825 ( +1387)      902 ( +1526)     2055 ( +1131)
+dies 0 and 1, a half each         967 (  +877)      989 (  +861)     1025 (  +917)     1164 ( +1049)     1282 ( +1146)     2351 (  +835)
+
+## the host ahead of die 0 by 1992 us; median us of 40 (and what the split saves)
+                                       verify 1           verify 3           verify 4           verify 5           verify 6  draft, Markov too
+whole on die 0 (today)                     1839               1847               1939               2211               2420               3149
+1/4 on each                       552 ( +1287)      556 ( +1291)      577 ( +1362)      641 ( +1570)      702 ( +1718)     1852 ( +1296)
+die 0 35%, others 22%             725 ( +1114)      736 ( +1111)      760 ( +1179)      847 ( +1364)      929 ( +1491)     1703 ( +1446)
+die 0 45%, others 18%             899 (  +941)      917 (  +930)      946 (  +993)     1059 ( +1152)     1163 ( +1257)     1991 ( +1158)
+dies 1-3, a third each            699 ( +1140)      711 ( +1136)      739 ( +1200)      820 ( +1391)      904 ( +1516)     2048 ( +1101)
+dies 0 and 1, a half each         965 (  +874)      984 (  +863)     1026 (  +913)     1169 ( +1042)     1284 ( +1136)     2350 (  +799)
+
+## 1/4 on each, by die: us of x in, logits, the rest (verify: greatest + copy out; draft: logits out), medians of 15
+verify 1     die 0:    5   465   38   die 1:   13   469   38   die 2:   14   456   38   die 3:   14   456   38
+verify 5     die 0:    5   553   38   die 1:   20   549   38   die 2:   26   552   38   die 3:   26   562   38
+draft        die 0:   16   552   12   die 1:   28   553   61   die 2:   36   551  101   die 3:   34   556  101
+# rc 0
+
+# run 2
+ids of the draft: 5321 104322 107588 101625 85757
+logits and ids of every split against the whole matrix: the same bytes
+
+## the host ahead of die 0 by 0 us; median us of 40 (and what the split saves)
+                                       verify 1           verify 3           verify 4           verify 5           verify 6  draft, Markov too
+whole on die 0 (today)                     1859               1866               1954               2227               2443               3198
+1/4 on each                       646 ( +1213)      620 ( +1246)      637 ( +1316)      717 ( +1511)      771 ( +1672)     1888 ( +1310)
+die 0 35%, others 22%             744 ( +1115)      762 ( +1104)      788 ( +1165)      874 ( +1353)      951 ( +1493)     1727 ( +1470)
+die 0 45%, others 18%             915 (  +944)      942 (  +924)      974 (  +980)     1085 ( +1143)     1188 ( +1255)     1973 ( +1225)
+dies 1-3, a third each            762 ( +1097)      777 ( +1089)      801 ( +1153)      898 ( +1329)      975 ( +1469)     2085 ( +1113)
+dies 0 and 1, a half each        1000 (  +859)     1009 (  +857)     1048 (  +905)     1192 ( +1036)     1315 ( +1128)     2384 (  +814)
+
+## the host ahead of die 0 by 261 us; median us of 40 (and what the split saves)
+                                       verify 1           verify 3           verify 4           verify 5           verify 6  draft, Markov too
+whole on die 0 (today)                     1843               1849               1938               2215               2428               3183
+1/4 on each                       552 ( +1291)      559 ( +1291)      578 ( +1360)      640 ( +1575)      695 ( +1733)     1852 ( +1331)
+die 0 35%, others 22%             729 ( +1114)      738 ( +1112)      764 ( +1174)      854 ( +1361)      929 ( +1499)     1699 ( +1485)
+die 0 45%, others 18%             902 (  +941)      919 (  +931)      952 (  +986)     1063 ( +1152)     1163 ( +1265)     2001 ( +1183)
+dies 1-3, a third each            697 ( +1146)      710 ( +1140)      740 ( +1199)      822 ( +1393)      902 ( +1526)     2053 ( +1131)
+dies 0 and 1, a half each         965 (  +878)      986 (  +863)     1025 (  +914)     1167 ( +1048)     1281 ( +1147)     2345 (  +839)
+
+## the host ahead of die 0 by 1992 us; median us of 40 (and what the split saves)
+                                       verify 1           verify 3           verify 4           verify 5           verify 6  draft, Markov too
+whole on die 0 (today)                     1843               1848               1936               2212               2424               3148
+1/4 on each                       550 ( +1293)      556 ( +1292)      581 ( +1355)      643 ( +1569)      702 ( +1722)     1852 ( +1296)
+die 0 35%, others 22%             727 ( +1116)      734 ( +1114)      759 ( +1178)      854 ( +1357)      926 ( +1498)     1698 ( +1450)
+die 0 45%, others 18%             896 (  +947)      914 (  +933)      952 (  +985)     1059 ( +1152)     1157 ( +1267)     1994 ( +1154)
+dies 1-3, a third each            696 ( +1147)      712 ( +1136)      741 ( +1195)      825 ( +1386)      904 ( +1520)     2048 ( +1100)
+dies 0 and 1, a half each         967 (  +876)      989 (  +858)     1030 (  +906)     1166 ( +1045)     1285 ( +1139)     2349 (  +799)
+
+## 1/4 on each, by die: us of x in, logits, the rest (verify: greatest + copy out; draft: logits out), medians of 15
+verify 1     die 0:    5   473   38   die 1:   24   472   38   die 2:   24   465   38   die 3:   24   465   38
+verify 5     die 0:    5   550   38   die 1:   19   552   38   die 2:   27   552   38   die 3:   27   560   39
+draft        die 0:   17   552   12   die 1:   29   548   61   die 2:   36   545  100   die 3:   37   551  100
+# rc 0
