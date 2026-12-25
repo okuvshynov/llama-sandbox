@@ -23,12 +23,17 @@ SplitHead::SplitHead(const uint16_t* w, int n_vocab, int n_embd, int max_m, cons
     CHECK(hipSetDevice(p.dev));
     const size_t bytes = (size_t)p.n * E * 2;
     CHECK(hipMalloc(&p.w, bytes));
-    // On the die's own stream, not by hipMemcpy: that copies on the die's default stream, which then keeps one of
-    // the die's two copy engines (setup_shared_away in rt_prefill_load.cpp has the rule). The cache's loader was
-    // left without one, the experts' copies waited behind its loads, and generation lost 2% (README step 376)
-    for (size_t at = 0; at < bytes; at += kStage) {
+    // Which stream copies first matters: a die's first ones keep one of its two copy engines each
+    // (setup_shared_away in rt_prefill_load.cpp has the rule; README step 376 both mistakes):
+    // - another die's part goes on the experts' stream. By hipMemcpy, on the die's default stream, the cache's
+    //   loader was left without an engine, the experts' copies waited behind its loads, and generation lost 2%;
+    // - the home die's part by hipMemcpy, as all its weights. On its main stream, that one shared an engine with the
+    //   experts' rows on their way home, and a long prompt took 12% longer.
+    const char* from = (const char*)w + (size_t)p.r0 * E * 2;
+    if (!i) CHECK(hipMemcpy(p.w, from, bytes, hipMemcpyHostToDevice));
+    for (size_t at = 0; i && at < bytes; at += kStage) {
       const size_t n = std::min(kStage, bytes - at);
-      memcpy(stage, (const char*)w + (size_t)p.r0 * E * 2 + at, n);
+      memcpy(stage, from + at, n);
       CHECK(hipMemcpyAsync((char*)p.w + at, stage, n, hipMemcpyHostToDevice, p.st));
       CHECK(hipStreamSynchronize(p.st));
     }
