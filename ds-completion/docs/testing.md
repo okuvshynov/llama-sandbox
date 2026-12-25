@@ -99,6 +99,8 @@ same stored ids on that path. One check of `tests/requests_test.py` cannot pass 
 `DS_ATTN_CHECK=1` (step 68): every token of a batched attention launch again alone, the results compared; with 16 or more tokens per launch that is the second partial kernel (steps 227, 228) against the first.
 `DS_PREFILL_LOAD=1` does the same for `--prefill-load` (steps 216, 219); since step 230 the runs with the adaptive cache load too. The variable has no least prompt length (the option runs a prompt of fewer than 700 tokens chunk by chunk, step 232; the checks' prompts are short). With the variable the cases' engine loads through the cache's loader; the loads without a cache (the prompt's own loader) are the case `plain-load/prompt/p6000` of `default`, with or without the variable (step 249).
 
+`DS_SPLIT_HEAD=1` (step 376) runs the checks with the output head split over the dies (`--split-head`), against the same stored ids.
+
 **Cases** (step 205). A check that needs a reply of the product need not start a process: it is
 a line in the table of `tests/cases_check.py` (a run, a configuration, a key, the request's
 fields, a prompt, and where there is one the stored record of a single run as its reference).

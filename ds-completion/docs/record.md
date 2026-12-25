@@ -22,7 +22,7 @@ prompt `p30k` of `tests/data/speed/long.matrix`, 2026-12-24):
   "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
            "placement": "placements/study30.txt", "cache_loads": 800, "cache_period": 8, "cache_window": 256, "cache_min": 2,
            "cache_wait": true, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
-           "max_ctx": 65536, "prefill_load": true, "prefill_load_min": 700,
+           "max_ctx": 65536, "prefill_load": true, "prefill_load_min": 700, "split_head": false,
            "profile": false, "trace": false, "spec_log": false, "log_routing": false},
   "prompt": {"tokens": 30507, "hash": "fnv1a64:a3e80448e0fbff7a"},
   "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {}},
@@ -42,7 +42,7 @@ prompt `p30k` of `tests/data/speed/long.matrix`, 2026-12-24):
 |---|---|
 | `schema` | 1 |
 | `label` | the names given with `--record-label key=value[,key=value...]` (repeatable), as strings in the order given; `{}` without it. The program never reads them. A key twice, a part without `=`, or a label without `--record` is refused before the load |
-| `args` | options as they took effect: one not given has its default, and `n` is the limit after `--max-ctx` capped it. `spec_n` 0: the number of drafts verified is chosen per step. `temp` 0: greedy. `runtime` and `canon` are always true today. `prefill_load`: a prompt's missing experts are loaded before each layer; a prompt shorter than `prefill_load_min` tokens runs without the loads (the number means nothing when `prefill_load` is false). `max_ctx`, `prefill_load` and `prefill_load_min` are in records since 2026-12-24. **Not every option is here**: below |
+| `args` | options as they took effect: one not given has its default, and `n` is the limit after `--max-ctx` capped it. `spec_n` 0: the number of drafts verified is chosen per step. `temp` 0: greedy. `runtime` and `canon` are always true today. `prefill_load`: a prompt's missing experts are loaded before each layer; a prompt shorter than `prefill_load_min` tokens runs without the loads (the number means nothing when `prefill_load` is false). `split_head`: the output head's rows are split over the dies. `max_ctx`, `prefill_load` and `prefill_load_min` are in records since 2026-12-24, `split_head` since 2026-12-25. **Not every option is here**: below |
 | `prompt` | the number of tokens, and a hash of their ids after the chat template (FNV-1a, 64 bits, each id as four bytes, least significant first). Equal hashes: the same tokens ran, whatever text or options produced them |
 | `env.gpu_sclk` | the GPU clock setting per AMD card as the run started: the level (0-8) where it is fixed, `"auto"` (or another mode's name) where the driver moves it, as after a reboot, `"unknown"` if it could not be read |
 | `env.ds` | every environment variable named `DS_*` with its value ([switches.md](switches.md)), read by the program or not, so a misspelt one shows too |

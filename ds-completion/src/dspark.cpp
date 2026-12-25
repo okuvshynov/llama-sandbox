@@ -504,7 +504,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   // head: collapse, the draft's norm, the main model's head (one read for the whole block)
   k_hc_pre(hblk, pre, E, xfin, s, B);
   k_rms_norm(xfin, out_norm, xn, E, B, eps, s);
-  k_gemv_bf16_m(rt.out_w, (int)V, E, xn, B, logits, rt.partial, s);
+  rt.head_logits(xn, B, logits);
   // Markov head, left to right on the GPU: bias from the previous token's rank-256 embedding,
   // then greedy
   mark("markov");

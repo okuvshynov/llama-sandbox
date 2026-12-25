@@ -36,7 +36,7 @@ CORE_OBJ = $(CORE:src/%.cpp=$(BIN)/obj/host/%.o)
 ROCM = /opt/rocm-6.3.4
 ifeq ($(HIP),1)
 RT_OBJ   = $(BIN)/obj/rt.o $(BIN)/obj/rt_trace.o $(BIN)/obj/rt_attn.o $(BIN)/obj/rt_moe.o $(BIN)/obj/rt_prefill.o $(BIN)/obj/rt_prefill_load.o $(BIN)/obj/rt_setup.o $(BIN)/obj/kernels.o $(BIN)/obj/fp8_gemv.o $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o \
-           $(BIN)/obj/expert_loader.o $(BIN)/obj/expert_cache.o $(BIN)/obj/dspark.o
+           $(BIN)/obj/expert_loader.o $(BIN)/obj/expert_cache.o $(BIN)/obj/dspark.o $(BIN)/obj/split_head.o
 RT_FLAGS = -D__HIP_PLATFORM_AMD__ -I$(ROCM)/include
 RT_LIBS  = $(RT_OBJ) -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64
 endif

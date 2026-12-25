@@ -15754,3 +15754,35 @@ the host 0.26 ms ahead of the GPU; a second run is within 10 us (`results/split-
 **What it does not say:** the other dies do nothing else in the benchmark; in the engine the cache's loads run on them.
 
 **Decision:** worth trying in the engine, as an option (plan item 41). Nothing of the engine is changed here.
+
+## Step 376: `--split-head`: the output head split over the dies in the engine, as an option
+
+Step 375's split in the engine (`src/split_head.{h,cpp}`): the rows shared out equally over die 0 and the other dies of `--moe-dies`. A greedy
+verify step brings home each die's greatest logit and its id; the draft, a plain decode step and a sampler, which need every
+logit, get them on die 0. Off by default, and then the matrix is whole on die 0 as before. Expected: about 3%.
+
+**The first version was 2.3% slower**, with the same replies (`results/split-head/ab-default-stream.txt`). A trace of `tcp-udp` had the gain in the
+heads (verify 2.0 -> 0.6 ms, the draft's 2.2 -> 1.0) and a larger loss elsewhere: the experts of a layer that ran during one of
+the cache's loads took 1.2-1.3 ms at the 90th percentile on dies 2 and 3, not 0.43. The matrix's parts had been uploaded with `hipMemcpy`, which copies on a die's default
+stream; a die's first streams that copy keep one of its two copy engines each (step 372), so the default stream had one for good, and
+the loader shared the other with the experts' copies. Uploaded on the experts' own stream, the experts are as fast as before.
+
+The held-out prompts, one engine per run, whole / split / split / whole (`results/split-head/ab.py`, `ab.txt`), t/s, the mean of two:
+
+| prompt | whole on die 0 | `--split-head` | |
+|---|---|---|---|
+| tcp-udp | 47.4 | 49.5 | +4.5% |
+| py-lru | 50.5 | 52.5 | +4.0% |
+| cpp-matrix | 61.4 | 63.6 | +3.5% |
+| sql-report | 53.7 | 55.1 | +2.6% |
+| geometry | 55.6 | 57.7 | +3.8% |
+| zh-travel | 39.1 | 40.8 | +4.3% |
+| ja-email | 43.7 | 46.1 | +5.4% |
+| summary-json | 49.9 | 51.1 | +2.4% |
+| **mean** | | | **+3.8%** |
+
+- The ids are the same in all four runs, for two sampled replies too (+3.0 and +3.6%).
+- Both runs with the split are faster than both without it, for every prompt.
+- Experts on the dies: 835 / 1,747 / 1,747 / 1,747 against 783 / 1,765 / 1,765 / 1,765: two fewer in all.
+
+**Decision:** kept as an option, off by default. `scripts/fastest.sh` does not have it yet (plan item 41).

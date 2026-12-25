@@ -1,0 +1,65 @@
+# the first version of step 376: the parts uploaded by hipMemcpy, on each die's default stream (a copy engine lost to it)
+# results/split-head/ab.py whole,split,split,whole; commit 992e520 and the change of step 376; sclk 6: 1608Mhz; 2026-12-25 12:11
+run 0 whole: ready True in 49 s
+  the fields of an end line: {'stop': 'length', 'prompt_tokens': '20', 'kept': '0', 'saved': '0', 'gen_tokens': '300', 'prompt_s': '0.3487', 'gen_s': '6.3701'}
+  tcp-udp               300 tokens  47.10 t/s same
+  py-lru                300 tokens  50.38 t/s same
+  cpp-matrix            300 tokens  61.39 t/s same
+  sql-report            300 tokens  53.02 t/s same
+  geometry              350 tokens  55.63 t/s same
+  zh-travel             300 tokens  39.14 t/s same
+  ja-email              206 tokens  44.40 t/s same
+  summary-json          103 tokens  48.94 t/s same
+  cpp-matrix/sampled    300 tokens  51.66 t/s same
+  tcp-udp/sampled       300 tokens  40.61 t/s same
+  exit code 0
+run 1 split: ready True in 49 s
+  tcp-udp               300 tokens  44.93 t/s same
+  py-lru                300 tokens  52.49 t/s same
+  cpp-matrix            300 tokens  59.97 t/s same
+  sql-report            300 tokens  51.39 t/s same
+  geometry              350 tokens  53.56 t/s same
+  zh-travel             300 tokens  38.31 t/s same
+  ja-email              206 tokens  42.78 t/s same
+  summary-json          103 tokens  48.69 t/s same
+  cpp-matrix/sampled    300 tokens  50.72 t/s same
+  tcp-udp/sampled       300 tokens  39.33 t/s same
+  exit code 0
+run 2 split: ready True in 49 s
+  tcp-udp               300 tokens  44.72 t/s same
+  py-lru                300 tokens  51.49 t/s same
+  cpp-matrix            300 tokens  60.16 t/s same
+  sql-report            300 tokens  51.31 t/s same
+  geometry              350 tokens  53.44 t/s same
+  zh-travel             300 tokens  37.57 t/s same
+  ja-email              206 tokens  43.34 t/s same
+  summary-json          103 tokens  48.33 t/s same
+  cpp-matrix/sampled    300 tokens  50.93 t/s same
+  tcp-udp/sampled       300 tokens  39.35 t/s same
+  exit code 0
+run 3 whole: ready True in 49 s
+  tcp-udp               300 tokens  47.77 t/s same
+  py-lru                300 tokens  50.41 t/s same
+  cpp-matrix            300 tokens  60.76 t/s same
+  sql-report            300 tokens  53.22 t/s same
+  geometry              350 tokens  55.49 t/s same
+  zh-travel             300 tokens  38.95 t/s same
+  ja-email              206 tokens  44.48 t/s same
+  summary-json          103 tokens  49.71 t/s same
+  cpp-matrix/sampled    300 tokens  51.69 t/s same
+  tcp-udp/sampled       300 tokens  41.01 t/s same
+  exit code 0
+
+prompt                          whole            split
+tcp-udp                   47.10 47.77      44.93 44.72   -5.5%
+py-lru                    50.38 50.41      52.49 51.49   +3.2%
+cpp-matrix                61.39 60.76      59.97 60.16   -1.6%
+sql-report                53.02 53.22      51.39 51.31   -3.3%
+geometry                  55.63 55.49      53.56 53.44   -3.7%
+zh-travel                 39.14 38.95      38.31 37.57   -2.8%
+ja-email                  44.40 44.48      42.78 43.34   -3.1%
+summary-json              48.94 49.71      48.69 48.33   -1.7%
+cpp-matrix/sampled        51.66 51.69      50.72 50.93   -1.6%
+tcp-udp/sampled           40.61 41.01      39.33 39.35   -3.6%
+held-out, greedy: mean -2.3% (from -5.5 to +3.2)
+replies: the same ids in every run
