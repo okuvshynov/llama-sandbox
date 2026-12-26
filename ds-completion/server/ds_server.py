@@ -29,6 +29,7 @@ import itertools
 import json
 import os
 import queue
+import re
 import select
 import signal
 import socket
@@ -227,7 +228,7 @@ class Engine:
             if not w:
                 raise RuntimeError(f'the engine is gone (exit code {self.proc.poll()})')
             if w[0] == 'error':
-                raise BadRequest(' '.join(w[1:]))
+                raise BadRequest(client_error(' '.join(w[1:])))
             if w[0] == 'prompt':
                 if on_start:
                     on_start(dict(f.split('=') for f in w[1:]))
@@ -248,6 +249,13 @@ class Engine:
             self.proc.wait(timeout=120)
         except Exception:
             self.proc.kill()
+
+
+def client_error(said):
+    """The engine's error line as a client reads it. A prompt beyond --max-ctx is said in the words of Anthropic's API:
+    a client knows a full context by them (FreeHand did not know the engine's own, and called the reply unreadable)."""
+    m = re.fullmatch(r'the prompt is (\d+) tokens; --max-ctx is (\d+)', said)
+    return f'prompt is too long: {m[1]} tokens > {m[2]} maximum (the engine\'s --max-ctx)' if m else said
 
 
 def text_of(content, where):
