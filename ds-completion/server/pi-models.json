@@ -14,7 +14,7 @@
           "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
           "contextWindow": 262144,
           "maxTokens": 16384,
-          "compat": { "forceAdaptiveThinking": true }
+          "compat": { "forceAdaptiveThinking": true, "sendSessionAffinityHeaders": true }
         },
         {
           "id": "deepseek-v4.1-flash-1017",
@@ -25,7 +25,7 @@
           "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
           "contextWindow": 262144,
           "maxTokens": 16384,
-          "compat": { "forceAdaptiveThinking": true }
+          "compat": { "forceAdaptiveThinking": true, "sendSessionAffinityHeaders": true }
         }
       ]
     }

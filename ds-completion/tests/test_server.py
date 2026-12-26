@@ -87,8 +87,8 @@ def main():
 
     codes = []  # of every POST /v1/messages sent through post(): what /metrics must add up to
 
-    def post(body, path='/v1/messages?beta=true', raw=False):
-        r = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
+    def post(body, path='/v1/messages?beta=true', raw=False, headers={}):
+        r = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', **headers})
         try:
             with urllib.request.urlopen(r, timeout=30) as f:
                 data = f.read().decode('utf-8')
@@ -129,7 +129,7 @@ def main():
     bench = {'model': 'x', 'max_tokens': 65536, 'messages': [{'role': 'user', 'content': 'Play the game.'}], 'tools': [TOOL],
              'tool_choice': {'type': 'auto', 'disable_parallel_tool_use': True}, 'thinking': {'type': 'adaptive'},
              'output_config': {'effort': 'medium'}, 'fallbacks': 'default'}
-    code, m = post(bench)
+    code, m = post(bench, headers={'User-Agent': 'pi/1.5.2 (linux; x64)', 'X-Api-Key': 'a-secret-key', 'x-session-affinity': 'abc-1'})
     p = seen()[-1]
     want = enc.encode_messages([{'role': 'system', 'content': '', 'tools': [{'type': 'function', 'function': {
         'name': TOOL['name'], 'parameters': TOOL['input_schema'], 'description': TOOL['description']}}]},
@@ -396,6 +396,24 @@ def main():
     check(len(k300) == 1 and k300[0]['how'] == 'continue' and k300[0]['ctx'] == 300 and k300[0]['saved'] == 280 and slow['stream'] is True and slow['first_token_s'] >= 2.5
           and slow['stream_differs'] is False and slow['blocks'] == ['thinking', 'text', 'tool_use'] and slow['tools'] == 1 and slow['max_tokens'] == 65536,
           f'the request that kept 300 tokens: how={k300[0]["how"]} ctx={k300[0]["ctx"]} saved={k300[0]["saved"]}; the slow stream: first token after {slow["first_token_s"]} s, blocks {slow["blocks"]}')
+    # who asked, for which conversation, with what effort, and how much of the reply was reasoning
+    first = recs[0]
+    check(first['user_agent'] == 'pi/1.5.2 (linux; x64)' and first['session'] == 'abc-1' and first['effort'] == 'medium' and first['ignored'] == ['fallbacks', 'tool_choice.disable_parallel_tool_use'],
+          f'the first line: user agent {first["user_agent"]!r}, session {first["session"]!r} (its header), effort {first["effort"]!r}, not read: {first["ignored"]}')
+    check(all(r['user_agent'] is None if r['outcome'] == 'cancelled' else r['user_agent'].startswith('Python-urllib/') for r in recs[1:]) and all((r['session'] or 'text-').startswith('text-') for r in recs[1:])
+          and [r['session'] is None for r in recs].count(True) >= 1 and any(r['effort'] is None and r['mode'] for r in recs),
+          f'the others: user agent {recs[1]["user_agent"]!r} (none from the two that left, bare sockets), a session by the text ({recs[1]["session"]}), an effort only where one was asked for')
+    # (the fake engine's tokens: 3 bytes each, </think> one)
+    want_r = -(-len('Red is 1234 because… 思考'.encode()) // 3)
+    cut = [r for r in by['ok'] if r['stop_reason'] == 'max_tokens' and r['blocks'] == ['thinking']]
+    check(first['reasoning_tokens'] == want_r < first['generated_tokens'] and all(r['reasoning_tokens'] == 0 for r in by['ok'] if r['mode'] == 'chat')
+          and len(cut) == 1 and cut[0]['reasoning_tokens'] == cut[0]['generated_tokens'] > 0,
+          f'reasoning tokens: {first["reasoning_tokens"]} of {first["generated_tokens"]} before </think>; none in chat mode; all {cut[0]["reasoning_tokens"] if cut else None} of a reply cut inside its reasoning')
+    check('a-secret-key' not in open(req_log, encoding='utf-8').read(), 'the API key a request came with is not in the log')
+    turn = [{'role': 'user', 'content': [{'type': 'text', 'text': 'Hi', 'cache_control': {'type': 'ephemeral'}}]}]
+    ids = [ds_server.session_of({}, r) for r in ({'system': 's', 'messages': turn}, {'system': [{'type': 'text', 'text': 's'}], 'messages': [{'role': 'user', 'content': 'Hi'}, {'role': 'assistant', 'content': 'x'}]},
+                                                 {'system': 't', 'messages': turn}, {'messages': []}, {'messages': 'x'}, {'messages': [{'role': 'user', 'content': 5}]})]
+    check(ids[0] == ids[1] != ids[2] and ids[3] is None and ids[4] is None and ids[5], f'a session by the text: the same when the conversation goes on and the cache marks move, another for another system prompt: {ids[:3]}')
     notes = [r['note'] for r in by['ok'] if r['note']]
     check(len(notes) == 1 and 'did not parse' in notes[0], f'one line has a note: {notes[0] if notes else None!r:.60}')
     check(all(r['client_left'] and r['generated_tokens'] == 0 and r['stop_reason'] is None and r['prompt_tokens'] > 0 for r in by['cancelled'])
