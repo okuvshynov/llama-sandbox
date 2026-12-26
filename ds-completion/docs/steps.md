@@ -15928,3 +15928,29 @@ first. ~2 minutes.
 | `scripts/check.py default` | passed |
 | `scripts/check.py speed` | passed: held-out mean 51.04 t/s against 50.99; the prompts 148.5, 355.7 and 541.9 t/s against 144.0, 348.6 and 540.3; no baseline changed |
 | its new run: 30,507 tokens after a short request | 53.96 s, against 54.36 as an engine's first; the build before this step, timed by `ab.py`, is 12% over and so beyond the 5% |
+
+## Step 381: the CPU weight layout again, after step 374 (a benchmark, not built)
+
+Steps 83 and 91 had a layout of the experts' weights for the CPU: a row's codes together, its scales apart. In the engine it gave +1.6% and was not kept,
+because it needed a second copy of the experts, 269 GiB. With the model on huge pages the files are a copy in memory already, which could
+have that layout. But a part of its gain was the scales read without a `gather`, and step 374 has done that on the GGUF's own layout. What is left?
+
+`bench-fp4-decode layout`, today's kernel and the one before step 374, in turn, four rounds (`results/cpu-decode/layout-again.txt`). A call is one
+expert for one token on 16 threads; medians, ms; the bits are the same in all 16 runs:
+
+| a call, the expert read from memory | GGUF layout, before step 374 | GGUF layout, today | CPU layout | what the layout gained | gains today |
+|---|---|---|---|---|---|
+| after a 1.5 ms gap | 0.276 | 0.267 | 0.255 | -9% | **-4.5%** |
+| back to back | 0.253 | 0.237 | 0.205 | -18% | **-13.5%** |
+
+- **The arithmetic alone** (one thread, from L2): 1.39 times faster, was 1.75.
+- After a gap the gain is all in the down matrix (0.090 -> 0.076 ms); gate and up are the same (0.177, 0.179).
+- **So a half to three quarters is left.** Of step 91's +1.6% that would be about 1%: an estimate, the engine was not run.
+- Not measured: the kernels on huge pages (steps 56 and 91 found nothing from 2 MB pages), and calls of several experts, which are between the two rows.
+
+**Decision:** not built. About 1% would need a changed copy of the model's files, both CPU kernels on the new layout and a GPU loader that
+unpacks it, and only where the model is on huge pages.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; the engine is not changed, so no other check |

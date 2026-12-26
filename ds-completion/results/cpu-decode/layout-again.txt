@@ -1,0 +1,245 @@
+# the CPU weight layout of step 83 against today's kernel, which no longer reads the scales by a gather (README step 381)
+# bin/bench-fp4-decode layout GAP; "new": commit dbd433f, "old": 014d610~1, the kernel before step 374 (the same benchmark source); four
+# rounds, the builds in turn, gaps 1500 and 0 us; W-3245, 16 threads, CPU defaults, nothing else running; sclk 6 (not used); 2026-12-25
+# "today" is the build's own canon_dot_rows on the GGUF's layout, "cpu64" canon_dot_rows64 on the CPU layout
+
+## new gap 1500 round 1
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.25 us (23.0 Gw/s), CPU layout 10.28 us (31.9 Gw/s), x1.39
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.93 us (21.3 Gw/s), CPU layout 4.86 us (30.3 Gw/s), x1.43
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.257    0.168    0.089
+today   warm     0.186    0.132    0.054
+cpu64   cold     0.254    0.179    0.075
+cpu64   warm     0.189    0.141    0.048
+today   cold     0.278    0.185    0.093
+today   warm     0.193    0.136    0.057
+cpu64   cold     0.255    0.180    0.075
+cpu64   warm     0.188    0.141    0.048
+## new gap 0 round 1
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.36 us (22.8 Gw/s), CPU layout 10.32 us (31.8 Gw/s), x1.39
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.87 us (21.5 Gw/s), CPU layout 4.82 us (30.6 Gw/s), x1.42
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.243    0.150    0.093
+today   warm     0.147    0.095    0.052
+cpu64   cold     0.204    0.134    0.070
+cpu64   warm     0.117    0.077    0.039
+today   cold     0.232    0.143    0.089
+today   warm     0.147    0.095    0.052
+cpu64   cold     0.205    0.134    0.070
+cpu64   warm     0.118    0.078    0.040
+## old gap 1500 round 1
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 17.83 us (18.4 Gw/s), CPU layout 10.19 us (32.1 Gw/s), x1.75
+# compute, one thread, 64 rows of K = 2304 in L2: today 8.54 us (17.3 Gw/s), CPU layout 4.82 us (30.6 Gw/s), x1.77
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.274    0.174    0.100
+today   warm     0.218    0.148    0.070
+cpu64   cold     0.253    0.178    0.076
+cpu64   warm     0.184    0.137    0.047
+today   cold     0.276    0.174    0.101
+today   warm     0.225    0.154    0.071
+cpu64   cold     0.251    0.175    0.076
+cpu64   warm     0.176    0.130    0.045
+## old gap 0 round 1
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 18.53 us (17.7 Gw/s), CPU layout 10.25 us (32.0 Gw/s), x1.81
+# compute, one thread, 64 rows of K = 2304 in L2: today 8.55 us (17.2 Gw/s), CPU layout 4.83 us (30.5 Gw/s), x1.77
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.263    0.162    0.101
+today   warm     0.186    0.121    0.065
+cpu64   cold     0.206    0.134    0.072
+cpu64   warm     0.117    0.077    0.039
+today   cold     0.247    0.150    0.097
+today   warm     0.185    0.120    0.064
+cpu64   cold     0.206    0.135    0.072
+cpu64   warm     0.117    0.078    0.039
+## new gap 1500 round 2
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.51 us (22.6 Gw/s), CPU layout 10.27 us (31.9 Gw/s), x1.41
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.81 us (21.6 Gw/s), CPU layout 4.83 us (30.5 Gw/s), x1.41
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.277    0.184    0.094
+today   warm     0.187    0.133    0.054
+cpu64   cold     0.247    0.172    0.075
+cpu64   warm     0.179    0.133    0.046
+today   cold     0.261    0.170    0.092
+today   warm     0.189    0.134    0.055
+cpu64   cold     0.251    0.175    0.076
+cpu64   warm     0.187    0.139    0.048
+## new gap 0 round 2
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.32 us (22.9 Gw/s), CPU layout 10.44 us (31.4 Gw/s), x1.37
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.96 us (21.2 Gw/s), CPU layout 5.02 us (29.4 Gw/s), x1.39
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.245    0.151    0.094
+today   warm     0.149    0.097    0.052
+cpu64   cold     0.203    0.132    0.071
+cpu64   warm     0.115    0.075    0.040
+today   cold     0.230    0.141    0.089
+today   warm     0.147    0.096    0.051
+cpu64   cold     0.203    0.132    0.071
+cpu64   warm     0.113    0.074    0.038
+## old gap 1500 round 2
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 17.87 us (18.3 Gw/s), CPU layout 10.32 us (31.7 Gw/s), x1.73
+# compute, one thread, 64 rows of K = 2304 in L2: today 8.52 us (17.3 Gw/s), CPU layout 4.83 us (30.6 Gw/s), x1.76
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.274    0.174    0.100
+today   warm     0.213    0.145    0.067
+cpu64   cold     0.249    0.174    0.075
+cpu64   warm     0.182    0.136    0.046
+today   cold     0.276    0.175    0.101
+today   warm     0.218    0.151    0.066
+cpu64   cold     0.249    0.174    0.075
+cpu64   warm     0.188    0.141    0.047
+## old gap 0 round 2
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 19.07 us (17.2 Gw/s), CPU layout 11.11 us (29.5 Gw/s), x1.72
+# compute, one thread, 64 rows of K = 2304 in L2: today 8.82 us (16.7 Gw/s), CPU layout 5.12 us (28.8 Gw/s), x1.72
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.264    0.161    0.103
+today   warm     0.184    0.120    0.064
+cpu64   cold     0.210    0.137    0.073
+cpu64   warm     0.116    0.077    0.039
+today   cold     0.249    0.151    0.099
+today   warm     0.182    0.117    0.064
+cpu64   cold     0.210    0.137    0.073
+cpu64   warm     0.115    0.077    0.039
+## new gap 1500 round 3
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.24 us (23.0 Gw/s), CPU layout 10.23 us (32.0 Gw/s), x1.39
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.87 us (21.5 Gw/s), CPU layout 4.86 us (30.3 Gw/s), x1.41
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.262    0.174    0.089
+today   warm     0.190    0.136    0.054
+cpu64   cold     0.257    0.180    0.076
+cpu64   warm     0.178    0.133    0.045
+today   cold     0.267    0.177    0.090
+today   warm     0.198    0.138    0.060
+cpu64   cold     0.261    0.184    0.077
+cpu64   warm     0.190    0.141    0.048
+## new gap 0 round 3
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.21 us (23.1 Gw/s), CPU layout 10.44 us (31.4 Gw/s), x1.36
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.79 us (21.7 Gw/s), CPU layout 5.04 us (29.3 Gw/s), x1.35
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.247    0.153    0.094
+today   warm     0.147    0.097    0.050
+cpu64   cold     0.207    0.136    0.071
+cpu64   warm     0.117    0.078    0.039
+today   cold     0.231    0.143    0.088
+today   warm     0.146    0.094    0.052
+cpu64   cold     0.207    0.136    0.071
+cpu64   warm     0.117    0.078    0.039
+## old gap 1500 round 3
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 18.10 us (18.1 Gw/s), CPU layout 10.34 us (31.7 Gw/s), x1.75
+# compute, one thread, 64 rows of K = 2304 in L2: today 8.59 us (17.2 Gw/s), CPU layout 4.82 us (30.6 Gw/s), x1.78
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.275    0.175    0.100
+today   warm     0.221    0.154    0.067
+cpu64   cold     0.252    0.176    0.076
+cpu64   warm     0.190    0.140    0.049
+today   cold     0.280    0.181    0.099
+today   warm     0.228    0.161    0.067
+cpu64   cold     0.258    0.180    0.078
+cpu64   warm     0.190    0.141    0.049
+## old gap 0 round 3
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 19.16 us (17.1 Gw/s), CPU layout 10.93 us (30.0 Gw/s), x1.75
+# compute, one thread, 64 rows of K = 2304 in L2: today 9.03 us (16.3 Gw/s), CPU layout 5.03 us (29.3 Gw/s), x1.80
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.256    0.158    0.097
+today   warm     0.184    0.120    0.064
+cpu64   cold     0.207    0.136    0.071
+cpu64   warm     0.118    0.079    0.039
+today   cold     0.244    0.151    0.094
+today   warm     0.180    0.116    0.064
+cpu64   cold     0.207    0.136    0.071
+cpu64   warm     0.118    0.079    0.039
+## new gap 1500 round 4
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.34 us (22.8 Gw/s), CPU layout 10.33 us (31.7 Gw/s), x1.39
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.81 us (21.7 Gw/s), CPU layout 4.83 us (30.5 Gw/s), x1.41
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.274    0.182    0.091
+today   warm     0.191    0.138    0.053
+cpu64   cold     0.257    0.180    0.077
+cpu64   warm     0.184    0.136    0.048
+today   cold     0.267    0.178    0.090
+today   warm     0.184    0.131    0.054
+cpu64   cold     0.253    0.177    0.076
+cpu64   warm     0.180    0.133    0.046
+## new gap 0 round 4
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 14.55 us (22.5 Gw/s), CPU layout 10.32 us (31.8 Gw/s), x1.41
+# compute, one thread, 64 rows of K = 2304 in L2: today 6.79 us (21.7 Gw/s), CPU layout 4.86 us (30.4 Gw/s), x1.40
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.245    0.152    0.093
+today   warm     0.147    0.096    0.051
+cpu64   cold     0.206    0.135    0.071
+cpu64   warm     0.117    0.078    0.039
+today   cold     0.230    0.143    0.087
+today   warm     0.147    0.096    0.052
+cpu64   cold     0.206    0.136    0.071
+cpu64   warm     0.118    0.079    0.039
+## old gap 1500 round 4
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 18.49 us (17.7 Gw/s), CPU layout 10.35 us (31.6 Gw/s), x1.79
+# compute, one thread, 64 rows of K = 2304 in L2: today 8.64 us (17.1 Gw/s), CPU layout 4.83 us (30.5 Gw/s), x1.79
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 1500 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.276    0.177    0.099
+today   warm     0.210    0.143    0.068
+cpu64   cold     0.249    0.174    0.075
+cpu64   warm     0.170    0.127    0.043
+today   cold     0.272    0.174    0.099
+today   warm     0.224    0.156    0.068
+cpu64   cold     0.261    0.184    0.077
+cpu64   warm     0.172    0.128    0.044
+## old gap 0 round 4
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# compute, one thread, 64 rows of K = 5120 in L2: today 18.02 us (18.2 Gw/s), CPU layout 10.37 us (31.6 Gw/s), x1.74
+# compute, one thread, 64 rows of K = 2304 in L2: today 8.58 us (17.2 Gw/s), CPU layout 4.82 us (30.6 Gw/s), x1.78
+# a whole one-token call, 16 threads, dynamic chunks of 2 tasks, idle gap 0 us; ms per call
+layout  data      call  gate_up     down
+today   cold     0.257    0.159    0.098
+today   warm     0.185    0.119    0.066
+cpu64   cold     0.207    0.136    0.071
+cpu64   warm     0.117    0.078    0.039
+today   cold     0.243    0.149    0.094
+today   warm     0.180    0.116    0.064
+cpu64   cold     0.207    0.136    0.071
+cpu64   warm     0.119    0.079    0.041
