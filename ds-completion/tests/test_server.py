@@ -255,7 +255,8 @@ def main():
 
     # 6-7: an engine error, and the request after it
     code, m = post(bench)
-    check(code == 400 and m['error']['type'] == 'invalid_request_error' and '70000 tokens' in m['error']['message'], f'the engine\'s error line: {code} {m["error"]["message"]}')
+    check(code == 400 and m['error']['type'] == 'invalid_request_error' and m['error']['message'].startswith('prompt is too long: 70000 tokens > 65536 maximum'),
+          f'the engine\'s error line, in the words clients know a full context by: {code} {m["error"]["message"]}')
     code, m = post({'max_tokens': 5, 'messages': [{'role': 'user', 'content': 'x'}]})
     check(code == 200 and m['content'][0]['text'] == 'after the error', 'the next request is answered')
 

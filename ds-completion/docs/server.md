@@ -56,7 +56,9 @@ Read of a request:
 Refused with 400 `invalid_request_error`: other block types (images, `redacted_thinking`),
 `tool_choice` `any` / `tool` (forcing a tool would need constrained
 output), a last message from the assistant, an unknown effort, an unknown `thinking.type`, a tool without
-`name` or `input_schema` (server tools), a `temperature`, `top_p` or `seed` that is not a number. Other fields (`model`, `betas`,
+`name` or `input_schema` (server tools), a `temperature`, `top_p` or `seed` that is not a number, a prompt
+beyond the engine's `--max-ctx` (`prompt is too long: N tokens > M maximum`, as Anthropic's API says it: clients
+look for these words to compact the conversation; in a stream it is an `error` event, after the 200). Other fields (`model`, `betas`,
 `metadata`, ...) are ignored.
 
 The image placeholder's spelling, `<｜deepseek_image｜>`, in any text of a request (step 342):
