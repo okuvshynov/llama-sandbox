@@ -61,8 +61,9 @@ def log(*a):
 
 # One line of --log (README step 166): a request to POST /v1/messages as one JSON object. Every
 # line has every key; null where the request did not get that far. docs/server.md "The log".
-RECORD = ('time', 'request', 'id', 'client', 'session', 'outcome', 'error', 'stream', 'mode', 'effort', 'messages', 'tools', 'max_tokens',
-          'temperature', 'top_p', 'seed', 'ignored', 'how', 'ctx', 'common', 'prompt_tokens', 'kept', 'saved', 'generated_tokens', 'reasoning_tokens', 'prompt_s', 'generation_s', 'wait_s', 'first_token_s',
+RECORD = ('time', 'request', 'id', 'user_agent', 'session', 'outcome', 'error', 'stream', 'mode', 'effort', 'messages', 'tools', 'max_tokens',
+          'temperature', 'top_p', 'seed', 'ignored', 'how', 'ctx', 'common', 'prompt_tokens', 'kept', 'saved', 'generated_tokens',
+          'reasoning_tokens', 'prompt_s', 'generation_s', 'wait_s', 'first_token_s',
           'total_s', 'stop_reason', 'blocks', 'note', 'spelled', 'client_left', 'stream_differs', 'host', 'commit', 'model', 'flags')
 
 
@@ -74,17 +75,7 @@ def engine_flags(cmd, env):
     return ' '.join(switches + [a for a in cmd[1:] if '/' not in a and a not in ('-m', '--rt', '--requests')])
 
 
-CLIENT_KEY = 'client-'  # an API key that starts so is a client's name; any other key is never written anywhere
 SESSION_HEADERS = ('x-session-affinity', 'x-session-id', 'session_id')  # pi's (with compat.sendSessionAffinityHeaders), and two that others use
-
-
-def client_of(headers):
-    """Who sent a request, for --log: the name in an API key client-NAME (the one thing every client lets a person set), else
-    the first word of its User-Agent, as pi/1.5.2; None without either."""
-    key = headers.get('x-api-key') or (headers.get('Authorization') or '').removeprefix('Bearer ')
-    if key.startswith(CLIENT_KEY) and len(key) > len(CLIENT_KEY):
-        return key[len(CLIENT_KEY):][:80]
-    return next(iter((headers.get('User-Agent') or '').split()), None)
 
 
 def session_of(headers, req):
@@ -686,7 +677,7 @@ class Handler(BaseHTTPRequestHandler):
         mid = f'msg_{s.started:x}{number:06d}'
         rec = dict.fromkeys(RECORD)
         # (the time of day, for a person: every duration below is by the monotonic clock, t0)
-        rec.update(time=datetime.datetime.now().astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, client=client_of(self.headers),
+        rec.update(time=datetime.datetime.now().astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, user_agent=self.headers.get('User-Agent'),
                    client_left=False, **s.log_start)
         kept_dump = {'request': None, 'prompt': None, 'reply': None, 'message': None, 'note': ''}
 

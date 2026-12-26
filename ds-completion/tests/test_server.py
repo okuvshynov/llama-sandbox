@@ -129,7 +129,7 @@ def main():
     bench = {'model': 'x', 'max_tokens': 65536, 'messages': [{'role': 'user', 'content': 'Play the game.'}], 'tools': [TOOL],
              'tool_choice': {'type': 'auto', 'disable_parallel_tool_use': True}, 'thinking': {'type': 'adaptive'},
              'output_config': {'effort': 'medium'}, 'fallbacks': 'default'}
-    code, m = post(bench, headers={'X-Api-Key': 'client-bench', 'x-session-affinity': 'abc-1'})
+    code, m = post(bench, headers={'User-Agent': 'pi/1.5.2 (linux; x64)', 'X-Api-Key': 'a-secret-key', 'x-session-affinity': 'abc-1'})
     p = seen()[-1]
     want = enc.encode_messages([{'role': 'system', 'content': '', 'tools': [{'type': 'function', 'function': {
         'name': TOOL['name'], 'parameters': TOOL['input_schema'], 'description': TOOL['description']}}]},
@@ -398,20 +398,18 @@ def main():
           f'the request that kept 300 tokens: how={k300[0]["how"]} ctx={k300[0]["ctx"]} saved={k300[0]["saved"]}; the slow stream: first token after {slow["first_token_s"]} s, blocks {slow["blocks"]}')
     # who asked, for which conversation, with what effort, and how much of the reply was reasoning
     first = recs[0]
-    check(first['client'] == 'bench' and first['session'] == 'abc-1' and first['effort'] == 'medium' and first['ignored'] == ['fallbacks', 'tool_choice.disable_parallel_tool_use'],
-          f'the first line: client {first["client"]!r} (its key), session {first["session"]!r} (its header), effort {first["effort"]!r}, not read: {first["ignored"]}')
-    check(all(r['client'] is None if r['outcome'] == 'cancelled' else r['client'].startswith('Python-urllib/') for r in recs[1:]) and all((r['session'] or 'text-').startswith('text-') for r in recs[1:])
+    check(first['user_agent'] == 'pi/1.5.2 (linux; x64)' and first['session'] == 'abc-1' and first['effort'] == 'medium' and first['ignored'] == ['fallbacks', 'tool_choice.disable_parallel_tool_use'],
+          f'the first line: user agent {first["user_agent"]!r}, session {first["session"]!r} (its header), effort {first["effort"]!r}, not read: {first["ignored"]}')
+    check(all(r['user_agent'] is None if r['outcome'] == 'cancelled' else r['user_agent'].startswith('Python-urllib/') for r in recs[1:]) and all((r['session'] or 'text-').startswith('text-') for r in recs[1:])
           and [r['session'] is None for r in recs].count(True) >= 1 and any(r['effort'] is None and r['mode'] for r in recs),
-          f'the others: client {recs[1]["client"]!r} (the User-Agent; none from the two that left, bare sockets), a session by the text ({recs[1]["session"]}), an effort only where one was asked for')
+          f'the others: user agent {recs[1]["user_agent"]!r} (none from the two that left, bare sockets), a session by the text ({recs[1]["session"]}), an effort only where one was asked for')
     # (the fake engine's tokens: 3 bytes each, </think> one)
     want_r = -(-len('Red is 1234 because… 思考'.encode()) // 3)
     cut = [r for r in by['ok'] if r['stop_reason'] == 'max_tokens' and r['blocks'] == ['thinking']]
     check(first['reasoning_tokens'] == want_r < first['generated_tokens'] and all(r['reasoning_tokens'] == 0 for r in by['ok'] if r['mode'] == 'chat')
           and len(cut) == 1 and cut[0]['reasoning_tokens'] == cut[0]['generated_tokens'] > 0,
           f'reasoning tokens: {first["reasoning_tokens"]} of {first["generated_tokens"]} before </think>; none in chat mode; all {cut[0]["reasoning_tokens"] if cut else None} of a reply cut inside its reasoning')
-    key = 'sk-secret-1'
-    check([ds_server.client_of(h) for h in ({'x-api-key': key, 'User-Agent': 'pi/1.5.2 (linux; x64)'}, {'Authorization': 'Bearer client-a b'}, {'x-api-key': key}, {'x-api-key': 'client-'}, {})]
-          == ['pi/1.5.2', 'a b', None, None, None], 'a client\'s name: from a key client-NAME, else the User-Agent\'s first word; another key is never taken')
+    check('a-secret-key' not in open(req_log, encoding='utf-8').read(), 'the API key a request came with is not in the log')
     turn = [{'role': 'user', 'content': [{'type': 'text', 'text': 'Hi', 'cache_control': {'type': 'ephemeral'}}]}]
     ids = [ds_server.session_of({}, r) for r in ({'system': 's', 'messages': turn}, {'system': [{'type': 'text', 'text': 's'}], 'messages': [{'role': 'user', 'content': 'Hi'}, {'role': 'assistant', 'content': 'x'}]},
                                                  {'system': 't', 'messages': turn}, {'messages': []}, {'messages': 'x'}, {'messages': [{'role': 'user', 'content': 5}]})]
