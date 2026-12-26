@@ -181,18 +181,26 @@ where the request did not get that far.
 |---|---|
 | `time` | the request's arrival, with milliseconds and the zone |
 | `request`, `id` | the request's number in the server's log lines (from 1 with every start), the message id (`--dump`'s file name) |
+| `client` | who asked: the name in an API key `client-NAME`, else the first word of the `User-Agent` (`pi/1.5.2`). No other key is written anywhere |
+| `session` | the conversation: the id a client sends (`x-session-affinity`, `x-session-id` or `session_id`), else `text-` and a hash of the text of the system prompt and the first message. By the text, two conversations that begin with the same words are one, and one whose beginning the client rewrites (a compaction) is two |
 | `outcome`, `error` | `ok`, `cancelled`, `bad_request`, `engine_error` (as `/metrics`); the error's text for the last two |
 | `stream`, `mode`, `messages`, `tools` | what was asked: a stream, `chat` or `thinking`, how many messages and tools |
+| `effort` | the reasoning effort the request asked for; null if it did not (the server then uses `high`) |
 | `max_tokens`, `temperature`, `top_p`, `seed` | as sent to the engine |
+| `ignored` | the fields of the request that the server does not read, as `cache_control` or `thinking.budget_tokens` |
 | `how`, `ctx`, `common` | where the engine started (`continue`, `saved`, `empty`), the tokens its context held, how many of them the prompt starts with (`docs/requests.md`) |
 | `prompt_tokens`, `kept`, `saved` | the prompt's tokens, those already in the context, where the saved point is after the request |
 | `generated_tokens` | the reply's tokens (of a cancelled request: those made before it stopped) |
+| `reasoning_tokens` | how many of them came before the end of the reasoning; all of them if it did not end, 0 in chat mode |
 | `prompt_s`, `generation_s` | the engine's time on the prompt and on the reply |
 | `wait_s`, `first_token_s`, `total_s` | from the arrival: to the engine taking the request, to the reply's first token, to the end |
 | `stop_reason`, `blocks`, `note` | of a completed reply: the stop reason, its blocks' types, why it did not parse (if it did not) |
 | `spelled` | how many spellings of a special token the reply had as text (step 341); null for none |
 | `client_left`, `stream_differs` | the client closed its connection; a stream that was not its message (a bug) |
 | `host`, `commit`, `model`, `flags` | the same in every line of a start: the machine, the commit (`--commit`, which `scripts/serve.sh` gives: the checkout's at the start, with `+changes` if it had any), the model's name, the engine's options without the files' paths and with the `DS_*` switches set. So logs of several starts and machines can be put together and compared |
+
+**To tell clients apart** give each its own key, which the server otherwise does not read: `client-laptop` as pi's `apiKey`, or for
+FreeHand, whose requests name only the library it uses, `export DS_API_KEY=client-freehand` (the variable its `api_key_env` names).
 
 A request refused by the server has only the first rows, `total_s`, `client_left` and the last row; one the engine took and then
 cancelled has its tokens and seconds but no stop reason. To read it: `jq -c

@@ -24,6 +24,7 @@ GET  /metrics       counters and gauges in the Prometheus text format (docs/serv
 import argparse
 import codecs
 import datetime
+import hashlib
 import importlib.util
 import itertools
 import json
@@ -60,8 +61,8 @@ def log(*a):
 
 # One line of --log (README step 166): a request to POST /v1/messages as one JSON object. Every
 # line has every key; null where the request did not get that far. docs/server.md "The log".
-RECORD = ('time', 'request', 'id', 'outcome', 'error', 'stream', 'mode', 'messages', 'tools', 'max_tokens', 'temperature', 'top_p', 'seed',
-          'how', 'ctx', 'common', 'prompt_tokens', 'kept', 'saved', 'generated_tokens', 'prompt_s', 'generation_s', 'wait_s', 'first_token_s',
+RECORD = ('time', 'request', 'id', 'client', 'session', 'outcome', 'error', 'stream', 'mode', 'effort', 'messages', 'tools', 'max_tokens',
+          'temperature', 'top_p', 'seed', 'ignored', 'how', 'ctx', 'common', 'prompt_tokens', 'kept', 'saved', 'generated_tokens', 'reasoning_tokens', 'prompt_s', 'generation_s', 'wait_s', 'first_token_s',
           'total_s', 'stop_reason', 'blocks', 'note', 'spelled', 'client_left', 'stream_differs', 'host', 'commit', 'model', 'flags')
 
 
@@ -71,6 +72,47 @@ def engine_flags(cmd, env):
     names = ('DS_MODEL', 'DS_RELEASE', 'DS_LOGS')  # which files, not how the engine runs
     switches = [f'{k}={v}' for k, v in sorted(env.items()) if k.startswith('DS_') and k not in names]
     return ' '.join(switches + [a for a in cmd[1:] if '/' not in a and a not in ('-m', '--rt', '--requests')])
+
+
+CLIENT_KEY = 'client-'  # an API key that starts so is a client's name; any other key is never written anywhere
+SESSION_HEADERS = ('x-session-affinity', 'x-session-id', 'session_id')  # pi's (with compat.sendSessionAffinityHeaders), and two that others use
+
+
+def client_of(headers):
+    """Who sent a request, for --log: the name in an API key client-NAME (the one thing every client lets a person set), else
+    the first word of its User-Agent, as pi/1.5.2; None without either."""
+    key = headers.get('x-api-key') or (headers.get('Authorization') or '').removeprefix('Bearer ')
+    if key.startswith(CLIENT_KEY) and len(key) > len(CLIENT_KEY):
+        return key[len(CLIENT_KEY):][:80]
+    return next(iter((headers.get('User-Agent') or '').split()), None)
+
+
+def session_of(headers, req):
+    """The conversation a request belongs to, for --log: the id its client sends, else "text-" and a hash of the text of the
+    system prompt and of the first message, which stay when a conversation goes on. (The text alone: clients move their
+    cache_control marks from message to message.) None for a request without a first message."""
+    for name in SESSION_HEADERS:
+        if headers.get(name):
+            return headers[name][:80]
+    msgs = req.get('messages')
+    if not isinstance(msgs, list) or not msgs or not isinstance(msgs[0], dict):
+        return None
+
+    def texts(content):
+        blocks = content if isinstance(content, list) else [{'text': content}]
+        return [b['text'] for b in blocks if isinstance(b, dict) and isinstance(b.get('text'), str)]
+    return 'text-' + hashlib.sha256(json.dumps([texts(req.get('system')), texts(msgs[0].get('content'))]).encode()).hexdigest()[:12]
+
+
+# What the server reads of a request. The rest a client may send has no effect, and --log names it.
+READ = {'': ('model', 'messages', 'system', 'tools', 'tool_choice', 'thinking', 'output_config', 'max_tokens', 'temperature', 'top_p', 'seed', 'stream'),
+        'thinking': ('type',), 'output_config': ('effort',), 'tool_choice': ('type',)}
+
+
+def ignored_fields(req):
+    """The names of a request's fields that the server does not read: ['cache_control', 'thinking.budget_tokens']"""
+    return sorted((f'{part}.{k}' if part else k) for part, read in READ.items()
+                  for k in ((req.get(part) or {}) if part else req) if k not in read)
 
 
 def release():
@@ -644,7 +686,8 @@ class Handler(BaseHTTPRequestHandler):
         mid = f'msg_{s.started:x}{number:06d}'
         rec = dict.fromkeys(RECORD)
         # (the time of day, for a person: every duration below is by the monotonic clock, t0)
-        rec.update(time=datetime.datetime.now().astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, client_left=False, **s.log_start)
+        rec.update(time=datetime.datetime.now().astimezone().isoformat(timespec='milliseconds'), request=number, id=mid, client=client_of(self.headers),
+                   client_left=False, **s.log_start)
         kept_dump = {'request': None, 'prompt': None, 'reply': None, 'message': None, 'note': ''}
 
         def done(outcome, error=None):
@@ -669,7 +712,7 @@ class Handler(BaseHTTPRequestHandler):
             done('bad_request', f'the body is not JSON: {e}')
             return self.send_error_json(400, 'invalid_request_error', f'the body is not JSON: {e}')
         kept_dump['request'] = req
-        rec.update(stream=bool(req.get('stream')), messages=len(req['messages']) if isinstance(req.get('messages'), list) else None,
+        rec.update(session=session_of(self.headers, req), stream=bool(req.get('stream')), messages=len(req['messages']) if isinstance(req.get('messages'), list) else None,
                    tools=len(req['tools']) if isinstance(req.get('tools'), list) else 0)
         try:
             prompt, mode = build_prompt(s.enc, req)
@@ -680,7 +723,7 @@ class Handler(BaseHTTPRequestHandler):
 
         stream = bool(req.get('stream'))
         kept_dump['prompt'], kept_dump['spans'] = prompt, span_list(prompt)
-        rec.update(mode=mode, max_tokens=n, temperature=float(temp), top_p=float(top_p), seed=seed)
+        rec.update(mode=mode, effort=(req.get('output_config') or {}).get('effort'), ignored=ignored_fields(req), max_tokens=n, temperature=float(temp), top_p=float(top_p), seed=seed)
         ids = itertools.count(1)
         result = {'tokens': 0}
         token = {}
@@ -698,8 +741,11 @@ class Handler(BaseHTTPRequestHandler):
 
         marker = Marker(s.enc)  # (fed by the worker alone, and once more below after its end)
         marked = []
+        think_end = s.enc.thinking_end_token.encode()
 
         def on_token(piece):
+            if piece == think_end and 'reasoning' not in result:  # (the token itself: its spelling as text is several)
+                result['reasoning'] = result['tokens']
             piece = marker.feed(piece)
             marked.append(piece)
             if not result['tokens']:
@@ -805,7 +851,8 @@ class Handler(BaseHTTPRequestHandler):
             rec['spelled'] = marker.marked
         if 't_start' in result:  # the engine took it (a request cancelled while it waited has no numbers)
             rec.update(prompt_tokens=int(end['prompt_tokens']), kept=int(end.get('kept', 0)), generated_tokens=int(end['gen_tokens']),
-                       prompt_s=float(end['prompt_s']), generation_s=float(end['gen_s']), saved=int(end['saved']) if 'saved' in end else None)
+                       prompt_s=float(end['prompt_s']), generation_s=float(end['gen_s']), saved=int(end['saved']) if 'saved' in end else None,
+                       reasoning_tokens=result.get('reasoning', int(end['gen_tokens'])) if mode == 'thinking' else 0)
         if end['stop'] == 'cancel':
             done('cancelled')
             log(f'request {number}: cancelled after {end["gen_tokens"]} tokens, {time.monotonic() - t0:.1f} s after it arrived')

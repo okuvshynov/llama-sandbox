@@ -113,8 +113,9 @@ What the file says, and why:
 | field | value | why |
 |---|---|---|
 | `api` | `anthropic-messages` | the API the server speaks |
-| `apiKey` | any word | pi wants one; the server does not read it |
+| `apiKey` | any word | pi wants one. The server only looks for `client-NAME`, which names this pi in its log ([server.md](server.md), "The log") |
 | `reasoning`, `compat.forceAdaptiveThinking` | `true` | pi then sends a reasoning effort (low ... max), which the server maps to the model's 1-100; without the second one pi sends a token budget, which the server ignores |
+| `compat.sendSessionAffinityHeaders` | `true` | pi then sends its session's id, which the server's log keeps |
 | `thinkingLevelMap` | pi's level -> effort | pi's `minimal` is the model's `low`; `xhigh` and `max` are passed on |
 | `input` | `["text"]` | the server refuses images |
 | `contextWindow` | 262144 | the `--max-ctx` that `scripts/serve.sh` starts the engine with; never more than the engine's, whose own default is 65536 |
