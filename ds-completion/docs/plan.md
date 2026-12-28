@@ -270,7 +270,7 @@ done or closed since is in steps 50-105 and 307-310. Inside A-F, "Done" and "Tri
 reason.
 
 Backlog (less likely): cache policy tweaks (59 lost; 63-64 2.5% simulated), an LLC prefetch (77:
-x1.2 ceiling), CPU micro-fixes around the idle gap (78, 79, 81), load pacing (85), attention over
+x1.2 ceiling; closed in 384: no faster after the idle gap), an expert split between a die and the CPU (384: 0.1-0.2 ms of a step at best), CPU micro-fixes around the idle gap (78, 79, 81), load pacing (85), attention over
 dies 0-1 / TP (76: +0.6%), small-op fusion (65: launches not the limit), speculation tuning and
 trees (94% of the hindsight bound), PGO and
 compile-time shapes, the batched indexer (long context), die 0's staleness metric (long runs).

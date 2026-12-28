@@ -1,0 +1,81 @@
+# an expert loaded into the CPU's caches before its call: does the call get faster? (README step 384)
+# bin/bench-fp4-decode ahead 1500, commit 8af4a48 + results/cpu-decode/prefetch.patch; W-3245, 16 threads, CPU defaults, nothing else running; sclk 6 (not used); 2026-12-28
+# "today": canon_dot_rows on the GGUF's layout; "cpu64": canon_dot_rows64 on the CPU layout of step 83. The prefetch: every thread reads the rows that the static schedule gives it
+
+## 1. threads not pinned, as in the engine (300 calls a median; before the control was added to the patch)
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# 16 threads, one expert, one token; the call comes 1500 us after the last work but for the prefetch; medians of 300 calls, ms, a column per round
+layout schedule prefetch                  call                  of it down            the prefetch
+today  dynamic2 no prefetch               0.246 0.250 0.252    0.077 0.083 0.081    0.000 0.000 0.000   
+today  dynamic2 right, 0 us before        0.231 0.225 0.290    0.077 0.073 0.095    0.195 0.252 0.201   
+today  dynamic2 right, 300 us before      0.279 0.283 0.283    0.095 0.096 0.095    0.192 0.201 0.200   
+today  dynamic2 right, 800 us before      0.293 0.247 0.287    0.096 0.078 0.086    0.191 0.248 0.208   
+today  dynamic2 right + 1 other, 300 us   0.277 0.284 0.282    0.094 0.096 0.096    0.374 0.385 0.385   
+today  dynamic2 wrong, 300 us before      0.237 0.237 0.238    0.084 0.085 0.084    0.196 0.201 0.197   
+today  static   no prefetch               0.302 0.357 0.358    0.096 0.107 0.107    0.000 0.000 0.000   
+today  static   right, 0 us before        0.309 0.308 0.308    0.106 0.105 0.105    0.208 0.216 0.212   
+today  static   right, 300 us before      0.319 0.317 0.318    0.109 0.108 0.108    0.200 0.216 0.216   
+today  static   right, 800 us before      0.352 0.356 0.362    0.109 0.109 0.109    0.200 0.207 0.207   
+today  static   right + 1 other, 300 us   0.319 0.319 0.319    0.108 0.109 0.109    0.393 0.396 0.392   
+today  static   wrong, 300 us before      0.329 0.301 0.329    0.113 0.103 0.113    0.190 0.239 0.198   
+cpu64  dynamic2 no prefetch               0.239 0.247 0.246    0.071 0.075 0.071    0.000 0.000 0.000   
+cpu64  dynamic2 right, 0 us before        0.225 0.231 0.231    0.064 0.064 0.064    0.211 0.210 0.252   
+cpu64  dynamic2 right, 300 us before      0.292 0.282 0.289    0.080 0.079 0.081    0.200 0.204 0.204   
+cpu64  dynamic2 right, 800 us before      0.284 0.262 0.295    0.079 0.071 0.085    0.210 0.214 0.201   
+cpu64  dynamic2 right + 1 other, 300 us   0.288 0.285 0.265    0.078 0.078 0.072    0.383 0.391 0.393   
+cpu64  dynamic2 wrong, 300 us before      0.228 0.230 0.234    0.077 0.077 0.079    0.205 0.204 0.204   
+cpu64  static   no prefetch               0.308 0.305 0.303    0.088 0.087 0.090    0.000 0.000 0.000   
+cpu64  static   right, 0 us before        0.247 0.245 0.247    0.071 0.069 0.081    0.256 0.259 0.228   
+cpu64  static   right, 300 us before      0.244 0.246 0.246    0.073 0.081 0.081    0.252 0.215 0.213   
+cpu64  static   right, 800 us before      0.288 0.290 0.286    0.081 0.081 0.080    0.212 0.213 0.213   
+cpu64  static   right + 1 other, 300 us   0.246 0.246 0.246    0.081 0.081 0.081    0.395 0.397 0.396   
+cpu64  static   wrong, 300 us before      0.275 0.274 0.267    0.088 0.092 0.087    0.199 0.214 0.202   
+
+## 2. OMP_PLACES=cores OMP_PROC_BIND=close (200 calls a median)
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# 16 threads, one expert, one token; the call comes 1500 us after the last work but for the prefetch; medians of 200 calls, ms, a column per round
+layout schedule prefetch                  call                  of it down            the prefetch
+today  dynamic2 no prefetch               0.254 0.261 0.258    0.079 0.084 0.081    0.000 0.000 0.000   
+today  dynamic2 right, 0 us before        0.265 0.292 0.298    0.088 0.096 0.099    0.206 0.206 0.205   
+today  dynamic2 right, 300 us before      0.274 0.276 0.275    0.093 0.093 0.092    0.206 0.205 0.206   
+today  dynamic2 right, 800 us before      0.294 0.300 0.300    0.093 0.096 0.094    0.205 0.205 0.206   
+today  dynamic2 right + 1 other, 300 us   0.281 0.274 0.273    0.097 0.092 0.093    0.395 0.397 0.397   
+today  dynamic2 wrong, 300 us before      0.238 0.242 0.244    0.086 0.086 0.087    0.203 0.203 0.204   
+today  dynamic2 control: same expert      0.199 0.198 0.198    0.058 0.053 0.053    0.000 0.000 0.000   
+today  static   no prefetch               0.373 0.372 0.373    0.114 0.114 0.114    0.000 0.000 0.000   
+today  static   right, 0 us before        0.327 0.327 0.310    0.111 0.110 0.105    0.212 0.212 0.212   
+today  static   right, 300 us before      0.314 0.326 0.325    0.106 0.110 0.110    0.210 0.212 0.210   
+today  static   right, 800 us before      0.356 0.369 0.369    0.106 0.111 0.110    0.211 0.211 0.212   
+today  static   right + 1 other, 300 us   0.325 0.325 0.324    0.110 0.110 0.110    0.402 0.403 0.402   
+today  static   wrong, 300 us before      0.331 0.334 0.334    0.113 0.115 0.115    0.202 0.203 0.203   
+today  static   control: same expert      0.350 0.349 0.350    0.105 0.104 0.104    0.000 0.000 0.000   
+cpu64  dynamic2 no prefetch               0.252 0.253 0.254    0.076 0.075 0.076    0.000 0.000 0.000   
+cpu64  dynamic2 right, 0 us before        0.290 0.294 0.268    0.081 0.081 0.074    0.204 0.203 0.205   
+cpu64  dynamic2 right, 300 us before      0.276 0.281 0.280    0.076 0.078 0.079    0.204 0.204 0.204   
+cpu64  dynamic2 right, 800 us before      0.294 0.293 0.292    0.087 0.083 0.087    0.204 0.204 0.205   
+cpu64  dynamic2 right + 1 other, 300 us   0.280 0.280 0.281    0.078 0.079 0.079    0.392 0.392 0.391   
+cpu64  dynamic2 wrong, 300 us before      0.232 0.230 0.230    0.079 0.078 0.078    0.202 0.202 0.202   
+cpu64  dynamic2 control: same expert      0.188 0.186 0.186    0.048 0.049 0.048    0.000 0.000 0.000   
+cpu64  static   no prefetch               0.293 0.295 0.298    0.083 0.084 0.084    0.000 0.000 0.000   
+cpu64  static   right, 0 us before        0.247 0.243 0.240    0.078 0.075 0.075    0.210 0.211 0.209   
+cpu64  static   right, 300 us before      0.247 0.247 0.248    0.078 0.078 0.078    0.209 0.210 0.210   
+cpu64  static   right, 800 us before      0.284 0.286 0.290    0.076 0.078 0.078    0.210 0.211 0.211   
+cpu64  static   right + 1 other, 300 us   0.248 0.247 0.248    0.078 0.078 0.078    0.398 0.398 0.398   
+cpu64  static   wrong, 300 us before      0.266 0.266 0.266    0.087 0.087 0.087    0.201 0.200 0.201   
+cpu64  static   control: same expert      0.281 0.273 0.275    0.078 0.074 0.074    0.000 0.000 0.000   
+
+## 3. CONTROL_ONLY=1, not pinned (200 calls a median)
+# CPU layout prefetch distance: 8192 bytes
+# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (2304 rows each): same; down (5120 rows): 0 differ
+# 16 threads, one expert, one token; the call comes 1500 us after the last work but for the prefetch; medians of 200 calls, ms, a column per round
+layout schedule prefetch                  call                  of it down            the prefetch
+today  dynamic2 no prefetch               0.266 0.269 0.258    0.087 0.085 0.081    0.000 0.000 0.000   
+today  dynamic2 control: same expert      0.184 0.185 0.198    0.053 0.053 0.054    0.000 0.000 0.000   
+today  static   no prefetch               0.310 0.358 0.358    0.099 0.108 0.109    0.000 0.000 0.000   
+today  static   control: same expert      0.350 0.342 0.252    0.108 0.108 0.077    0.000 0.000 0.000   
+cpu64  dynamic2 no prefetch               0.252 0.240 0.249    0.075 0.070 0.073    0.000 0.000 0.000   
+cpu64  dynamic2 control: same expert      0.178 0.180 0.189    0.044 0.046 0.049    0.000 0.000 0.000   
+cpu64  static   no prefetch               0.310 0.298 0.301    0.085 0.084 0.083    0.000 0.000 0.000   
+cpu64  static   control: same expert      0.276 0.276 0.233    0.078 0.078 0.065    0.000 0.000 0.000   
