@@ -1,0 +1,70 @@
+# ~/venvs/ds-ref/bin/python results/expert-split/split.py, commit 8af4a48 + step 384's script, no engine run (the logs: steps 373 and 382, sclk 6), 2026-12-28
+# five replies, 3.52 tokens a step; per step, the mean of the replies
+
+the cache of the last 256 tokens
+                              whole  parts  wait, ms           CPU: whole  parts
+whole experts                  6070      0     12.14   +0.00         63.1    0.0
+neurons, 0.50 on a die         5770    600     12.04   -0.11         56.7   13.1
+neurons, 0.67 on a die         5770    450     12.01   -0.13         59.5   10.2
+gate/up on a die               5770    450     12.50   +0.36         59.5   10.2
+gate/up on a die, x1.2         5770    450     12.37   +0.23         59.5   10.2
+gate/up on a die, x2           5770    450     12.10   -0.04         59.5   10.2
+down on a die                  5770    900     12.95   +0.81         51.7   18.0
+neurons, 0.50 on a die         5070   2000     12.62   +0.47         46.9   39.8
+neurons, 0.67 on a die         5070   1500     12.15   +0.01         53.3   33.4
+gate/up on a die               5070   1500     13.48   +1.33         53.3   33.4
+gate/up on a die, x1.2         5070   1500     13.03   +0.89         53.3   33.4
+gate/up on a die, x2           5070   1500     12.15   +0.01         53.3   33.4
+down on a die                  5070   3000     14.96   +2.81         37.3   49.5
+neurons, 0.50 on a die         4070   4000     15.29   +3.14         37.3   84.7
+neurons, 0.67 on a die         4070   3000     13.58   +1.43         46.9   75.1
+gate/up on a die               4070   3000     15.81   +3.67         46.9   75.1
+gate/up on a die, x1.2         4070   3000     14.82   +2.68         46.9   75.1
+gate/up on a die, x2           4070   3000     12.83   +0.69         46.9   75.1
+down on a die                  4070   6000     19.50   +7.36         22.6   99.4
+neurons, 0.50 on a die         2070   8000     27.26  +15.12         22.6  218.3
+neurons, 0.67 on a die         2070   6000     20.98   +8.84         37.3  203.6
+gate/up on a die               2070   6000     24.30  +12.16         37.3  203.6
+gate/up on a die, x1.2         2070   6000     21.61   +9.47         37.3  203.6
+gate/up on a die, x2           2070   6000     16.23   +4.08         37.3  203.6
+down on a die                  2070  12000     36.69  +24.55          2.5  238.4
+neurons, 0.50 on a die            0  12140     70.71  +58.57          9.8  609.6
+neurons, 0.67 on a die            0   9105     49.68  +37.54         29.7  589.7
+gate/up on a die                  0   9105     53.44  +41.30         29.7  589.7
+gate/up on a die, x1.2            0   9105     45.65  +33.50         29.7  589.7
+gate/up on a die, x2              0   9105     30.05  +17.91         29.7  589.7
+down on a die                     0  15360     96.51  +84.37          0.0  619.4
+
+the reply's own best set, no swaps (a bound)
+                              whole  parts  wait, ms           CPU: whole  parts
+whole experts                  6070      0      3.10   +0.00         18.4    0.0
+neurons, 0.50 on a die         5770    600      2.94   -0.17         14.4    8.7
+neurons, 0.67 on a die         5770    450      2.97   -0.13         16.4    6.7
+gate/up on a die               5770    450      3.46   +0.35         16.4    6.7
+gate/up on a die, x1.2         5770    450      3.37   +0.26         16.4    6.7
+gate/up on a die, x2           5770    450      3.19   +0.09         16.4    6.7
+down on a die                  5770    900      3.54   +0.43         10.6   12.5
+neurons, 0.50 on a die         5070   2000      3.13   +0.03          7.0   29.9
+neurons, 0.67 on a die         5070   1500      2.89   -0.21         11.8   25.1
+gate/up on a die               5070   1500      4.52   +1.42         11.8   25.1
+gate/up on a die, x1.2         5070   1500      4.19   +1.08         11.8   25.1
+gate/up on a die, x2           5070   1500      3.52   +0.42         11.8   25.1
+down on a die                  5070   3000      5.06   +1.96          1.3   35.6
+neurons, 0.50 on a die         4070   4000      5.10   +2.00          1.3   64.7
+neurons, 0.67 on a die         4070   3000      3.71   +0.60          7.0   59.0
+gate/up on a die               4070   3000      6.81   +3.71          7.0   59.0
+gate/up on a die, x1.2         4070   3000      6.03   +2.93          7.0   59.0
+gate/up on a die, x2           4070   3000      4.47   +1.37          7.0   59.0
+down on a die                  4070   6000      9.25   +6.14          0.0   66.0
+neurons, 0.50 on a die         2070   8000     17.56  +14.45          0.0  180.8
+neurons, 0.67 on a die         2070   6000     10.70   +7.60          1.3  179.5
+gate/up on a die               2070   6000     15.82  +12.72          1.3  179.5
+gate/up on a die, x1.2         2070   6000     13.45  +10.35          1.3  179.5
+gate/up on a die, x2           2070   6000      8.71   +5.60          1.3  179.5
+down on a die                  2070  12000     27.01  +23.91          0.0  180.8
+neurons, 0.50 on a die            0  12140     69.54  +66.44          0.0  619.4
+neurons, 0.67 on a die            0   9105     44.98  +41.87          0.0  619.4
+gate/up on a die                  0   9105     50.58  +47.47          0.0  619.4
+gate/up on a die, x1.2            0   9105     42.39  +39.28          0.0  619.4
+gate/up on a die, x2              0   9105     26.01  +22.90          0.0  619.4
+down on a die                     0  15360     96.51  +93.41          0.0  619.4

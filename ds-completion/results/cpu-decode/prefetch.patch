@@ -1,0 +1,158 @@
+diff --git a/ds-completion/tools/bench_fp4_decode.cpp b/ds-completion/tools/bench_fp4_decode.cpp
+index 1a22183..da8f2c5 100644
+--- a/ds-completion/tools/bench_fp4_decode.cpp
++++ b/ds-completion/tools/bench_fp4_decode.cpp
+@@ -1,3 +1,4 @@
++#include <algorithm>
+ // bench-fp4-decode: what the CPU's expert kernel costs per weight once memory is out of the way
+ // (README step 78). Each thread works on its own 64 rows (K = 5120, the gate / up shape: ~174 KB,
+ // resident in its L2), over and over, so every variant is a compute ceiling:
+@@ -174,9 +175,11 @@ int call_main(int T, bool small_pages, int gap_us, int act, int calls);
+ int act_main();
+ int sched_main(int gap_us);
+ int layout_main(int gap_us);
++int ahead_main(int gap_us);
+ int main(int argc, char** argv) {
+   if (argc > 1 && !strcmp(argv[1], "act")) return act_main();
+   if (argc > 1 && !strcmp(argv[1], "sched")) return sched_main(argc > 2 ? atoi(argv[2]) : 0);
++  if (argc > 1 && !strcmp(argv[1], "ahead")) return ahead_main(argc > 2 ? atoi(argv[2]) : 1500);
+   if (argc > 1 && !strcmp(argv[1], "layout")) return layout_main(argc > 2 ? atoi(argv[2]) : 1500);
+   if (argc > 1 && !strcmp(argv[1], "call"))
+     return call_main(argc > 2 ? atoi(argv[2]) : 16, argc > 3 && !strcmp(argv[3], "4k"), argc > 4 ? atoi(argv[4]) : 0,
+@@ -737,3 +740,136 @@ int layout_main(int gap_us) {
+   g_sink = (uint64_t)(yg[3] + yu[5] + yd[7]);
+   return 0;
+ }
++
++int ahead_main(int gap_us) {
++  if (getenv("BENCH_PF64")) kPf64 = atoi(getenv("BENCH_PF64"));
++  printf("# CPU layout prefetch distance: %d bytes\n", kPf64);
++  constexpr int E = 5120, F = 2304, CH = 32, NE = 24, T = 16, PAIR = 2;
++  const int nbe = E / QB, nbf = F / QB;
++  const size_t gu_row = (size_t)nbe * BLK, d_row = (size_t)nbf * BLK;
++  struct Ex { uint8_t *gate, *up, *down; uint8_t *gc, *gs, *uc, *us, *dc, *ds; };
++  std::vector<Ex> ex(NE);
++  std::mt19937 rng(5);
++  auto alloc = [](size_t n) { return (uint8_t*)aligned_alloc(64, (n + 63) / 64 * 64 + 64); };
++#pragma omp parallel for num_threads(T) schedule(dynamic)
++  for (int q = 0; q < NE; q++) {
++    Ex& e = ex[q];
++    std::mt19937 rng(100 + q);
++    auto fill = [&](size_t n) {
++      uint8_t* p = alloc(n);
++      for (size_t i = 0; i < n + 64; i++) p[i] = (uint8_t)rng();
++      for (size_t i = 0; i < n; i += BLK) p[i] = (uint8_t)(118 + rng() % 8);
++      return p;
++    };
++    e.gate = fill(F * gu_row); e.up = fill(F * gu_row); e.down = fill(E * d_row);
++    e.gc = alloc((size_t)F * nbe * 16); e.gs = alloc((size_t)F * nbe); repack64(e.gate, F, nbe, e.gc, e.gs);
++    e.uc = alloc((size_t)F * nbe * 16); e.us = alloc((size_t)F * nbe); repack64(e.up, F, nbe, e.uc, e.us);
++    e.dc = alloc((size_t)E * nbf * 16); e.ds = alloc((size_t)E * nbf); repack64(e.down, E, nbf, e.dc, e.ds);
++  }
++  std::normal_distribution<float> nd(0.0f, 1.0f);
++  std::vector<float> x(E), a(F);
++  for (auto& v : x) v = nd(rng);
++  for (auto& v : a) v = nd(rng);
++  CanonAct xc, ac;
++  canon_act(x.data(), E, xc);
++  canon_act(a.data(), F, ac);
++  // 1. bits: every row of expert 0's three matrices, both layouts
++  {
++    std::vector<float> y1(E), y2(E);
++    long bad = 0;
++    canon_dot_rows(ex[0].gate, gu_row, xc, 0, F, y1.data()); canon_dot_rows64(ex[0].gc, ex[0].gs, nbe, xc, 0, F, y2.data());
++    bad += memcmp(y1.data(), y2.data(), F * 4) != 0;
++    canon_dot_rows(ex[0].up, gu_row, xc, 0, F, y1.data()); canon_dot_rows64(ex[0].uc, ex[0].us, nbe, xc, 0, F, y2.data());
++    bad += memcmp(y1.data(), y2.data(), F * 4) != 0;
++    long rows_bad = 0;
++    canon_dot_rows(ex[0].down, d_row, ac, 0, E, y1.data()); canon_dot_rows64(ex[0].dc, ex[0].ds, nbf, ac, 0, E, y2.data());
++    for (int i = 0; i < E; i++) rows_bad += memcmp(&y1[i], &y2[i], 4) != 0;
++    printf("# bits: canon_dot_rows64 vs canon_dot_rows, gate / up (%d rows each): %s; down (%d rows): %ld differ\n", F,
++           bad ? "DIFFER" : "same", E, rows_bad);
++  }
++
++  // guess: how many experts are loaded ahead (0 none), the used one first; -1: one, the wrong one
++  struct V { const char* name; int guess, wait; };
++  const V vs[] = {{"no prefetch", 0, 0}, {"right, 0 us before", 1, 0}, {"right, 300 us before", 1, 300}, {"right, 800 us before", 1, 800},
++                  {"right + 1 other, 300 us", 2, 300}, {"wrong, 300 us before", -1, 300}, {"control: same expert", 0, 0}};
++  const int NV = 7, N = 200, REPS = 3; const bool only = getenv("CONTROL_ONLY");
++  std::vector<float> yg(F), yu(F), yd(E);
++  std::vector<double> med[2][2][7][3];
++  auto rd = [](const uint8_t* p, size_t n) { __m512i s = _mm512_setzero_si512(); for (size_t o = 0; o < n; o += 64) s = _mm512_xor_si512(s, _mm512_loadu_si512(p + o)); return (uint64_t)_mm512_reduce_add_epi64(s); };
++  std::vector<int> order;
++  for (int i = 0; i < 4 * NV; i++) if (!only || i / 4 == 0 || i / 4 == 6) order.push_back(i);
++  volatile uint64_t sink = 0;
++  for (int rep = 0; rep < REPS; rep++) {
++    std::shuffle(order.begin(), order.end(), rng);
++    for (int id : order) {
++      const int lay = id % 2, st = id / 2 % 2, v = id / 4;
++      omp_set_schedule(st ? omp_sched_static : omp_sched_dynamic, st ? 0 : PAIR);
++      std::vector<double> t[3];
++      for (int c = -8; c < N; c++) {
++        const int u = v == 6 ? 0 : (c + 8) * 3 % NE;
++        const Ex& e = ex[u];
++        auto nap = [](int us) { if (us > 0) std::this_thread::sleep_for(std::chrono::microseconds(us)); };
++        nap(gap_us - vs[v].wait);
++        double pf = 0;
++        const int ng = std::abs(vs[v].guess);
++        if (ng) {
++          const double p0 = omp_get_wtime();
++          uint64_t s = 0;
++#pragma omp parallel num_threads(T) reduction(^ : s)
++          for (int g = ng - 1; g >= 0; g--) {  // the used one last: the most recent in the caches
++            const Ex& q = ex[(u + (vs[v].guess < 0 ? 1 : g)) % NE];
++#pragma omp for schedule(static) nowait
++            for (int task = 0; task < 2 * (F / CH); task++) {
++              const int m = task / (F / CH); const size_t r = (size_t)(task % (F / CH)) * CH;
++              if (lay == 0) s ^= rd((m ? q.up : q.gate) + r * gu_row, CH * gu_row);
++              else s ^= rd((m ? q.uc : q.gc) + r * nbe * 16, (size_t)CH * nbe * 16) ^ rd((m ? q.us : q.gs) + r * nbe, (size_t)CH * nbe);
++            }
++#pragma omp for schedule(static) nowait
++            for (int task = 0; task < E / CH; task++) {
++              const size_t r = (size_t)task * CH;
++              if (lay == 0) s ^= rd(q.down + r * d_row, CH * d_row);
++              else s ^= rd(q.dc + r * nbf * 16, (size_t)CH * nbf * 16) ^ rd(q.ds + r * nbf, (size_t)CH * nbf);
++            }
++          }
++          sink = sink ^ s;
++          pf = omp_get_wtime() - p0;
++          nap(vs[v].wait);
++        }
++        double a1 = 0, a2 = 0;
++        const double start = omp_get_wtime();
++#pragma omp parallel num_threads(T)
++        {
++#pragma omp for schedule(runtime)
++          for (int task = 0; task < 2 * (F / CH); task++) {
++            const int m = task / (F / CH), r = (task % (F / CH)) * CH;
++            float* y = (m ? yu : yg).data();
++            if (lay == 0) canon_dot_rows(m ? e.up : e.gate, gu_row, xc, r, r + CH, y);
++            else canon_dot_rows64(m ? e.uc : e.gc, m ? e.us : e.gs, nbe, xc, r, r + CH, y);
++          }
++#pragma omp master
++          a1 = omp_get_wtime();
++#pragma omp for schedule(runtime)
++          for (int task = 0; task < E / CH; task++) {
++            if (lay == 0) canon_dot_rows(e.down, d_row, ac, task * CH, task * CH + CH, yd.data());
++            else canon_dot_rows64(e.dc, e.ds, nbf, ac, task * CH, task * CH + CH, yd.data());
++          }
++#pragma omp master
++          a2 = omp_get_wtime();
++        }
++        if (c >= 0) { t[0].push_back(a2 - start); t[1].push_back(a2 - a1); t[2].push_back(pf); }
++      }
++      for (int k = 0; k < 3; k++) { std::sort(t[k].begin(), t[k].end()); med[lay][st][v][k].push_back(t[k][N / 2] * 1e3); }
++    }
++    printf("# round %d done\n", rep + 1); fflush(stdout);
++  }
++  printf("# %d threads, one expert, one token; the call comes %d us after the last work but for the prefetch; medians of %d calls, ms, a column per round\n", T, gap_us, N);
++  printf("%-6s %-8s %-25s %-21s %-21s %s\n", "layout", "schedule", "prefetch", "call", "of it down", "the prefetch");
++  for (int lay = 0; lay < 2; lay++) for (int st = 0; st < 2; st++) for (int v = 0; v < NV; v++) {
++    if (med[lay][st][v][0].empty()) continue;
++    printf("%-6s %-8s %-25s", lay ? "cpu64" : "today", st ? "static" : "dynamic2", vs[v].name);
++    for (int k = 0; k < 3; k++) { for (double q : med[lay][st][v][k]) printf(" %.3f", q); printf("   "); }
++    printf("\n");
++  }
++  g_sink = (uint64_t)(yg[3] + yu[5] + yd[7]);
++  return 0;
++}

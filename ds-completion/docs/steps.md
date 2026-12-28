@@ -16034,3 +16034,54 @@ round, and everything is against the mean of those two. `table.txt`:
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; the engine is not changed, so no other check |
+
+## Step 384: an expert split between a die and the CPU, simulated, and one loaded into the CPU's caches first, measured (neither built)
+
+**The question** (the person's). An expert has always run whole, on a die or on the CPU. What if the dies held gate and up of more experts and the CPU
+did down, or the other way around? And would that make a prefetch into the CPU's caches pay, which step 77 dropped: down alone is a third of the bytes,
+and it is known which one is needed while the die computes gate and up.
+
+**Expected.** Nothing from the split itself: a CPU expert costs the same per byte in all three matrices (gate and up 0.177 ms for 12.5 MB, down 0.090 for
+6.3, step 381), so a byte on a die saves the same whichever matrix it is of, and the experts used most should be there whole. From a prefetch together with
+the CPU layout of step 83, 0.10-0.12 ms for an expert against ~0.25: one takes the memory's time away, the other a part of the arithmetic's. A bar
+of 0.12 ms was set before the run.
+
+**1. The split, simulated** (`results/expert-split/split.py`, `split.txt`): step 382's five replies and its cost of a miss, an idealised cache whose loads take
+no time, room for 6,070 whole experts. The least used of them are given up for parts of more experts. The wait for the CPU per step, 12.1 ms with whole experts:
+
+| whole experts given up | gate and up on a die, down on the CPU | down on a die, gate and up on the CPU | by neurons, 2/3 on a die |
+|---|---|---|---|
+| 300 | +0.4 ms | +0.8 ms | -0.1 ms |
+| 1,000 | +1.3 | +2.8 | 0.0 |
+| all | +41 | +84 | +38 |
+
+- **By matrix it is slower at any size:** a hand-off in the middle of the expert, and nearly every token has work on the CPU. With down 1.2 times faster, as from the
+  caches in step 77, still +0.2 ms at 300; twice as fast, even.
+- **By neurons** (some rows of gate and up and the same columns of down on each side, side by side) a little of the CPU's work hides behind the dies': 0.1-0.2 ms
+  of a step at best, and down's sums would need another exact order.
+- The hand-offs' times (0.04-0.10 ms) are assumed, not measured. Without them, by matrix is the same as by neurons.
+
+**2. The prefetch, measured** (`results/cpu-decode/prefetch.patch`, a mode of `bench-fp4-decode`; `prefetch.txt`): 1.5 ms without work, in which every thread reads its share
+of the guessed expert, done 300 us before the call. One expert, one token, 16 threads; medians of three rounds, ms:
+
+| | GGUF layout | CPU layout |
+|---|---|---|
+| no prefetch, the engine's schedule | 0.246-0.252 | 0.239-0.247 |
+| **the right expert**, the engine's schedule | **0.279-0.283** | **0.282-0.292** |
+| the right expert, each thread the rows it has read (static) | 0.317-0.319 | 0.244-0.246 |
+| the wrong expert, the engine's schedule | 0.237-0.238 | 0.228-0.234 |
+| the same expert in every call, the engine's schedule (a control) | 0.184-0.198 | 0.178-0.189 |
+
+- **The best prefetch gains about 0.02 ms (used at once, not 300 us later), and none is near 0.12.** The control, warm from the call before, gives step 381's numbers and is not near it either.
+- **The expectation left out the idle gap.** 0.117 ms is the CPU layout warm and back to back; after the gap it is 0.18, and both were in step 381's file.
+- With the engine's schedule the right expert makes the call slower. Perhaps the threads then get their rows from each other's L2: not looked into. Threads
+  pinned to cores: the same.
+- The wrong expert gains 0.01-0.02 ms: the cores were awake. Step 81 had that from a spinning master, and nothing end to end.
+
+Not covered: a part of an expert prefetched, calls of several experts or tokens, a CPU with a much larger cache.
+
+**Decision:** neither built. The prefetch into the CPU's caches is closed on this machine.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; the engine is not changed, so no other check |
