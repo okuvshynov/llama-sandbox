@@ -213,6 +213,16 @@ The engine's own lines are in the same stream. Per request, before the prompt ru
 and, when the prompt and the context part, a second one says at which token and shows the
 text on both sides (step 164, `docs/requests.md` "What the engine says about its choice").
 
+### A session as a picture
+
+    scripts/session_trace.py ~/ds-serve-logs/<date>-<time>
+
+writes `trace.json.gz` into that directory, for https://ui.perfetto.dev, and prints the seconds by component. A conversation has a
+track of turns, one of requests (server, prompt, reasoning, reply), one of what is between them (tools, harness, person) and the
+counters of the context and the reply's speed. If the session was FreeHand's and its files are in `~/.freehand`, each tool call has its
+own time (to 0.1 s) and the end of the reasoning is measured where text follows it; otherwise the time between two requests is one span and the
+reasoning's end is estimated from its share of the tokens. The trace holds parts of messages and commands: `--no-text` for one to give away.
+
 ## A conversation with tool calls
 
 A client that runs tools (an agent's loop) sends the reply back as it got it, `thinking` and
