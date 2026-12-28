@@ -235,6 +235,7 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 | `python3 tests/kernel_regs_check.py` | the prompt's fp8 kernel (step 363) keeps no registers in memory: with a spill it gives the right bits 8 times slower | the built object's own count | a build | 0.1 s | auto |
 | `python3 tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed (also with a special token's spelling written out as text, step 341), streams, refusals, cancels, metrics, logs | canned replies from `tests/fake_engine.py`, cut into tokens as the model's are | both releases' `encoding.py` (`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/`) | 9 s | auto |
 | `python3 tests/boot_test.py` | `scripts/boot`: the fans' and the clock's scripts of root, and `install.sh` (its eight files, the pool's size from the model, `--remove`). Not checked: that the units start at a boot, which is seen on a machine with them installed | the values expected in a tree of files that stands for `/sys`, and in a directory that stands for `/` | no root, no model | 0.3 s | auto |
+| `python3 tests/session_trace_test.py` | `scripts/session_trace.py` on a made-up session: spans nested, calls side by side, a refused and a cancelled request, the components' sum, `--no-text`; with FreeHand's files and without. Not checked: how it looks in Perfetto | the values expected in the test | nothing | 0.3 s | auto |
 
 ### 4.2 Against the reference, on golden sets
 
