@@ -10,7 +10,10 @@
 //            reference does (blocks of 32 with a power-of-two scale; blocks of 16 with an e4m3
 //            scale). The runtime's fp4 rounding itself runs in GPU kernels (src/kernels.hip),
 //            which the logits checks cover; this keeps the rules they were written from honest.
+// swiglu     canon_swiglu (AVX-512, the CPU's experts) against canon_swiglu_ref, the scalar form that the GPU kernel
+//            shares (src/canon_math.h): every 1021st float as the gate, 4.2 M of them (step 385 ran all 2^32)
 // No ggml (README step 192): until then this tested the CPU reference path's graph ops only.
+#include "canon_dot.h"
 #include "fakequant.h"
 
 #include <algorithm>
@@ -40,6 +43,25 @@ static void fp4_blocks(const float* x, float* y, int64_t n, int B, bool e4m3_sca
                                : fq_pow2_ceil(std::max(amax, 6.0f * 0x1p-126f) * (1.0f / 6.0f));
     for (int j = 0; j < B; j++) y[b * B + j] = fq_e2m1_round(std::clamp(xb[j] / s, -6.0f, 6.0f)) * s;
   }
+}
+
+// how many of canon_swiglu's outputs are not the scalar form's bits (two NaN are the same)
+static long swiglu_differ(long& n) {
+  constexpr int B = 4096;
+  float g[B], u[B], a[B], b[B];
+  long bad = 0;
+  n = 0;
+  for (uint64_t v = 0; v < (uint64_t)1 << 32; n += B) {
+    for (int i = 0; i < B; i++, v += 1021) {
+      const uint32_t gate = (uint32_t)v, up = gate * 2654435761u;
+      memcpy(&g[i], &gate, 4);
+      memcpy(&u[i], &up, 4);
+    }
+    canon_swiglu(g, u, 0.3f, 10.0f, B, a);
+    canon_swiglu_ref(g, u, 0.3f, 10.0f, B, b);
+    for (int i = 0; i < B; i++) bad += memcmp(&a[i], &b[i], 4) != 0 && !(std::isnan(a[i]) && std::isnan(b[i]));
+  }
+  return bad;
 }
 
 int main(int argc, char** argv) {
@@ -73,6 +95,10 @@ int main(int argc, char** argv) {
     printf("%-9s %ld values, %d differ\n", names[k], (long)n, bad);
     bad_total += bad;
   }
+  long n_sw;
+  const long bad_sw = swiglu_differ(n_sw);
+  printf("%-9s %ld values, %ld differ\n", "swiglu", n_sw, bad_sw);
+  bad_total += bad_sw != 0;
   printf(bad_total ? "FAIL\n" : "ALL BIT-EXACT\n");
   return bad_total ? 1 : 0;
 }

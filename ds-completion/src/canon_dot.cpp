@@ -1,4 +1,5 @@
 #include "canon_dot.h"
+#include "canon_math.h"
 
 #include "fakequant.h"
 #include "mxfp4.h"
@@ -102,6 +103,40 @@ void canon_act_blocks(const float* x, int b0, int b1, CanonAct& a) {
       vsum = _mm512_add_epi32(vsum, v);
     }
     a.corr[b] = 12 * _mm512_reduce_add_epi32(vsum);
+  }
+}
+
+void canon_swiglu_ref(const float* gate, const float* up, float w, float limit, int n, float* out) {
+  for (int i = 0; i < n; i++) {
+    const float g = std::min(gate[i], limit);
+    const float u = std::clamp(up[i], -limit, limit);
+    out[i] = w * (canon_silu(g) * u);
+  }
+}
+
+// canon_expf (canon_math.h) on 16 values: the same operations in the same order. Its early returns are the
+// two masks at the end, and scalef is ldexpf (one rounding, subnormal results too)
+static inline __m512 canon_expf16(__m512 x) {
+  const __m512 n = _mm512_roundscale_ps(_mm512_mul_ps(x, _mm512_set1_ps(1.44269504088896341f)), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+  __m512 r = _mm512_fmadd_ps(n, _mm512_set1_ps(-0.693359375f), x);
+  r = _mm512_fmadd_ps(n, _mm512_set1_ps(2.12194440e-4f), r);
+  const __m512 z = _mm512_mul_ps(r, r);
+  __m512 p = _mm512_set1_ps(1.9875691500e-4f);
+  for (const float c : {1.3981999507e-3f, 8.3334519073e-3f, 4.1665795894e-2f, 1.6666665459e-1f, 5.0000001201e-1f})
+    p = _mm512_fmadd_ps(p, r, _mm512_set1_ps(c));
+  __m512 y = _mm512_scalef_ps(_mm512_add_ps(_mm512_fmadd_ps(p, z, r), _mm512_set1_ps(1.0f)), n);
+  y = _mm512_mask_mov_ps(y, _mm512_cmp_ps_mask(x, _mm512_set1_ps(88.72283f), _CMP_GT_OQ), _mm512_set1_ps(INFINITY));
+  return _mm512_mask_mov_ps(y, _mm512_cmp_ps_mask(x, _mm512_set1_ps(-103.97208f), _CMP_LT_OQ), _mm512_setzero_ps());
+}
+
+void canon_swiglu(const float* gate, const float* up, float w, float limit, int n, float* out) {
+  const __m512 hi = _mm512_set1_ps(limit), lo = _mm512_set1_ps(-limit), sign = _mm512_set1_ps(-0.0f);
+  for (int i = 0; i < n; i += 16) {
+    // (the operands' order is std::min's and std::clamp's for a NaN)
+    const __m512 g = _mm512_min_ps(hi, _mm512_loadu_ps(gate + i));
+    const __m512 u = _mm512_min_ps(hi, _mm512_max_ps(lo, _mm512_loadu_ps(up + i)));
+    const __m512 silu = _mm512_div_ps(g, _mm512_add_ps(_mm512_set1_ps(1.0f), canon_expf16(_mm512_xor_ps(g, sign))));
+    _mm512_storeu_ps(out + i, _mm512_mul_ps(_mm512_set1_ps(w), _mm512_mul_ps(silu, u)));
   }
 }
 

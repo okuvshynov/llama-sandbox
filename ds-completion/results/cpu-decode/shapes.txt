@@ -1,0 +1,38 @@
+# results/cpu-decode/shapes.cpp, 1200 calls, gap 1000 us, the builds in turn; W-3245, 16 threads, CPU defaults, nothing else running; sclk 6 (not used); 2026-12-28 (README step 385)
+# base: commit fab77fd; a: the scratch only grows, the groups in flat lists; b: a without the activations' x9; c: a with the activation and its digits in one loop, scalar;
+# d: a with the activation in AVX-512; e: d with the two in one loop, a pair per task: what was kept
+
+## 1
+a 4293bcbe1994f273 call 798.9 us = prep 1.1 inputs 32.9 gate_up 471.0 act 33.3 down 258.8; pairs 3.58 experts 2.99
+a 4293bcbe1994f273 call 796.0 us = prep 1.1 inputs 33.6 gate_up 466.9 act 33.7 down 259.0; pairs 3.58 experts 2.99
+a 4293bcbe1994f273 call 792.7 us = prep 1.0 inputs 31.7 gate_up 467.2 act 32.2 down 258.8; pairs 3.58 experts 2.99
+a 4293bcbe1994f273 call 793.1 us = prep 1.0 inputs 32.9 gate_up 465.9 act 33.5 down 258.0; pairs 3.58 experts 2.99
+b 4293bcbe1994f273 call 803.0 us = prep 0.9 inputs 29.4 gate_up 477.9 act 30.9 down 262.1; pairs 3.58 experts 2.99
+b 4293bcbe1994f273 call 807.5 us = prep 0.9 inputs 33.5 gate_up 476.9 act 33.9 down 260.3; pairs 3.58 experts 2.99
+b 4293bcbe1994f273 call 800.1 us = prep 1.0 inputs 31.2 gate_up 473.9 act 32.2 down 260.0; pairs 3.58 experts 2.99
+b 4293bcbe1994f273 call 808.2 us = prep 1.1 inputs 35.0 gate_up 473.9 act 35.1 down 261.3; pairs 3.58 experts 2.99
+base 4293bcbe1994f273 call 831.8 us = prep 18.0 inputs 34.9 gate_up 476.8 act 34.4 down 263.8; pairs 3.58 experts 2.99
+base 4293bcbe1994f273 call 820.6 us = prep 17.8 inputs 33.3 gate_up 470.9 act 33.7 down 260.9; pairs 3.58 experts 2.99
+base 4293bcbe1994f273 call 820.6 us = prep 17.9 inputs 33.1 gate_up 471.0 act 32.9 down 261.5; pairs 3.58 experts 2.99
+base 4293bcbe1994f273 call 819.4 us = prep 18.4 inputs 33.6 gate_up 468.6 act 33.6 down 261.1; pairs 3.58 experts 2.99
+c 4293bcbe1994f273 call 866.0 us = prep 1.1 inputs 32.4 gate_up 473.3 act 92.6 down 264.6; pairs 3.58 experts 2.99
+c 4293bcbe1994f273 call 864.5 us = prep 1.0 inputs 33.1 gate_up 471.9 act 94.2 down 262.6; pairs 3.58 experts 2.99
+c 4293bcbe1994f273 call 864.2 us = prep 1.0 inputs 32.8 gate_up 474.6 act 90.6 down 263.4; pairs 3.58 experts 2.99
+c 4293bcbe1994f273 call 868.8 us = prep 1.0 inputs 34.6 gate_up 472.7 act 94.4 down 264.3; pairs 3.58 experts 2.99
+
+## 2
+a 4293bcbe1994f273 call 808.0 us = prep 1.0 inputs 32.6 gate_up 476.4 act 32.9 down 263.2; pairs 3.58 experts 2.99
+a 4293bcbe1994f273 call 804.3 us = prep 1.0 inputs 32.2 gate_up 475.0 act 32.4 down 261.9; pairs 3.58 experts 2.99
+a 4293bcbe1994f273 call 801.7 us = prep 1.0 inputs 30.9 gate_up 475.4 act 31.5 down 261.1; pairs 3.58 experts 2.99
+base 4293bcbe1994f273 call 832.6 us = prep 17.0 inputs 31.7 gate_up 480.0 act 31.7 down 268.3; pairs 3.58 experts 2.99
+base 4293bcbe1994f273 call 822.1 us = prep 15.9 inputs 28.6 gate_up 480.0 act 29.9 down 263.7; pairs 3.58 experts 2.99
+base 4293bcbe1994f273 call 832.3 us = prep 17.6 inputs 32.8 gate_up 480.6 act 32.5 down 264.8; pairs 3.58 experts 2.99
+d 4293bcbe1994f273 call 799.1 us = prep 1.0 inputs 32.9 gate_up 483.4 act 9.9 down 270.0; pairs 3.58 experts 2.99
+d 4293bcbe1994f273 call 796.4 us = prep 1.1 inputs 33.3 gate_up 482.8 act 10.2 down 267.2; pairs 3.58 experts 2.99
+d 4293bcbe1994f273 call 796.6 us = prep 1.1 inputs 34.1 gate_up 482.8 act 10.1 down 266.6; pairs 3.58 experts 2.99
+e 4293bcbe1994f273 call 794.4 us = prep 0.9 inputs 32.6 gate_up 483.2 act 11.2 down 264.6; pairs 3.58 experts 2.99
+e 4293bcbe1994f273 call 795.4 us = prep 1.1 inputs 34.8 gate_up 483.2 act 11.9 down 262.5; pairs 3.58 experts 2.99
+e 4293bcbe1994f273 call 792.2 us = prep 1.0 inputs 33.0 gate_up 482.2 act 11.5 down 262.6; pairs 3.58 experts 2.99
+
+## 3. canon_swiglu against canon_swiglu_ref, every float as the gate: up 1 and no limit, then any up and a limit of 10
+all 2^32 gates, two passes: 0 differ (50266110 NaN in both)

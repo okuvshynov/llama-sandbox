@@ -42,6 +42,11 @@ void canon_act_size(int n, CanonAct& a);
 void canon_act_blocks(const float* x, int b0, int b1, CanonAct& a);  // AVX-512 (README step 80)
 void canon_act_blocks_ref(const float* x, int b0, int b1, CanonAct& a);  // scalar: the specification
 
+// an expert's activation: out[i] = w * (canon_silu(min(gate[i], limit)) * clamp(up[i], -limit, limit)),
+// canon_math.h's bits (AVX-512; n a multiple of 16; out may be gate). The scalar form is the specification
+void canon_swiglu(const float* gate, const float* up, float w, float limit, int n, float* out);
+void canon_swiglu_ref(const float* gate, const float* up, float w, float limit, int n, float* out);
+
 // One row in ggml block_mxfp4 layout (nb blocks of 17 bytes: e8m0 scale, 16 code bytes; code
 // byte j holds element j in its low nibble, j + 16 in its high one). nb even.
 float canon_dot_ref(const uint8_t* row, const CanonAct& a);  // scalar: the specification

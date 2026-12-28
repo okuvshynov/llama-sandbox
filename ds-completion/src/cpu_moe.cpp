@@ -1,6 +1,5 @@
 #include "cpu_moe.h"
 
-#include "canon_math.h"
 #include "mxfp4.h"
 
 #include <immintrin.h>
@@ -11,7 +10,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <map>
 
 namespace {
 
@@ -21,6 +19,11 @@ constexpr int QB = kMxfp4Block;
 // 32-row tasks handed out two at a time (README step 82)
 constexpr int kTaskPair = 2;
 
+// scratch that only grows
+template <class T>
+void at_least(std::vector<T>& v, size_t n) {
+  if (v.size() < n) v.resize(n);
+}
 const uint8_t* expert_base(const ggml_tensor* t, int e) { return (const uint8_t*)t->data + (size_t)e * t->nb[2]; }
 
 }  // namespace
@@ -46,12 +49,10 @@ void CpuMoeKernel::forward_canon(const CpuExperts& L, const float* x, const int*
 
 void CpuMoeKernel::forward_canon_rows(const CpuExperts& L, const float* x, const int* ids, const float* w, int k, float* rows) {
   constexpr int CH = 32;  // rows per task
-  constexpr int AB = 8;   // activation blocks (of 32 values) per task
   canon_act_size(E, x_c);
   for (int j = 0; j < k; j++) canon_act_size(F, act_c[j]);
   const size_t gu_row = L.gate->nb[1], d_row = L.down->nb[1];
   const int gu_tasks = k * 2 * (F / CH), d_tasks = k * (E / CH);
-  const int a_per = F / QB / AB, a_tasks = k * a_per;  // F / 32 is a multiple of 8
   int nthr = 1;
   last_call.t[0] = Clock::now();
 #pragma omp parallel num_threads(n_threads)
@@ -76,20 +77,13 @@ void CpuMoeKernel::forward_canon_rows(const CpuExperts& L, const float* x, const
 #pragma omp barrier
 #pragma omp master
     last_call.t[2] = Clock::now();
-    // the activation and its digits, a few blocks of one expert per task
+    // each expert's activation and its digits, by one thread (README step 80)
 #pragma omp for schedule(static)
-    for (int t = 0; t < a_tasks; t++) {
-      const int j = t / a_per, b0 = (t % a_per) * AB;
+    for (int j = 0; j < k; j++) {
       float* a = act_q.data() + (size_t)j * F;
-      for (int i = b0 * QB; i < (b0 + AB) * QB; i++) {
-        const float g = std::min(gate_out[(size_t)j * F + i], L.limit);
-        const float u = std::clamp(up_out[(size_t)j * F + i], -L.limit, L.limit);
-        a[i] = w[j] * (canon_silu(g) * u);
-      }
+      canon_swiglu(gate_out.data() + (size_t)j * F, up_out.data() + (size_t)j * F, w[j], L.limit, F, a);
+      canon_act_blocks(a, 0, F / QB, act_c[j]);
     }
-    // each expert's activation digits by one thread (README step 80)
-#pragma omp for schedule(static)
-    for (int j = 0; j < k; j++) canon_act_blocks(act_q.data() + (size_t)j * F, 0, F / QB, act_c[j]);
 #pragma omp master
     last_call.t[3] = Clock::now();
 #pragma omp for schedule(dynamic, kTaskPair) nowait
@@ -144,48 +138,50 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
   constexpr int CH = 32;  // rows per task
   auto ms = [](Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
   const auto t_start = Clock::now();
-  // (token, expert) pairs in token order, then list order; grouped by expert
-  std::vector<int> pair_tok, pair_j;
+  // (token, expert) pairs in token order, then list order; grouped by expert. Nothing here gives memory back between
+  // calls: T and P change with every layer, and scratch that followed them was allocated and zeroed again each time (step 385)
+  b_pairs.clear();
+  b_order.clear();
   for (int t = 0; t < T; t++)
-    for (int j = 0; j < routes[t].count; j++) pair_tok.push_back(t), pair_j.push_back(j);
-  const int P = (int)pair_tok.size();
+    for (int j = 0; j < routes[t].count; j++) {
+      b_order.push_back((uint64_t)routes[t].ids[j] << 32 | b_pairs.size());
+      b_pairs.push_back({t, j});
+    }
+  const int P = (int)b_pairs.size();
   if (P == 0) return;
-  std::map<int, std::vector<int>> by_expert;
-  for (int p = 0; p < P; p++) by_expert[routes[pair_tok[p]].ids[pair_j[p]]].push_back(p);
-  struct Group { int e; std::vector<int> pairs; };
-  std::vector<Group> groups;
-  groups.reserve(by_expert.size());
-  for (auto& [e, ps] : by_expert) groups.push_back({e, ps});
-  const int G = (int)groups.size();
+  std::sort(b_order.begin(), b_order.end());  // by expert, then by pair
+  b_groups.clear();
+  for (int i = 0; i < P; i++) {
+    const int e = (int)(b_order[i] >> 32);
+    if (b_groups.empty() || b_groups.back().e != e) b_groups.push_back({e, i, 0});
+    b_groups.back().n++;
+  }
+  const Group* groups = b_groups.data();
+  const int G = (int)b_groups.size();
   bstats.calls++;
   bstats.pairs += P;
   bstats.experts += G;
-  for (auto& g : groups) {
-    const int n = (int)g.pairs.size();
-    bstats.by_tokens[n == 1 ? 0 : n < 4 ? 1 : n < 8 ? 2 : n < 16 ? 3 : 4]++;
-  }
-
-  b_gate.resize((size_t)P * F);
-  b_up.resize((size_t)P * F);
-  constexpr int AB = 8;  // blocks of 32 per task in the element-wise phases
-  const int a_per = F / QB / AB;
-  b_xc.resize(T);
-  b_ac.resize(P);
-  for (int t = 0; t < T; t++) if (routes[t].count) canon_act_size(E, b_xc[t]);
-  for (int p = 0; p < P; p++) canon_act_size(F, b_ac[p]);
+  for (const Group& g : b_groups) bstats.by_tokens[g.n == 1 ? 0 : g.n < 4 ? 1 : g.n < 8 ? 2 : g.n < 16 ? 3 : 4]++;
+  at_least(b_gate, (size_t)P * F);
+  at_least(b_up, (size_t)P * F);
+  for (int t = (int)b_xc.size(); t < T; t++) canon_act_size(E, b_xc.emplace_back());
+  for (int p = (int)b_ac.size(); p < P; p++) canon_act_size(F, b_ac.emplace_back());
   const size_t gu_row = L.gate->nb[1], d_row = L.down->nb[1];
   const int per_f = F / CH, per_e = E / CH;
-  // per group: the inputs of its tokens and the output rows of its pairs
-  std::vector<std::vector<const CanonAct*>> gxc(G), gac(G);
-  std::vector<std::vector<float*>> gg(G), gu(G), gd(G);
-  for (int g = 0; g < G; g++)
-    for (int p : groups[g].pairs) {
-      gxc[g].push_back(&b_xc[pair_tok[p]]);
-      gac[g].push_back(&b_ac[p]);
-      gd[g].push_back(out + (size_t)p * E);
-      gg[g].push_back(b_gate.data() + (size_t)p * F);
-      gu[g].push_back(b_up.data() + (size_t)p * F);
-    }
+  // the inputs and the output rows of the pairs in b_order's order: a group's are [first, first + n)
+  at_least(b_gu_in, P);
+  at_least(b_d_in, P);
+  at_least(b_gate_to, P);
+  at_least(b_up_to, P);
+  at_least(b_down_to, P);
+  for (int i = 0; i < P; i++) {
+    const size_t p = (uint32_t)b_order[i];
+    b_gu_in[i] = &b_xc[b_pairs[p].tok];
+    b_d_in[i] = &b_ac[p];
+    b_gate_to[i] = b_gate.data() + p * F;
+    b_up_to[i] = b_up.data() + p * F;
+    b_down_to[i] = out + p * E;
+  }
   Clock::time_point tp[5];
   int nthr = 1;
   tp[0] = Clock::now();
@@ -209,35 +205,25 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
     for (int task = 0; task < G * 2 * per_f; task++) {
       const int g = task / (2 * per_f), m = (task / per_f) % 2, c = task % per_f;
       const uint8_t* base = expert_base(m ? L.up : L.gate, groups[g].e);
-      float* const* ys = (m ? gu[g] : gg[g]).data();
-      const int nx = (int)groups[g].pairs.size();
+      float* const* ys = (m ? b_up_to : b_gate_to).data() + groups[g].first;
+      const CanonAct* const* in = b_gu_in.data() + groups[g].first;
+      const int nx = groups[g].n;
       // one token: the one-token routine (canon_dot_rows_multi's L1 round trip of the decoded
       // weights and 2 rows per step cost 35% at one expert; README step 57); the same bits
-      if (nx == 1) canon_dot_rows(base, gu_row, *gxc[g][0], c * CH, (c + 1) * CH, ys[0]);
-      else canon_dot_rows_multi(base, gu_row, gxc[g].data(), nx, c * CH, (c + 1) * CH, ys);
+      if (nx == 1) canon_dot_rows(base, gu_row, *in[0], c * CH, (c + 1) * CH, ys[0]);
+      else canon_dot_rows_multi(base, gu_row, in, nx, c * CH, (c + 1) * CH, ys);
     }
     t_end_gu[omp_get_thread_num()] = Clock::now();  // this thread's last gate / up task (last_call)
 #pragma omp barrier
 #pragma omp master
     tp[2] = Clock::now();
-    // the activation of every pair (forward_canon_rows' expressions), a few blocks
-    // of one pair per task (every step is per element or per block of 32)
+    // each pair's activation (in place) and its digits, by one thread (README step 80)
 #pragma omp for schedule(static)
-    for (int task = 0; task < P * a_per; task++) {
-      const int p = task / a_per, b0 = (task % a_per) * AB, o = b0 * QB;
-      const float wj = routes[pair_tok[p]].w[pair_j[p]];
-      const float* gt = b_gate.data() + (size_t)p * F + o;
-      const float* ut = b_up.data() + (size_t)p * F + o;
-      float* a = b_gate.data() + (size_t)p * F;  // in place: each element read before written
-      for (int i = 0; i < AB * QB; i++) {
-        const float g = std::min(gt[i], L.limit);
-        const float u = std::clamp(ut[i], -L.limit, L.limit);
-        a[o + i] = wj * (canon_silu(g) * u);
-      }
+    for (int p = 0; p < P; p++) {
+      float* a = b_gate.data() + (size_t)p * F;
+      canon_swiglu(a, b_up.data() + (size_t)p * F, routes[b_pairs[p].tok].w[b_pairs[p].j], L.limit, F, a);
+      canon_act_blocks(a, 0, F / QB, b_ac[p]);
     }
-    // each pair's activation digits by one thread (README step 80)
-#pragma omp for schedule(static)
-    for (int p = 0; p < P; p++) canon_act_blocks(b_gate.data() + (size_t)p * F, 0, F / QB, b_ac[p]);
 #pragma omp master
     tp[3] = Clock::now();
     // down rows: per expert, every row once for all its tokens
@@ -245,9 +231,11 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
     for (int task = 0; task < G * per_e; task++) {
       const int g = task / per_e, c = task % per_e;
       const uint8_t* base = expert_base(L.down, groups[g].e);
-      const int nx = (int)groups[g].pairs.size();
-      if (nx == 1) canon_dot_rows(base, d_row, *gac[g][0], c * CH, (c + 1) * CH, gd[g][0]);
-      else canon_dot_rows_multi(base, d_row, gac[g].data(), nx, c * CH, (c + 1) * CH, gd[g].data());
+      float* const* ys = b_down_to.data() + groups[g].first;
+      const CanonAct* const* in = b_d_in.data() + groups[g].first;
+      const int nx = groups[g].n;
+      if (nx == 1) canon_dot_rows(base, d_row, *in[0], c * CH, (c + 1) * CH, ys[0]);
+      else canon_dot_rows_multi(base, d_row, in, nx, c * CH, (c + 1) * CH, ys);
     }
     t_end_d[omp_get_thread_num()] = Clock::now();
 #pragma omp barrier
