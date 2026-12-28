@@ -1,0 +1,9 @@
+# results/cache-sweep/sweep.py 1 800/8 400/8 1600/8 800/1 800/4 800/16 1600/4; commit 9de9923; sclk 6,6,6,6; 2026-12-27 23:31; the model: ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+round 0 800/8   tcp-udp=50.55 py-lru=52.48 cpp-matrix=63.85 sql-report=55.05 geometry=57.96 zh-travel=40.84 ja-email=46.09 summary-json=51.09 barriers=35.93 prompt_s=14.54 gpu=89.5 loads=30167 max=70C exit=0
+round 0 400/8   tcp-udp=49.06 py-lru=51.23 cpp-matrix=65.46 sql-report=54.57 geometry=55.59 zh-travel=39.10 ja-email=45.90 summary-json=46.38 barriers=36.76 prompt_s=14.59 gpu=88.3 loads=21229 max=72C exit=0
+round 0 1600/8  tcp-udp=49.62 py-lru=51.56 cpp-matrix=62.82 sql-report=55.34 geometry=57.04 zh-travel=40.71 ja-email=46.14 summary-json=50.19 barriers=35.62 prompt_s=14.47 gpu=89.3 loads=31515 max=73C exit=0
+round 0 800/1   tcp-udp=49.04 py-lru=52.71 cpp-matrix=62.93 sql-report=55.02 geometry=58.31 zh-travel=41.11 ja-email=46.23 summary-json=50.66 barriers=36.21 prompt_s=14.60 gpu=90.1 loads=30665 max=74C exit=0
+round 0 800/4   tcp-udp=49.33 py-lru=53.09 cpp-matrix=63.67 sql-report=56.03 geometry=58.68 zh-travel=41.43 ja-email=46.71 summary-json=51.25 barriers=36.30 prompt_s=14.51 gpu=89.9 loads=30529 max=75C exit=0
+round 0 800/16  tcp-udp=49.45 py-lru=51.67 cpp-matrix=64.59 sql-report=54.88 geometry=56.86 zh-travel=40.31 ja-email=46.21 summary-json=50.33 barriers=36.32 prompt_s=14.57 gpu=88.9 loads=29742 max=75C exit=0
+round 0 1600/4  tcp-udp=50.40 py-lru=52.84 cpp-matrix=62.98 sql-report=55.28 geometry=57.33 zh-travel=41.13 ja-email=46.16 summary-json=50.93 barriers=35.74 prompt_s=14.52 gpu=89.7 loads=31763 max=76C exit=0
+round 0 800/8b  tcp-udp=49.22 py-lru=52.42 cpp-matrix=63.76 sql-report=55.10 geometry=57.78 zh-travel=40.87 ja-email=46.24 summary-json=50.94 barriers=35.94 prompt_s=14.46 gpu=89.5 loads=30155 max=76C exit=0
