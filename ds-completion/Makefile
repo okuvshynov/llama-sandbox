@@ -140,7 +140,7 @@ $(BIN)/fp8pack: $(HOST)/fp8pack.o $(HOST)/model.o $(HOST)/fakequant.o
 $(BIN)/test-sampler: $(HOST)/test_sampler.o $(HOST)/sampler.o
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-$(BIN)/test-fakequant: $(HOST)/test_fakequant.o $(HOST)/fakequant.o
+$(BIN)/test-fakequant: $(HOST)/test_fakequant.o $(HOST)/fakequant.o $(HOST)/canon_dot.o
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 $(BIN)/test-topk: $(OBJ)/hip/test_topk.o $(OBJ)/kernels.o

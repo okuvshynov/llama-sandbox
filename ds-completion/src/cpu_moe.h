@@ -67,6 +67,14 @@ class CpuMoeKernel {
   std::vector<float> gate_out, up_out, act_q, down_out;  // scratch
   CanonAct x_c;
   std::vector<CanonAct> act_c;
-  std::vector<float> b_gate, b_up;  // forward_batch scratch
+  // forward_batch's scratch: as large as the largest call so far
+  struct Pair { int tok, j; };            // a token's j-th expert
+  struct Group { int e, first, n; };      // an expert and its pairs in b_order
+  std::vector<Pair> b_pairs;
+  std::vector<uint64_t> b_order;          // expert << 32 | pair, sorted
+  std::vector<Group> b_groups;
+  std::vector<const CanonAct*> b_gu_in, b_d_in;
+  std::vector<float*> b_gate_to, b_up_to, b_down_to;
+  std::vector<float> b_gate, b_up;
   std::vector<CanonAct> b_xc, b_ac;
 };

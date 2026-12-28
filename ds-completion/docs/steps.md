@@ -16085,3 +16085,31 @@ Not covered: a part of an expert prefetched, calls of several experts or tokens,
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; the engine is not changed, so no other check |
+
+## Step 385: the CPU experts' call without what is not weights: a call 4-5% shorter
+
+[Issue 256](https://github.com/okuvshynov/llama-sandbox/issues/256), idea 5. In step 377's profiled runs `forward_batch`'s phases other than the two over the weights (`prep`, `inputs`,
+`act`) take 19 + 23 + 21 us of a call of 1.1 ms on the code prompt and 15 + 22 + 16 of 0.8 on chat: 2.9 and 2.5% of generation.
+
+**What they were.** The benchmarks had `prep` at 1-5 us, because all of their calls have one shape. In the engine the tokens and the pairs change with every layer:
+- the scratch followed them, so activations were freed when a call was smaller and allocated and zeroed again when the next was larger (41 KB a token, 18 KB
+  a pair), and the outputs of gate and up zeroed as they grew;
+- the pairs were grouped through a `std::map` and five vectors per expert;
+- the activation (SwiGLU) was scalar: `canon_expf` returns early and calls `ldexpf`, which the compiler does not vectorize.
+
+**The change.** The scratch only grows and the groups are ranges of one sorted list. The activation is AVX-512 (`canon_swiglu`, `src/canon_dot.cpp`), the same operations in the
+same order; the scalar form stays as the specification, and all 2^32 floats as the gate give its bits. It is short enough now for one thread per pair, with the digits.
+
+**The call alone** (`results/cpu-decode/shapes.cpp`, `shapes.txt`: changing shapes, no model, which has the engine's phases), us, means of three rounds:
+
+| | call | prep | inputs | gate and up | activation | down |
+|---|---|---|---|---|---|---|
+| before | 829 | 16.8 | 31.0 | 480 | 31.4 | 266 |
+| the scratch and the groups | 805 | 1.0 | 31.9 | 476 | 32.3 | 262 |
+| and the activation in AVX-512 | 794 | 1.0 | 33.5 | 483 | 11.5 | 263 |
+
+- **-4.2%**, the same output. The first line's 17 us are the engine's `prep`: a benchmark of one shape could not show it.
+- Tried and not kept: no `x9` in the activations (20 KB a token that only the scalar specification reads): no faster. One loop for the activation while it was scalar: slower by 43 us.
+- `inputs` stays: 7 us of work, and the first phase after the idle gap pays for the gap (step 81).
+
+**Expected in the engine:** ~35 us in each of ~35 calls a step, 1-1.5% of generation, less than `check.py speed` can tell (2%).

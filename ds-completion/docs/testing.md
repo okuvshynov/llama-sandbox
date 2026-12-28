@@ -228,7 +228,7 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 
 | test | target | compared with | needs | time | verdict |
 |---|---|---|---|---|---|
-| `bin/test-fakequant` | the host rounding functions the runtime calls (`src/fakequant.cpp`: `fq_fp8_host`, `fq_fp8_split`) and the scalar fp4 rules, put together as the reference does | `ref/kernel_cpu.py`'s outputs on 45,440 values per function, with ties of both grids (`tests/data/fq/`, made by `ref/make_fq_test.py`): bit-identical | nothing | < 1 s | auto |
+| `bin/test-fakequant` | the host rounding functions the runtime calls (`src/fakequant.cpp`: `fq_fp8_host`, `fq_fp8_split`) and the scalar fp4 rules, put together as the reference does; the CPU experts' activation, AVX-512 (`canon_swiglu`), against its scalar form on 4.2 M floats | `ref/kernel_cpu.py`'s outputs on 45,440 values per function, with ties of both grids (`tests/data/fq/`, made by `ref/make_fq_test.py`): bit-identical | nothing | < 1 s | auto |
 | `bin/test-sampler` | `src/sampler.*`: temperature, top-p, one seed gives one draw sequence, distributions (chi-square) | its own specification | nothing | 4.5 s (19 s on one thread) | auto |
 | `ref/check_topk.py` (runs `bin-hip/test-topk`) | the indexer's selection kernels: top-k, candidate blocks | torch's `topk` and the reference's `select_candidate_blocks` on 46 cases | GPU, py | 3 s | auto |
 | `bin-hip/bench-kernels --bitwise` | the batched (M-token) kernels | the one-token kernels: bit-identical | GPU | 1 s | auto |
