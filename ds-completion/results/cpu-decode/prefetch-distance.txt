@@ -1,0 +1,101 @@
+# results/cpu-decode/prefetch-distance.py, us a call; W-3245, 16 threads, CPU defaults, nothing else running; sclk 6 (not used); 2026-12-28 (README step 386)
+# now: commit 583b9f2; base and the switches: prefetch-distance.patch on it (the switches cost 1.3%: compare with base); r4, r5, r6: 583b9f2 with the prefetch 4, 5, 6 rows
+# ahead and no switches (r4 is what was kept); f: 12288 bytes for gate and up, 6144 for down
+
+## 1
+now                                            call  786.6 ( +0.0%) gate_up  480.9 ( +0.0%) down  257.5 ( +0.0%)   calls: 787 787 780
+base                                           call  796.7 ( +1.3%) gate_up  488.7 ( +1.6%) down  263.8 ( +2.4%)   calls: 796 798 797
+EXACT=1                                        call  842.0 ( +7.0%) gate_up  513.9 ( +6.9%) down  284.3 (+10.4%)   calls: 842 843 840
+CAP=1                                          call  788.2 ( +0.2%) gate_up  485.9 ( +1.0%) down  257.9 ( +0.2%)   calls: 788 790 787
+CAP=1 BURST=4096                               call  783.7 ( -0.4%) gate_up  481.9 ( +0.2%) down  255.5 ( -0.8%)   calls: 786 780 784
+CAP=1 BURST=16384                              call  779.4 ( -0.9%) gate_up  483.1 ( +0.5%) down  250.6 ( -2.7%)   calls: 779 781 776
+EXACT=1 CAP=1 BURST=8192                       call  834.9 ( +6.1%) gate_up  518.2 ( +7.8%) down  277.6 ( +7.8%)   calls: 840 835 830
+PD=8192                                        call  786.8 ( +0.0%) gate_up  489.7 ( +1.8%) down  247.4 ( -3.9%)   calls: 790 782 787
+PD=4096                                        call  782.0 ( -0.6%) gate_up  488.7 ( +1.6%) down  245.6 ( -4.6%)   calls: 774 782 782
+PD=8192 PG=8192                                call  796.4 ( +1.2%) gate_up  501.2 ( +4.2%) down  248.1 ( -3.7%)   calls: 797 796 795
+PD=24576 PG=24576                              call  851.1 ( +8.2%) gate_up  509.0 ( +5.8%) down  300.3 (+16.6%)   calls: 859 837 851
+HINT=0                                         call  805.9 ( +2.5%) gate_up  493.7 ( +2.7%) down  267.4 ( +3.8%)   calls: 805 806 810
+HINT=2                                         call 1675.2 (+113.0%) gate_up 1132.5 (+135.5%) down  513.7 (+99.5%)   calls: 1675 1685 1672
+BC=1                                           call  803.3 ( +2.1%) gate_up  488.9 ( +1.7%) down  265.2 ( +3.0%)   calls: 803 804 801
+hashes {'fe8102ce5babbc43'}
+
+## 2
+base                                           call  799.8 ( +0.0%) gate_up  487.5 ( +0.0%) down  264.5 ( +0.0%)   calls: 797 801 800
+PD=1024                                        call  842.1 ( +5.3%) gate_up  486.9 ( -0.1%) down  309.0 (+16.8%)   calls: 843 842 842
+PD=2048                                        call  820.2 ( +2.6%) gate_up  488.0 ( +0.1%) down  284.1 ( +7.4%)   calls: 816 820 821
+PD=3072                                        call  798.0 ( -0.2%) gate_up  488.9 ( +0.3%) down  262.8 ( -0.6%)   calls: 800 798 797
+PD=4096                                        call  775.1 ( -3.1%) gate_up  486.8 ( -0.1%) down  243.6 ( -7.9%)   calls: 782 774 775
+PD=6144                                        call  779.5 ( -2.5%) gate_up  490.4 ( +0.6%) down  244.5 ( -7.6%)   calls: 785 778 780
+PD=8192                                        call  778.5 ( -2.7%) gate_up  488.5 ( +0.2%) down  247.9 ( -6.3%)   calls: 779 778 778
+PG=12288 PD=4096                               call  773.2 ( -3.3%) gate_up  480.8 ( -1.4%) down  244.8 ( -7.4%)   calls: 773 773 773
+PG=20480 PD=4096                               call  788.1 ( -1.5%) gate_up  497.8 ( +2.1%) down  244.9 ( -7.4%)   calls: 788 785 796
+CAP=1 PD=4096                                  call  777.4 ( -2.8%) gate_up  485.6 ( -0.4%) down  245.8 ( -7.1%)   calls: 778 772 777
+CAP=1 PD=4096 BURST=16384 BD=4096              call  768.7 ( -3.9%) gate_up  481.6 ( -1.2%) down  242.4 ( -8.4%)   calls: 769 771 763
+CAP=1 PD=8192 BURST=16384 BD=8192              call  771.1 ( -3.6%) gate_up  480.5 ( -1.4%) down  241.6 ( -8.7%)   calls: 771 771 767
+CAP=1 PD=8192 BURST=8192 BD=8192               call  772.8 ( -3.4%) gate_up  482.4 ( -1.0%) down  242.3 ( -8.4%)   calls: 773 773 770
+PD=4096 BD=4096                                call  776.9 ( -2.9%) gate_up  487.7 ( +0.0%) down  242.8 ( -8.2%)   calls: 774 781 777
+hashes {'fe8102ce5babbc43'}
+
+## 3
+now                                            call  789.2 ( +0.0%) gate_up  482.4 ( +0.0%) down  259.2 ( +0.0%)   calls: 785 789 790 789 790
+r4                                             call  753.9 ( -4.5%) gate_up  474.5 ( -1.6%) down  234.8 ( -9.4%)   calls: 761 756 750 753 754
+r5                                             call  758.4 ( -3.9%) gate_up  475.5 ( -1.4%) down  236.3 ( -8.8%)   calls: 756 758 758 761 763
+r6                                             call  768.1 ( -2.7%) gate_up  482.8 ( +0.1%) down  238.4 ( -8.0%)   calls: 771 767 768 767 772
+f                                              call  764.8 ( -3.1%) gate_up  476.8 ( -1.2%) down  238.8 ( -7.9%)   calls: 765 761 765 762 766
+hashes {'e1cc47b9c30898db'}
+
+## 4. on the model's weights: bench-cpu-moe -t 16 --decode 1,2,6 --layers 1 --steps 12, 583b9f2 (old2) and step 386 in turn; the first three lines of a run back to back, the next after a 1.5 ms gap
+== old2/bin
+D 1: forward_batch 0.264 = prep 0.000 + inputs 0.013 + gate_up 0.148 + act 0.006 + down 0.093 | one-token kernel 0.276 | empty parallel region 0.004
+D 2: forward_batch 0.474 = prep 0.000 + inputs 0.012 + gate_up 0.281 + act 0.007 + down 0.171 | one-token kernel 0.494 | empty parallel region 0.003
+D 6: forward_batch 1.305 = prep 0.001 + inputs 0.014 + gate_up 0.809 + act 0.007 + down 0.470 | one-token kernel 1.328 | empty parallel region 0.003
+D 1: forward_batch 0.309 = prep 0.000 + inputs 0.029 + gate_up 0.170 + act 0.007 + down 0.100 | one-token kernel 0.329 | empty parallel region 0.005
+D 2: forward_batch 0.509 = prep 0.000 + inputs 0.016 + gate_up 0.305 + act 0.007 + down 0.178 | one-token kernel 0.529 | empty parallel region 0.003
+D 6: forward_batch 1.351 = prep 0.001 + inputs 0.018 + gate_up 0.840 + act 0.008 + down 0.482 | one-token kernel 1.372 | empty parallel region 0.003
+== bin
+D 1: forward_batch 0.249 = prep 0.000 + inputs 0.012 + gate_up 0.146 + act 0.007 + down 0.081 | one-token kernel 0.258 | empty parallel region 0.003
+D 2: forward_batch 0.453 = prep 0.000 + inputs 0.013 + gate_up 0.282 + act 0.007 + down 0.148 | one-token kernel 0.465 | empty parallel region 0.004
+D 6: forward_batch 1.255 = prep 0.000 + inputs 0.014 + gate_up 0.802 + act 0.008 + down 0.428 | one-token kernel 1.282 | empty parallel region 0.003
+D 1: forward_batch 0.288 = prep 0.000 + inputs 0.031 + gate_up 0.163 + act 0.008 + down 0.083 | one-token kernel 0.309 | empty parallel region 0.006
+D 2: forward_batch 0.519 = prep 0.001 + inputs 0.055 + gate_up 0.296 + act 0.014 + down 0.150 | one-token kernel 0.527 | empty parallel region 0.004
+D 6: forward_batch 1.305 = prep 0.001 + inputs 0.045 + gate_up 0.813 + act 0.013 + down 0.428 | one-token kernel 1.320 | empty parallel region 0.006
+== old2/bin
+D 1: forward_batch 0.263 = prep 0.000 + inputs 0.013 + gate_up 0.147 + act 0.006 + down 0.095 | one-token kernel 0.278 | empty parallel region 0.004
+D 2: forward_batch 0.474 = prep 0.000 + inputs 0.011 + gate_up 0.280 + act 0.007 + down 0.173 | one-token kernel 0.487 | empty parallel region 0.003
+D 6: forward_batch 1.300 = prep 0.000 + inputs 0.014 + gate_up 0.810 + act 0.008 + down 0.465 | one-token kernel 1.330 | empty parallel region 0.003
+D 1: forward_batch 0.306 = prep 0.000 + inputs 0.026 + gate_up 0.170 + act 0.007 + down 0.099 | one-token kernel 0.334 | empty parallel region 0.006
+D 2: forward_batch 0.545 = prep 0.001 + inputs 0.050 + gate_up 0.303 + act 0.013 + down 0.174 | one-token kernel 0.550 | empty parallel region 0.006
+D 6: forward_batch 1.348 = prep 0.001 + inputs 0.035 + gate_up 0.828 + act 0.010 + down 0.471 | one-token kernel 1.374 | empty parallel region 0.006
+== bin
+D 1: forward_batch 0.241 = prep 0.000 + inputs 0.013 + gate_up 0.143 + act 0.006 + down 0.076 | one-token kernel 0.246 | empty parallel region 0.003
+D 2: forward_batch 0.439 = prep 0.000 + inputs 0.012 + gate_up 0.272 + act 0.006 + down 0.146 | one-token kernel 0.457 | empty parallel region 0.003
+D 6: forward_batch 1.247 = prep 0.000 + inputs 0.015 + gate_up 0.798 + act 0.008 + down 0.423 | one-token kernel 1.278 | empty parallel region 0.003
+D 1: forward_batch 0.278 = prep 0.000 + inputs 0.023 + gate_up 0.163 + act 0.007 + down 0.083 | one-token kernel 0.303 | empty parallel region 0.006
+D 2: forward_batch 0.529 = prep 0.001 + inputs 0.054 + gate_up 0.293 + act 0.014 + down 0.164 | one-token kernel 0.519 | empty parallel region 0.002
+D 6: forward_batch 1.274 = prep 0.001 + inputs 0.022 + gate_up 0.813 + act 0.007 + down 0.427 | one-token kernel 1.310 | empty parallel region 0.005
+
+## 5. a prompt's chunk: bench-cpu-moe -t 16 --batch 256 --tokens 1 --check-layers 0, the same two builds in turn
+== old2/bin
+  canonical dot, down rows of expert 347: 0 of 5120 differ from the scalar specification
+# batch: 256 tokens x the same 6 experts, all 40 layers
+one token at a time 12465.7 ms, batched 13225.1 ms (0.203 vs 0.215 ms per expert-token); layers differing: 0
+== bin
+  canonical dot, down rows of expert 347: 0 of 5120 differ from the scalar specification
+# batch: 256 tokens x the same 6 experts, all 40 layers
+one token at a time 12036.0 ms, batched 13240.8 ms (0.196 vs 0.216 ms per expert-token); layers differing: 0
+== old2/bin
+  canonical dot, down rows of expert 347: 0 of 5120 differ from the scalar specification
+# batch: 256 tokens x the same 6 experts, all 40 layers
+one token at a time 12442.6 ms, batched 13191.5 ms (0.203 vs 0.215 ms per expert-token); layers differing: 0
+== bin
+  canonical dot, down rows of expert 347: 0 of 5120 differ from the scalar specification
+# batch: 256 tokens x the same 6 experts, all 40 layers
+one token at a time 12034.4 ms, batched 13223.8 ms (0.196 vs 0.215 ms per expert-token); layers differing: 0
+== old2/bin
+  canonical dot, down rows of expert 347: 0 of 5120 differ from the scalar specification
+# batch: 256 tokens x the same 6 experts, all 40 layers
+one token at a time 12454.6 ms, batched 13176.5 ms (0.203 vs 0.214 ms per expert-token); layers differing: 0
+== bin
+  canonical dot, down rows of expert 347: 0 of 5120 differ from the scalar specification
+# batch: 256 tokens x the same 6 experts, all 40 layers
+one token at a time 12038.9 ms, batched 13236.6 ms (0.196 vs 0.215 ms per expert-token); layers differing: 0

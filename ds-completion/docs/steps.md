@@ -16124,3 +16124,48 @@ Where the rest went was not looked into; a part of a call that is alone in its l
 | `scripts/check.py default` | all passed (387 s) |
 | `scripts/check.py speed`: generation, the held-out prompts | 51.79 t/s against 50.99, +1.6%: the same within 2%; the same bytes |
 | the prompt, 1,989 / 6,106 / 30,504 tokens | 148.2 / 354.6 / 542.3 t/s against 144.0 / 348.6 / 540.3: the same |
+
+## Step 386: the CPU's rows prefetched four rows ahead, not 16 KB: down 9% faster, a call 4.5%
+
+[Issue 256](https://github.com/okuvshynov/llama-sandbox/issues/256), idea 4: down streams at ~70 GB/s and gate and up at ~85, with one prefetch distance, 16 KB, that was tuned for the
+whole kernel. It named two things to try: a distance or a hint of down's own, and 64-byte loads with permutes for the 17-byte blocks. ~1% was expected.
+
+**What is different in down.** A thread gets 64 rows at a time. In down they are 78 KB, in gate and up 174: so 16 KB ahead leaves the first 21% of a thread's down
+rows without a prefetch (9% in gate and up), and as much is fetched beyond the end, for rows that another thread may get.
+
+**The run** (`results/cpu-decode/prefetch-distance.txt`, `.py`, and `.patch` with the switches): step 385's benchmark, 14 variants a time in turn, the same output from all. Against 16 KB:
+
+| | the call | gate and up | down |
+|---|---|---|---|
+| down 1, 2, 3 KB ahead | +5.3, +2.6, -0.2% | 0 | +17, +7, -1% |
+| **down 4, 6, 8 KB ahead** | **-3.1, -2.5, -2.7%** | 0 | **-8, -8, -6%** |
+| gate and up 12 KB ahead (down 4) / 20 KB | -3.3 / -1.5% | -1.4 / +2.1% | |
+| both 8 KB / both 24 KB | -0.0 / +6.8% | +2.6 / +4.1% | -6 / +14% |
+| 16 KB, nothing beyond the task and its first 16 KB at its start | -2.2% | -1.1% | -5% |
+| the same with down 4 KB ahead | -3.9% | -1.2% | -8% |
+| each line once (one in 17 gets no prefetch today) | +5.7% | +5.2% | +8% |
+| into L1 / NTA | +1.2 / +110% | | |
+| the two blocks of a register by a masked broadcast | +0.8% | | |
+
+Both best distances are 4 to 6 rows. So the distance is in rows, in the kernel without the switches, five rounds:
+
+| rows ahead | the call | gate and up | down |
+|---|---|---|---|
+| **4** (10.6 KB, 4.8 KB) | **789 -> 754 us, -4.5%** | -1.6% | -9.4% |
+| 5 | -3.9% | -1.4% | -8.8% |
+| 6 | -2.7% | +0.1% | -8.0% |
+
+- The kernel reads four rows at a time, so four rows ahead is its next group: `kPrefetchRows` in `src/canon_dot.cpp`, in place of a number of bytes.
+- **On the model's weights**, after a 1.5 ms gap: one expert 0.308 -> 0.283 ms (-8%), six 1.350 -> 1.290 (-4%); two the same within the runs' spread. A prompt's chunk of 256 tokens: the same.
+- **64-byte loads were not built:** this CPU has no byte permute across lanes (VBMI), and what it has takes as many instructions as today's loads.
+- Not kept: the start and the end of a task by themselves, 0.6% more for a kernel that must know its task.
+
+**In the engine: +1.2%.** The builds in turn, four rounds of the eight held-out prompts (`results/cpu-decode/prefetch-distance-ab.txt`): 52.81 -> 53.43 t/s, by round
++1.0, +1.0, +1.4, +1.2; every prompt gains, 0.6 (chat, Japanese) to 2.2% (py-lru); the same ids in every run. Twice what step 385 gave for as much of a call: not looked into.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all passed (375 s) |
+| `scripts/check.py speed`: generation, the held-out prompts | 52.31 t/s against 50.99, +2.6%, with step 385 in it: faster than the baseline, which is not stored anew here; the same bytes |
+| the prompt, 1,989 / 6,106 / 30,504 tokens | 143.4 / 348.5 / 541.1 t/s against 144.0 / 348.6 / 540.3: the same |

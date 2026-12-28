@@ -165,12 +165,12 @@ float canon_dot_ref(const uint8_t* row, const CanonAct& a) {
 // table (kE2m1Twice + 12); the activation digits are in natural order, so byte i of both
 // registers is the same element (loaded once for the R rows). vpdpbusd sums 4 products per
 // 32-bit lane: a block's sum is spread over 8 lanes, collected by an integer transpose-reduce of
-// 8 registers (order-free: integers). Rows are prefetched into L2 16 KB ahead: a
-// thread's next task is often the adjacent block of rows (cpu_moe.cpp hands them out in pairs, README step 82), so
-// that is the rows it needs next (79 -> 67 ms per token when measured, results/bench-cpu-moe-*.txt).
+// 8 registers (order-free: integers). A row is prefetched into L2 while the fourth row before it is
+// read: with 4 rows at a time, the next four. In bytes that is 10.6 KB for gate and up and 4.8 KB for down; a distance
+// of 16 KB for both left the first fifth of a thread's down rows without a prefetch (step 386).
 namespace {
 
-constexpr int kPrefetch = 16384;
+constexpr size_t kPrefetchRows = 4;
 
 struct Consts {
   __m512i lut, sh, low4, unperm, xor_idx[4], scale_shuf, scale_perm;
@@ -251,7 +251,7 @@ inline void dot_rows_r(const Consts& K, const uint8_t* rows, size_t row_bytes, c
                     x0 = _mm512_loadu_si512(a.d0.data() + off);
       for (int i = 0; i < R; i++) {
         const uint8_t* row = rows + i * row_bytes;
-        if ((k & 1) == 0) _mm_prefetch((const char*)(row + (size_t)b * BLK + kPrefetch), _MM_HINT_T1);
+        if ((k & 1) == 0) _mm_prefetch((const char*)(row + (size_t)b * BLK + kPrefetchRows * row_bytes), _MM_HINT_T1);
         const __m128i c0 = _mm_loadu_si128((const __m128i*)(row + (size_t)b * BLK + 1));
         const __m128i c1 = _mm_loadu_si128((const __m128i*)(row + (size_t)(b + 1) * BLK + 1));
         const __m512i v = _mm512_inserti64x4(_mm512_castsi256_si512(_mm256_broadcastsi128_si256(c0)),
@@ -306,7 +306,7 @@ inline void dot_rows_tile(const Consts& K, const uint8_t* rows, size_t row_bytes
       const uint8_t* row = rows + i * row_bytes;
       for (int k = 0; k < nk; k++) {
         const int b = b0 + 2 * k;
-        if ((k & 1) == 0) _mm_prefetch((const char*)(row + (size_t)b * BLK + kPrefetch), _MM_HINT_T1);
+        if ((k & 1) == 0) _mm_prefetch((const char*)(row + (size_t)b * BLK + kPrefetchRows * row_bytes), _MM_HINT_T1);
         const __m128i c0 = _mm_loadu_si128((const __m128i*)(row + (size_t)b * BLK + 1));
         const __m128i c1 = _mm_loadu_si128((const __m128i*)(row + (size_t)(b + 1) * BLK + 1));
         const __m512i v = _mm512_inserti64x4(_mm512_castsi256_si512(_mm256_broadcastsi128_si256(c0)),

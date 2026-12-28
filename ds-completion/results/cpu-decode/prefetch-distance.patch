@@ -1,0 +1,113 @@
+diff --git a/ds-completion/src/canon_dot.cpp b/ds-completion/src/canon_dot.cpp
+index e5d148f..0db2117 100644
+--- a/ds-completion/src/canon_dot.cpp
++++ b/ds-completion/src/canon_dot.cpp
+@@ -170,7 +170,19 @@ float canon_dot_ref(const uint8_t* row, const CanonAct& a) {
+ // that is the rows it needs next (79 -> 67 ms per token when measured, results/bench-cpu-moe-*.txt).
+ namespace {
+ 
+-constexpr int kPrefetch = 16384;
++static int env(const char* n, int d) { const char* e = getenv(n); return e ? atoi(e) : d; }
++static const int PG = env("PG", 16384), PD = env("PD", 16384), EXACT = env("EXACT", 0), CAP = env("CAP", 0), BURST = env("BURST", 0), BD = env("BD", BURST), HINT = env("HINT", 1), BC = env("BC", 0);
++thread_local const char* t_end = nullptr;  // the end of the rows of this task
++inline void pf1(const char* q) { if (CAP && q >= t_end) return; if (HINT == 1) _mm_prefetch(q, _MM_HINT_T1); else if (HINT == 0) _mm_prefetch(q, _MM_HINT_T0); else _mm_prefetch(q, _MM_HINT_NTA); }
++inline __m512i two(const uint8_t* p) {
++  if (BC) return _mm512_mask_broadcast_i64x2(_mm512_broadcast_i64x2(_mm_loadu_si128((const __m128i*)(p + 1))), 0xF0, _mm_loadu_si128((const __m128i*)(p + 18)));
++  return _mm512_inserti64x4(_mm512_castsi256_si512(_mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(p + 1)))), _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(p + 18))), 1);
++}
++inline void task_start(const uint8_t* rows, size_t rb, int r0, int r1, int nb) {
++  t_end = (const char*)rows + rb * r1;
++  const int n = nb == 72 ? BD : BURST;
++  for (int o = 0; o < n; o += 64) _mm_prefetch((const char*)rows + rb * r0 + o, _MM_HINT_T1);
++}
+ 
+ struct Consts {
+   __m512i lut, sh, low4, unperm, xor_idx[4], scale_shuf, scale_perm;
+@@ -239,6 +251,11 @@ inline void dot_rows_r(const Consts& K, const uint8_t* rows, size_t row_bytes, c
+     // lanes are left alone, as in the specification
+     const int nk = nb - b0 >= 16 ? 8 : (nb - b0) / 2;
+     const __mmask16 live = nk == 8 ? (__mmask16)0xFFFF : (__mmask16)((1u << (2 * nk)) - 1);
++    if (EXACT)
++      for (int i = 0; i < R; i++) {
++        const uintptr_t q = (uintptr_t)(rows + i * row_bytes) + (size_t)b0 * BLK + (nb == 72 ? PD : PG), e = q + (size_t)std::min(16, nb - b0) * BLK;
++        for (uintptr_t l = (q + 63) & ~(uintptr_t)63; l < e; l += 64) pf1((const char*)l);
++      }
+     __m512i T[R][8];
+     for (int k = 0; k < 8; k++) {
+       if (k >= nk) {
+@@ -251,11 +268,8 @@ inline void dot_rows_r(const Consts& K, const uint8_t* rows, size_t row_bytes, c
+                     x0 = _mm512_loadu_si512(a.d0.data() + off);
+       for (int i = 0; i < R; i++) {
+         const uint8_t* row = rows + i * row_bytes;
+-        if ((k & 1) == 0) _mm_prefetch((const char*)(row + (size_t)b * BLK + kPrefetch), _MM_HINT_T1);
+-        const __m128i c0 = _mm_loadu_si128((const __m128i*)(row + (size_t)b * BLK + 1));
+-        const __m128i c1 = _mm_loadu_si128((const __m128i*)(row + (size_t)(b + 1) * BLK + 1));
+-        const __m512i v = _mm512_inserti64x4(_mm512_castsi256_si512(_mm256_broadcastsi128_si256(c0)),
+-                                             _mm256_broadcastsi128_si256(c1), 1);
++        if (!EXACT && (k & 1) == 0) pf1((const char*)(row + (size_t)b * BLK + (nb == 72 ? PD : PG)));
++        const __m512i v = two(row + (size_t)b * BLK);
+         const __m512i w = _mm512_shuffle_epi8(K.lut, _mm512_and_si512(_mm512_srlv_epi64(v, K.sh), K.low4));
+         __m512i t = _mm512_dpbusd_epi32(_mm512_setzero_si512(), w, x2);
+         t = _mm512_dpbusd_epi32(_mm512_slli_epi32(t, 7), w, x1);
+@@ -282,6 +296,7 @@ inline void dot_rows_r(const Consts& K, const uint8_t* rows, size_t row_bytes, c
+ 
+ void canon_dot_rows(const uint8_t* rows, size_t row_bytes, const CanonAct& a, int r0, int r1, float* y) {
+   static const Consts K;
++  task_start(rows, row_bytes, r0, r1, a.nb);
+   int r = r0;
+   // 4 rows at a time (bench-cpu-moe, 16 threads: 1 row +13%, 2 rows +9%, 4 rows +4% over cpu_moe's
+   // kernel)
+@@ -301,16 +316,18 @@ inline void dot_rows_tile(const Consts& K, const uint8_t* rows, size_t row_bytes
+   for (int b0 = 0; b0 < nb; b0 += 16) {
+     const int nk = nb - b0 >= 16 ? 8 : (nb - b0) / 2;
+     const __mmask16 live = nk == 8 ? (__mmask16)0xFFFF : (__mmask16)((1u << (2 * nk)) - 1);
++    if (EXACT)
++      for (int i = 0; i < R; i++) {
++        const uintptr_t q = (uintptr_t)(rows + i * row_bytes) + (size_t)b0 * BLK + (nb == 72 ? PD : PG), e = q + (size_t)std::min(16, nb - b0) * BLK;
++        for (uintptr_t l = (q + 63) & ~(uintptr_t)63; l < e; l += 64) pf1((const char*)l);
++      }
+     __m512 escale[R];
+     for (int i = 0; i < R; i++) {
+       const uint8_t* row = rows + i * row_bytes;
+       for (int k = 0; k < nk; k++) {
+         const int b = b0 + 2 * k;
+-        if ((k & 1) == 0) _mm_prefetch((const char*)(row + (size_t)b * BLK + kPrefetch), _MM_HINT_T1);
+-        const __m128i c0 = _mm_loadu_si128((const __m128i*)(row + (size_t)b * BLK + 1));
+-        const __m128i c1 = _mm_loadu_si128((const __m128i*)(row + (size_t)(b + 1) * BLK + 1));
+-        const __m512i v = _mm512_inserti64x4(_mm512_castsi256_si512(_mm256_broadcastsi128_si256(c0)),
+-                                             _mm256_broadcastsi128_si256(c1), 1);
++        if (!EXACT && (k & 1) == 0) pf1((const char*)(row + (size_t)b * BLK + (nb == 72 ? PD : PG)));
++        const __m512i v = two(row + (size_t)b * BLK);
+         wb[i][k] = _mm512_shuffle_epi8(K.lut, _mm512_and_si512(_mm512_srlv_epi64(v, K.sh), K.low4));
+       }
+       escale[i] = scale_exp(K, row + (size_t)b0 * BLK, live);
+@@ -365,6 +382,7 @@ void canon_dot_rows_multi(const uint8_t* rows, size_t row_bytes, const CanonAct*
+   }
+   // activations in blocks of 8 (their digits for a 16-block group then stay in L1: ~12 KB)
+   constexpr int XB = 8;
++  task_start(rows, row_bytes, r0, r1, a[0]->nb);
+   int r = r0;
+   for (; r + 2 <= r1; r += 2)
+     for (int j = 0; j < nx; j += XB) dot_rows_tile<2>(K, rows + (size_t)r * row_bytes, row_bytes, a + j, std::min(XB, nx - j), y + j, r, acc.p);
+diff --git a/ds-completion/src/cpu_moe.cpp b/ds-completion/src/cpu_moe.cpp
+index 7a209d4..3124abf 100644
+--- a/ds-completion/src/cpu_moe.cpp
++++ b/ds-completion/src/cpu_moe.cpp
+@@ -135,7 +135,7 @@ uint64_t CpuMoeKernel::touch(const CpuExperts& L, const int* ids, int k) {
+ }
+ 
+ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, const CpuRoute* routes, float* out) {
+-  constexpr int CH = 32;  // rows per task
++  constexpr int CH = 64;  // rows per task
+   auto ms = [](Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+   const auto t_start = Clock::now();
+   // (token, expert) pairs in token order, then list order; grouped by expert. Nothing here gives memory back between
+@@ -188,7 +188,7 @@ void CpuMoeKernel::forward_batch(const CpuExperts& L, const float* x, int T, con
+   // the two weight phases (schedule(runtime)): dynamic in pairs of 32-row tasks (README step 82: a
+   // thread streams 64 contiguous rows before it jumps; -12-13% per cold call with 2-6 experts
+   // after the runtime's idle gap, against single tasks; larger chunks wait on the slowest core)
+-  omp_set_schedule(batch_sched == kStatic ? omp_sched_static : omp_sched_dynamic, batch_sched == kStatic ? 0 : kTaskPair);
++  omp_set_schedule(batch_sched == kStatic ? omp_sched_static : omp_sched_dynamic, batch_sched == kStatic ? 0 : 1);
+ #pragma omp parallel num_threads(n_threads)
+   {
+     // the inputs: each token's digits by one thread (README step 80: written by the whole team they
