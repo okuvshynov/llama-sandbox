@@ -16113,3 +16113,14 @@ same order; the scalar form stays as the specification, and all 2^32 floats as t
 - `inputs` stays: 7 us of work, and the first phase after the idle gap pays for the gap (step 81).
 
 **Expected in the engine:** ~35 us in each of ~35 calls a step, 1-1.5% of generation, less than `check.py speed` can tell (2%).
+
+**In the engine: +0.6%**, less than expected. The builds in turn, four rounds of the eight held-out prompts (`results/first-request/ab.py generation`,
+`results/cpu-decode/call-ab.txt`): 52.25 -> 52.55 t/s, by round +0.6, +0.3, +0.4, +1.0; code, SQL and JSON about +1%, Chinese and Japanese 0; the same ids in every run.
+Where the rest went was not looked into; a part of a call that is alone in its layer is behind the dies' work anyway (step 50).
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all passed (387 s) |
+| `scripts/check.py speed`: generation, the held-out prompts | 51.79 t/s against 50.99, +1.6%: the same within 2%; the same bytes |
+| the prompt, 1,989 / 6,106 / 30,504 tokens | 148.2 / 354.6 / 542.3 t/s against 144.0 / 348.6 / 540.3: the same |
