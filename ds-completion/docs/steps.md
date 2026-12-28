@@ -16159,3 +16159,13 @@ Both best distances are 4 to 6 rows. So the distance is in rows, in the kernel w
 - **On the model's weights**, after a 1.5 ms gap: one expert 0.308 -> 0.283 ms (-8%), six 1.350 -> 1.290 (-4%); two the same within the runs' spread. A prompt's chunk of 256 tokens: the same.
 - **64-byte loads were not built:** this CPU has no byte permute across lanes (VBMI), and what it has takes as many instructions as today's loads.
 - Not kept: the start and the end of a task by themselves, 0.6% more for a kernel that must know its task.
+
+**In the engine: +1.2%.** The builds in turn, four rounds of the eight held-out prompts (`results/cpu-decode/prefetch-distance-ab.txt`): 52.81 -> 53.43 t/s, by round
++1.0, +1.0, +1.4, +1.2; every prompt gains, 0.6 (chat, Japanese) to 2.2% (py-lru); the same ids in every run. Twice what step 385 gave for as much of a call: not looked into.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all passed (375 s) |
+| `scripts/check.py speed`: generation, the held-out prompts | 52.31 t/s against 50.99, +2.6%, with step 385 in it: faster than the baseline, which is not stored anew here; the same bytes |
+| the prompt, 1,989 / 6,106 / 30,504 tokens | 143.4 / 348.5 / 541.1 t/s against 144.0 / 348.6 / 540.3: the same |
