@@ -15955,6 +15955,53 @@ unpacks it, and only where the model is on huge pages.
 |---|---|
 | `scripts/check.py unit` | passed; the engine is not changed, so no other check |
 
+## Step 382: a reply's start from the prompt's last 256 tokens, simulated (not built)
+
+[Issue 256](https://github.com/okuvshynov/llama-sandbox/issues/256), idea 1: after a long prompt, fill all of the dies' slots with the experts its last 256 tokens used most, not
+only the 768 borrowed ones. A rough simulation there had that set serve ~80% of the reply's uses against ~60% for `study30`. Expected here: less, since a reply does
+not start from `study30`: the cache swaps between the prompt's layers and keeps the prompt's own loads (steps 231, 373).
+
+**The run.** `results/cache-start/record.py`: step 373's five prompts on today's engine, every move of an expert logged. `sim.py`: the replies'
+routing replayed from where the experts really were, with the loads' time in it. The replay against the engine: each reply's time within 1.5% (one
+constant fitted to the five together), the CPU's share within 0.5 points. All in `results/cache-start/sim.txt`.
+
+What a set would serve of the reply's uses, if nothing moved:
+
+| prompt | `study30` | today's, its last loads done | the last 256 tokens' best | the reply's own best |
+|---|---|---|---|---|
+| C++ code | 75.3% | 68.2% | 70.5% | 97.5% |
+| Chinese document | 54.2 | 79.0 | 79.4 | 98.7 |
+| kernel document | 76.3 | 82.0 | 80.7 | 96.6 |
+| licence | 59.5 | 84.7 | 79.4 | 98.3 |
+| README, 30,507 tokens | 60.4 | 79.1 | 78.9 | 95.4 |
+
+The reply from another start, the five together, against today:
+
+| | 300 tokens | the first 75 |
+|---|---|---|
+| today's last ~900 loads done at once (a bound) | +1.6% | +6.4% |
+| the last 256 tokens' best on dies 1-3, there at once (a bound) | +1.5% | +5.8% |
+| the best by the last 64 to 2,048 tokens, by the whole prompt, or mixed, there at once (bounds) | +1.4 to +1.8% | +5.3 to +7.4% |
+| the last 256 tokens' best, die 0's slots too, there at once (a bound) | +3.2% | +7.1% |
+| **what is missing of that set loaded at the reply's start**, 384 swaps / all | **-0.8 / -1.7%** | -2.9 / -5.6% |
+| the reply's own best on dies 1-3, no swaps (in-sample) | +21.7% | +36.6% |
+
+- **The cache has this set already.** The 60 against 80% is right, and it is `study30` against today.
+- **Loading the rest costs more than it gives.** The victims are gone at once and the newcomers wait behind ~900 loads. If loads took no time it would
+  be +1.3%, less than the +1.7% that this alone gives without the extra swaps.
+- So more borrowed slots do not help the reply's start either: they would be more loads at that moment. What they give the prompt itself is step 368's question, not looked at here.
+- **The +22% is not in the prompt.** No window and no mix of windows comes near it: those experts are known when the reply uses them.
+- The swaps during a reply are needed: without them it is 18% slower.
+- Die 0's fixed set is what is left, +1.7 points at most and without the cost of its loads, as step 373 found (+1-2%).
+
+Not covered: prompts under 700 tokens, which run chunk by chunk, and later turns of a conversation. The routing is of step 373's runs, so the steps are those runs' too; the replies are the same.
+
+**Decision:** not built.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; the engine is not changed, so no other check |
+
 ## Step 383: the cache's rate and period, swept again: 800 and 8 stay
 
 `--cache-loads 800 --cache-period 8` are of step 50, at ~30 t/s. A token takes much less time now, so the cache has fewer loads and

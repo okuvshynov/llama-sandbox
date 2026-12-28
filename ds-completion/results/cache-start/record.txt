@@ -1,0 +1,8 @@
+# results/cache-start/record.py, commit 9de9923, sclk 1608Mhz 1608Mhz 1608Mhz 1608Mhz, 2026-12-27 23:20
+# ready in 61 s
+code        prompt 5749 tokens 14.4669 s, reply 300 tokens 7.0102 s, 53 C
+chinese     prompt 4860 tokens 12.8271 s, reply 300 tokens 7.0971 s, 54 C
+barriers    prompt 5938 tokens 14.5455 s, reply 300 tokens 8.2785 s, 56 C
+licence     prompt 6370 tokens 15.2846 s, reply 300 tokens 7.6418 s, 57 C
+readme-30k  prompt 30507 tokens 54.0116 s, reply 300 tokens 6.2854 s, 65 C
+# exit 0

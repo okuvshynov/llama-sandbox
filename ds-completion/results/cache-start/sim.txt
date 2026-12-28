@@ -1,0 +1,46 @@
+# ~/venvs/ds-ref/bin/python results/cache-start/sim.py on data/cache-start/moves.log (record.txt), commit 9de9923 + step 382's scripts, sclk 6 (the recorded runs), 2026-12-27
+# a step without misses: 41.3 42.3 50.5 54.6 58.3 61.8 ms by tokens
+
+1. The model against today's engine
+code        same reply True | 6060 slots, being loaded at the start {'swap': 134, 'back': 736} | reply 7.01 s, modelled 6.91 | CPU % by fifth: engine 13.0 [23.8 15.8 10.8  7.3  7.3] model 12.5 [24.5 14.7 10.2  5.6  7.1]
+chinese     same reply True | 6060 slots, being loaded at the start {'swap': 163, 'back': 739} | reply 7.10 s, modelled 7.15 | CPU % by fifth: engine 9.3 [19.0  8.1  5.7  8.4  5.5] model 9.1 [18.2  7.6  5.8  8.3  5.9]
+barriers    same reply True | 6060 slots, being loaded at the start {'swap': 165, 'back': 736} | reply 8.28 s, modelled 8.34 | CPU % by fifth: engine 12.0 [18.1 13.0 13.8  8.2  7.1] model 12.3 [16.8 17.2 13.1  7.5  6.9]
+licence     same reply True | 6060 slots, being loaded at the start {'swap': 169, 'back': 739} | reply 7.64 s, modelled 7.61 | CPU % by fifth: engine 9.2 [15.0  9.6 10.4  5.1  5.8] model 8.7 [14.8  8.7  9.2  4.8  6.2]
+readme-30k  same reply True | 6060 slots, being loaded at the start {'swap': 165, 'back': 739} | reply 6.29 s, modelled 6.31 | CPU % by fifth: engine 13.7 [24.9 14.5  9.8 10.8  8.6] model 13.8 [25.0 14.2 10.4 10.3  8.8]
+
+2. The set at the reply's start: % of the reply's uses it would serve if nothing moved
+             study30    today  last256   +die 0      own | the last 256 tokens' pairs: distinct, used 2+; not on a die (loads done): all, used 2+
+code            75.3     68.2     70.5     67.0     97.5 |  6543  4887;  1042    24
+chinese         54.2     79.0     79.4     77.4     98.7 |  7032  5057;  2062   553
+barriers        76.3     82.0     80.7     77.1     96.6 |  8279  6263;  3074  1435
+licence         59.5     84.7     79.4     80.6     98.3 |  7666  5605;  2483   890
+readme-30k      60.4     79.1     78.9     80.0     95.4 |  7841  5807;  2426   758
+
+3. The reply of 300 tokens from another start: speed against today, %: the whole reply / its first 75 tokens; CPU % and loads: means
+                                                      code       chinese      barriers       licence    readme-30k             all   CPU %  loads
+today                                          +0.0/  +0.0   +0.0/  +0.0   +0.0/  +0.0   +0.0/  +0.0   +0.0/  +0.0    +0.0 /  +0.0    11.0   3387
+today's loads all in place at once             +1.3/  +4.9   +1.6/  +6.1   +1.6/  +7.0   +1.2/  +5.3   +2.4/  +8.6    +1.6 /  +6.4    10.3   3377
+last 256 tokens' best, dies 1-3, in place      +1.7/  +6.7   +2.1/  +7.7   +1.4/  +5.6   +0.6/  +2.5   +1.8/  +6.7    +1.5 /  +5.8    10.4   3059
+  the same, die 0 too                          +3.3/  +6.8   +3.1/  +7.7   +2.7/  +5.5   +2.3/  +5.2   +5.0/ +10.9    +3.2 /  +7.1     9.7   3057
+whole prompt's best, dies 1-3, in place        +2.4/  +7.4   +3.3/ +12.0   +0.9/  +3.7   +0.4/  +0.4   +2.6/  +8.7    +1.8 /  +6.3    10.2   3561
+last 64 tokens' best, dies 1-3, in place       +2.1/  +7.6   +1.6/  +6.8   +2.1/  +9.6   +1.3/  +5.5   +2.1/  +7.4    +1.8 /  +7.4    10.2   3482
+last 128 tokens' best, dies 1-3, in place      +1.6/  +6.2   +1.7/  +7.0   +1.5/  +7.3   +1.1/  +4.7   +2.1/  +7.5    +1.6 /  +6.5    10.3   3359
+last 512 tokens' best, dies 1-3, in place      +1.2/  +4.5   +2.2/  +8.2   +0.8/  +3.2   +0.7/  +3.1   +2.2/  +7.7    +1.4 /  +5.3    10.4   3369
+last 1024 tokens' best, dies 1-3, in place     +1.9/  +6.2   +2.5/  +9.0   +1.2/  +5.0   +0.5/  +1.7   +2.0/  +6.6    +1.6 /  +5.7    10.3   3456
+last 2048 tokens' best, dies 1-3, in place     +2.2/  +6.8   +2.6/  +9.5   +1.1/  +4.6   +0.2/  +0.5   +1.8/  +5.8    +1.5 /  +5.4    10.3   3522
+last 256 + 0.03 x the whole prompt's, in place   +1.7/  +6.8   +2.4/  +8.5   +1.4/  +5.5   +0.5/  +2.4   +1.9/  +6.9    +1.6 /  +6.0    10.3   3047
+last 256 + 0.10 x the whole prompt's, in place   +1.7/  +6.6   +2.6/  +9.1   +1.3/  +5.3   +0.6/  +2.6   +1.9/  +6.9    +1.6 /  +6.1    10.3   3049
+last 256 + 0.30 x the whole prompt's, in place   +1.6/  +6.4   +2.7/  +9.5   +1.2/  +5.2   +0.7/  +3.0   +2.3/  +8.3    +1.7 /  +6.5    10.3   3090
+no swaps in the reply                         -30.6/  -5.5  -18.3/  -8.9  -11.5/  -5.3  -11.7/  +0.7  -13.8/  -5.6   -17.6 /  -5.1    21.6      0
+burst, 2 uses, 384 swaps                       -0.0/  -0.0   -0.9/  -3.0   -0.9/  -3.5   -1.2/  -4.2   -1.1/  -3.6    -0.8 /  -2.9    11.4   3505
+burst, 2 uses, 768 swaps                       -0.0/  -0.0   -1.1/  -3.8   -1.5/  -5.8   -1.9/  -6.7   -2.1/  -6.5    -1.3 /  -4.6    11.7   3603
+burst, 2 uses, all swaps                       -0.0/  -0.0   -1.1/  -3.8   -2.1/  -7.7   -2.4/  -8.2   -2.1/  -6.5    -1.6 /  -5.3    11.8   3640
+burst, 1 use, 384 swaps                        -0.0/  -0.0   -0.9/  -3.0   -0.9/  -3.5   -1.2/  -4.2   -1.1/  -3.6    -0.8 /  -2.9    11.4   3505
+burst, 1 use, 768 swaps                        -0.0/  -0.0   -1.6/  -5.1   -1.5/  -5.8   -1.9/  -6.7   -2.1/  -6.5    -1.4 /  -4.9    11.7   3625
+burst, 1 use, all swaps                        -0.0/  -0.0   -1.6/  -5.1   -2.1/  -7.7   -2.4/  -8.2   -2.1/  -6.5    -1.7 /  -5.6    11.8   3662
+burst, 1 use, all; 1 use after it too          +0.1/  -0.0   -1.2/  -5.1   -2.1/  -7.7   -2.3/  -8.2   -2.1/  -6.5    -1.5 /  -5.6    11.8   3987
+burst, 1 use, all; loads take no time          +1.5/  +5.8   +1.9/  +7.4   +1.3/  +5.4   +0.4/  +1.9   +1.8/  +6.3    +1.3 /  +5.3    10.4   3656
+no burst; loads take no time                   +1.4/  +5.4   +1.7/  +6.2   +1.7/  +7.2   +1.3/  +5.5   +2.5/  +8.9    +1.7 /  +6.6    10.3   3376
+the reply's own best, dies 1-3 (a bound)      +11.3/ +40.5   +6.2/ +21.6   +4.7/ +22.2   +5.1/ +21.3   +8.8/ +34.1    +7.0 / +27.3     8.1   3494
+  and no swaps                                +28.1/ +51.6  +19.1/ +27.2  +19.3/ +30.3  +17.3/ +28.5  +27.2/ +51.4   +21.7 / +36.6     2.7      0
+  the same, die 0 too, no swaps               +30.9/ +56.9  +20.4/ +28.0  +21.0/ +31.8  +18.4/ +29.5  +30.8/ +55.8   +23.7 / +38.9     2.1      0
