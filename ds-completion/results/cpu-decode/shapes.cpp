@@ -5,6 +5,7 @@
 // A line: a hash of every fifth call's output (two builds must agree), then the mean call and its phases. Random weights of 48 experts; 2-6
 // tokens and 1-9 experts a call, 3.6 pairs on average (step 377's profile: 3.5-5.0). Between two calls the host idles and
 // goes over 4 MB of other memory, so the scratch is not in its caches, as in the engine.
+// Step 386: a call's experts are 7 apart (they were neighbours in memory, so a prefetch beyond one's end was of use to the next).
 #include "cpu_moe.h"
 #include <algorithm>
 #include <cstdio>
@@ -34,7 +35,7 @@ int main(int, char** v) {
     const int T = 2 + r() % 5; int n = std::min<int>(1 + std::geometric_distribution<int>(.33)(r), 9);  // tokens, distinct experts: step 377's shape
     int ids[6][6]; CpuMoeKernel::CpuRoute q[6]; for (int a = 0; a < T; a++) q[a] = {ids[a], w.data(), 0};
     int e0 = r() % NE;
-    for (int e = 0; e < n; e++) for (int m = 0, reps = r() % 5 ? 1 : 2; m < reps; m++) for (int tr = 0; tr < 9; tr++) { auto& qq = q[r() % T]; int id = (e0 + e) % NE; bool has = qq.count == 6; for (int z = 0; z < qq.count; z++) has |= qq.ids[z] == id; if (!has) { const_cast<int*>(qq.ids)[qq.count++] = id; break; } }
+    for (int e = 0; e < n; e++) for (int m = 0, reps = r() % 5 ? 1 : 2; m < reps; m++) for (int tr = 0; tr < 9; tr++) { auto& qq = q[r() % T]; int id = (e0 + e * 7) % NE; bool has = qq.count == 6; for (int z = 0; z < qq.count; z++) has |= qq.ids[z] == id; if (!has) { const_cast<int*>(qq.ids)[qq.count++] = id; break; } }
     // the host's other work between two calls: its caches do not keep the kernel's scratch
     auto until = Clock::now() + std::chrono::microseconds(gap); long s = 0; for (size_t z = 0; z < other.size(); z += 64) s += other[z]++; sink = sink + s;
     std::this_thread::sleep_until(until);
