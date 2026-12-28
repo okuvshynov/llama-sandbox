@@ -133,7 +133,8 @@ matters less (41 s where it aimed at ~13) and C1 not at all.
 A bound for the expert cache's start: the 8 held-out prompts from their own rankings (in-sample)
 run at 56.4 t/s against the default's 45.4 (+24%; +3% to +43%), with 2-3.5% of the routed experts on the CPU over the
 whole reply where the default has 20% in its first fifth and 8% in its last. The cache on top of the right start
-loses 3%. Open, not planned: a start a request could have (from the prompt's own tokens, or by kind of prompt).
+loses 3%. A start from a long prompt's own tokens gives nothing more: the cache has that set already when the reply
+begins (step 382, a replay). Open, not planned: a start by kind of prompt, and for prompts too short for `--prefill-load`.
 The cache's tuning for it: "Further optimization ideas" A.
 
 ## The code (items 34, 38)
