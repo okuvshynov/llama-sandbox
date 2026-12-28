@@ -177,7 +177,7 @@ Options:
   placement, any `--moe-dies`, with or without the draft, with or without the cache give the same bytes).
 - `--cache-loads R`: the adaptive expert cache (README step 32): the GPUs keep the experts used
   most in the last 256 tokens, loading up to R experts per second in the background (800 with
-  `--cache-period 8` is the fastest measured, README step 50; 0 = the static placement). It starts loading once the model's expert memory is registered with the GPUs (in the
+  `--cache-period 8` is the fastest measured, README steps 50 and 383; 0 = the static placement). It starts loading once the model's expert memory is registered with the GPUs (in the
   background; "Which settings for which job" above);
   `--cache-wait` waits for that before the prompt. `--cache-period N` (16) and
   `--cache-window N` (256) set how often it rebalances and over how many tokens it counts;

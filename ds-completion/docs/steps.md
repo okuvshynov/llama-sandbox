@@ -15954,3 +15954,36 @@ unpacks it, and only where the model is on huge pages.
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; the engine is not changed, so no other check |
+
+## Step 383: the cache's rate and period, swept again: 800 and 8 stay
+
+`--cache-loads 800 --cache-period 8` are of step 50, at ~30 t/s. A token takes much less time now, so the cache has fewer loads and
+less time between two rebalances of a reply (issues [206](https://github.com/okuvshynov/llama-sandbox/issues/206) and [256](https://github.com/okuvshynov/llama-sandbox/issues/256), idea 3, which guessed 1-3% to gain).
+
+**The run** (`results/cache-sweep/sweep.py`): one engine per setting, the fastest settings otherwise, the eight held-out prompts and then a 5,938-token
+prompt with 300 tokens of reply. One round of seven settings, then two more of the best one and of 600 / 4. Today's setting runs twice in every
+round, and everything is against the mean of those two. `table.txt`:
+
+| loads a second / tokens between rebalances | rounds | held-out mean | by round | the long prompt's reply | on GPUs | loads |
+|---|---|---|---|---|---|---|
+| **800 / 8** (its own two runs) | 3 | 52.1 t/s, +-0.2% | at most +-0.5 | +-0.1% | 89.5% | 30,150 |
+| 800 / 4 | 3 | +0.5% | +0.7, +0.5, +0.2 | +0.5% | 89.9% | 30,540 |
+| 600 / 4 | 2 | -0.1% | -0.3, +0.2 | +0.7% | 89.6% | 27,650 |
+| 1600 / 4 | 1 | 0.0% | | -0.5% | 89.7% | 31,760 |
+| 800 / 1 | 1 | -0.3% | | +0.8% | 90.1% | 30,670 |
+| 800 / 16 | 1 | -0.7% | | +1.1% | 88.9% | 29,740 |
+| 1600 / 8 | 1 | -0.9% | | -0.9% | 89.3% | 31,520 |
+| 400 / 8 | 1 | **-2.4%** | | +2.3% | 88.3% | 21,230 |
+
+- **Flat around today's values.** 800 / 4 was ahead in all three rounds, by less each time, and the last two are inside what the same setting run twice differs by.
+- **400 loads a second is too few** for short prompts: the 200-token JSON reply -9%, Chinese -4%. The reply after the long prompt was 2.3% faster with it, in one run of one
+  prompt: a lead for long replies in real use, not a result.
+- 1600 is no limit in practice (three dies load ~1,370 a second at most, by step 382's times), and 5% more loads gave nothing.
+- The replies are the same ids in all 16 runs.
+- The mean is not the speed check's (51.0 t/s): there every prompt has a fresh engine, here the cache comes from the prompt before.
+
+**Decision:** 800 and 8 stay. Not swept: the window and the least uses (step 59: no difference, and slower), and whether rejected guesses should count.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; the engine is not changed, so no other check |
