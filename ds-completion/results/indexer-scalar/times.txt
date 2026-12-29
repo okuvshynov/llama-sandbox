@@ -1,0 +1,23 @@
+# step 391: k_index_scores_m (engine) against forms with the query in scalar registers: ms, the least/the median of 15, forms alternating, and whether the scores are the same bits
+# results/indexer-scalar/run.sh; commit c09490a; sclk 6; 2026-12-29 12:15
+# qpb: queries a block; copies: the blocks read one of so many copies of the queries
+== late.hip
+M 32 keys   8192:  engine 0.449/0.450  scalar qpb 1 1.378/1.387 same  scalar qpb 8 1.237/1.242 same  scalar qpb 32 2.458/2.461 same
+M 32 keys  30504:  engine 1.565/1.568  scalar qpb 1 3.263/3.325 same  scalar qpb 8 4.824/4.832 same  scalar qpb 32 4.890/4.896 same
+M 32 keys 125000:  engine 6.399/6.406  scalar qpb 1 10.242/10.419 same  scalar qpb 8 19.458/19.469 same  scalar qpb 32 19.272/19.283 same
+M 32 keys 250000:  engine 12.824/12.829  scalar qpb 1 20.631/21.064 same  scalar qpb 8 38.827/38.854 same  scalar qpb 32 38.368/38.373 same
+M  3 keys   8192:  engine 0.123/0.124  scalar qpb 1 0.185/0.186 same  scalar qpb 3 0.255/0.256 same
+M  3 keys  30504:  engine 0.219/0.220  scalar qpb 1 0.342/0.350 same  scalar qpb 3 0.491/0.495 same
+M  3 keys 125000:  engine 0.768/0.771  scalar qpb 1 0.996/1.034 same  scalar qpb 3 1.993/1.996 same
+M  3 keys 250000:  engine 1.504/1.506  scalar qpb 1 1.988/2.032 same  scalar qpb 3 3.912/3.916 same
+M  1 keys   8192:  engine 0.076/0.077  scalar qpb 1 0.101/0.102 same
+M  1 keys  30504:  engine 0.124/0.124  scalar qpb 1 0.147/0.147 same
+M  1 keys 125000:  engine 0.368/0.373  scalar qpb 1 0.382/0.389 same
+M  1 keys 250000:  engine 0.694/0.696  scalar qpb 1 0.700/0.718 same
+== ahead.hip
+M 32 keys  30504:  engine 1.565/1.567  ahead qpb 1 copies 1 2.613/2.676 same  ahead qpb 1 copies 16 3.781/3.903 same  ahead qpb 8 copies 1 3.380/3.393 same  ahead qpb 8 copies 16 3.420/3.443 same
+M 32 keys 250000:  engine 12.822/12.835  ahead qpb 1 copies 1 17.497/17.719 same  ahead qpb 1 copies 16 30.822/31.265 same  ahead qpb 8 copies 1 27.440/27.482 same  ahead qpb 8 copies 16 26.618/26.698 same
+M  3 keys  30504:  engine 0.221/0.222  ahead qpb 1 copies 1 0.301/0.304 same  ahead qpb 1 copies 16 0.413/0.426 same
+M  3 keys 250000:  engine 1.510/1.512  ahead qpb 1 copies 1 1.704/1.732 same  ahead qpb 1 copies 16 2.916/2.970 same
+M  1 keys  30504:  engine 0.125/0.127  ahead qpb 1 copies 1 0.122/0.123 same  ahead qpb 1 copies 16 0.154/0.156 same
+M  1 keys 250000:  engine 0.698/0.700  ahead qpb 1 copies 1 0.618/0.623 same  ahead qpb 1 copies 16 0.958/1.017 same

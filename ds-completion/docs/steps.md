@@ -16368,3 +16368,25 @@ night before). Stopped within 2 s, the clock came back by itself; left running, 
 | one prompt of 115,884 tokens and 600 generated, twice with each build | the same output (its times were void: the heat) |
 | `scripts/check.py default` | all checks passed |
 | `scripts/check.py speed` | all checks passed: generation 52.26 t/s (52.23), prompts 353.4 and 549.3 at 6,106 and 30,504 tokens (+1.4%, +1.7%: inside the noise). 1,989 tokens 149.4 (+3.7%): not claimed, the baseline stays |
+
+## Step 391: the scoring kernel with the query in scalar registers: slower, not kept
+
+[Issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269), its first part. **The question.** `index_scores_m_kernel` waits for shared memory (its arithmetic units are busy 41% of the time, step
+389). All 64 threads of a wave multiply by the same value of the query, and each reads it from shared memory for itself. A scalar register holds one value for the whole wave: with the
+query there, the 1,032 reads of shared memory for a score and the barriers are gone, and the multiply-adds are the same. Expected: faster, if the scalar reads keep up.
+
+**The run** (`results/indexer-scalar/`: both forms, the benchmark, `run.sh`, `times.txt`). The scores are the same bits in every case. ms, the best `qpb` (queries a block) of each:
+
+| queries, keys | the engine | reads just before use (`late.hip`) | reads 32 multiply-adds ahead (`ahead.hip`) |
+|---|---|---|---|
+| 32, 30,504 | **1.57** | 3.26 | 2.61 |
+| 32, 250,000 | **12.82** | 20.63 | 17.50 |
+| 3, 250,000 | **1.51** | 1.99 | 1.70 |
+| 1, 250,000 | 0.70 | 0.70 | **0.62** |
+
+- Asking earlier helps, and 32 multiply-adds (128 cycles) are as far ahead as ~100 scalar registers allow: a wait for scalar reads waits for all that are outstanding, so one batch is in use and one on its way.
+- Not the cause: every compute unit reading the same few addresses. With 16 copies of the queries for the blocks to choose from, one query a block took 1.4 to 1.8 times longer.
+- So the scalar reads do not keep up. Which limit it is (the scalar caches are shared between compute units, and a query's 16 KB is as much as one holds) was not measured.
+
+**Decision:** not kept. One query alone gains 0.08 ms at 250,000 keys, too little for a second kernel. What issue 269 names and nobody tried: at most 128 registers, so that two waves share a SIMD. What is left to gain:
+at 250,000 tokens these scores are ~3.8 ms of a 3-token step (layer 20 1.5 ms, layers 2, 8, 14 0.77 each), so a kernel twice as fast would save ~2 ms of ~70 (an estimate).
