@@ -16190,3 +16190,64 @@ rounds of the eight held-out prompts in turn. The same output everywhere.
 - **16 stays.** No count is faster in the engine; what is lost, 0.3-0.6%, is at the edge of what two rounds resolve and is not claimed.
 - What the call gains by itself does not arrive. The benchmark has none of the engine's other threads (the host's, the HIP runtime's, the cache's loads); that they take it is the likely reason, not measured.
 - Fewer than 16, to leave the host a core, costs the call 6-10%: not run in the engine.
+
+## Step 388: where a real session's time goes, to 257,000 tokens of context: the indexer
+
+**The question** (the person's). Every speed number here is of a short prompt or of one prompt of up to 30,504 tokens. What takes the time in a real coding session, whose
+context grows to 257,000? Generation ran at ~32 t/s there, the held-out prompts at 52.
+
+**The run.** The session's 41 requests as they were logged, again on one engine with the fastest settings and `--profile`; the same prompts, sampling and seed, so the same
+replies are expected and the parts can be read off. 59,107 tokens in 21,717 verify steps. Tables: `results/session-profile/20261227-freehand.txt`, by `report.py` there. The
+text is private and stays out of git (`tests/session_check.py`, which came out of this step's replay). The times are within 5% of the logged ones.
+
+**1. Generation, 1,871 s:**
+
+| die 0's work and waits | s | |
+|---|---|---|
+| **the indexer** | **417** | **22%** |
+| shared experts, router, hyper-connections, head | 395 | 21% |
+| attention but its core and the indexer | 307 | 16% |
+| waiting for the CPU's experts | 287 | 15% |
+| the attention's core | 196 | 10% |
+| the draft | 132 | 7% |
+| waiting for the other dies' experts | 66 | 4% |
+| the rest | 70 | 4% |
+
+**Only the indexer grows with the context.** A verify step of 3 tokens, medians, ms:
+
+| context | verify | indexer | CPU's experts | the attention's core |
+|---|---|---|---|---|
+| to 30,000 | 59.4 | 2.4 | 15.5 | 7.8 |
+| 100,000-130,000 | 63.9 | 11.1 | 10.2 | 7.8 |
+| 160,000-190,000 | 65.5 | 15.0 | 6.7 | 7.8 |
+| from 240,000 | 75.6 | 22.4 | 10.3 | 7.8 |
+
+The speed is lower than on the held-out prompts for two reasons: longer steps, and fewer tokens in one (2.72 against 2.2-4.4; in the long replies 2.5-2.6).
+
+**2. Why the indexer costs that much.** Beyond 16,384 compressed positions layer 20 picks 2,048 blocks of 8 keys, and the indexers of layers 24, 28, 32 and 36 choose among
+those. They score every key all the same, and the mask comes after. At 250,000 tokens 58% of a token's scores are thrown away (at 30,000 28%, at 100,000 51%). If the
+time follows the scores (`indexer_bound.py`), at best:
+
+| | s | saved | |
+|---|---|---|---|
+| generation | 1,871 | 235 | 12.5% |
+| prompts without request 9 | 696 | 75 | 10.7% |
+| of them with 700-3,000 new tokens / over 6,000 | 125 / 293 | 23 / 15 | 19 / 5% |
+
+A long prompt gains least: the layers above 20 run only its last tokens (step 347).
+
+**3. The prompts.** 24 of the 41 have 700 to 6,000 new tokens and take 11 to 25 s, 386 s in all. Each loads ~10,830 experts again (218 GB) whatever its length: 738 new tokens take 11.2 s
+with the loads, 516 take 5.4 without. The least length for the loads, 700, looks too low at a long context; not measured (item 40).
+
+**4. The start of a reply.** 22% of the pairs are on the CPU in the first 10 steps, 7-8% after 300; the wait is 31 ms a step, then 11-12. Small here, as most tokens are in long replies.
+
+**A reply that was not the logged one.** Request 8 gave 1,198 tokens for 1,417, once. The next request then found another context and ran its 56,723 tokens anew, 112 s: left out above.
+- The same request on the same engine gave the logged reply in the 15 runs after it: two reruns, 12 rounds of requests 1-8 on one engine, `scripts/check.py session`. So it is not a changed computation.
+- 199 requests were sent in all, and this one reply was wrong. The kernel had logged a machine check five minutes before; what it was is not known (`rasdaemon` has been recording since the reboot after these
+  runs). A race in the engine is not excluded.
+- **Open.** `tests/session_check.py --rounds` is how to look for it.
+
+**Heat again.** About 20 minutes into the 12 rounds dies 0 and 1 fell to 1000 MHz, as in step 378, and stayed there, cool, until a reboot. The replies stayed right, so only the times showed it, and nobody
+looked until an hour later. The session check now reads the clocks after every request and does not record the seconds of a slow run. The profile above is from before.
+
+**Decision:** first the indexer (`docs/plan.md`, F), a benchmark before anything in the engine; then the least length for the loads.

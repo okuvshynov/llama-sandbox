@@ -361,28 +361,14 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 - The GPU side has no practical PGO in ROCm's device compiler; its equivalent is the kernel
   sweeps already done (README steps 39-40).
 
-**F. The indexer batched over a verify step's tokens** (2026-11-03, long context only; README step 74)
-- Since step 221 the indexer of any forward of more than one token runs in slices of queries
-  (`idx_unit`, `src/rt_attn.cpp`; the scoring kernel of step 355): built and measured for a
-  prompt's units. What is left of this section is its last point, the measurement of a
-  verify step at a long context.
-- Today the indexer (layers 2, 8, 14, 20, 24, 28, 32, 36) runs one token at a time inside
-  `attn_prep`: ~6 launches per token, `idx_q_b` (fp8) and `idx_proj` (bf16) read again for every
-  token, ~76 us per token and source layer at short context (~3.4 ms of a 6-token code step).
-  Step 74 skips it while every compressed position is picked (<= 512: up to ~1,024 tokens on
-  layers 2-19, 512 on 20-39), so this only matters beyond that, where scoring also grows with
-  the context (`k_index_scores` over n / ratio keys, then `k_topk`).
-- Batched: the two projections, the rope and the fake quantization for all M tokens in one
-  launch each (they do not depend on the compressor's per-token state; `q_b` is already batched
-  the same way); one scores kernel for M queries with each token's own key count (a group
-  completed mid-chunk adds a key for the later tokens only), reading every key once for all M;
-  then the top-k per token (M blocks in one launch), the candidate blocks likewise.
-- Exactness: each token's scores and picks must equal the one-token path bit for bit (the
-  batched gemv rows already are; the scores kernel needs the same per-key reduction order, the
-  top-k the same tie rule); gate with an `attn_check`-style comparison and the 6,106-token
-  prompt.
-- Measure first: decode t/s against position (step 34's 0.3k / 7.4k / 29.6k points) and the
-  indexer's share of a verify step there.
+**F. The indexer at a long context** (measured in step 388)
+- It is the largest part of generation in a session to 257,000 tokens (22%), and the only one that grows with the context: a 3-token
+  step's 2.4 ms below 30,000 tokens are 22.4 at 250,000. In a prompt it is the largest part of die 0's work from ~110,000 tokens on.
+- Beyond 16,384 compressed positions the indexers of layers 24, 28, 32 and 36 choose among layer 20's candidate blocks only, but they score every
+  key and then mask (`k_mask_candidates_m`). Scoring only the candidates' 16,384 keys leaves out 28% of a token's scores at 30,000
+  tokens, 51% at 100,000, 58% at 250,000. At best 310 s of that session's 2,567 (`results/session-profile/indexer_bound.py`).
+- First a benchmark of the scoring alone (`tools/bench_index_scores.hip`): keys in scattered blocks of 8, a mask row per query, the selection over
+  fewer scores. The picks must stay bit for bit: the same order of a score's sum, and the same tie rule over the positions.
 
 ## Done
 
