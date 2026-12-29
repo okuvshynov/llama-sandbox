@@ -34,4 +34,13 @@ struct SamplerScratch {
   std::vector<double> p;
   std::vector<int32_t> cand;
 };
-int32_t sample_token(const float* logits, int n, const SamplerOptions& opt, uint64_t position, SamplerScratch* scratch = nullptr);
+// How near the choice was to another one (the token record, token_record.h). Sampled: the distance of the random number to
+// the nearest boundary with another token, as a share of the kept probability (0 to 1), and that token. Greedy: the
+// distance of the two greatest logits, and the second one's id. It is a guide, not a bound: with top-p a small change of the
+// logits can also change the order of two tokens or which are kept, and with them the boundaries. Without another token: margin infinite, other -1.
+struct SampleMargin {
+  double margin;
+  int32_t other;
+};
+int32_t sample_token(const float* logits, int n, const SamplerOptions& opt, uint64_t position, SamplerScratch* scratch = nullptr,
+                     SampleMargin* near = nullptr);

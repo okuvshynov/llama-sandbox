@@ -205,9 +205,10 @@ void k_repeat(const float* x, int n, int copies, float* y, hipStream_t s);
 void k_argmax(const float* x, int n, int* out, hipStream_t s);
 // rows of n: out[r] = the first index of row r's maximum (std::max_element's tie rule; README step 88)
 void k_argmax_rows(const float* x, int n, int rows, int* out, hipStream_t s);
-// the same with the value beside the index
-struct RowMax { int id; float v; };
-void k_max_rows(const float* x, int n, int rows, RowMax* out, hipStream_t s);
+// the same with the value, the second greatest (its id: the lowest on a tie; n without one) and the row's hash
+// (row_hash.h). The row is a part of a longer one that starts at its column c0: the hash counts from there, the ids do not
+struct RowPick { int id; float v; int id2; float v2; uint64_t hash; };
+void k_pick_rows(const float* x, int n, int rows, int c0, RowPick* out, hipStream_t s);
 // part [M][n] into y [M][stride] from column c0 on
 void k_place_cols(const float* part, int n, int M, float* y, int stride, int c0, hipStream_t s);
 // y[k] = bf16 table[*row][k] as f32, k < dim (a row picked by a device-side index)

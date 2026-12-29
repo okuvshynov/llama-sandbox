@@ -16390,3 +16390,44 @@ query there, the 1,032 reads of shared memory for a score and the barriers are g
 
 **Decision:** not kept. One query alone gains 0.08 ms at 250,000 keys, too little for a second kernel. What issue 269 names and nobody tried: at most 128 registers, so that two waves share a SIMD. What is left to gain:
 at 250,000 tokens these scores are ~3.8 ms of a 3-token step (layer 20 1.5 ms, layers 2, 8, 14 0.77 each), so a kernel twice as fast would save ~2 ms of ~70 (an estimate).
+
+## Step 392: a record of every token's logits: a hash, and how near the choice was
+
+**The question.** Once in 199 requests of the session check a reply was wrong (request 8, 2026-12-28), and it did not come again. A reply shows a wrong computation only when it changes a
+token, and then says neither when it began nor how large it was. What would show it, at a cost that lets it be always on?
+
+**What was added** (`apps/token_record.h`; on by default, `--no-token-record` turns it off). For every token of a reply:
+
+- a hash of all 129,280 logits it was chosen from (`src/row_hash.h`: a sum over the row, so the split head's dies add their parts);
+- the margin: when sampling, how far the random number was from the nearest boundary with another token; greedy, the distance of the two greatest logits; and the other token;
+- the step, the drafts it verified, the row in it, the experts' uses on the CPU, the time.
+
+A line per reply on stderr always; a line per token with `--token-log FILE`, which `scripts/serve.sh` and `tests/session_check.py` ask for. `tests/token_diff.py` gives the first position where two
+runs of a request differ. Sampling has the logits on the host already: the hash is 25 us a token, of a draw's 2,760. A greedy verify step does not bring them home: the kernel that finds the greatest
+one now finds the second and the hash too, 0.081 ms for 3 rows instead of 0.067.
+
+**Is the hash the same on every correct run?** It has to be, or it is of no use. Yes, wherever it was looked at:
+
+| runs | compared | result |
+|---|---|---|
+| the plain loop, the fastest settings, `spec-n5`; three prompts, sampled and greedy (`results/token-record/`) | 2,200 tokens, steps of 0 to 5 drafts | the same logits |
+| the session check's first 8 requests, twice (`--last 8`), to 55,000 tokens of context | 3,279 tokens | the same logits, the logged replies |
+
+**The wrong reply, looked at again.** It left the right one at token 23. The logits of that position, from a correct run: the right token has 1.4% of the kept probability, the wrong run's 1.6%, and its logit is
+0.118 greater. The nearest boundary, 0.0029 away, is with a third token. With random noise on every logit, 300 draws each:
+
+| noise (standard deviation) | the right token | the wrong run's | others |
+|---|---|---|---|
+| 0.001 | 300 | 0 | 0 |
+| 0.01 | 232 | 0 | 68 |
+| 0.03 | 160 | 0 | 140 |
+| 0.1 | 90 | 47 | 163 |
+
+So, if the 23 tokens before were computed from an intact context, the logits were off by about 0.1, not by a rounding. Token 22 was 0.0003 from another one and still came out right: a sign, not a proof, that the
+disturbance was not yet there or was small. The margin alone would have named the wrong neighbour: it is a guide, and the hash is the test.
+
+**Decision:** kept, on by default. The origin of the wrong reply is not found; the next one leaves the position and the step where its logits first differ. Not recorded: which layer.
+
+| check | result |
+|---|---|
+| `bin-hip/test-row-picks`, `bin/test-sampler`, `tests/token_diff.py --self-test`, new in `unit` | passed: the kernel against the host's sort and hash, with ties and in parts; 2,000 single bits turned, 2,000 other hashes; the margin against the plain sums |

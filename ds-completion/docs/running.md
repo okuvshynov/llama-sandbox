@@ -189,6 +189,11 @@ Options:
   cache's swaps, the refill. `scripts/expert_moves.py FILE` makes a page of it: the loads per
   second by kind and each die's slots at any moment of the run. About 70,000 lines for a long
   prompt and 200 tokens.
+- The token record, on by default: for every token of a reply a hash of the logits it was chosen from and how near the choice was to another
+  token (`apps/token_record.h`). Each reply ends with a line on stderr, `# logits: 1417 tokens' hashes, together ...; the nearest choice: ...`.
+  `--token-log FILE`: a line per token too; `scripts/serve.sh` and `tests/session_check.py` ask for it. `--no-token-record`: none of
+  it (`TOKEN_RECORD=0 scripts/serve.sh`). The logits of a position have the same bits on every run, so `tests/token_diff.py LOG LOG`
+  finds the first position where two runs of a request differ, also when the token did not. The file has the reply's token ids: as private as the reply.
 - `--record FILE`: the run as one JSON object: a few of its options, the prompt's token count and
   hash, the GPU clock setting (each card's level, or `"auto"`), the bytes read from storage during
   the load, the prompt and the generation (0: nothing waited for the disk), with `--spec` the

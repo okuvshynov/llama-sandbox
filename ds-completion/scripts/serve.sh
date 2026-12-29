@@ -13,12 +13,14 @@
 #                   the engine's "# context:" lines (where a request started, docs/requests.md)
 #   requests.jsonl  --log: one JSON line per request (docs/server.md "The log")
 #   dump/           --dump: per request its body, the rendered prompt, the raw reply, the message
+#   tokens.tsv      the engine's token record: per generated token the hash of its logits (apps/token_record.h)
 #   metrics.prom    GET /metrics, taken again every 60 s (the counters start at 0 with every start)
 #
 # PORT (default 8080): as baseUrl in pi's models.json.
 # MAX_CTX (default 262144): the engine's --max-ctx. A position costs ~6.4 KB on GPU 0: 262,144
 # take 1.7 GB of the room the home die otherwise gives to experts, 1,000,000 take 6.4 GB.
 # RESERVE_GB (default: the engine's 0.75): GPU memory left free on each GPU, --reserve-gb (docs/running.md).
+# TOKEN_RECORD (default 1; 0: no token record).
 # contextWindow in pi's models.json (~/.pi/agent/models.json, or under $PI_CODING_AGENT_DIR) must not be larger, or pi does not
 # compact a conversation before the engine refuses its prompt: the script warns if it is.
 set -u
@@ -37,6 +39,8 @@ mkdir -p "$DIR/dump" || exit 1
 # (--cache-wait, in FASTEST: the first request finds the cache ready; the server says it listens only then)
 ENGINE=("${FASTEST[@]}" --max-ctx "$MAX_CTX" --requests)
 [ -n "${RESERVE_GB:-}" ] && ENGINE+=(--reserve-gb "$RESERVE_GB")
+# the token record (apps/token_record.h): a line per generated token. TOKEN_RECORD=0: none
+if [ "${TOKEN_RECORD:-1}" = 0 ]; then ENGINE+=(--no-token-record); else ENGINE+=(--token-log "$DIR/tokens.tsv"); fi
 COMMIT=$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo '+changes')
 SERVER=(python3 server/ds_server.py --port "$PORT" --log "$DIR/requests.jsonl" --commit "$COMMIT" --dump "$DIR/dump" "$@" -- "${ENGINE[@]}")
 cached_gb=$(awk '/^Cached:/ {printf "%d", $2 / 1048576}' /proc/meminfo)

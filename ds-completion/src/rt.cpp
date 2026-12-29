@@ -148,18 +148,20 @@ std::vector<int32_t> Runtime::forward_chunk(const std::vector<int32_t>& toks, bo
       split_head->greedy(x, M, partial);
     } else {
       head_logits(x, M, logits_d);
-      k_argmax_rows(logits_d, (int)V, M, next_d, s);
+      k_pick_rows(logits_d, (int)V, M, 0, next_d, s);
     }
     mark("end");
     const auto t_h0 = Clock::now();  // README step 87: the verify step's tail on the steps track
     next.resize(M);
-    if (by_die) next = split_head->greedy_ids(M);
-    else CHECK(hipMemcpyAsync(next.data(), next_d, (size_t)M * 4, hipMemcpyDeviceToHost, s));
+    verify_picks_.resize(M);
+    if (by_die) verify_picks_ = split_head->greedy_picks(M);
+    else CHECK(hipMemcpyAsync(verify_picks_.data(), next_d, (size_t)M * sizeof(RowPick), hipMemcpyDeviceToHost, s));
     if (keep_verify_logits) {
       verify_logits_.resize((size_t)M * V);
       CHECK(hipMemcpyAsync(verify_logits_.data(), logits_d, (size_t)M * V * 4, hipMemcpyDeviceToHost, s));
     }
     CHECK(hipStreamSynchronize(s));
+    for (int t = 0; t < M; t++) next[t] = verify_picks_[t].id;
     trace_host("tail: the head's wait and the ids to host", t_h0, Clock::now(), 3);
   } else {
     mark("end");

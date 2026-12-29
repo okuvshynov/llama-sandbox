@@ -26,10 +26,10 @@ class SplitHead {
   // x [M][n_embd] -> y [M][n_vocab], both on the home die; y is whole for what follows on the home die's stream.
   // partial: the home die's scratch for its rows, M * n_vocab floats are enough
   void logits(const float* x, int M, float* y, float* partial);
-  // each row's greatest logit's id (the lowest on a tie, as k_argmax_rows) without the logits coming home:
-  // greedy issues the work, greedy_ids waits for every die and returns the ids
+  // each row's greatest logit (the lowest id on a tie, as k_argmax_rows), the second one and the row's hash without the
+  // logits coming home: greedy issues the work, greedy_picks waits for every die and returns the whole rows' ones
   void greedy(const float* x, int M, float* partial);
-  std::vector<int32_t> greedy_ids(int M);
+  std::vector<RowPick> greedy_picks(int M);
 
  private:
   struct Part {
@@ -37,7 +37,7 @@ class SplitHead {
     hipStream_t st = nullptr;
     uint16_t* w = nullptr;
     float* y = nullptr;        // [max_m][n]
-    RowMax *best = nullptr, *h_best = nullptr;
+    RowPick *best = nullptr, *h_best = nullptr;
     // the other dies' only
     float *x = nullptr, *partial = nullptr;
     float *h_y = nullptr, *y_home = nullptr;  // its logits on their way home, and there

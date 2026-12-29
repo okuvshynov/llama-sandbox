@@ -38,8 +38,8 @@ SplitHead::SplitHead(const uint16_t* w, int n_vocab, int n_embd, int max_m, cons
       CHECK(hipStreamSynchronize(p.st));
     }
     p.y = dalloc<float>((size_t)max_m * p.n);
-    p.best = dalloc<RowMax>(max_m);
-    CHECK(hipHostMalloc(&p.h_best, max_m * sizeof(RowMax), 0));
+    p.best = dalloc<RowPick>(max_m);
+    CHECK(hipHostMalloc(&p.h_best, max_m * sizeof(RowPick), 0));
     if (i) {
       p.x = dalloc<float>((size_t)max_m * E);
       p.partial = dalloc<float>((size_t)max_m * p.n);
@@ -111,20 +111,30 @@ void SplitHead::greedy(const float* x, int M, float* partial) {
   compute(x, M, partial);
   for (const Part& p : parts) {
     CHECK(hipSetDevice(p.dev));
-    k_max_rows(p.y, p.n, M, p.best, p.st);
-    CHECK(hipMemcpyAsync(p.h_best, p.best, (size_t)M * sizeof(RowMax), hipMemcpyDeviceToHost, p.st));
+    k_pick_rows(p.y, p.n, M, p.r0, p.best, p.st);
+    CHECK(hipMemcpyAsync(p.h_best, p.best, (size_t)M * sizeof(RowPick), hipMemcpyDeviceToHost, p.st));
   }
   CHECK(hipSetDevice(home));
 }
 
-std::vector<int32_t> SplitHead::greedy_ids(int M) {
+std::vector<RowPick> SplitHead::greedy_picks(int M) {
   for (const Part& p : parts) CHECK(hipStreamSynchronize(p.st));
-  std::vector<int32_t> ids(M);
+  std::vector<RowPick> out(M);
   for (int m = 0; m < M; m++) {
-    float v = parts[0].h_best[m].v;
-    ids[m] = parts[0].h_best[m].id;
-    for (const Part& p : parts)  // in the order of the rows, so a tie stays with the lower id
-      if (p.h_best[m].v > v) v = p.h_best[m].v, ids[m] = p.r0 + p.h_best[m].id;
+    RowPick r = parts[0].h_best[m];
+    for (size_t i = 1; i < parts.size(); i++) {  // in the order of the rows, so a tie stays with the lower id
+      const Part& p = parts[i];
+      const RowPick& b = p.h_best[m];
+      if (b.v > r.v) {
+        const bool own = b.v2 > r.v;  // its second one, or the one that was first (the lower id on a tie)
+        r.id2 = own ? p.r0 + b.id2 : r.id, r.v2 = own ? b.v2 : r.v;
+        r.id = p.r0 + b.id, r.v = b.v;
+      } else if (b.v > r.v2) {
+        r.id2 = p.r0 + b.id, r.v2 = b.v;
+      }
+      r.hash += b.hash;
+    }
+    out[m] = r;
   }
-  return ids;
+  return out;
 }

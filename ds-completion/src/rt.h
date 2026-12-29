@@ -142,6 +142,8 @@ class Runtime {
   // valid until the next verify().
   bool keep_verify_logits = false;
   const float* verify_logits(int i) const { return verify_logits_.data() + (size_t)i * hp.n_vocab; }
+  // the greedy choice after chunk[i], the second one and the hash of its logits; valid until the next verify()
+  const RowPick& verify_pick(int i) const { return verify_picks_[i]; }
   // most tokens one forward runs at once: a prompt chunk (prefill); a verify chunk is at most
   // DSpark::kMaxChunk. Per-token buffers are sized by it.
   static constexpr int kChunk = 512;
@@ -536,7 +538,8 @@ class Runtime {
   // Not a row per token: logits_d [kMaxChunk][n_vocab], a verify chunk's; partial, the f32 and
   // bf16 GEMVs' partial sums
   float *x, *t1, *qr, *q, *kvv, *o, *oa, *y, *ysh, *logits_d, *partial;
-  int* next_d = nullptr;  // a verify chunk's argmax ids (README step 88)
+  RowPick* next_d = nullptr;  // a verify chunk's greatest logits (README step 88)
+  std::vector<RowPick> verify_picks_;  // on the host
   std::vector<float> verify_logits_;  // [chunk][n_vocab], with keep_verify_logits
   // activation codes + scales for the GEMVs, two sets: A holds a layer input (x) that several
   // GEMVs read, B the intermediate ones (qr, o, oa, act, engram rows); up to 32768 values each

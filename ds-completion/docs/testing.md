@@ -167,7 +167,7 @@ prompt at full speed; the claim rests on a chain, each link checked by its own t
 | 3 | our rounding functions are the reference's, bit for bit | `test-fakequant` |
 | 4 | each layer of our code, given the reference's input, gives the reference's output | `ds-test` per layer, on the golden sets |
 | 5 | the layers together give the reference's logits | `ds-test --e2e` and `ref/compare_logits.py` |
-| 6 | the selection kernels, the sampler and the draft are the reference's or meet their own specification | `test-topk` with `ref/check_topk.py`, `test-sampler`, `ref/compare_dspark.py` |
+| 6 | the selection kernels, the sampler and the draft are the reference's or meet their own specification | `test-topk` with `ref/check_topk.py`, `test-sampler`, `test-row-picks`, `ref/compare_dspark.py` |
 | 7 | everything faster than "one token at a time on one placement" changes no output: prompt chunks, speculation, the expert cache, sessions, requests, the server | outputs against stored outputs (sections 4.3 to 4.5) |
 
 Links 1 to 6 compare against the reference. Link 7 compares the product against itself: the
@@ -250,6 +250,8 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 | `bin-hip/bench-kernels --bitwise` | the batched (M-token) kernels | the one-token kernels: bit-identical | GPU | 1 s | auto |
 | `bin-hip/bench-index-cands 0` | the later indexers' selections inside the candidate blocks (step 389), 1 to 32 queries, 16,385 to 250,000 keys | every key scored, then masked: the same picks in the same order | GPU | 0.6 s | auto |
 | `bin-hip/bench-topk 0` | the selection of 512 with long rows in chunks (step 390), 1 to 32 queries, 513 to 250,000 keys | the kernel until step 390, one block a row: the same picks in the same order | GPU | 0.5 s | auto |
+| `bin-hip/test-row-picks` | a greedy step's rows (step 392): the first and the second logit and the row's hash, whole and in parts | the host's sort and `row_hash` on rows with and without ties; 2,000 single bits turned change the hash | GPU | 1 s | auto |
+| `python3 tests/token_diff.py --self-test` | the comparison of two token records | made-up records | nothing | 0.1 s | auto |
 | `python3 tests/kernel_regs_check.py` | the prompt's fp8 kernel (step 363) keeps no registers in memory: with a spill it gives the right bits 8 times slower | the built object's own count | a build | 0.1 s | auto |
 | `python3 tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed (also with a special token's spelling written out as text, step 341), streams, refusals, cancels, metrics, logs | canned replies from `tests/fake_engine.py`, cut into tokens as the model's are | both releases' `encoding.py` (`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/`) | 9 s | auto |
 | `python3 tests/boot_test.py` | `scripts/boot`: the fans' and the clock's scripts of root, and `install.sh` (its eight files, the pool's size from the model, `--remove`). Not checked: that the units start at a boot, which is seen on a machine with them installed | the values expected in a tree of files that stands for `/sys`, and in a directory that stands for `/` | no root, no model | 0.3 s | auto |
@@ -362,6 +364,7 @@ What each test says when it fails, and what only says where:
 | `scripts/records.py` on two sets of records | a comparison outside the repeats' spread | the prompt and configuration, not the cause |
 | the engine's `# context:` lines, the server's `--log` and `--dump` | none | what a request did and why |
 | `--log-experts FILE` with `tests/expert_log_check.py FILE` (step 353) | yes: a pair enters the table only at a slot whose bytes are its own and once; a load only into a slot with no pair in the table | the log's line, the pair and the slot |
+| the token record (`--token-log`) with `tests/token_diff.py` (step 392) | two runs of one request: every position's logits | the first position whose logits differ, its step, its row in the step, how near its choice was; not the layer |
 | `tests/moves_check.py` (step 373; in `default` and `complete`) | yes: the row above, for long prompts, cancelled and not, with short ones between them, on one engine with the fastest settings; and at the end no slot without an expert or a load | the log's line; `data/moves-check/moves.log` |
 
 ## 6. What each test needs

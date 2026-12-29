@@ -15,7 +15,8 @@ takes minutes longer, and its own reply still has to be the logged one.
 The seconds are recorded, without a verdict: a line per stretch of the context into results/speed/session.tsv (a whole run without more options, at the full clock).
 --last N: the first N requests only. --rounds R: all of it R times on one engine, for a fault that comes and goes. DIR (default
 data/session-check/, not in git: it is private) gets engine.txt, the engine's stderr; replay.jsonl, a line per request, and from
-which byte of engine.txt its lines are; reply-*.json, the ids and text of a wrong reply.
+which byte of engine.txt its lines are; tokens.tsv, the token record (apps/token_record.h), which tests/token_diff.py compares
+with another run's; reply-*.json, the ids and text of a wrong reply.
 With `-- --profile` DIR is what results/session-profile/report.py reads.
 """
 import gzip
@@ -98,7 +99,7 @@ def main():
         return 1
     reqs = [r for r in requests() if r[0]['request'] <= last]
     os.makedirs(out, exist_ok=True)
-    eng.CONFIGS['session'] = eng.CONFIGS['full'] + ['--prefill-load', '--max-ctx', '262144'] + more
+    eng.CONFIGS['session'] = eng.CONFIGS['full'] + ['--prefill-load', '--max-ctx', '262144'] + ([] if '--no-token-record' in more else ['--token-log', out + '/tokens.tsv']) + more
     e = eng.Engine('session', out + '/engine.txt')
     print('#', e.command(), flush=True)
     rows, bad, clock = [], [], sclk()
@@ -156,7 +157,8 @@ def main():
     if bad:
         first = bad[0]['request']
         print(f'FAILED. Again, only up to the first one: tests/session_check.py --last {first} --out data/session-check-again\n'
-              '  the same wrong reply: the computation changed; the logged one: a fault that comes and goes (--rounds; the kernel log)')
+              '  the same wrong reply: the computation changed; the logged one: a fault that comes and goes (--rounds; the kernel log)\n'
+              f'The first token whose logits differ: tests/token_diff.py {out}/tokens.tsv data/session-check-again/tokens.tsv')
     return 1 if bad or rc else 0
 
 
