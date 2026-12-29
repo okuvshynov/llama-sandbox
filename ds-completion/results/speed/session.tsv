@@ -1,0 +1,2 @@
+# tests/session_check.py (scripts/check.py session): the seconds of a real session by the length of the context at a request; "+": engine sources not in the commit
+commit	date	context	requests	new_tokens	prompts_s	tokens	replies_s

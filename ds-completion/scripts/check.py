@@ -6,6 +6,8 @@
   scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on three long ones (to 30,504
                                tokens), and two of them with the fastest settings (recorded); a line per prompt into results/speed/history.tsv
                                (~17 min; more when a start waits long)
+  scripts/check.py session     a real coding session of 41 requests again, to 257,000 tokens of context, every reply against the logged one (~45 min): when
+                               the person asks for it; it needs the session's file, which is private and not in git (tests/session_check.py)
   scripts/check.py complete    default, then everything else with a verdict, then speed: when the person asks for it (72 min right after a boot, step 210)
   scripts/check.py default|speed|complete --store    the same, and what the checks gave becomes what is expected
 
@@ -126,6 +128,8 @@ MOVES = ('moves: the experts around a long prompt and a cancelled one, every slo
 DEFAULT = UNIT + [TOKENS] + LOGITS + [cases('default'), MOVES, SESSION]
 SPEED = [('speed: the held-out prompts and the long prompts in fresh processes', [PY, 'tests/speed_check.py'], FULL,
           'its output has each prompt against its baseline and says how to look further')]
+LONG_SESSION = [('session: a real session of 41 requests to 257,000 tokens of context', [PY, 'tests/session_check.py'], FULL,
+                 'its output names the request, where the replies part, and the command that tells a changed computation from a fault that comes and goes')]
 PROD = ['bin-hip/ds-completion', '-m', MODEL, '--rt', F8, '--placement', 'placements/study30.txt', '--canon']
 CACHE = ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']
 COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), MOVES, SESSION] + [
@@ -145,13 +149,13 @@ COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), MOVES, SESSION] + [
     ('a long prompt from a file: 2,731 tokens in chunks of 512', [PY, 'tests/record_check.py', 'fnv1a64:44f0fd08f1213cc5'] + PROD + ['-f', 'tests/data/long-prompt.txt', '-n', '40'],
      [MODEL, F8], 'the logits check on readme1100 (the same chunks); then the prompt cut shorter'),
 ] + SPEED
-RUNS = {'unit': UNIT, 'default': DEFAULT, 'speed': SPEED, 'complete': COMPLETE}
-WAITS = {'default': 2, 'speed': 11, 'complete': 24}  # the starts of a run that wait for the registration of the expert tensors
-LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py')  # long: their lines are shown as they come
+RUNS = {'unit': UNIT, 'default': DEFAULT, 'speed': SPEED, 'session': LONG_SESSION, 'complete': COMPLETE}
+WAITS = {'default': 2, 'speed': 11, 'session': 1, 'complete': 24}  # the starts of a run that wait for the registration of the expert tensors
+LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py', 'session_check.py')  # long: their lines are shown as they come
 # the checks that use neither the GPUs nor many threads: started together at the beginning, beside the others (their lines come as
 # they end). Before the first check whose engine's replies are timed (cases, moves, speed), the run waits for all of them
 BESIDE = ('test-fakequant', 'test-sampler', 'kernel_regs_check.py', 'test_server.py', 'boot_test.py', 'session_trace_test.py', 'status_check.py', 'tokenize_check.py')
-TIMED = ('cases_check.py', 'moves_check.py', 'speed_check.py')
+TIMED = ('cases_check.py', 'moves_check.py', 'speed_check.py', 'session_check.py')
 STORING = ('speed_check.py', 'cases_check.py')  # the checks that keep their own expectation and take --store
 
 

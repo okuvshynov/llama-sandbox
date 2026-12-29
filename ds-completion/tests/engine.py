@@ -94,11 +94,11 @@ class Engine:
     def command(self):
         return ' '.join(c.replace(HOME, '~') for c in self.cmd)
 
-    def request(self, head, text):
-        """head: the header without bytes= ("gen n=300 temp=1 seed=1"). -> Reply, or None: an error line, or the engine is gone (see .said, .alive())"""
+    def request(self, head, text, spans=None):
+        """head: the header without bytes= ("gen n=300 temp=1 seed=1"); spans: the text's special tokens as docs/requests.md writes them. -> Reply, or None: an error line, or the engine is gone (see .said, .alive())"""
         body = text.encode('utf-8')
         try:
-            self.p.stdin.write(f'{head} bytes={len(body)}\n'.encode() + body)
+            self.p.stdin.write(f'{head} bytes={len(body)}{"" if spans is None else f" spans={len(spans)}"}\n'.encode() + body + (spans or '').encode())
             self.p.stdin.flush()
         except (BrokenPipeError, ValueError):
             self.said = '(closed)'
