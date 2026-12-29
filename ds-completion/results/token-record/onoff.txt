@@ -1,0 +1,67 @@
+# the token record on (with --token-log) and off, alternating: python3 results/token-record/configs.py plain plain:--no-token-record (twice) full full:--no-token-record (twice)
+# commit 9ad8777, sclk 6 before and after, 2026-12-29; a line per reply as in configs.txt. All six together, t/s:
+#   plain: on 24.02, 24.03; off 24.06, 24.10.   full: on 42.71, 42.77; off 42.94, 42.86
+13:35:53 plain ready 10.1
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 25.2
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 25.1
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 21.1
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 25.7
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 24.8
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 21.6
+exit 0
+13:36:55 plain:--no-token-record ready 10.0
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 25.3
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 25.2
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 21.1
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 25.8
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 24.8
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 21.6
+exit 0
+13:37:57 plain ready 10.0
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 25.2
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 25.2
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 21.1
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 25.7
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 24.8
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 21.6
+exit 0
+13:39:00 plain:--no-token-record ready 10.1
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 25.3
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 25.2
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 21.1
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 25.8
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 24.9
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 21.7
+exit 0
+13:40:41 full ready 48.8
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 44.0
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 45.2
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 34.9
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 48.8
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 49.2
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 34.7
+exit 0
+13:42:05 full:--no-token-record ready 48.8
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 44.8
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 45.6
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 35.0
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 48.9
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 49.3
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 34.6
+exit 0
+13:43:30 full ready 49.8
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 44.4
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 45.1
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 34.9
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 48.9
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 49.3
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 34.6
+exit 0
+13:44:54 full:--no-token-record ready 48.6
+  n=200 temp=1 top_p=0 tcp-udp 200 fnv1a64:5f9154a493b133db 44.7
+  n=200 temp=1 top_p=0 py-lru 200 fnv1a64:c724f0bfecd8fca7 45.3
+  n=150 temp=1 top_p=0 zh-travel 150 fnv1a64:56a876d4ddfd386b 35.0
+  n=200 temp=0 top_p=1 tcp-udp 200 fnv1a64:1cd8ce81db14be13 48.9
+  n=200 temp=0 top_p=1 py-lru 200 fnv1a64:9ee527f82329811e 49.2
+  n=150 temp=0 top_p=1 zh-travel 150 fnv1a64:75d2bfa4df661462 34.6
+exit 0

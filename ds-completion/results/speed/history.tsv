@@ -793,3 +793,16 @@ ad7e1ec	2026-12-28T18:27:02-05:00	6,6,6,6	long	--dspark --spec --canon --cache-l
 42d5aed	2026-12-29T11:28:03-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	149.39	128	22.31
 42d5aed	2026-12-29T11:30:24-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head --prefill-load --chat	p20000	6109	409.72	261	38.40
 42d5aed	2026-12-29T11:30:24-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head --prefill-load --chat	p30k	30507	568.15	300	50.49
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	cpp-matrix	25	40.78	300	58.28
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	geometry	55	43.40	350	59.53
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	ja-email	31	38.00	206	44.69
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	py-lru	27	42.71	300	56.30
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	sql-report	49	44.62	300	52.62
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	summary-json	91	64.36	103	56.03
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	tcp-udp	20	34.72	300	51.46
+9ad8777	2026-12-29T13:19:54-05:00	6,6,6,6	heldout	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head	zh-travel	17	27.41	300	41.95
+9ad8777	2026-12-29T13:28:11-05:00	6,6,6,6	prefill	--canon --prefill-load	p20000	6106	354.57	128	23.88
+9ad8777	2026-12-29T13:28:11-05:00	6,6,6,6	prefill	--canon --prefill-load	p30k	30504	546.76	12	17.85
+9ad8777	2026-12-29T13:28:11-05:00	6,6,6,6	prefill	--canon --prefill-load	p6000	1989	148.51	128	22.37
+9ad8777	2026-12-29T13:30:31-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head --prefill-load --chat	p20000	6109	410.14	261	37.61
+9ad8777	2026-12-29T13:30:31-05:00	6,6,6,6	long	--dspark --spec --canon --cache-loads 800 --cache-period 8 --cache-wait --split-head --prefill-load --chat	p30k	30507	567.36	300	50.57

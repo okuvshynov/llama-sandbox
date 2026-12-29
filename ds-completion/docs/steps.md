@@ -16431,3 +16431,7 @@ disturbance was not yet there or was small. The margin alone would have named th
 | check | result |
 |---|---|
 | `bin-hip/test-row-picks`, `bin/test-sampler`, `tests/token_diff.py --self-test`, new in `unit` | passed: the kernel against the host's sort and hash, with ties and in parts; 2,000 single bits turned, 2,000 other hashes; the margin against the plain sums |
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| the record on, with its file, and off, alternating, twice each (`results/token-record/onoff.txt`) | the same replies; six replies together 24.02 and 24.03 t/s against 24.06 and 24.10 in the plain loop, 42.71 and 42.77 against 42.94 and 42.86 with the fastest settings: 0.2% and 0.4% |
+| `scripts/check.py default` | all checks passed |
+| `scripts/check.py speed` | all checks passed: generation 52.61 t/s (52.23), prompts 354.6 and 546.8 at 6,106 and 30,504 tokens (+1.7%, +1.2%: inside the noise). 1,989 tokens 148.5 (+3.1%): not claimed, the baseline stays |
