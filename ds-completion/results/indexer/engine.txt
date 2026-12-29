@@ -1,0 +1,57 @@
+# step 389: the later indexers' selections, every key scored and masked against k_index_topk_in_candidates_m ("inside"), ms a layer
+# bin-hip/bench-index-cands 20 (medians); commit bdcb65a+the change; sclk 6; 2026-12-29 00:14
+    keys   M |   scores     mask   select      all |   inside |  ratio  the picks | the source's blocks
+   16385   1 |    0.084    0.017    0.132    0.205 |    0.205 | x 1.00  the same | 0.065
+   16385   2 |    0.128    0.016    0.130    0.248 |    0.252 | x 0.98  the same | 0.084
+   16385   3 |    0.172    0.013    0.128    0.292 |    0.300 | x 0.97  the same | 0.082
+   16385   6 |    0.310    0.014    0.141    0.443 |    0.461 | x 0.96  the same | 0.083
+   16385  32 |    1.179    0.018    0.170    1.342 |    1.595 | x 0.84  the same | 0.099
+   16390   1 |    0.080    0.013    0.127    0.199 |    0.200 | x 0.99  the same | 0.063
+   16390   2 |    0.126    0.013    0.126    0.244 |    0.249 | x 0.98  the same | 0.082
+   16390   3 |    0.172    0.013    0.125    0.289 |    0.299 | x 0.97  the same | 0.081
+   16390   6 |    0.310    0.013    0.134    0.435 |    0.454 | x 0.96  the same | 0.082
+   16390  32 |    1.180    0.018    0.167    1.341 |    1.606 | x 0.84  the same | 0.095
+   20001   1 |    0.095    0.013    0.135    0.222 |    0.193 | x 1.15  the same | 0.065
+   20001   2 |    0.141    0.013    0.137    0.273 |    0.248 | x 1.10  the same | 0.065
+   20001   3 |    0.189    0.013    0.139    0.320 |    0.298 | x 1.08  the same | 0.086
+   20001   6 |    0.331    0.014    0.150    0.473 |    0.457 | x 1.04  the same | 0.087
+   20001  32 |    1.150    0.021    0.198    1.344 |    1.593 | x 0.84  the same | 0.108
+   30000   1 |    0.101    0.013    0.164    0.257 |    0.182 | x 1.41  the same | 0.086
+   30000   2 |    0.148    0.013    0.179    0.318 |    0.245 | x 1.30  the same | 0.088
+   30000   3 |    0.196    0.014    0.180    0.366 |    0.298 | x 1.23  the same | 0.088
+   30000   6 |    0.338    0.015    0.180    0.513 |    0.447 | x 1.15  the same | 0.090
+   30000  32 |    1.519    0.026    0.277    1.802 |    1.598 | x 1.13  the same | 0.121
+   60000   1 |    0.182    0.013    0.312    0.484 |    0.195 | x 2.48  the same | 0.101
+   60000   2 |    0.279    0.014    0.328    0.599 |    0.264 | x 2.27  the same | 0.101
+   60000   3 |    0.380    0.015    0.327    0.700 |    0.314 | x 2.23  the same | 0.103
+   60000   6 |    0.669    0.018    0.327    0.990 |    0.463 | x 2.14  the same | 0.118
+   60000  32 |    3.171    0.038    0.519    3.705 |    1.596 | x 2.32  the same | 0.183
+  100000   1 |    0.302    0.014    0.493    0.789 |    0.207 | x 3.80  the same | 0.101
+  100000   2 |    0.476    0.016    0.490    0.960 |    0.257 | x 3.73  the same | 0.114
+  100000   3 |    0.649    0.017    0.490    1.135 |    0.309 | x 3.67  the same | 0.115
+  100000   6 |    1.163    0.021    0.536    1.698 |    0.457 | x 3.71  the same | 0.124
+  100000  32 |    5.572    0.053    0.814    6.421 |    1.607 | x 3.99  the same | 0.244
+  150000   1 |    0.425    0.015    0.884    1.301 |    0.208 | x 6.25  the same | 0.138
+  150000   2 |    0.677    0.017    0.897    1.560 |    0.257 | x 6.06  the same | 0.154
+  150000   3 |    0.929    0.019    0.891    1.823 |    0.313 | x 5.82  the same | 0.158
+  150000   6 |    1.665    0.025    1.030    2.689 |    0.465 | x 5.78  the same | 0.184
+  150000  32 |    7.987    0.073    1.249    9.286 |    1.610 | x 5.77  the same | 0.306
+  250000   1 |    0.672    0.016    1.144    1.816 |    0.210 | x 8.66  the same | 0.198
+  250000   2 |    1.080    0.020    1.166    2.248 |    0.270 | x 8.32  the same | 0.219
+  250000   3 |    1.491    0.023    1.493    2.985 |    0.322 | x 9.26  the same | 0.224
+  250000   6 |    2.663    0.032    1.711    4.385 |    0.474 | x 9.25  the same | 0.243
+  250000  32 |   12.805    0.112    1.957   14.850 |    1.630 | x 9.11  the same | 0.506
+
+# bin-hip/bench-index-scores 10, the engine's kernel (four shapes): before the arithmetic was a function of its own, and after
+  k_index_scores_m (the engine's)                               2.129 ms  1876.8 e9 multiply-adds/s  x3.47  the same bits
+  k_index_scores_m (the engine's)                               1.138 ms  1756.8 e9 multiply-adds/s  x3.28  the same bits
+  k_index_scores_m (the engine's)                               0.653 ms  1530.7 e9 multiply-adds/s  x2.67  the same bits
+  k_index_scores_m (the engine's)                               0.147 ms  1353.6 e9 multiply-adds/s  x2.37  the same bits
+  k_index_scores_m (the engine's)                               1.535 ms  2604.0 e9 multiply-adds/s  x4.83  the same bits
+  k_index_scores_m (the engine's)                               0.826 ms  2418.9 e9 multiply-adds/s  x4.52  the same bits
+  k_index_scores_m (the engine's)                               0.478 ms  2091.2 e9 multiply-adds/s  x3.66  the same bits
+  k_index_scores_m (the engine's)                               0.117 ms  1702.7 e9 multiply-adds/s  x2.98  the same bits
+# registers (tests/kernel_regs_check.py's reader): index_scores_m_kernel before / after
+   _Z21index_scores_m_kernelPKfiS0_iiiS0_fPfii vgprs 256 spilled 1
+   _Z21index_scores_m_kernelPKfiS0_iiiS0_fPfii vgprs 216 spilled 0
+   _Z20cand_scores_m_kernelPKfiS0_iiS0_fPKiiiPf vgprs 252 spilled 0

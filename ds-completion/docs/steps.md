@@ -16251,3 +16251,69 @@ with the loads, 516 take 5.4 without. The least length for the loads, 700, looks
 looked until an hour later. The session check now reads the clocks after every request and does not record the seconds of a slow run. The profile above is from before.
 
 **Decision:** first the indexer (`docs/plan.md`, F), a benchmark before anything in the engine; then the least length for the loads.
+
+## Step 389: the indexers above layer 20 score only the candidates' keys
+
+**The question.** In step 388's session the indexer was 22% of generation. Beyond 16,384 compressed positions the indexers of layers 24, 28, 32 and 36 choose among layer 20's 2,048 blocks
+of 8 keys, but they scored every key and masked the rest. What does it give to score only the candidates?
+
+**Expected.** At best 12% of that session (step 388's bound); from the benchmark's first version (`results/indexer/cands.txt`, `session_estimate.txt`) 310 s of its 2,567: 230 of generation, 80 of the prompts.
+
+**The change** (`k_index_topk_in_candidates_m`, `src/kernels.hip`). Four launches in place of three: the source's mask of a query as an ascending list of blocks; the scores of those blocks' keys, one after
+another; `topk_kernel` over these 16,384; the picks' places back to positions. The list ascends, so the order of the picks and the rule for ties are the ones of the whole row. The masks stay what the
+layers hand on, so the prompt's carry is as it was. The one-token path uses it too. `DS_IDX_CANDS_ONE` is the old way.
+
+**The kernels alone** (`tools/bench_index_cands.hip`, `results/indexer/engine.txt`), ms a layer, 3 queries as in a verify step:
+
+| keys | every key: scores, mask, selection | only the candidates |
+|---|---|---|
+| 20,001 | 0.32 | 0.30 |
+| 30,000 | 0.37 | 0.29 |
+| 100,000 | 1.14 | 0.30 |
+| 250,000 | 2.95 | **0.32** |
+
+- A slice of 32 queries of a prompt is slower up to ~25,000 keys (1.59 ms for 1.34 at 20,001) and faster after (1.63 for 14.85 at 250,000). No rule for it: at most 0.1 s of such a prompt.
+- **Half of the old time was the selection**, not the scores: one block of threads scans a query's whole row. Layers 2, 8, 14 and 20 still do that (`docs/plan.md`, F).
+
+**A second gain, not looked for.** The arithmetic of a score is now a function that both kernels call, and the kernel for every key became 1.4 times faster by that, with the same bits:
+2.13 -> 1.54 ms for 32 queries at 30,504 keys. The table's left column is with it (before: 3.38 at 250,000). Why (`results/indexer/counters.txt`, the code and `rocprofv3`'s counters):
+- Not the registers. The first guess was the one it had spilled (256 registers, now 216 and none): that is one store and one load beside 4,112 multiply-adds.
+- The compiler puts the same instructions in another order. A value of the query is read from shared memory 27 instructions before its use, not 17, and the waits let other
+  reads stay on their way, where 233 of 277 had waited for all of them. A wave this large is alone on its SIMD, so nothing else runs while it waits.
+- The counters say so: the same count of vector and shared-memory instructions, no bank conflicts, and the arithmetic units busy 41% of the time, not 29.
+- 41% is still low: a kernel of at most 128 registers would have two waves a SIMD. Not tried.
+
+Tried for the candidates' kernel and without effect: five orders of its loads, the arithmetic in place, 4 or 16 heads a pass. 128 threads a block for 256: 11% faster with 32 queries, the same with 1 to 6.
+
+**In the engine**, 30,507 tokens and 300 generated, the builds in turn (`results/indexer/ab-30507.txt`), the same output:
+
+| | prompt, t/s | generation, t/s |
+|---|---|---|
+| before | 560.3, 559.9 | 48.65, 47.68 |
+| after | 566.9, 567.0 (+1.2%) | 50.16, 50.53 (+4.5%) |
+
+This context is near the threshold, where the least was expected. The plain loop: the same output, 21.2 -> 21.6 t/s (one run each).
+
+| check | result |
+|---|---|
+| `DS_IDX_CHECK=1` on that prompt and 200 tokens | 99,147 queries against every key scored alone, 10,050 with candidates: 0 differ |
+| `bin-hip/bench-index-cands 0`, now in `unit` | 40 shapes, 16,385 to 250,000 keys, 1 to 32 queries: the same picks |
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all passed (377 s) |
+| `scripts/check.py speed`: generation, the held-out prompts (short: no candidates there) | 52.11 t/s against 52.23: the same; the same bytes |
+| the prompt, 1,989 / 6,106 / 30,504 tokens | 146.3 / 354.3 / 546.5 t/s against 144.0 / 348.6 / 540.3: the same within the check's limits |
+| `scripts/check.py session`: 41 requests to 257,000 tokens | 41 of 41 replies the logged ones; 2,226 s; the clocks at level 6 throughout |
+
+**The long session** (`results/speed/session.tsv`, its first timings), seconds against the ones the session logged when it was used, an older engine on the machine with huge pages:
+
+| context at the request | prompts | replies |
+|---|---|---|
+| to 50,000 | 106 for 108 (-2%) | 37 for 38 (-2%) |
+| 50,000-100,000 | 117 for 125 (-6%) | 77 for 81 (-5%) |
+| 100,000-150,000 | 123 for 140 (-12%) | 93 for 102 (-9%) |
+| 150,000-200,000 | 114 for 137 (-17%) | 561 for 642 (-13%) |
+| 200,000 and more | 138 for 175 (-21%) | 793 for 947 (-16%) |
+| all | 598 for 685 (-12.7%) | 1,561 for 1,810 (-13.8%): 38.0 t/s for 32.8 |
+
+- Together 2,159 s for 2,495, 13.5% less; the estimate was 12%. Not an A/B: the engines and the machines differ by more than this step. That the gain grows with the context is
+  what this change should do. Step 388's replay on this machine took 2,567 s without its request 9, but with `--profile`.

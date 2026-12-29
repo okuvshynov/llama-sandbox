@@ -113,14 +113,18 @@ void k_candidate_blocks(const float* score, int n, int block, int topk_blocks, f
                         hipStream_t s);
 // score[i] = -inf where keep[i / block] == 0 (a later indexer scores only inside the candidates)
 void k_mask_candidates(float* score, int n, int block, const uint8_t* keep, hipStream_t s);
-// The two for M queries at positions pos0 .. (step 348), on k_index_scores_m's rows; every query
+// The first for M queries at positions pos0 .. (step 348), on k_index_scores_m's rows; every query
 // has more blocks than topk_blocks. Row y of keep is at keep + y * keep_stride and is zeroed
 // whole; bscore: [M][(pos0 + M) / ratio / block + 1], bidx: [M][topk_blocks]. Every row as the
 // one-query functions, bit for bit
 void k_candidate_blocks_m(const float* score, int stride, int pos0, int ratio, int M, int block, int topk_blocks, float* bscore,
                           int* bidx, uint8_t* keep, size_t keep_stride, hipStream_t s);
-void k_mask_candidates_m(float* score, int stride, int pos0, int ratio, int M, int block, const uint8_t* keep, size_t keep_stride,
-                         hipStream_t s);
+// A later indexer's selections inside the candidates (step 389): what k_index_scores, k_mask_candidates and k_topk give for each query,
+// bit for bit, with only the candidates' keys scored. keep: the source's rows; idx [M][k]; scratch: blocks [M][topk_blocks],
+// score [M][topk_blocks * block]
+void k_index_topk_in_candidates_m(const float* q, int n_head, int dim, const float* keys, int pos0, int ratio, int M, const float* w, float wscale,
+                                  int block, int topk_blocks, const uint8_t* keep, size_t keep_stride, int k, int* idx, int* blocks,
+                                  float* score, hipStream_t s);
 
 // ---- compressor (Compressor.forward, decode) ----
 

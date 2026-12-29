@@ -1,0 +1,16 @@
+# step 389: index_scores_m_kernel before and after its arithmetic became a function of its own: hardware counters, medians of 6 launches
+# rocprofv3 --pmc SET --kernel-include-regex index_scores_m_kernel -- bench-index-scores 5 (a run per set), the benchmark linked with the kernels of commit 5e1a409 and with
+#   step 389's; die 0, sclk 6; 2026-12-29 00:22. 32 queries, 30,504 keys (the first shape of the benchmark)
+counter             before       after
+GRBM_GUI_ACTIVE     3,453,017    2,482,111    cycles with the die busy
+VALUBusy            29.3%        40.8%        the share of the time the arithmetic units work
+SQ_INSTS_VALU       64,792,512   64,792,512   vector instructions, all waves
+LDSInsts            16,476.8     16,476.8     shared-memory instructions a work-item
+LDSBankConflict     0            0
+SQ_WAVES            960          960
+# from the compiled code of its loop, one wave
+instructions                                          5,499     6,173
+of them multiply-adds / shared-memory reads / waits   4,112 / 1,032 / 277     4,112 / 1,032 / 952
+waits that let nothing be outstanding (lgkmcnt(0))    233       6
+from a shared-memory read to its first use, median    17        27 instructions
+registers / spilled                                   256 / 1   216 / 0

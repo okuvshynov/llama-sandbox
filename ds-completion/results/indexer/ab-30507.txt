@@ -1,0 +1,9 @@
+# step 389: a 30,507-token prompt and 300 tokens with scripts/fastest.sh's settings, the builds in turn; then the plain loop, 100 tokens
+# old: commit 5e1a409's engine sources (before the change), new: with it; prompts/ds-completion-readme-ddf9b43.md --chat; sclk 6; 2026-12-29 00:04
+# the last column: sha256 of the output
+00:06:27 old 0: # prompt: 30507 tokens in 54.45 s = 560.31 t/s; generation: 300 tokens in 6.17 s = 48.65 t/s 19878a6dd3d0
+00:08:23 new 0: # prompt: 30507 tokens in 53.81 s = 566.93 t/s; generation: 300 tokens in 5.98 s = 50.16 t/s 19878a6dd3d0
+00:10:21 old 1: # prompt: 30507 tokens in 54.48 s = 559.93 t/s; generation: 300 tokens in 6.29 s = 47.68 t/s 19878a6dd3d0
+00:12:17 new 1: # prompt: 30507 tokens in 53.80 s = 567.03 t/s; generation: 300 tokens in 5.94 s = 50.53 t/s 19878a6dd3d0
+00:13:32 plain old: # prompt: 30507 tokens in 56.19 s = 542.97 t/s; generation: 100 tokens in 4.72 s = 21.21 t/s 44ed23ea7693
+00:14:47 plain new: # prompt: 30507 tokens in 55.58 s = 548.92 t/s; generation: 100 tokens in 4.62 s = 21.63 t/s 44ed23ea7693

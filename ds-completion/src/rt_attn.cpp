@@ -88,19 +88,24 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
       // step 348: the queries with candidate blocks are the run's tail; a slice is of one kind
       const bool cm = idx_cand_from >= 0 && t0 >= idx_cand_from;
       int n = std::min(kIdxSlice, (cm || idx_cand_from < 0 ? idx_defer_end : idx_cand_from) - t0);
-      while (n > 1 && (size_t)n * ((p0 + t0 + n) / r) > idx_m_floats) n--;
+      const bool inside = cm && !kind.cand_source;  // a later indexer: it selects among the source's blocks, and scores only those (step 389)
+      while (!inside && n > 1 && (size_t)n * ((p0 + t0 + n) / r) > idx_m_floats) n--;
       const int stride = (p0 + t0 + n) / r;  // the slice's last query has the most keys
       gemv8(w.idx_q_b, Codes{B.q + (size_t)t0 * hp.q_lora, B.s + (size_t)t0 * hp.q_lora / 32}, iq_m, 0, n);
       k_rope_m(iq_m, n, IH, ID, RD, w.freqs, p0 + t0, Rope::Apply, s);
       k_fq4(iq_m, n * IH * ID, false, s);
       k_gemv_bf16_m(w.idx_proj, IH, E, xin + (size_t)t0 * E, n, iw_m, partial, s);
-      k_index_scores_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, iscore_m, stride, s);
       uint8_t* keep = cm ? cand_keep + (size_t)(tok_base + t0) * keep_row : nullptr;  // the slice's rows, a token after a token
-      if (cm && kind.cand_source)  // the source picks the blocks from its own scores, and selects among all of them
-        k_candidate_blocks_m(iscore_m, stride, p0 + t0, r, n, hp.cand_block, hp.cand_topk_blocks, cand_bscore_m, cand_bidx_m, keep, keep_row, s);
-      else if (cm)  // a later indexer selects inside the source's blocks
-        k_mask_candidates_m(iscore_m, stride, p0 + t0, r, n, hp.cand_block, keep, keep_row, s);
-      k_topk_m(iscore_m, stride, p0 + t0, r, hp.idx_topk, n, topk_buf.at(L) + (size_t)(tok_base + t0) * hp.idx_topk, s);
+      int* sel = topk_buf.at(L) + (size_t)(tok_base + t0) * hp.idx_topk;
+      if (inside) {
+        k_index_topk_in_candidates_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, hp.cand_block, hp.cand_topk_blocks, keep, keep_row, hp.idx_topk, sel,
+                                     cand_bidx_m, iscore_m, s);
+      } else {
+        k_index_scores_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, iscore_m, stride, s);
+        if (cm)  // the source picks the blocks from its own scores, and selects among all of them
+          k_candidate_blocks_m(iscore_m, stride, p0 + t0, r, n, hp.cand_block, hp.cand_topk_blocks, cand_bscore_m, cand_bidx_m, keep, keep_row, s);
+        k_topk_m(iscore_m, stride, p0 + t0, r, hp.idx_topk, n, sel, s);
+      }
       if (idx_check) idx_unit_check(L, xin, p0, t0, n, cm);
       t0 += n;
     }
@@ -357,8 +362,16 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
       k_fq4(iq, hp.idx_heads * hp.idx_dim, false, s);
       k_gemv_bf16(w.idx_proj, hp.idx_heads, E, xin, iw, partial, s);
       const float* keys = S[k.kv_from].idx_k;
-      k_index_scores(iq, hp.idx_heads, hp.idx_dim, keys, n_comp, iw, 1.0f / sqrtf((float)hp.idx_dim) / sqrtf((float)hp.idx_heads),
-                     iscore, s);
+      const float wscale = 1.0f / sqrtf((float)hp.idx_dim) / sqrtf((float)hp.idx_heads);
+      if (idx_cands_unit && k.uses_cands && cand_cur[t]) {  // inside the source's blocks: only their keys (step 389)
+        int* buf = topk_buf.at(L) + (size_t)t * hp.idx_topk;
+        k_index_topk_in_candidates_m(iq, hp.idx_heads, hp.idx_dim, keys, pos, r, 1, iw, wscale, hp.cand_block, hp.cand_topk_blocks, cand_cur[t], 0, K, buf,
+                                     cand_bidx, iscore, s);
+        tcur[L] = buf;
+        topk = tcur.at(k.idx_from);
+        return;
+      }
+      k_index_scores(iq, hp.idx_heads, hp.idx_dim, keys, n_comp, iw, wscale, iscore, s);
       // two-level top-k beyond cand_topk_blocks blocks: the source picks candidate blocks from its
       // own scores, later indexers score only inside them (a no-op below 16,384 positions)
       if (k.cand_source) {

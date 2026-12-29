@@ -361,14 +361,11 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 - The GPU side has no practical PGO in ROCm's device compiler; its equivalent is the kernel
   sweeps already done (README steps 39-40).
 
-**F. The indexer at a long context** (measured in step 388)
-- It is the largest part of generation in a session to 257,000 tokens (22%), and the only one that grows with the context: a 3-token
-  step's 2.4 ms below 30,000 tokens are 22.4 at 250,000. In a prompt it is the largest part of die 0's work from ~110,000 tokens on.
-- Beyond 16,384 compressed positions the indexers of layers 24, 28, 32 and 36 choose among layer 20's candidate blocks only, but they score every
-  key and then mask (`k_mask_candidates_m`). Scoring only the candidates' 16,384 keys leaves out 28% of a token's scores at 30,000
-  tokens, 51% at 100,000, 58% at 250,000. At best 310 s of that session's 2,567 (`results/session-profile/indexer_bound.py`).
-- First a benchmark of the scoring alone (`tools/bench_index_scores.hip`): keys in scattered blocks of 8, a mask row per query, the selection over
-  fewer scores. The picks must stay bit for bit: the same order of a score's sum, and the same tie rule over the positions.
+**F. The indexer at a long context** (measured in step 388; the later indexers done in step 389)
+- Layers 24, 28, 32 and 36 score only layer 20's candidates since step 389: their time does not grow with the context any more. Layers 2, 8, 14 and 20
+  have to score every key, and theirs does.
+- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters), and the selection of 512 runs on one
+  compute unit a query, at 250,000 keys as long as the scores.
 
 ## Done
 

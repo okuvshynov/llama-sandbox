@@ -1,0 +1,4 @@
+# step 389: results/indexer/session_estimate.py results/indexer/cands.txt OUT, OUT the profiled run of step 388; 2026-12-28
+generation 1871 s, the indexer 417: 230 s less, 12.3%
+prompts 696 s: 80 s less, 11.5%
+together 310 of 2567 s, 12.1%
