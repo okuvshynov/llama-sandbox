@@ -1,0 +1,119 @@
+# step 390: 512 of a row of scores: topk_kernel (one block of 1,024 threads a row) against forms for more of the die, ms (medians of 20)
+# the first version of tools/bench_topk.hip; die 0, sclk 6; 2026-12-29 01:40. stride: the counting passes read neighbouring scores in neighbouring threads;
+#   CxT: the row in C chunks, a block of T threads each, 512 of every chunk, then 512 of those ("stride" in both)
+    keys scores     M |    today |   stride   8x1024  16x1024  32x1024   16x512   32x512   64x512   32x256   64x256 | the picks
+    8192 uniform    3 |    0.076 |   0.071    0.128         -        -        -        -        -        -        - | the same
+   16384 uniform    3 |    0.123 |   0.100    0.136    0.141         -   0.141         -        -        -        - | the same
+   30000 uniform    3 |    0.170 |   0.128    0.132    0.135    0.171    0.138    0.171         -   0.173         - | the same
+   60000 uniform    3 |    0.301 |   0.207    0.137    0.147    0.164    0.152    0.166    0.232    0.172    0.235  | the same
+  125000 uniform    3 |    0.593 |   0.374    0.156    0.150    0.175    0.164    0.179    0.246    0.195    0.251  | the same
+  250000 uniform    3 |    1.457 |   0.886    0.233    0.208    0.204    0.228    0.240    0.273    0.252    0.309  | the same
+    8192 normal     1 |    0.082 |   0.073    0.124         -        -        -        -        -        -        - | the same
+    8192 normal     3 |    0.083 |   0.081    0.138         -        -        -        -        -        -        - | the same
+    8192 normal     6 |    0.082 |   0.079    0.137         -        -        -        -        -        -        - | the same
+    8192 normal    32 |    0.094 |   0.084    0.210         -        -        -        -        -        -        - | the same
+   16384 normal     1 |    0.127 |   0.107    0.120    0.148         -   0.148         -        -        -        - | the same
+   16384 normal     3 |    0.126 |   0.106    0.129    0.148         -   0.148         -        -        -        - | the same
+   16384 normal     6 |    0.126 |   0.106    0.129    0.159         -   0.160         -        -        -        - | the same
+   16384 normal    32 |    0.170 |   0.115    0.186    0.329         -   0.230         -        -        -        - | the same
+   30000 normal     1 |    0.172 |   0.132    0.134    0.131    0.158    0.133    0.157         -   0.161         - | the same
+   30000 normal     3 |    0.170 |   0.131    0.136    0.131    0.169    0.133    0.168         -   0.171         - | the same
+   30000 normal     6 |    0.181 |   0.140    0.145    0.145    0.231    0.146    0.184         -   0.186         - | the same
+   30000 normal    32 |    0.273 |   0.181    0.226    0.297    0.587    0.220    0.378         -   0.279         - | the same
+   60000 normal     1 |    0.291 |   0.200    0.123    0.136    0.145    0.140    0.147    0.221    0.152    0.222  | the same
+   60000 normal     3 |    0.303 |   0.213    0.144    0.153    0.165    0.157    0.166    0.233    0.171    0.235  | the same
+   60000 normal     6 |    0.309 |   0.217    0.150    0.162    0.210    0.165    0.176    0.286    0.181    0.248  | the same
+   60000 normal    32 |    0.508 |   0.318    0.273    0.369    0.498    0.274    0.347    0.698    0.296    0.504  | the same
+  125000 normal     1 |    0.607 |   0.392    0.165    0.154    0.178    0.165    0.182    0.237    0.194    0.241  | the same
+  125000 normal     3 |    0.605 |   0.392    0.168    0.159    0.186    0.172    0.189    0.235    0.201    0.239  | the same
+  125000 normal     6 |    0.760 |   0.483    0.190    0.171    0.244    0.204    0.199    0.288    0.234    0.255  | the same
+  125000 normal    32 |    1.004 |   0.603    0.612    0.469    0.659    0.636    0.484    0.656    0.738    0.568  | the same
+  250000 normal     1 |    1.095 |   0.695    0.178    0.150    0.167    0.168    0.178    0.241    0.204    0.252  | the same
+  250000 normal     3 |    1.445 |   0.899    0.225    0.198    0.198    0.217    0.230    0.271    0.244    0.305  | the same
+  250000 normal     6 |    1.652 |   1.037    0.287    0.273    0.288    0.297    0.330    0.364    0.331    0.441  | the same
+  250000 normal    32 |    1.944 |   1.150    1.320    1.094    0.815    1.311    1.149    0.918    1.393    1.323  | the same
+    8192 ties       3 |    0.080 |   0.070    0.136         -        -        -        -        -        -        - | the same
+   16384 ties       3 |    0.122 |   0.101    0.142    0.155         -   0.156         -        -        -        - | the same
+   30000 ties       3 |    0.184 |   0.143    0.149    0.162    0.182    0.165    0.181         -   0.184         - | the same
+   60000 ties       3 |    0.314 |   0.222    0.139    0.158    0.192    0.163    0.195    0.244    0.200    0.245  | the same
+  125000 ties       3 |    0.616 |   0.401    0.185    0.163    0.204    0.186    0.209    0.274    0.229    0.280  | the same
+  250000 ties       3 |    1.473 |   0.909    0.260    0.238    0.222    0.259    0.260    0.306    0.273    0.346  | the same
+    8192 -inf       3 |    0.096 |   0.097    0.113         -        -        -        -        -        -        - | the same
+   16384 -inf       3 |    0.150 |   0.151    0.119    0.140         -   0.139         -        -        -        - | the same
+   30000 -inf       3 |    0.236 |   0.237    0.130    0.144    0.201    0.145    0.199         -   0.200         - | the same
+   60000 -inf       3 |    0.425 |   0.426    0.154    0.157    0.209    0.158    0.210    0.323    0.212    0.325  | the same
+  125000 -inf       3 |    0.634 |   0.483    0.214    0.172    0.194    0.186    0.196    0.253    0.208    0.263  | the same
+  250000 -inf       3 |    1.497 |   1.101    0.348    0.269    0.258    0.269    0.272    0.317    0.278    0.352  | the same
+
+# the final benchmark (bin-hip/bench-topk 20): before = until step 389, one block = k_topk_m without its scratch, engine = with it
+    keys scores     M |   before one block   engine |  ratio  the picks
+     513 uniform    3 |    0.075     0.080    0.078 | x 0.96  the same
+    1100 uniform    3 |    0.060     0.060    0.060 | x 1.00  the same
+    8192 uniform    3 |    0.078     0.073    0.073 | x 1.06  the same
+   16384 uniform    3 |    0.124     0.103    0.102 | x 1.22  the same
+   30000 uniform    3 |    0.170     0.129    0.129 | x 1.32  the same
+   39999 uniform    3 |    0.216     0.164    0.164 | x 1.32  the same
+   40000 uniform    3 |    0.225     0.171    0.162 | x 1.39  the same
+   60000 uniform    3 |    0.301     0.208    0.148 | x 2.03  the same
+  125000 uniform    3 |    0.593     0.373    0.150 | x 3.95  the same
+  250000 uniform    3 |    1.461     0.892    0.207 | x 7.05  the same
+     513 normal     1 |    0.063     0.065    0.065 | x 0.96  the same
+     513 normal     3 |    0.077     0.080    0.080 | x 0.96  the same
+     513 normal     6 |    0.082     0.083    0.083 | x 0.99  the same
+     513 normal    32 |    0.082     0.084    0.084 | x 0.98  the same
+    1100 normal     1 |    0.052     0.052    0.052 | x 1.00  the same
+    1100 normal     3 |    0.052     0.052    0.052 | x 1.00  the same
+    1100 normal     6 |    0.064     0.065    0.065 | x 0.99  the same
+    1100 normal    32 |    0.072     0.071    0.071 | x 1.01  the same
+    8192 normal     1 |    0.083     0.074    0.074 | x 1.12  the same
+    8192 normal     3 |    0.084     0.081    0.081 | x 1.04  the same
+    8192 normal     6 |    0.082     0.080    0.080 | x 1.03  the same
+    8192 normal    32 |    0.094     0.085    0.085 | x 1.11  the same
+   16384 normal     1 |    0.127     0.108    0.107 | x 1.19  the same
+   16384 normal     3 |    0.126     0.106    0.106 | x 1.19  the same
+   16384 normal     6 |    0.126     0.107    0.106 | x 1.19  the same
+   16384 normal    32 |    0.170     0.115    0.115 | x 1.47  the same
+   30000 normal     1 |    0.172     0.132    0.132 | x 1.30  the same
+   30000 normal     3 |    0.170     0.131    0.131 | x 1.30  the same
+   30000 normal     6 |    0.181     0.141    0.141 | x 1.29  the same
+   30000 normal    32 |    0.274     0.179    0.180 | x 1.52  the same
+   39999 normal     1 |    0.202     0.153    0.153 | x 1.32  the same
+   39999 normal     3 |    0.200     0.152    0.152 | x 1.32  the same
+   39999 normal     6 |    0.218     0.168    0.168 | x 1.30  the same
+   39999 normal    32 |    0.344     0.224    0.225 | x 1.53  the same
+   40000 normal     1 |    0.216     0.167    0.145 | x 1.49  the same
+   40000 normal     3 |    0.215     0.166    0.146 | x 1.47  the same
+   40000 normal     6 |    0.219     0.169    0.150 | x 1.46  the same
+   40000 normal    32 |    0.347     0.227    0.306 | x 1.13  the same
+   60000 normal     1 |    0.291     0.200    0.137 | x 2.12  the same
+   60000 normal     3 |    0.303     0.213    0.153 | x 1.98  the same
+   60000 normal     6 |    0.309     0.218    0.162 | x 1.90  the same
+   60000 normal    32 |    0.507     0.317    0.369 | x 1.37  the same
+  125000 normal     1 |    0.607     0.391    0.154 | x 3.94  the same
+  125000 normal     3 |    0.604     0.390    0.160 | x 3.78  the same
+  125000 normal     6 |    0.757     0.482    0.173 | x 4.38  the same
+  125000 normal    32 |    1.007     0.608    0.472 | x 2.14  the same
+  250000 normal     1 |    1.100     0.694    0.150 | x 7.32  the same
+  250000 normal     3 |    1.455     0.905    0.198 | x 7.33  the same
+  250000 normal     6 |    1.658     1.037    0.272 | x 6.10  the same
+  250000 normal    32 |    1.941     1.148    1.052 | x 1.85  the same
+     513 ties       3 |    0.041     0.042    0.043 | x 0.96  the same
+    1100 ties       3 |    0.045     0.046    0.046 | x 0.98  the same
+    8192 ties       3 |    0.080     0.071    0.071 | x 1.14  the same
+   16384 ties       3 |    0.122     0.101    0.101 | x 1.20  the same
+   30000 ties       3 |    0.184     0.144    0.144 | x 1.28  the same
+   39999 ties       3 |    0.221     0.170    0.170 | x 1.30  the same
+   40000 ties       3 |    0.221     0.170    0.165 | x 1.34  the same
+   60000 ties       3 |    0.314     0.223    0.158 | x 1.98  the same
+  125000 ties       3 |    0.616     0.400    0.163 | x 3.77  the same
+  250000 ties       3 |    1.481     0.916    0.240 | x 6.18  the same
+     513 -inf       3 |    0.047     0.049    0.049 | x 0.96  the same
+    1100 -inf       3 |    0.051     0.053    0.053 | x 0.96  the same
+    8192 -inf       3 |    0.096     0.098    0.098 | x 0.98  the same
+   16384 -inf       3 |    0.150     0.152    0.152 | x 0.99  the same
+   30000 -inf       3 |    0.236     0.238    0.238 | x 0.99  the same
+   39999 -inf       3 |    0.300     0.302    0.302 | x 0.99  the same
+   40000 -inf       3 |    0.300     0.302    0.149 | x 2.02  the same
+   60000 -inf       3 |    0.426     0.428    0.157 | x 2.71  the same
+  125000 -inf       3 |    0.634     0.483    0.172 | x 3.68  the same
+  250000 -inf       3 |    1.506     1.101    0.270 | x 5.58  the same

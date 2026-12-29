@@ -1,0 +1,19 @@
+# step 390 in the engine: the indexer's ms (die 0's timeline) before and after the selection in chunks
+# python3 results/indexer/staged.py BINARY OUT TEXT 12 500 --max-ctx 131072 --profile, for the builds of step 389 (old) and of commit 42d5aed (new);
+#   TEXT: 383,000 characters of this directory's documents, not kept; sclk 6 throughout, die 0 at most 79 C; 2026-12-29 11:50-12:12. A run each
+# a verify step at 115,832 to 116,332 tokens of context: medians, and the least and the most
+tokens  steps old/new  indexer old          indexer new          whole step old/new (medians)
+1           8/8        5.30 (5.2-5.3)       4.30 (4.2-4.3)       44.5/43.0
+2          58/57       4.60 (4.6-4.7)       3.60 (3.6-3.7)       48.4/47.5
+3          77/77       5.40 (5.3-5.5)       4.40 (4.3-4.5)       56.4/55.3
+4          28/28       6.10 (6.1-6.2)       5.10 (5.1-5.2)       63.3/62.6
+5          16/16       6.90 (6.8-6.9)       5.85 (5.8-5.9)       69.0/67.8
+6          12/12       7.60 (7.6-7.6)       6.60 (6.6-6.6)       74.8/74.4
+# the prompt's 12 pieces, the indexer's ms
+old  612 1201 1529 1922 2177 2508 2994 3471 3359 3402 4142 4113  sum 31430 of 268135
+new  607 1184 1495 1867 2112 2424 2894 3355 3329 3342 4065 4007  sum 30681 of 267791
+# the script's own lines
+== old
+prompts 268.7s; reply 500 tokens 38.33 t/s ids badd156c19c3; peak [79, 73, 66, 72]; clocks ['6', '6', '6', '6']
+== new
+prompts 268.4s; reply 500 tokens 39.13 t/s ids badd156c19c3; peak [77, 73, 66, 72]; clocks ['6', '6', '6', '6']

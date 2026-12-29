@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
       const double t_blocks = time_ms(blocks);
       auto scores = [&] { k_index_scores_m(q, IH, ID, keys, pos0, 1, M, w, wscale, score, stride, s); };
       auto mask = [&] { k_mask_candidates_m(score, stride, pos0, 1, M, BLOCK, keep, keep_row, s); };
-      auto select = [&] { k_topk_m(score, stride, pos0, 1, TOPK, M, idx, s); };
+      auto select = [&] { k_topk_m(score, stride, pos0, 1, TOPK, M, idx, nullptr, nullptr, s); };
       auto inside = [&] {
         k_index_topk_in_candidates_m(q, IH, ID, keys, pos0, 1, M, w, wscale, BLOCK, NB, keep, keep_row, TOPK, cidx, list, cscore, s);
       };

@@ -16321,3 +16321,50 @@ This context is near the threshold, where the least was expected. The plain loop
 
 - Together 2,159 s for 2,495, 13.5% less; the estimate was 12%. Not an A/B: the engines and the machines differ by more than this step. That the gain grows with the context is
   what this change should do. Step 388's replay on this machine took 2,567 s without its request 9, but with `--profile`.
+
+## Step 390: the indexer's selection of 512 on more of the die
+
+[Issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269), its second part. One block of 1,024 threads scanned a query's whole row of scores, so one compute unit worked and the
+rest of the die waited: at 250,000 keys 1.46 ms for 3 queries, as long as the scores. Layers 2, 8, 14 (a key per two tokens) and 20 (one per token) do that.
+
+**The change** (`k_topk_m`, `src/kernels.hip`), two parts:
+- **A row of 40,000 keys or more in 16 chunks**, a block of threads each. A pick of the row is one of its chunk's 512, so each chunk gives its 512 and one more block selects 512 of those
+  8,192. The chunks and their picks ascend, so the order and the rule for ties are the whole row's. 2 x 1 MB of scratch on die 0. The one-token path uses it too.
+- **The counting passes read neighbouring scores in neighbouring threads**, not a stretch of the row a thread. For every selection, so also the candidates' and the blocks'.
+
+`bin-hip/bench-topk` (`results/indexer/topk-forms.txt`; 8 to 64 chunks and 256 to 1,024 threads a block were tried there), 3 queries, ms:
+
+| keys | before | one block, the new order of reads | the engine |
+|---|---|---|---|
+| 16,384 | 0.126 | 0.106 | 0.106 |
+| 30,000 | 0.170 | 0.131 | 0.131 |
+| 60,000 | 0.303 | 0.213 | 0.153 |
+| 125,000 | 0.604 | 0.390 | 0.160 |
+| 250,000 | 1.455 | 0.905 | **0.198** |
+
+With 32 queries (a slice of a prompt) the queries already filled the die: 1.94 -> 1.05 at 250,000, and at 40,000 to 60,000 the chunks are up to 0.08 ms slower than one block. No rule for it.
+From these, ~2.6 ms less a step at 250,000 tokens of context (an estimate); nothing to notice at 30,000.
+
+**In the engine**, at 115,832 tokens of context, 500 tokens generated, `--profile`, a run of each build (`results/indexer/step390-engine.txt`): the same 500 tokens, and
+
+| step | indexer before, ms | after | whole step |
+|---|---|---|---|
+| 1 token | 5.3 | 4.3 | 44.5 -> 43.0 |
+| 3 tokens | 5.4 | **4.4** | 56.4 -> 55.3 |
+| 5 tokens | 6.9 | 5.85 | 69.0 -> 67.8 |
+
+1.0 ms less in a step of any length (the ranges of the two builds do not meet), as the benchmark's times say: ~2% of a step at this context, nothing below 40,000 keys. The prompt's
+indexer: 31.4 -> 30.7 s of 268. Tokens per second were 38.33 and 39.13, a run each: not claimed.
+
+**Heat.** One prompt of 115,884 tokens in one piece, 3.5 minutes, brings die 0 past 100 C and its clock down, also after a reboot, a rest and with the room's ventilation repaired (it had failed the
+night before). Stopped within 2 s, the clock came back by itself; left running, dies 0 and 1 had stayed at 1000 MHz until a reboot. In 12 pieces with rests of 20-50 s
+(`results/indexer/staged.py`) die 0 stayed at 79 C or less. Waiting only for the hottest point to reach 60 C was not enough: it does that in seconds, with the heat sink still warm.
+
+| check | result |
+|---|---|
+| `bin-hip/bench-topk 0`, now in `unit` | 160 cases, 513 to 250,000 keys, 1 to 32 queries, also with ties and mostly -inf: the same picks |
+| `DS_IDX_CHECK=1`, 88,888 tokens and 200 generated | 274,594 queries against the one-query kernels, which do not use the chunks: 0 differ |
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| one prompt of 115,884 tokens and 600 generated, twice with each build | the same output (its times were void: the heat) |
+| `scripts/check.py default` | all checks passed |
+| `scripts/check.py speed` | all checks passed: generation 52.26 t/s (52.23), prompts 353.4 and 549.3 at 6,106 and 30,504 tokens (+1.4%, +1.7%: inside the noise). 1,989 tokens 149.4 (+3.7%): not claimed, the baseline stays |

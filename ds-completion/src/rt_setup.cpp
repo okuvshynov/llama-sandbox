@@ -282,6 +282,8 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   iscore_m = dalloc<float>(idx_m_floats);
   iq_m = dalloc<float>((size_t)kIdxSlice * hp.idx_heads * hp.idx_dim);
   iw_m = dalloc<float>((size_t)kIdxSlice * hp.idx_heads);
+  itop_pos = dalloc<int>((size_t)kIdxSlice * kTopkChunks * hp.idx_topk);
+  itop_val = dalloc<float>((size_t)kIdxSlice * kTopkChunks * hp.idx_topk);
   if (hp.cand_source >= 0) {
     const size_t nb = (size_t)opt.max_ctx / hp.cand_block + 1;
     cand_keep = dalloc<uint8_t>((size_t)C * nb);
@@ -667,7 +669,7 @@ Runtime::~Runtime() {
   for (void* p : {(void*)h, (void*)h2, (void*)pre, (void*)a_pre, (void*)a_post, (void*)a_comb, (void*)f_pre, (void*)f_post,
                   (void*)f_comb, (void*)mixes, (void*)x, (void*)t1, (void*)qr, (void*)q, (void*)kvv, (void*)o, (void*)oa,
                   (void*)y, (void*)ysh, (void*)canon_rows, (void*)canon_where, (void*)logits_d, (void*)next_d, (void*)partial, (void*)A.q, (void*)A.s, (void*)B.q, (void*)B.s, (void*)cmp_kvn,
-                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)lat_m, (void*)ik_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)cand_bscore_m, (void*)cand_bidx_m, (void*)idx_check_keep, (void*)gate, (void*)up,
+                  (void*)cmp_sc, (void*)lat, (void*)ik, (void*)iq, (void*)iw, (void*)iscore, (void*)iscore_m, (void*)iq_m, (void*)iw_m, (void*)itop_pos, (void*)itop_val, (void*)lat_m, (void*)ik_m, (void*)cand_keep, (void*)cand_bscore, (void*)cand_bidx, (void*)cand_bscore_m, (void*)cand_bidx_m, (void*)idx_check_keep, (void*)gate, (void*)up,
                   (void*)act, (void*)router_logits, (void*)d_moe.lists, (void*)rw, (void*)rids, (void*)att_scratch, (void*)erows, (void*)ekv, (void*)iota,
                   fp8_buf, (void*)freqs_buf})
     (void)hipFree(p);

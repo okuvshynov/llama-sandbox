@@ -255,7 +255,7 @@ int main(int argc, char** argv) {
       const double t = time_ms([&] { k_candidate_blocks_m(ref, stride, pos0, r, M, BLOCK, TOPK_BLOCKS, bscore, bidx, keep, keep_row, s); });
       printf("  %-58s %8.3f ms\n", "k_candidate_blocks_m (2,048 blocks of 8)", t);
     }
-    const double t = time_ms([&] { k_topk_m(ref, stride, pos0, r, TOPK, M, idx, s); });
+    const double t = time_ms([&] { k_topk_m(ref, stride, pos0, r, TOPK, M, idx, nullptr, nullptr, s); });
     printf("  %-58s %8.3f ms\n", "k_topk_m (512 of each row)", t);
   }
   return 0;
