@@ -16479,7 +16479,7 @@ expert, no result for the carry, no loads for the layer. On the chunk path too, 
 **The question** ([issue 279](https://github.com/okuvshynov/llama-sandbox/issues/279)). The profiles so far are of short prompts, or the engine's own timers (step 388). What shows only in a long conversation, seen from outside the engine?
 
 **The runs** (`results/long-profile/`). `replay.py` runs the logged session of step 388 on one engine with the fastest settings. Six requests, at 15,000 to 257,000 tokens of context, get a reply of 300 or 1,200 tokens; the others only build
-the context, with one token of reply. Three times: `perf stat`, `perf record` (user space only, both), `rocprofv3 --kernel-trace` (12.3 million launches, 2.3 GB). Each took 13-14 minutes; the clocks stayed at level 6, the hottest die was at 79 C.
+the context, with one token of reply. Three times: `perf stat`, `perf record` (user space only, both), `rocprofv3 --kernel-trace` (12.3 million launches, 2.3 GB). Each took 13-14 minutes; the clocks stayed at level 6, the hottest die was at 83 C.
 Every reply was the beginning of the logged one. The traced replies took 10-13% longer, so the shares of the GPUs are of a slower run.
 
 | context | accepting the request | the indexer's scoring of every key, in the prompt | the same, per reply token | die 0 idle in the reply | of the reply: die 0 waits before it copies the CPU's results |
