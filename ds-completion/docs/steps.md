@@ -16302,3 +16302,18 @@ This context is near the threshold, where the least was expected. The plain loop
 | `scripts/check.py default` | all passed (377 s) |
 | `scripts/check.py speed`: generation, the held-out prompts (short: no candidates there) | 52.11 t/s against 52.23: the same; the same bytes |
 | the prompt, 1,989 / 6,106 / 30,504 tokens | 146.3 / 354.3 / 546.5 t/s against 144.0 / 348.6 / 540.3: the same within the check's limits |
+| `scripts/check.py session`: 41 requests to 257,000 tokens | 41 of 41 replies the logged ones; 2,226 s; the clocks at level 6 throughout |
+
+**The long session** (`results/speed/session.tsv`, its first timings), seconds against the ones the session logged when it was used, an older engine on the machine with huge pages:
+
+| context at the request | prompts | replies |
+|---|---|---|
+| to 50,000 | 106 for 108 (-2%) | 37 for 38 (-2%) |
+| 50,000-100,000 | 117 for 125 (-6%) | 77 for 81 (-5%) |
+| 100,000-150,000 | 123 for 140 (-12%) | 93 for 102 (-9%) |
+| 150,000-200,000 | 114 for 137 (-17%) | 561 for 642 (-13%) |
+| 200,000 and more | 138 for 175 (-21%) | 793 for 947 (-16%) |
+| all | 598 for 685 (-12.7%) | 1,561 for 1,810 (-13.8%): 38.0 t/s for 32.8 |
+
+- Together 2,159 s for 2,495, 13.5% less; the estimate was 12%. Not an A/B: the engines and the machines differ by more than this step. That the gain grows with the context is
+  what this change should do. Step 388's replay on this machine took 2,567 s without its request 9, but with `--profile`.
