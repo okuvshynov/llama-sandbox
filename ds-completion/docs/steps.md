@@ -16290,7 +16290,11 @@ Tried for the candidates' kernel and without effect: five orders of its loads, t
 | | prompt, t/s | generation, t/s |
 |---|---|---|
 | before | 560.3, 559.9 | 48.65, 47.68 |
-| after | 566.9, 567.0 (+1.2%) | 50.16, 50.53 (+4.5%) |
+| after | 566.9, 567.0 (+1.2%) | 50.16, 50.53 (+4.5%, too much: below) |
+
+**Generation's 4.5% is not the gain at this context: that is about 0.5%.** The two "before" runs were slow ones. The machine with huge pages, three runs each before and after (issue 188): the
+prompt 562.1 -> 569.7 t/s (+1.4%), generation 49.98 -> 50.22 (+0.5%). `history.tsv` has 49.70 before and 50.23 after for this prompt here (+1.1%, a run each). The kernels alone say the same:
+~0.07 ms a layer, four layers, 73 steps are 0.02 s of 6.
 
 This context is near the threshold, where the least was expected. The plain loop: the same output, 21.2 -> 21.6 t/s (one run each).
 
