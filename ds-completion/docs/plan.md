@@ -366,6 +366,7 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
   have to score every key, and theirs does.
 - The selection of 512 takes 0.2 ms at 250,000 keys since step 390, not 1.5.
 - Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters).
+  The query in scalar registers was slower (step 391); two waves a SIMD, with at most 128 registers, is not tried. At most ~2 ms of a ~70 ms step at 250,000 tokens.
 
 ## Done
 
