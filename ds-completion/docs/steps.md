@@ -16275,8 +16275,14 @@ layers hand on, so the prompt's carry is as it was. The one-token path uses it t
 - A slice of 32 queries of a prompt is slower up to ~25,000 keys (1.59 ms for 1.34 at 20,001) and faster after (1.63 for 14.85 at 250,000). No rule for it: at most 0.1 s of such a prompt.
 - **Half of the old time was the selection**, not the scores: one block of threads scans a query's whole row. Layers 2, 8, 14 and 20 still do that (`docs/plan.md`, F).
 
-**A second gain, not looked for.** The arithmetic of a score is now a function that both kernels call. The kernel for every key had used all 256 registers and spilled one; written like
-this it takes 216, spills none and is 1.4 times faster, with the same bits: 2.13 -> 1.54 ms for 32 queries at 30,504 keys. The table's left column is with it (before: 3.38 at 250,000).
+**A second gain, not looked for.** The arithmetic of a score is now a function that both kernels call, and the kernel for every key became 1.4 times faster by that, with the same bits:
+2.13 -> 1.54 ms for 32 queries at 30,504 keys. The table's left column is with it (before: 3.38 at 250,000). Why (`results/indexer/counters.txt`, the code and `rocprofv3`'s counters):
+- Not the registers. The first guess was the one it had spilled (256 registers, now 216 and none): that is one store and one load beside 4,112 multiply-adds.
+- The compiler puts the same instructions in another order. A value of the query is read from shared memory 27 instructions before its use, not 17, and the waits let other
+  reads stay on their way, where 233 of 277 had waited for all of them. A wave this large is alone on its SIMD, so nothing else runs while it waits.
+- The counters say so: the same count of vector and shared-memory instructions, no bank conflicts, and the arithmetic units busy 41% of the time, not 29.
+- 41% is still low: a kernel of at most 128 registers would have two waves a SIMD. Not tried.
+
 Tried for the candidates' kernel and without effect: five orders of its loads, the arithmetic in place, 4 or 16 heads a pass. 128 threads a block for 256: 11% faster with 32 queries, the same with 1 to 6.
 
 **In the engine**, 30,507 tokens and 300 generated, the builds in turn (`results/indexer/ab-30507.txt`), the same output:
