@@ -1,5 +1,13 @@
 # tests/session_check.py (scripts/check.py session): the seconds of a real session by the length of the context at a request; "+": engine sources not in the commit
-commit	date	context	requests	new_tokens	prompts_s	tokens	replies_s
+# step, options: empty in the lines the check writes; options: what the run had besides the fastest settings. The lines of 2ecded3 are step 388's run, by hand: --profile costs
+#   a few percent; request 9 is not in its new_tokens and prompts_s (it ran its whole prompt again after a wrong reply), and that reply (request 8) is 219 tokens shorter
+commit	date	context	requests	new_tokens	prompts_s	tokens	replies_s	step	options
+2ecded3	2026-12-28T20:38	0k-60k	9	53312	136.7	3368	88.4	388	--profile
+2ecded3	2026-12-28T20:38	60k-130k	7	67425	189.1	2866	80.2	388	--profile
+2ecded3	2026-12-28T20:38	130k-190k	9	45836	178.8	21711	697.5	388	--profile
+2ecded3	2026-12-28T20:38	190k-230k	9	21565	120.7	20760	674.0	388	--profile
+2ecded3	2026-12-28T20:38	230k-	7	10129	70.6	10402	330.9	388	--profile
+2ecded3	2026-12-28T20:38	all	41	198267	695.9	59107	1871.0	388	--profile
 98e558d	2026-12-29T01:16	0k-60k	9	53452	133.9	3587	89.4
 98e558d	2026-12-29T01:16	60k-130k	7	67425	163.5	2866	71.5
 98e558d	2026-12-29T01:16	130k-190k	9	45836	149.0	21711	587.3

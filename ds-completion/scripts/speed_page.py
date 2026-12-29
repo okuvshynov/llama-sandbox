@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The page of results/speed/history.tsv and backfill.tsv: prompt and generation speed by commit (README step 225).
+"""The page of results/speed/history.tsv, backfill.tsv and session.tsv: prompt and generation speed by commit (README step 225), and a long session's.
 
   scripts/speed_page.py [--out FILE]      default data/speed-page/index.html (data/ is not in git)
 
@@ -25,6 +25,20 @@ PREFILL = [('p20000', '6,106 tokens'), ('p6000', '1,989 tokens'), ('p30k', '30,5
 
 def git(*args):
     return subprocess.run(['git'] + list(args), capture_output=True, text=True).stdout.strip()
+
+
+def sessions():
+    """the runs of the long session (tests/session_check.py), in the table's order: tokens per second by the context's length"""
+    lines = [l.rstrip('\n').split('\t') for l in open('results/speed/session.tsv') if l.strip() and not l.startswith('#')]
+    runs = {}
+    for f in lines[1:]:
+        r = dict(zip(lines[0], f + [''] * (len(lines[0]) - len(f))))
+        run = runs.setdefault((r['commit'], r['date']), {'commit': r['commit'], 'date': r['date'][:10], 'options': r['options'], 'bands': []})
+        step = re.search(r'\bstep (\d+)', git('log', '-1', '--format=%s', r['commit'].rstrip('+')))
+        run['step'] = r['step'] or (step.group(1) if step else '')
+        run['bands'].append({'context': r['context'], 'requests': int(r['requests']), 'new': int(r['new_tokens']), 'prompts_s': float(r['prompts_s']),
+                             'tokens': int(r['tokens']), 'replies_s': float(r['replies_s'])})
+    return list(runs.values())
 
 
 def main():
@@ -55,7 +69,7 @@ def main():
         d = [v['decode'] for v in p['heldout'].values() if v['decode']]
         p['mean'] = round(sum(d) / len(d), 2) if d else None
     data = {'points': sorted(points.values(), key=lambda p: p['order']), 'prefill': PREFILL,
-            'heldout': sorted({n for p in points.values() for n in p['heldout']})}
+            'heldout': sorted({n for p in points.values() for n in p['heldout']}), 'sessions': sessions()}
     for p in data['points']:
         del p['order']
     os.makedirs(os.path.dirname(out), exist_ok=True)
