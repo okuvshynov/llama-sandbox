@@ -77,7 +77,48 @@ static int32_t reference(const Sorted& s, const SamplerOptions& o, uint64_t pos)
   return id[keep - 1];
 }
 
+// The margin (SampleMargin): the random number moved by a little less keeps the token, by a little more gives the other one.
+// The number itself cannot be set, so the boundary is looked for with the plain sums.
+static void check_margin() {
+  std::mt19937 rng(11);
+  std::normal_distribution<float> d(0, 2);
+  bool same = true, right = true, greedy = true;
+  for (int c = 0; c < 300; c++) {
+    std::vector<float> l(500);
+    for (float& v : l) v = d(rng);
+    const SamplerOptions o{1.0f, c % 3 ? 0.9f : 1.0f, 5};
+    SampleMargin near{};
+    const int32_t t = sample_token(l.data(), (int)l.size(), o, c, nullptr, &near);
+    same = same && t == sample_token(l.data(), (int)l.size(), o, c);
+    // the plain line of the kept tokens
+    const Sorted s = sorted(l, o.temp);
+    std::vector<int32_t> line = s.id;
+    double kept = 0;
+    size_t keep = 0;
+    if (o.top_p < 1) while (keep < line.size() && kept < (double)o.top_p * s.total) kept += s.p[line[keep++]];
+    else { std::sort(line.begin(), line.end()); keep = line.size(); kept = s.total; }
+    const double at = sampler_uniform(o.seed, c) * kept;
+    double run = 0, best = 2;
+    int32_t other = -1;
+    for (size_t i = 0; i < keep; i++) {
+      if (i && std::fabs(run - at) / kept < best && (line[i] == t || line[i - 1] == t)) best = std::fabs(run - at) / kept, other = line[i] == t ? line[i - 1] : line[i];
+      run += s.p[line[i]];
+    }
+    right = right && near.other == other && std::fabs(near.margin - best) < 1e-9;
+    SampleMargin g{};
+    const int32_t top = sample_token(l.data(), (int)l.size(), SamplerOptions{}, 0, nullptr, &g);
+    std::vector<int32_t> by(l.size());
+    for (size_t i = 0; i < by.size(); i++) by[i] = (int32_t)i;
+    std::sort(by.begin(), by.end(), [&](int32_t a, int32_t b) { return l[a] != l[b] ? l[a] > l[b] : a < b; });
+    greedy = greedy && top == by[0] && g.other == by[1] && g.margin == (double)l[by[0]] - l[by[1]];
+  }
+  check(same, "asking for the margin does not change the token (300 rows, top-p 0.9 and 1)");
+  check(right, "the margin and the other token are those of the plain sums");
+  check(greedy, "greedy: the margin is the distance to the second logit");
+}
+
 int main() {
+  check_margin();
   char what[256];
   // chi-square limits at p = 0.001: 7 degrees of freedom 24.32, 15: 37.70, 2: 13.82
   const double lim7 = 24.32, lim15 = 37.70, lim2 = 13.82;

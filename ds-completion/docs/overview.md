@@ -240,6 +240,7 @@ are built only with `HIP=1`, into `bin-hip/`; without it `make product` gives `f
 |---|---|
 | `apps/ds_completion.cpp` | the CLI of `ds-completion` (`--rt` required). Top to bottom: the options (`Args`, `parse_args`), the record (`write_record`: `--record` writes a run as one JSON object, `docs/record.md`), the two generation loops (`generate_spec`, `generate_plain`), then `run`: load, the turns (one prompt, `-i`'s lines or `--requests`' requests), the summaries |
 | `apps/think_view.h` | how a reply is printed: `--think-show`, the reasoning as one moving line or hidden (README step 147) |
+| `apps/token_record.h`, `src/row_hash.h` | the token record: per generated token the hash of its logits and how near the choice was to another token ([running.md](running.md)) |
 | `apps/record.h` | what `--record` writes beyond the program's own variables: the id hashes, the GPU clock, the storage reads |
 | `apps/fp8pack.cpp` | lossless fp8 repack of the dense weights |
 | `src/model.{h,cpp}` | GGUF loading (zero-copy mmap), the model's schema and hyperparameters |

@@ -29,10 +29,12 @@
 #include "llama.h"
 #include "prompt_tokens.h"
 #include "record.h"
+#include "row_hash.h"
 #include "sampler.h"
 
 #include <sstream>
 #include "think_view.h"
+#include "token_record.h"
 
 #include "rt.h"
 
@@ -145,6 +147,8 @@ struct Args {
   bool requests = false;  // --requests: prompts from stdin (docs/requests.md; README steps 152, 158, 160)
   int spec_n = 0;
   std::string spec_log_path;
+  std::string token_log;     // --token-log: the token record's file (token_record.h)
+  bool token_record = true;  // --no-token-record: neither the file nor the line per reply
   std::string record_path;
   std::vector<std::pair<std::string, std::string>> record_label;
 };
@@ -215,6 +219,8 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "--prefill-load") args.prefill_by_layer = args.prefill_load = true;  // runtime: and each layer's missing experts loaded before it (README steps 216, 230)
     else if (a == "--prefill-load-min") args.prefill_load_min = atoi(next());  // runtime: with --prefill-load, shorter prompts run chunk by chunk (README step 232; default 700)
     else if (a == "--prefill-layers") args.prefill_by_layer = true;  // runtime: the prompt layer by layer (README step 215)
+    else if (a == "--token-log") args.token_log = next();  // runtime: a line per generated token (token_record.h)
+    else if (a == "--no-token-record") args.token_record = false;
     else if (a == "--record") args.record_path = next();  // the run as one JSON object (docs/record.md)
     else if (a == "--record-label") {  // key=value[,key=value...]: the caller's names for the run, written back
       const std::string l = next();
@@ -222,6 +228,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     }
     else { fprintf(stderr, "unknown argument %s\n", a.c_str()); return 2; }
   }
+  if (!args.token_log.empty() && !args.token_record) { fprintf(stderr, "--token-log: not with --no-token-record\n"); return 2; }
   if (args.sampler.temp < 0 || !(args.sampler.top_p > 0 && args.sampler.top_p <= 1)) { fprintf(stderr, "--temp: 0 or more; --top-p: above 0, up to 1\n"); return 2; }
   if (args.sampler.temp == 0 && args.sampler.top_p < 1) { fprintf(stderr, "--top-p needs --temp (without it the choice is greedy)\n"); return 2; }
   if (args.sampler.temp > 0)
@@ -248,7 +255,7 @@ static int parse_args(int argc, char** argv, Args& args) {
             "  the expert cache:      --cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]\n"
             "  speculative decoding:  --dspark <draft.gguf> --spec [--spec-n N]\n"
             "  the prompt's path:     --prefill-load [--prefill-load-min N] | --prefill-layers   --prefill-chunk N\n"
-            "  looking at a run:      --profile   --trace FILE   --record FILE\n"
+            "  looking at a run:      --profile   --trace FILE   --record FILE   --token-log FILE | --no-token-record\n"
             "what each one does, and the rest: docs/running.md, \"Options\"\n");
     return 2;
   }
@@ -341,6 +348,7 @@ struct Turn {
   std::vector<long> spec_hist;
   long spec_plain = 0;
   ThinkView* view = nullptr;  // prints the reply
+  TokenRecord* rec = nullptr;
 
   // How the reply ended, in the words of --requests' "end" line: "cancel" (g_cancel), "eos" (the
   // model ended it) or "length" (-n). The two loops note the model's end differently: the
@@ -365,7 +373,12 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
   const bool sampling = args.sampler.temp > 0;
   rt->keep_verify_logits = sampling;
   SamplerScratch scratch;
-  int32_t anchor = sample_token(logits.data(), (int)logits.size(), args.sampler, rt->n_past());
+  const int V = (int)logits.size();
+  const bool recording = turn.rec->on;
+  SampleMargin near{};
+  int32_t anchor = sample_token(logits.data(), V, args.sampler, rt->n_past(), &scratch, recording ? &near : nullptr);
+  if (recording) turn.rec->token(rt->n_past(), anchor, row_hash(logits.data(), V), near, {0, 0, 0}, 0);
+  std::vector<SampleMargin> nears(rt->draft_block() + 1);  // of the step's rows
   auto emit = [&](int32_t t) {  // false: stop
     if (t == eos) turn.hit_eos = true;
     if (t == eos || turn.n_gen >= args.n_predict) return false;
@@ -468,7 +481,7 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
         // one after another, up to the first draft that is not the sampled token: the rows after
         // it are not used (README step 151: cheaper than six threads woken for six draws)
         for (size_t i = 0; i < chunk.size(); i++) {
-          next[i] = sample_token(rt->verify_logits(i), (int)logits.size(), args.sampler, p0 + i + 1, &scratch);
+          next[i] = sample_token(rt->verify_logits(i), V, args.sampler, p0 + i + 1, &scratch, recording ? &nears[i] : nullptr);
           if (i + 1 < chunk.size() && next[i] != chunk[i + 1]) break;
         }
         rt->trace_host("after verify: sample", ts, Clock::now(), 3);
@@ -508,6 +521,15 @@ static void generate_spec(Runtime* rt, const Args& args, const llama_vocab* voca
       int keep = std::min(k, args.n_predict - turn.n_gen - 1);
       for (int i = 0; i < keep; i++)
         if (next[i] == eos) keep = i;
+      if (recording) {
+        for (int i = 0; i <= keep; i++) {
+          const RowPick& r = rt->verify_pick(i);
+          if (!sampling) nears[i] = {(double)r.v - r.v2, r.id2};
+          turn.rec->token(p0 + i + 1, next[i], sampling ? row_hash(rt->verify_logits(i), V) : r.hash, nears[i],
+                          {turn.spec_steps + 1, (int)chunk.size() - 1, rt->last.cpu_experts}, i);
+        }
+        turn.rec->step_done();
+      }
       rt->commit(keep + 1);
       t_emit = Clock::now();
       have_t_emit = true;
@@ -540,7 +562,12 @@ static void generate_plain(Runtime* rt, const Args& args, const llama_vocab* voc
       turn.cancelled = true;
       break;
     }
-    const int32_t next = sample_token(logits.data(), (int)logits.size(), args.sampler, pos);
+    SampleMargin near{};
+    const int32_t next = sample_token(logits.data(), (int)logits.size(), args.sampler, pos, nullptr, turn.rec->on ? &near : nullptr);
+    if (turn.rec->on) {
+      turn.rec->token(pos, next, row_hash(logits.data(), (int)logits.size()), near, {turn.n_gen, 0, turn.n_gen ? rt->last.cpu_experts : 0}, 0);
+      turn.rec->step_done();
+    }
     turn.gen.push_back(next);
     if (next == eos) break;
     turn.view->token(next, piece(vocab, next, args.requests));
@@ -906,6 +933,7 @@ static void report_turn(const Runtime& rt, bool requests, ThinkView& view, const
     if (g_all) fprintf(stderr, " generation %.1f%% (%ld of %ld)", 100.0 * g_gpu / g_all, g_gpu, g_all);
     fprintf(stderr, "\n");
   }
+  turn.rec->end();
   if (n.kept) fprintf(stderr, "# prompt: %zu of its %zu tokens were in the context\n", n.kept, n.prompt);
   fprintf(stderr, "# prompt: %zu tokens in %.2f s = %.2f t/s; generation: %d tokens in %.2f s = %.2f t/s\n",
           n.prompt - n.kept, n.prompt_s, (n.prompt - n.kept) / n.prompt_s, turn.n_gen, n.gen_s, turn.n_gen > 0 ? turn.n_gen / n.gen_s : 0.0);
@@ -1015,6 +1043,9 @@ static int run(int argc, char** argv) {
     printf("ready\n");
     fflush(stdout);
   }
+  TokenRecord tokens;
+  tokens.on = args.token_record;
+  if (!args.token_log.empty()) tokens.open(args.token_log);
   long n_requests = 0;
   size_t kept = 0;  // --requests: the prompt's first tokens that the context already held
   // --requests (README step 160): the tokens before the runtime's second saved point (empty:
@@ -1066,6 +1097,8 @@ static int run(int argc, char** argv) {
     auto t2 = Clock::now();
     Turn turn;
     turn.view = &view;
+    turn.rec = &tokens;
+    tokens.begin(toks.size(), kept, fnv1a64_ids(toks), args.sampler, args.n_predict);
     view.begin(args.mode == "think");
     if (logits.empty()) turn.cancelled = true;  // --requests: the prompt was stopped between its chunks
     else if (args.spec) generate_spec(rt.get(), args, vocab, eos, logits, first, pending, turn);

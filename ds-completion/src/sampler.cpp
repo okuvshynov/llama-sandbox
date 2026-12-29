@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #if defined(__AVX512F__) && defined(__GLIBC__)
@@ -42,9 +43,23 @@ static int32_t first_max(const float* l, int n) {
   return (int32_t)(std::max_element(l, l + n) - l);
 }
 
-int32_t sample_token(const float* logits, int n, const SamplerOptions& opt, uint64_t position, SamplerScratch* scratch) {
+int32_t sample_token(const float* logits, int n, const SamplerOptions& opt, uint64_t position, SamplerScratch* scratch,
+                     SampleMargin* near) {
   const int32_t best = first_max(logits, n);
-  if (opt.temp <= 0) return best;
+  if (near) *near = {std::numeric_limits<double>::infinity(), -1};
+  if (opt.temp <= 0) {
+    if (near && n > 1) {  // the greatest of the two sides
+      const int32_t a = best > 0 ? first_max(logits, best) : -1, b = best + 1 < n ? best + 1 + first_max(logits + best + 1, n - best - 1) : -1;
+      near->other = a < 0 || (b >= 0 && logits[b] > logits[a]) ? b : a;
+      near->margin = (double)logits[best] - logits[near->other];
+    }
+    return best;
+  }
+  // the token t was taken from [lo, hi) of a line of length len, where `before` ends and `after` starts (-1: none)
+  const auto set_near = [&](double at, double lo, double hi, double len, int32_t before, int32_t after) {
+    if (before >= 0) *near = {(at - lo) / len, before};
+    if (after >= 0 && (hi - at) / len < near->margin) *near = {(hi - at) / len, after};
+  };
   const double inv_t = 1.0 / opt.temp, top = logits[best];
   SamplerScratch own;
   if (!scratch) scratch = &own;
@@ -71,9 +86,17 @@ int32_t sample_token(const float* logits, int n, const SamplerOptions& opt, uint
     int32_t last = best;
     for (int i = 0; i < n; i++) {
       if (p[i] == 0) continue;
+      const double lo = run;
       run += p[i];
+      if (run > target) {
+        if (near) {
+          int after = i + 1;
+          while (after < n && p[after] == 0) after++;
+          set_near(target, lo, run, total, lo > 0 ? last : -1, after < n ? after : -1);
+        }
+        return i;
+      }
       last = i;
-      if (run > target) return i;
     }
     return last;  // (rounding: the running sum can end a little under the total)
   }
@@ -106,8 +129,12 @@ int32_t sample_token(const float* logits, int n, const SamplerOptions& opt, uint
   const double target = u * kept;
   double run = 0;
   for (size_t i = 0; i < keep; i++) {
+    const double lo = run;
     run += p[cand[i]];
-    if (run > target) return cand[i];
+    if (run > target) {
+      if (near) set_near(target, lo, run, kept, i ? cand[i - 1] : -1, i + 1 < keep ? cand[i + 1] : -1);
+      return cand[i];
+    }
   }
   return cand[keep - 1];
 }

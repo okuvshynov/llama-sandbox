@@ -264,7 +264,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   canon_rows = dalloc<float>((size_t)(kMoeMaxDies + 1) * C * hp.n_expert_used * E);
   canon_where = dalloc<int>((size_t)C * kMoeIdStride);
   logits_d = dalloc<float>((size_t)DSpark::kMaxChunk * hp.n_vocab);  // only verify chunks get logits
-  next_d = dalloc<int>(DSpark::kMaxChunk);  // their argmax (README step 88)
+  next_d = dalloc<RowPick>(DSpark::kMaxChunk);  // their greatest ones (README step 88)
   partial = dalloc<float>((size_t)kSplitMax * std::max(hp.n_vocab, 32768));
   A = {dalloc<uint8_t>((size_t)C * NH * HD), dalloc<float>((size_t)C * NH * HD / 32)};
   B = {dalloc<uint8_t>((size_t)C * NH * HD), dalloc<float>((size_t)C * NH * HD / 32)};

@@ -1,4 +1,5 @@
 #include "kernels.h"
+#include "row_hash.h"
 #include "fp8_gemv.h"
 
 #include <stdexcept>
@@ -1543,27 +1544,34 @@ void k_argmax_rows(const float* x, int n, int rows, int* out, hipStream_t s) {
   if (rows > 0) argmax_kernel<<<rows, 1024, 0, s>>>(x, n, out);
 }
 
-__global__ void max_rows_kernel(const float* x, int n, RowMax* out) {
-  static_assert(sizeof(RowMax) == 8, "an index and a value");
+__global__ void pick_rows_kernel(const float* x, int n, int c0, RowPick* out) {
   x += (size_t)blockIdx.x * n;
-  __shared__ RowMax b[1024];
-  RowMax v{n, -INFINITY};
-  for (int i = threadIdx.x; i < n; i += blockDim.x)
-    if (x[i] > v.v) v = {i, x[i]};
+  __shared__ RowPick b[1024];
+  RowPick v{n, -INFINITY, n, -INFINITY, 0};
+  for (int i = threadIdx.x; i < n; i += blockDim.x) {
+    const float f = x[i];
+    if (f > v.v) v.id2 = v.id, v.v2 = v.v, v.id = i, v.v = f;
+    else if (f > v.v2) v.id2 = i, v.v2 = f;
+    v.hash += row_hash_term(__float_as_uint(f), (uint32_t)(c0 + i));
+  }
   b[threadIdx.x] = v;
   __syncthreads();
+  const auto before = [](float va, int ia, float vb, int ib) { return va > vb || (va == vb && ia < ib); };
   for (int o = blockDim.x / 2; o > 0; o >>= 1) {  // as argmax_kernel
     if (threadIdx.x < o) {
-      const RowMax w = b[threadIdx.x + o], u = b[threadIdx.x];
-      if (w.v > u.v || (w.v == u.v && w.id < u.id)) b[threadIdx.x] = w;
+      const RowPick w = b[threadIdx.x + o], u = b[threadIdx.x];
+      const bool wf = before(w.v, w.id, u.v, u.id);
+      const RowPick &first = wf ? w : u, &other = wf ? u : w;
+      const bool second = before(first.v2, first.id2, other.v, other.id);  // the winner's own second one
+      b[threadIdx.x] = {first.id, first.v, second ? first.id2 : other.id, second ? first.v2 : other.v, u.hash + w.hash};
     }
     __syncthreads();
   }
   if (threadIdx.x == 0) out[blockIdx.x] = b[0];
 }
 
-void k_max_rows(const float* x, int n, int rows, RowMax* out, hipStream_t s) {
-  if (rows > 0) max_rows_kernel<<<rows, 1024, 0, s>>>(x, n, out);
+void k_pick_rows(const float* x, int n, int rows, int c0, RowPick* out, hipStream_t s) {
+  if (rows > 0) pick_rows_kernel<<<rows, 1024, 0, s>>>(x, n, c0, out);
 }
 
 __global__ void place_cols_kernel(const float* part, int n, float* y, int stride, int c0) {

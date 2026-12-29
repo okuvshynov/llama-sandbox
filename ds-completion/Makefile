@@ -55,7 +55,7 @@ TESTS   = $(BIN)/test-fakequant $(BIN)/test-sampler
 TOOLS   = $(BIN)/ds-inspect $(BIN)/bench-cpu-moe $(BIN)/bench-fp4-decode $(BIN)/ds-tokenize
 ifeq ($(HIP),1)
 PRODUCT += $(BIN)/ds-completion
-TESTS  += $(BIN)/ds-test $(BIN)/test-topk
+TESTS  += $(BIN)/ds-test $(BIN)/test-topk $(BIN)/test-row-picks
 TOOLS  += $(BIN)/bench-fp8 $(BIN)/bench-kernels $(BIN)/bench-fp4-moe $(BIN)/bench-expert-pool $(BIN)/bench-expert-load \
           $(BIN)/bench-register $(BIN)/reg-probe $(BIN)/bench-launch $(BIN)/bench-slices $(BIN)/bench-loader-exit $(BIN)/bench-row-stride $(BIN)/bench-fp8-tiles $(BIN)/bench-wave-slots $(BIN)/bench-index-scores $(BIN)/bench-index-cands $(BIN)/bench-topk $(BIN)/bench-expert-tokens $(BIN)/bench-attn-core $(BIN)/bench-shared-die $(BIN)/bench-split-head
 endif
@@ -144,6 +144,7 @@ $(BIN)/test-fakequant: $(HOST)/test_fakequant.o $(HOST)/fakequant.o $(HOST)/cano
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 $(BIN)/test-topk: $(OBJ)/hip/test_topk.o $(OBJ)/kernels.o
+$(BIN)/test-row-picks: $(OBJ)/hip/test_row_picks.o $(OBJ)/kernels.o
 
 # ---------------------------------------------------------------- the tools
 # hipcc's: bench-NAME from tools/bench_NAME.cpp or .hip, and the kernels' objects each one names here. (bench-attn-core,
@@ -154,7 +155,7 @@ $(foreach t,$(HIP_TOOLS),$(eval $(BIN)/$(t): $(OBJ)/hip/$(subst -,_,$(t)).o))
 $(BIN)/bench-fp8: $(OBJ)/fp8_gemv.o $(HOST)/fakequant.o
 $(BIN)/bench-kernels $(BIN)/bench-shared-die: $(OBJ)/kernels.o $(OBJ)/fp8_gemv.o
 $(BIN)/bench-slices $(BIN)/bench-index-scores $(BIN)/bench-index-cands $(BIN)/bench-topk $(BIN)/bench-split-head: $(OBJ)/kernels.o
-$(HIP_TOOLS:%=$(BIN)/%) $(BIN)/test-topk:
+$(HIP_TOOLS:%=$(BIN)/%) $(BIN)/test-topk $(BIN)/test-row-picks:
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(HIP_LINK) $(LDLIBS)
 
 # g++'s
