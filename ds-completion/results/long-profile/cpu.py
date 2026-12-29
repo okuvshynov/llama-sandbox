@@ -69,7 +69,7 @@ def record():
             continue
         comm, tid, a, b, per, _, sym, dso = m.groups()
         ns = int(a) * 10**9 + int(b.ljust(9, '0'))
-        sym = re.sub(r'\(.*', '', sym)[:58]
+        sym = re.sub(r'\(.*', '', sym.replace('(anonymous namespace)::', ''))[:58]
         dso = os.path.basename(dso)
         key = (comm if comm.startswith('load-') else 'engine', sym if sym != '[unknown]' else '?', dso)
         for f, t, i in spans:  # (the samples of several CPUs come nearly in order; there are few windows)
