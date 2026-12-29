@@ -35,7 +35,6 @@ Speed
 | 24 | fp8 output head | idea | halves the 2.3 ms head, but is no longer exact vs the reference |
 | 25 | Clock level by phase | idea | sclk 4-6 for decode with CPU experts, 8 once GPU experts dominate |
 | 40 | Tuned values measured again ([issue 206](https://github.com/okuvshynov/llama-sandbox/issues/206)) | idea | the constants set by an old sweep, in one table. Not the least prompt length of `--prefill-load` (700, step 232): the follow-up prompts of a long conversation need one storage of experts that fetches all or a part, not another limit between two ways of loading: [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274), a larger project, postponed |
-| 42 | A request tokenizes only its new text ([issue 279](https://github.com/okuvshynov/llama-sandbox/issues/279)) | idea | every request's whole text is tokenized again, 0.5 s at 257,000 tokens of context (step 394). `tokenize_after()` already reads only what follows the context's tokens |
 | 32 | Further optimization ideas (2026-10-29) | ideas | cache tuning, the dense part of a verify step and TP, speculation tuning, a faster draft: see the section below |
 
 Features and limits
@@ -405,3 +404,4 @@ had none: items 2-12 are of steps 1-18, item 27 of the long context (steps 34-35
 | 35 | The testing process: the same guarantees in less time | done as a split (steps 186-190) |
 | 39 | The move to DeepSeek-V4.1-Flash-1214 | done (steps 334-340): the engine runs it unchanged; the stored outputs, the speed baselines and the default release are 1214's; the placement stays; a special token's spelling in a text is text (the request's spans, the server by release, `-i`). 1017 stays beside it: "Two releases of the model" |
 | 41 | The output head's rows split over the dies, as an option | done (steps 375-377): `--split-head`, +3.8% generation, the same outputs; in `scripts/fastest.sh` and the speed check. Not yet run on the workstation with huge pages |
+| 42 | A request tokenizes only its new text ([issue 279](https://github.com/okuvshynov/llama-sandbox/issues/279)) | done (step 395): when the context ends at a special token's edge, as after a reply; else the whole text |

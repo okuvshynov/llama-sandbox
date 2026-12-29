@@ -86,7 +86,8 @@ std::string tokenize_spans(const llama_vocab* vocab, const std::string& text, co
   return "";
 }
 
-bool tokenize_after(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans, std::vector<int32_t>& out) {
+bool tokenize_after(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans, std::vector<int32_t>& out,
+                    bool at_edge) {
   size_t pos = 0, si = 0;  // the bytes of the text that ctx has covered; the first span that ends after them
   char buf[256];
   for (int32_t id : ctx) {
@@ -101,6 +102,8 @@ bool tokenize_after(const llama_vocab* vocab, const std::vector<int32_t>& ctx, c
   }
   if (pos == text.size()) return false;  // nothing after the context
   while (si < spans.size() && (size_t)spans[si].second <= pos) si++;
+  const bool edge = (si > 0 && (size_t)spans[si - 1].second == pos) || (si < spans.size() && (size_t)spans[si].first == pos);
+  if (at_edge && !edge) return false;
   Spans rest;
   for (; si < spans.size(); si++) {
     if ((size_t)spans[si].first < pos) return false;  // (a span cut by the context's end: cannot be, after the checks above)

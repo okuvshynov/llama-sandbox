@@ -9,7 +9,8 @@
 // one line, the ids separated by spaces, or "error ...".
 // "bytes=B spans=K after=C": C more bytes follow, ids separated by spaces: the tokens a context
 // holds. The answer is tokenize_after()'s (step 343): those ids and the tokens of the rest of the
-// text, or "no" when the text does not go on from them.
+// text, or "no" when the text does not go on from them. "... after=C edge=1": with its at_edge
+// (step 395), "no" also when the context does not end at a span's edge.
 #include "llama.h"
 #include "prompt_tokens.h"
 
@@ -30,8 +31,8 @@ int main(int argc, char** argv) {
   char line[256];
   while (fgets(line, sizeof(line), stdin)) {
     if (line[0] == '\n') continue;
-    long bytes = -1, k = -1, after = -1;
-    if (sscanf(line, "bytes=%ld spans=%ld after=%ld", &bytes, &k, &after) < 1 || bytes < 0) { printf("error a request starts with bytes=B [spans=K [after=C]]\n"); return 1; }
+    long bytes = -1, k = -1, after = -1, edge = 0;
+    if (sscanf(line, "bytes=%ld spans=%ld after=%ld edge=%ld", &bytes, &k, &after, &edge) < 1 || bytes < 0) { printf("error a request starts with bytes=B [spans=K [after=C [edge=1]]]\n"); return 1; }
     std::string text(bytes, '\0'), list(k > 0 ? k : 0, '\0'), held(after > 0 ? after : 0, '\0');
     if (fread(text.data(), 1, text.size(), stdin) != text.size() || fread(list.data(), 1, list.size(), stdin) != list.size() ||
         fread(held.data(), 1, held.size(), stdin) != held.size()) return 1;
@@ -39,7 +40,7 @@ int main(int argc, char** argv) {
     std::string err;
     if (k < 0) {
       ids = tokenize_text(vocab, text);
-    } else {
+    } else if (after < 0) {
       Spans spans;
       err = parse_spans(list, bytes, spans);
       if (err.empty()) err = tokenize_spans(vocab, text, spans, ids);
@@ -54,8 +55,8 @@ int main(int argc, char** argv) {
         p = end;
       }
       Spans spans;
-      parse_spans(list, bytes, spans);
-      if (!tokenize_after(vocab, ctx, text, spans, own)) { printf("no\n"); fflush(stdout); continue; }
+      err = parse_spans(list, bytes, spans);
+      if (err.empty() && !tokenize_after(vocab, ctx, text, spans, own, edge != 0)) { printf("no\n"); fflush(stdout); continue; }
       ids.swap(own);
     }
     if (!err.empty()) { printf("error %s\n", err.c_str()); continue; }

@@ -26,7 +26,12 @@ std::string tokenize_spans(const llama_vocab* vocab, const std::string& text, co
 // -> true and in out: ctx, then the tokens of the rest of the text; when ctx is a reading of the
 // text's start that agrees with the spans (a special token exactly where a span is, text
 // everywhere else) and the text has more after it. false: the text does not go on from ctx.
-bool tokenize_after(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans, std::vector<int32_t>& out);
+// at_edge: only when ctx also ends where a span starts or ends (else false). The pieces of text
+// between the spans are tokenized one by one, so there a cut changes no token after it: when the
+// tokenizer's reading of the whole text starts with ctx, out is that reading, for the price of
+// the new text (step 395). Inside a piece it need not be: a word can lie across the cut.
+bool tokenize_after(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans, std::vector<int32_t>& out,
+                    bool at_edge = false);
 
 // "0-21 40-52": the spans as a request carries them -> "" and spans, or what is wrong with the
 // list for a text of text_bytes (not numbers, out of the text, not ascending, overlapping)

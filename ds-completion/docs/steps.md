@@ -16503,3 +16503,21 @@ Every reply was the beginning of the logged one. The traced replies took 10-13% 
 - Nothing in the kernel: at most 0.1 cores of system time, no major faults, the resident size +1.4 GB over the conversation.
 
 **Decision.** Next: tokenize only what is new (item 42), probably a small change worth up to 0.5 s of every request at 257,000 tokens. The scoring kernel stays with issue 269, and now with a second reason: prompts gain more from it than replies.
+
+## Step 395: a request tokenizes only its new text
+
+**The question.** Step 394 found that every request's whole text is tokenized again: 0.5 s at 257,000 tokens of context, before the prompt's clock starts. Can a conversation's next turn tokenize only what is new, with the same tokens?
+
+**When that is exact.** The text between two special tokens is tokenized on its own (`tokenize_spans`). So when the context's tokens spell the prompt's start and end where a special token starts or ends, a cut there changes no token after
+it. If the tokenizer's reading of the whole text starts with the context's tokens, then the context's tokens and the reading of the rest are that reading. If it does not, step 343 had already decided for the same tokens, the context's own
+and then the rest's. In both cases the prompt is the one it was. A context that ends inside text is another matter, since a word can lie across the cut: there the whole text is tokenized, as before. A next turn is of the first kind: the
+context ends with the reply's last token that was run, and the end-of-sentence token follows.
+
+**The change.** `tokenize_after()` has `at_edge`; `read_request()` asks it first, for a request with spans and without `keep=0`. When it says no, or the prompt would be too long, the old path runs, with its error messages.
+What is lost: the line on stderr that says where the context's tokens and the tokenizer's part. Nobody computes the tokenizer's any more, but for a context that ends inside text.
+
+**What was expected.** Under 0.1 s at 257,000 tokens: what is left is to compare the context's text, token by token, and to read the request.
+
+**The tokens.** `tests/tokenize_check.py` cuts its prompts at every edge of a special token: at all 13,489 places the ids are the whole text's. 4,187 contexts that end inside text are refused; without the condition the check fails on all of
+them. The check takes 25 s (it was 19 s of requests one by one; now in four processes), beside the GPUs' checks.
+

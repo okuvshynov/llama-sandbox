@@ -681,7 +681,9 @@ static std::string parse_request_head(const std::string& head, RequestHead& rq) 
 //   End:  the input ended (the run's normal end), or a header was not understood
 enum class Request { Run, Next, End };
 //   text, spans: the prompt as it came, for keep_own_tokens() (spans: only when the request had them)
-static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& rq, std::vector<int32_t>& toks, std::string& text, Spans& spans) {
+//   ctx: the context's tokens. A prompt with spans that goes on from them, as a conversation's next
+//   turn does, has only its new text tokenized (step 395: all of it took 0.5 s at 257,000 tokens)
+static Request read_request(const llama_vocab* vocab, int max_ctx, const std::vector<int32_t>& ctx, RequestHead& rq, std::vector<int32_t>& toks, std::string& text, Spans& spans) {
   const std::string head = read_request_line();
   if (head.empty()) return Request::End;
   std::string err = parse_request_head(head, rq);
@@ -708,7 +710,8 @@ static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& 
       toks = tokenize_text(vocab, text);
     } else {
       err = parse_spans(span_list, bytes, spans);
-      if (err.empty()) err = tokenize_spans(vocab, text, spans, toks);
+      const bool after = err.empty() && rq.keep && tokenize_after(vocab, ctx, text, spans, toks, /*at_edge*/ true) && (int)toks.size() < max_ctx;
+      if (err.empty() && !after) err = tokenize_spans(vocab, text, spans, toks);
     }
     if (err.empty() && toks.empty()) err = "an empty prompt";
     if (err.empty() && (int)toks.size() >= max_ctx) err = "the prompt is " + std::to_string(toks.size()) + " tokens; --max-ctx is " + std::to_string(max_ctx);
@@ -728,7 +731,8 @@ static Request read_request(const llama_vocab* vocab, int max_ctx, RequestHead& 
 // this the whole conversation after the saved point ran again (21 minutes for 111,000 tokens,
 // once in 88 turns). The context's own tokens are what the model wrote and saw, so they stay,
 // and only the text after them is tokenized. For a request with spans: tokenize_after() needs
-// them to tell a special token from its spelling. -> true: toks is the context's tokens and the rest.
+// them to tell a special token from its spelling. When the context ends at a span's edge,
+// read_request() has done this already (step 395); left for here is a context that ends inside text. -> true: toks is the context's tokens and the rest.
 static bool keep_own_tokens(const llama_vocab* vocab, const std::vector<int32_t>& ctx, const std::string& text, const Spans& spans,
                             int max_ctx, std::vector<int32_t>& toks) {
   const size_t at = common_prefix(ctx, toks);
@@ -1057,7 +1061,7 @@ static int run(int argc, char** argv) {
       RequestHead rq;
       std::string text;
       Spans spans;
-      const Request got = read_request(vocab, args.rt.max_ctx, rq, toks, text, spans);
+      const Request got = read_request(vocab, args.rt.max_ctx, rt->tokens(), rq, toks, text, spans);
       if (got == Request::End) break;
       if (got == Request::Next) continue;
       const long n = rq.n, keep = rq.keep;
