@@ -16470,4 +16470,6 @@ expert, no result for the carry, no loads for the layer. On the chunk path too, 
 |---|---|
 | `scripts/tidy.sh` | 0 findings |
 | `scripts/check.py unit` | all checks passed |
-| `scripts/check.py default`, `DS_PREFILL_LOAD=1 scripts/check.py default`, `scripts/check.py speed` | in the pull request |
+| `scripts/check.py default` | all checks passed (377 s), after the count of loads that `tests/cases_check.py` expects of a prompt without the cache went from 10,848 to 10,577 |
+| `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (529 s) |
+| `scripts/check.py speed` | all checks passed: generation 52.00 t/s (52.23), prompts 146.6, 356.1 and 547.6 at 1,989, 6,106 and 30,504 tokens (+1.8%, +2.2%, +1.4% against a baseline from before step 392, whose run was 3.1%, 1.7% and 1.2% above it): not claimed, the baseline stays |
