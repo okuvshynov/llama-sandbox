@@ -34,7 +34,7 @@ Speed
 | 23 | Weight interleaving for TP (C3) | idea | lay out weights so each die's slice is contiguous |
 | 24 | fp8 output head | idea | halves the 2.3 ms head, but is no longer exact vs the reference |
 | 25 | Clock level by phase | idea | sclk 4-6 for decode with CPU experts, 8 once GPU experts dominate |
-| 40 | Tuned values measured again ([issue 206](https://github.com/okuvshynov/llama-sandbox/issues/206)) | idea | the constants set by an old sweep, in one table; first the least prompt length of `--prefill-load`, 700 since step 232, though a prompt that loads takes less time since step 361 |
+| 40 | Tuned values measured again ([issue 206](https://github.com/okuvshynov/llama-sandbox/issues/206)) | idea | the constants set by an old sweep, in one table. Not the least prompt length of `--prefill-load` (700, step 232): the follow-up prompts of a long conversation need one storage of experts that fetches all or a part, not another limit between two ways of loading: [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274), a larger project, postponed |
 | 32 | Further optimization ideas (2026-10-29) | ideas | cache tuning, the dense part of a verify step and TP, speculation tuning, a faster draft: see the section below |
 
 Features and limits
