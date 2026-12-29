@@ -18,7 +18,7 @@ loads).
 The settings: `--spec --cache-loads 800 --cache-period 8 --split-head` on `placements/study30.txt`
 (`scripts/fastest.sh`). A step drafts up to 5 tokens, then verifies the anchor and n drafts in
 one forward, and yields the accepted drafts plus one token of its own. The numbers of this
-section are step 377's runs of these settings on the 1214 release (`results/timing/run.sh`:
+section are step 386's runs of these settings on the 1214 release (`results/timing/run.sh`:
 300 tokens per prompt, 350, 206 and 103 where a reply ends by itself; after the cache's
 registration), put in tables by `results/timing/step.py` (`results/timing/step.txt`).
 
@@ -30,14 +30,14 @@ The held-out mean and range: the status in [README.md](../README.md) (the speed 
 
 | | tokens per step | draft | verify | step | t/s |
 |---|---|---|---|---|---|
-| code (cpp-matrix): 37 of 72 steps verify 6 tokens | 4.17 | 6.1 | 68.1 | 74.7 | 55.8 |
-| SQL (sql-report) | 3.95 | 6.2 | 71.4 | 78.1 | 50.6 |
-| math (geometry) | 3.98 | 6.1 | 62.0 | 68.5 | 58.0 |
-| JSON (summary-json) | 3.68 | 5.9 | 62.4 | 68.7 | 53.5 |
-| code (py-lru) | 3.80 | 5.9 | 64.8 | 71.2 | 53.4 |
-| chat (tcp-udp): 56 of 104 steps verify 2-3 tokens | 2.88 | 5.9 | 52.0 | 58.4 | 49.4 |
-| Chinese (zh-travel) | 2.16 | 5.7 | 47.0 | 53.1 | 40.7 |
-| Japanese (ja-email): 8 of 91 steps verify 1 token | 2.26 | 5.7 | 45.9 | 52.0 | 43.5 |
+| code (cpp-matrix): 39 of 69 steps verify 6 tokens | 4.35 | 6.2 | 67.9 | 74.5 | 58.4 |
+| SQL (sql-report) | 4.00 | 6.2 | 68.9 | 75.6 | 52.9 |
+| math (geometry) | 3.98 | 6.1 | 60.5 | 67.0 | 59.3 |
+| JSON (summary-json) | 3.96 | 6.1 | 64.4 | 70.9 | 55.9 |
+| code (py-lru) | 3.85 | 5.9 | 62.7 | 69.0 | 55.8 |
+| chat (tcp-udp): 52 of 102 steps verify 2-3 tokens | 2.94 | 5.9 | 50.8 | 57.1 | 51.5 |
+| Chinese (zh-travel) | 2.16 | 5.8 | 46.1 | 52.2 | 41.4 |
+| Japanese (ja-email): 8 of 90 steps verify 1 token | 2.29 | 5.8 | 45.1 | 51.2 | 44.7 |
 
 So **~4 tokens per step on code and structured text, ~2.9 on chat, 2.2-2.3 on Chinese and
 Japanese**.
@@ -48,14 +48,14 @@ so the same prompt can go through other steps to the same output. In two runs of
 prompts on the 1017 release five took the same steps and three did not (step 333: cpp-matrix
 66 steps at 55.6 t/s and 76 at 53.4); the mean moved by 0.15%.
 
-**What a millisecond is worth:** on the code step 1 ms is 1.3% (0.75 t/s), on the chat step
-1.7% (0.85 t/s). For the draft, holding its length and acceptance fixed:
+**What a millisecond is worth:** on the code step 1 ms is 1.3% (0.78 t/s), on the chat step
+1.8% (0.90 t/s). For the draft, holding its length and acceptance fixed:
 
 | draft per step | code step | code t/s | chat step | chat t/s |
 |---|---|---|---|---|
-| 1 ms | 69.6 ms | 59.9 (+7%) | 53.4 ms | 54.0 (+9%) |
-| **today (6.1 / 5.9 ms)** | **74.7 ms** | **55.8** | **58.4 ms** | **49.4** |
-| twice today's | 80.9 ms | 51.5 (-8%) | 64.3 ms | 44.9 (-9%) |
+| 1 ms | 69.3 ms | 62.7 (+7%) | 52.2 ms | 56.4 (+9%) |
+| **today (6.2 / 5.9 ms)** | **74.5 ms** | **58.4** | **57.1 ms** | **51.5** |
+| twice today's | 80.7 ms | 53.9 (-8%) | 63.0 ms | 46.7 (-9%) |
 
 (A cheaper draft also gets used more: the rule would draft on more steps and verify more, so
 the gain at 1 ms would be somewhat larger.)
@@ -65,13 +65,13 @@ each run's steps, when the cache has followed the prompt):
 
 | part | code, 6 tokens | | chat, 3 tokens | |
 |---|---|---|---|---|
-| attention: core, output, q, indexer, compressor, kv | 23.9 ms (out 8.4, core 7.4, q 5.4) | 34% | 18.4 ms (out 6.3, core 5.0, q 4.8) | 38% |
-| other dense: shared expert, hyper-connections, head, router, dispatch, engram, sum | 20.3 ms (shared 7.7, hc 5.1) | 29% | 18.1 ms (shared 7.0, hc 4.5) | 37% |
-| die 0 waiting for the CPU's experts | 21.4 ms | 30% | 9.3 ms | 19% |
-| die 0 waiting for the other dies' experts | 3.9 ms | 6% | 2.2 ms | 5% |
-| **verify** | **70.2 ms** | | **48.7 ms** | |
+| attention: core, output, q, indexer, compressor, kv | 24.0 ms (out 8.4, core 7.4, q 5.4) | 35% | 18.5 ms (out 6.3, core 5.0, q 4.7) | 38% |
+| other dense: shared expert, hyper-connections, head, router, dispatch, engram, sum | 20.3 ms (shared 7.6, hc 5.1) | 30% | 18.1 ms (shared 7.1, hc 4.5) | 38% |
+| die 0 waiting for the CPU's experts | 18.4 ms | 27% | 8.6 ms | 18% |
+| die 0 waiting for the other dies' experts | 4.1 ms | 6% | 2.5 ms | 5% |
+| **verify** | **68.5 ms** | | **48.2 ms** | |
 
-By the tokens verified, the chat prompt: 44.4 / 48.7 / 53.9 ms for 2 / 3 / 4.
+By the tokens verified, the chat prompt: 48.2 / 54.5 / 57.6 ms for 3 / 4 / 5.
 
 - **Die 0's dense work is ~two thirds of a verify step, its wait for the CPU's experts a
   sixth to a bit over a quarter**, with 8% of the (token, expert) pairs on the CPU. That is the second
