@@ -364,11 +364,8 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 **F. The indexer at a long context** (measured in step 388; the later indexers done in step 389)
 - Layers 24, 28, 32 and 36 score only layer 20's candidates since step 389: their time does not grow with the context any more. Layers 2, 8, 14 and 20
   have to score every key, and theirs does.
-- Open: the selection of 512 (`topk_kernel`) is one block of 1,024 threads a query, so one compute unit scans every score while the die waits: 1.1-1.5 ms
-  of ~2.9 a query's layer at 250,000 keys, about as much as the scores. Split over the die it could give up to ~3 ms of a step there. The tie rule
-  and the ascending order must stay.
-- Open: the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters): it waits for shared memory, alone on its SIMD with 216 registers. A form with at
-  most 128 would have two waves there.
+- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters), and the selection of 512 runs on one
+  compute unit a query, at 250,000 keys as long as the scores.
 
 ## Done
 
