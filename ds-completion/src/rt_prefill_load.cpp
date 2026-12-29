@@ -105,6 +105,7 @@ double Runtime::load_cost(int die) const {
 
 void Runtime::load_submit(int L) {
   if (L >= n_run || !m.layers[L].gate_exps) return;
+  if (prompt_part(L, true) != LayerPart::all) return;  // step 393: it runs no expert
   const int X = hp.n_expert;
   const bool others = has_other_dies();
   const auto t0 = Clock::now();

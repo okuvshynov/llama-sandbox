@@ -16435,3 +16435,39 @@ disturbance was not yet there or was small. The margin alone would have named th
 | the record on, with its file, and off, alternating, twice each (`results/token-record/onoff.txt`) | the same replies; six replies together 24.02 and 24.03 t/s against 24.06 and 24.10 in the plain loop, 42.71 and 42.77 against 42.94 and 42.86 with the fastest settings: 0.2% and 0.4% |
 | `scripts/check.py default` | all checks passed |
 | `scripts/check.py speed` | all checks passed: generation 52.61 t/s (52.23), prompts 354.6 and 546.8 at 6,106 and 30,504 tokens (+1.7%, +1.2%: inside the noise). 1,989 tokens 148.5 (+3.1%): not claimed, the baseline stays |
+
+## Step 393: the last layer runs no expert for a prompt's tokens before its last
+
+**The question.** What does the engine still compute that nothing reads (issue 277)? The largest certain part is layer 39 in a prompt. The prompt's last token runs alone (`decode`), so nobody reads what
+the last layer gives for the tokens before it. Read of them are: the window KV, by the next 127 tokens; the layer's input, by the draft (the reference takes it before the layer too); and by the cache
+which experts the router picked, over the last 256 tokens. Until now the layer ran a prompt's last 512 tokens whole, after a wait of 124-141 ms for its loads; on the chunk path, every token.
+
+**The change** (`Runtime::LayerPart`, `prompt_part`). Units of the last layer run up to the router and its lists where the cache counts them, else only the window KV (`window_only`). No expert, no shared
+expert, no result for the carry, no loads for the layer. On the chunk path too, where the cache counts every token. Not with `--log-routing`; `DS_PREFILL_ALL_LAYERS=1` turns it off.
+
+**What was expected.** About 0.2 s per prompt with loads.
+
+**The logits** (`results/prefill/1229-last-layer/logits.txt`): `readme1100` chunk by chunk and `readme20k-s` with the loads give the stored bytes. A build that leaves out the layer's window KV gives other bytes in both.
+
+**The runs** (`ab.txt` there: the fastest settings, 300 tokens of reply, four repeats, the two builds in turn; the prompt's seconds):
+
+| the prompt | before | after | |
+|---|---|---|---|
+| 278 tokens (chunk path) | 4.36 | 4.29 | -1.5% |
+| 622 tokens (chunk path) | 10.25 | 10.13 | -1.2% |
+| 3,335 tokens | 11.14 | 10.95 | -1.7% |
+| 6,109 tokens | 14.94 | 14.76 | -1.2% |
+
+- All 16 pairs are faster. With the loads the two builds' times do not overlap and each spreads by 0.3-0.7%; on the chunk path the spread is as large as the gain.
+- The replies are the same bytes, and their speed is the same (-0.8% to +0.1%, the spread 0.7-2.9%).
+- Traced, three requests of a session: the wait for layer 39's loads is gone, the layer takes 23-25 ms instead of 60. The logits of 701 reply tokens have the same hashes. A prompt makes 247 loads fewer (10,652 with the cache).
+
+**What was found.** The expected gain, the same 0.2 s whatever the prompt's length. The attention and the router for the cache's counts are what is left of the layer.
+
+**Decision:** kept, on by default. The other items of issue 277 are not planned: the largest, loads that the upper layers do not use, belongs to issue 274.
+
+| check | result |
+|---|---|
+| `scripts/tidy.sh` | 0 findings |
+| `scripts/check.py unit` | all checks passed |
+| `scripts/check.py default`, `DS_PREFILL_LOAD=1 scripts/check.py default`, `scripts/check.py speed` | in the pull request |

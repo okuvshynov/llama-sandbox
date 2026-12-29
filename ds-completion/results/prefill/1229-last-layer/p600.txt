@@ -1,0 +1,37 @@
+# ds-completion — DeepSeek-V4.1-Flash inference for the Mac Pro (755 GB RAM, 4x Vega II)
+
+Goal: `./ds-completion -m <model> -p "prompt"`. One model, one machine, one
+sequence. Priorities: correctness, clarity, then performance. Non-goals: other
+models, other quants, other hardware, serving features.
+
+Status, 2026-10-29 (sclk 2, 16 CPU threads; details in [OVERVIEW.md](OVERVIEW.md)):
+
+- CPU only: 3.5 t/s decode, matching the reference (the llama.cpp fork: 3.5 t/s).
+- Own GPU runtime (exact fp8, deterministic), routed experts on the CPU: ~12 t/s.
+- The most-used experts placed on the 4 GPUs (`--placement placements/study30.txt`): 17.7-21.7 t/s.
+- Speculative decoding with the DSpark draft (`--dspark ... --spec`): +7% to +33% on held-out
+  prompts, output byte-identical to plain greedy decoding.
+- In progress: an adaptive expert cache (PLAN.md "Adaptive expert cache"); phases 0-2 done
+  (steps 28-30), placement-invariant numerics in the runtime (`--canon`, step 31).
+
+How to run it: [QUICKSTART.md](QUICKSTART.md). Plans and cost models: [PLAN.md](PLAN.md).
+Operand types and accumulation: [NUMERICS.md](NUMERICS.md). A 20-minute overview:
+[OVERVIEW.md](OVERVIEW.md). How the work was approached, decision by decision:
+[PROCESS.md](PROCESS.md). How to rebuild the setup and rerun every result:
+[REPRODUCE.md](REPRODUCE.md).
+
+## Docs and commits
+
+Every commit that changes code, scripts or results updates, in the same commit: this file (a
+step: what was done and measured), PROCESS.md (the question, prediction, result and decision),
+REPRODUCE.md (new scripts and results and what produces them), and QUICKSTART.md / OVERVIEW.md /
+PLAN.md when what they say changed. New result files start with a `#` header naming the command
+or script, the commit, the clock level and the date. (The rule for the assistant is in the
+sandbox's CLAUDE.md.)
+
+## Tools
+
+```bash
+make                                      # links the fork's CPU ggml (static)
+M=~/llms/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-00001-of-00009.gguf
+bin/ds-completion -m $M -p "Hello, how are you?" --chat -n 64    # or --thi

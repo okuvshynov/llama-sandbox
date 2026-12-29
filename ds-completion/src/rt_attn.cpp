@@ -138,6 +138,15 @@ void Runtime::compress_project(int L, const float* xin, int M) {
   if (m.layers[L].kind.ratio > 1) k_gemv_f32_m(w.cmp_gate, HD, E, xin, M, cmp_sc, partial, s, f32_row_stride(E));
 }
 
+// Step 393: of attention() only the tokens' window KV, the bits it leaves in the ring
+void Runtime::window_only(int L, const float* xin, int M) {
+  const LayerW& w = W[L];
+  mark("attn.kv");
+  quant(xin, hp.n_embd, A, M);
+  gemv8(w.kv, A, kvv, 0, M);
+  k_kv_finish_m(kvv, M, w.kv_norm, hp.head_dim, hp.rope_dim, w.freqs, pos, hp.rms_eps, S[L].win, ring_n, s);
+}
+
 // Step 362: of a kv source's attention only what later tokens read through the compressed KV: a
 // unit's compressed rows, index keys and group state, the bits attention() leaves. No query runs
 // and no window row is written.

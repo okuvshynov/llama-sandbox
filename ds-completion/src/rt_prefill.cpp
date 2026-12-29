@@ -258,7 +258,7 @@ void Runtime::unit_front(PromptPass& p, int k) {
     CHECK(hipStreamWaitEvent(s, ev_rows[sl], 0));
     engram_part = rows_part(k);
   }
-  block_pre(L, nullptr, u.n);
+  block_pre(L, nullptr, u.n, prompt_part(L, unit_counted(p, u)));
   engram_part = -1;
   if (kind.engram >= 0) unit_rows(p, k + 2);  // the next units' rows, while the GPU runs this front
   if (kind.index_source) {  // its selection, for the layers that use it
@@ -275,15 +275,32 @@ void Runtime::unit_front(PromptPass& p, int k) {
   }
 }
 
+// step 230: with loads the cache counts the prompt's last tokens only (its window), as it
+// would have at the end of a prompt it followed chunk by chunk
+bool Runtime::unit_counted(const PromptPass& p, const PromptUnit& u) const {
+  return !p.load || u.t0 + u.n > (int)p.toks.size() - opt.cache_window;
+}
+
+// step 393 (LayerPart, rt.h). The routing log wants every layer's experts, so with it the layer runs whole
+Runtime::LayerPart Runtime::prompt_part(int L, bool counted) const {
+  if (L != hp.n_layer - 1 || !opt.prefill_skip_upper || route_log) return LayerPart::all;
+  const LayerKind& kind = m.layers[L].kind;
+  if (kind.kv_source || kind.index_source) return LayerPart::all;  // (not this model's: its attention would leave more than the window KV)
+  return cache && counted ? LayerPart::router : LayerPart::window;
+}
+
 // the back: block_post, then the unit's stream and pre-mix into the carry
 void Runtime::unit_back(const PromptPass& p, int k) {
   const PromptUnit& u = p.units[k];
   const int L = p.L, HC = hp.hc_mult;
   const size_t hb = (size_t)hp.n_embd * HC;
   unit_at(u);
-  // step 230: with loads the cache counts the prompt's last tokens only (its window), as it
-  // would have at the end of a prompt it followed chunk by chunk
-  cache_observe = !p.load || u.t0 + u.n > (int)p.toks.size() - opt.cache_window;
+  cache_observe = unit_counted(p, u);
+  if (const LayerPart part = prompt_part(L, cache_observe); part != LayerPart::all) {  // the last layer: nothing for the carry
+    block_post_part(L, u.n, part);
+    cache_observe = true;
+    return;
+  }
   block_post(L, nullptr, u.n);
   cache_observe = true;
   const int sl = u.slot;
@@ -351,7 +368,7 @@ int Runtime::prompt_first_unit(const PromptPass& p, int L) const {
 
 // step 372 (SharedAway, rt.h).
 bool Runtime::shared_away(const PromptPass& p, int L) const {
-  return p.load && !sh.on.empty() && L < n_run && (int)p.units.size() - prompt_first_unit(p, L) >= SharedAway::kMinUnits;
+  return p.load && !sh.on.empty() && L < n_run && prompt_part(L, true) == LayerPart::all && (int)p.units.size() - prompt_first_unit(p, L) >= SharedAway::kMinUnits;
 }
 
 // the prompt's units through layer p.L: pre(u0) pre(u1) post(u0) pre(u2) post(u1) ..., a unit's

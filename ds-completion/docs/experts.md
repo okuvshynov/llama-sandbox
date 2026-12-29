@@ -101,7 +101,7 @@ no expert kernel (step 359).
    then, in the reply's first tokens. A cancelled prompt ends the same way. (Without a cache
    the host waits, and the lenders come back.)
 
-Per prompt, whatever its length: about 10,850 loads and 768 at the end, 218 GB over the bus. A
+Per prompt, whatever its length: about 10,600 loads and 768 at the end, 213 GB over the bus. A
 layer from 20 up runs its experts only for the prompt's last tokens (steps 347, 362) but loads
 all its pairs.
 
