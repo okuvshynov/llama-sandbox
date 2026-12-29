@@ -51,7 +51,7 @@ GREEDY_TSV = REF + '/heldout-output.tsv'  # the project's reference: plain greed
 
 # the loads of plain-load's prompt: the experts of its layers that no die holds. With the output head split over the
 # dies (step 376) the dies that run a prompt's experts have ~18 slots fewer each, so there are a few more
-LOADS = '# prompt loads: ' + ('1' if os.environ.get('DS_SPLIT_HEAD') else '10848 experts')
+LOADS = '# prompt loads: ' + ('1' if os.environ.get('DS_SPLIT_HEAD') else '10577 experts')
 Case = collections.namedtuple('Case', 'run config key prompt fields ref expect text says')
 
 

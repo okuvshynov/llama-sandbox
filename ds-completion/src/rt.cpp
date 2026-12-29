@@ -112,12 +112,14 @@ std::vector<int32_t> Runtime::forward_chunk(const std::vector<int32_t>& toks, bo
     // (a trace, step 212: the host's time in each call: issuing a front; the CPU's experts and issuing a back)
     auto pre_h = [&](int L, int i) {
       const auto ta = Clock::now();
-      set_half(i, t0[i]), pos = n_past_ + t0[i], block_pre(L, nullptr, n[i]);
+      set_half(i, t0[i]), pos = n_past_ + t0[i], block_pre(L, nullptr, n[i], prompt_part(L, true));
       if (!trace_path.empty()) trace_host(("front L" + std::to_string(L) + half_tag() + " (issue)").c_str(), ta, Clock::now(), 3);
     };
     auto post_h = [&](int L, int i) {
       const auto ta = Clock::now();
-      set_half(i, t0[i]), pos = n_past_ + t0[i], block_post(L, nullptr, n[i]);
+      set_half(i, t0[i]), pos = n_past_ + t0[i];
+      if (const LayerPart part = prompt_part(L, true); part == LayerPart::all) block_post(L, nullptr, n[i]);
+      else block_post_part(L, n[i], part);
       if (!trace_path.empty()) trace_host(("back L" + std::to_string(L) + half_tag() + " (CPU experts, issue)").c_str(), ta, Clock::now(), 3);
     };
     pre_h(0, 0);
@@ -384,7 +386,7 @@ void Runtime::block(int L, Taps* taps, int M) {
 }
 
 // up to the routed experts started (GPU work only: the host does not wait)
-void Runtime::block_pre(int L, Taps* taps, int M) {
+void Runtime::block_pre(int L, Taps* taps, int M, LayerPart part) {
   cur_layer = L;
   cur_part = 0;
   const LayerW& w = W[L];
@@ -403,6 +405,11 @@ void Runtime::block_pre(int L, Taps* taps, int M) {
         k_hc_pre(ht(t), dspark->quarter, E, (chunked ? dspark->hid_chunk + t * nh : dspark->main_hidden) + (size_t)d * E, s);
   }
   mark("hc");
+  if (part == LayerPart::window) {
+    k_hc_pre_norm(h, pre, w.attn_norm, E, eps, x, s, M);
+    window_only(L, x, M);
+    return;
+  }
   // each sublayer's mixes give the next sublayer's input mix (as the reference's Block)
   k_gemv_f32_m(w.hc_attn_fn, MIX, E * HC, h, M, mixes, partial, s);
   k_hc_split(h, E * HC, mixes, w.hc_attn_scale, w.hc_attn_base, eps, hp.hc_eps, hp.hc_iters, a_pre, a_post, a_comb, s, M);
@@ -417,7 +424,18 @@ void Runtime::block_pre(int L, Taps* taps, int M) {
   k_hc_split(h, E * HC, mixes, w.hc_ffn_scale, w.hc_ffn_base, eps, hp.hc_eps, hp.hc_iters, f_pre, f_post, f_comb, s, M);
   k_hc_pre_norm(h, a_pre, w.ffn_norm, E, eps, d_moe.x, s, M);
   tap(taps, "ffn_in", d_moe.x, {E, 1});
-  moe_launch(L, M);
+  moe_launch(L, M, part == LayerPart::router);
+}
+
+// Step 393: after block_pre of a part. There is no output: the stream is left as it was after the attention
+void Runtime::block_post_part(int L, int M, LayerPart part) {
+  if (part != LayerPart::router) return;
+  cur_layer = L;
+  cur_part = 1;
+  moe_staged();
+  if (cache) cache->observe(L, h_moe.lists, M, (int)dies.size());
+  moe_lists_back();
+  std::swap(h, h2);  // (two swaps per layer: set_half)
 }
 
 // from the CPU's experts (the host computes them) to the block output

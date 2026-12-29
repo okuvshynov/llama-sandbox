@@ -60,6 +60,8 @@ struct RtOptions {
   // step 347, with prefill_load: a layer above the last source of compressed KV runs the prompt's
   // last tokens only (Runtime::prompt_first_token), and that source only its compressor for the
   // tokens before its own last ones (step 362); what the sequence keeps is the same bits
+  // and in the last layer no prompt token before the last runs an expert (step 393, with or
+  // without the loads: Runtime::LayerPart)
   bool prefill_skip_upper = true;
   std::string expert_log;  // --log-experts FILE: every load and table change of the routed experts (src/expert_log.h)
   // with prefill_load: a prompt of fewer tokens runs chunk by chunk (README step 232: the loads
@@ -302,7 +304,17 @@ class Runtime {
   int prompt_first_token(const PromptPass& p, int L) const;  // the first token layer L must run, a kv source in full (steps 347, 362)
   int prompt_margin(const PromptPass& p) const;  // the tokens at the prompt's end the draft or the cache reads (step 352)
   int prompt_first_unit(const PromptPass& p, int L) const;  // the unit of that token
+  // Step 393. How much of a layer some tokens run. The last token of a prompt runs alone (decode),
+  // so nobody reads what the last layer gives for the tokens before it: later tokens read their
+  // window KV there, the draft the layer's input, and the cache which experts the router picks
+  enum class LayerPart {
+    all,
+    router,  // up to the router and its lists on the host, for ExpertCache::observe: no expert runs
+    window   // the window KV (and the draft's hidden, the layer's input)
+  };
+  LayerPart prompt_part(int L, bool counted) const;  // of layer L for prompt tokens before the last; counted: the cache counts them
   bool shared_away(const PromptPass& p, int L) const;       // layer L's shared expert runs on the other dies (step 372)
+  bool unit_counted(const PromptPass& p, const PromptUnit& u) const;  // the cache counts the unit's experts
   void unit_at(const PromptUnit& u);
   void unit_fetch(const PromptPass& p, int k);
   void unit_take(const PromptUnit& u);
@@ -628,6 +640,7 @@ class Runtime {
   void attention(int L, const float* xin, float* out, int M = 1);
   void compress_token(int L, const float* cmp_kvn, const float* cmp_sc);  // the token at pos, a kv source
   void compress_project(int L, const float* xin, int M);
+  void window_only(int L, const float* xin, int M);    // the window KV without the attention (step 393)
   void compress_only(int L, const float* xin, int M);  // a kv source's compressed KV without its attention (step 362)
   void compress_unit(int L, int p0, int t0, int M);                        // tokens t0 .. M - 1 of a unit (README step 222)
   void compress_unit_check(int L, int p0, int t0, int M);
@@ -643,7 +656,9 @@ class Runtime {
   int* idx_check_buf = nullptr;
   long idx_check_tokens = 0, idx_check_bad = 0, idx_check_cands = 0, idx_check_masks = 0;  // (cands: of the queries, with candidate blocks; masks: the source's, compared too)
   // the routed + shared experts of the chunk's M tokens (x [M][E] staged in d_moe.x)
-  void moe_launch(int L, int M);                           // GPU: router .. the dies' experts, shared expert
+  void moe_launch(int L, int M, bool router_only = false);  // GPU: router .. the dies' experts, shared expert
+  void moe_staged();  // host: waits for the router's lists (and x)
+  void moe_lists_back();  // a short forward's lists: the pointers moe_launch moved
   void moe_finish(int L, float* out, int M, Taps* taps);  // host: the CPU's experts, then the sum
   int cpu_experts(int L, int M);  // the experts no die holds, on the CPU (rt_moe.cpp)
   // the dies' rows back to the home die, the two parts of it that moe_finish does (rt_moe.cpp)
@@ -654,8 +669,9 @@ class Runtime {
   void report_cpu_experts(int L, int M, bool any_cpu, size_t mk0, Clock::time_point t_cpu0, Clock::time_point t_cpu1,
                           Clock::time_point t_copied);
   void block(int L, Taps* taps, int M = 1);
-  void block_pre(int L, Taps* taps, int M);   // up to the routed experts started
+  void block_pre(int L, Taps* taps, int M, LayerPart part = LayerPart::all);  // up to the routed experts started
   void block_post(int L, Taps* taps, int M);  // the CPU's experts onwards
+  void block_post_part(int L, int M, LayerPart part);  // in its place when block_pre ran a part of the layer
 
   // A prompt chunk in two halves (CPU/GPU overlap, step 38): while the host
   // computes one half's CPU experts, the GPU runs the other half's attention. set_half() points

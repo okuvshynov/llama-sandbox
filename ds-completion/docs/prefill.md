@@ -160,8 +160,13 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
   compressor alone (`Runtime::unit_compress`): the hyper-connection's mix and norm of the
   layer's input, the compressor's projections, the compressed KV and the index keys. No
   attention, no indexer, no experts, and nothing written back to the carry.
+- Step 393: the last layer (39) runs no expert and loads none, on the chunk path too. The prompt's last
+  token runs alone (`decode`), so nobody reads what the layer gives for the tokens before it. Read of them are
+  the window KV and the layer's input (the draft's hidden), and by the cache the router's picks
+  (`Runtime::LayerPart`): without a cache, or for the units it does not count, a unit computes its window KV
+  only; for the units it counts, the attention and the router as well.
 
-Per prompt 10,848 loads and 768 on the way back, 218 GB over the bus, whatever the length.
+Per prompt about 10,600 loads (none for the last layer, step 393) and 768 on the way back, 213 GB over the bus, whatever the length.
 The host waits 2.9-3.3 s for them in all at 30,504 and at 6,106 tokens, 1.2 with the cache (step 361's traces), nearly all of it in the
 layers above 20, which run few tokens (0.3 s before step 347); at 2,000
 tokens 5.7-5.8 s of 13.3 without the cache: a faster prompt of that length waits for the bus. The way back

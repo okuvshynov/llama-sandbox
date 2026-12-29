@@ -14,8 +14,9 @@
 
 #include "rt_internal.h"
 
-// the GPU part: router, dispatch, staging to the host, the dies' experts, the shared expert
-void Runtime::moe_launch(int L, int M) {
+// the GPU part: router, dispatch, staging to the host, the dies' experts, the shared expert.
+// router_only (step 393): nothing after the staging
+void Runtime::moe_launch(int L, int M, bool router_only) {
   const LayerW& w = W[L];
   const int E = hp.n_embd, KE = hp.n_expert_used;
   const float* xin = d_moe.x;  // [M][E]
@@ -50,10 +51,11 @@ void Runtime::moe_launch(int L, int M) {
     CHECK(hipMemcpyAsync(h_moe.lists, d_moe.lists, short_bytes, hipMemcpyDeviceToHost, s));
   } else {
     CHECK(hipMemcpyAsync(h_moe.lists, d_moe.lists, lists_bytes, hipMemcpyDeviceToHost, s));
-    CHECK(hipMemcpyAsync(h_moe.x, d_moe.x, (size_t)M * E * 4, hipMemcpyDeviceToHost, s));
+    if (!router_only) CHECK(hipMemcpyAsync(h_moe.x, d_moe.x, (size_t)M * E * 4, hipMemcpyDeviceToHost, s));
   }
   CHECK(hipEventRecord(ev_staged, s));
   if (!trace_path.empty()) CHECK(hipEventRecord(tr_stg(), s));
+  if (router_only) return;
   constexpr int LS = kMoeListStride * (int)(sizeof(MoeList) / 4);  // a token's lists, in ints
   auto sel = [&](const MoeList* lists, int die) {  // die `die`'s list of every token
     return ExpertSel{lists[die].ids, lists[die].w, &lists[die].count, LS};
@@ -138,10 +140,8 @@ void Runtime::shared_expert(const SharedW& w, int L, const float* x, const Share
   gemv8(w.down, b.b, b.y, 0, M, st);
 }
 
-// the host part: the CPU's experts, the dies' results back, the sum
-void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
-  const int E = hp.n_embd, KE = hp.n_expert_used, n_dies = (int)dies.size();
-  // the host: the lists (counts for the statistics) and the CPU's misses
+// the host waits for what moe_launch staged: the lists and x
+void Runtime::moe_staged() {
   auto t0 = Clock::now();
   CHECK(hipEventSynchronize(ev_staged));
   last.wait_ms += ms_since(t0);
@@ -153,6 +153,18 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     CHECK(hipEventElapsedTime(&el, marks[0].second, tr_stg()));
     step_anchor_us = std::min(step_anchor_us, now - el * 1000.0);
   }
+}
+
+void Runtime::moe_lists_back() {
+  if (!early_gather) return;
+  d_moe.lists = (MoeList*)((char*)d_moe.lists - short_lists_off());
+  h_moe.lists = (MoeList*)((char*)h_moe.lists - short_lists_off());
+}
+
+// the host part: the CPU's experts, the dies' results back, the sum
+void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
+  const int E = hp.n_embd, KE = hp.n_expert_used, n_dies = (int)dies.size();
+  moe_staged();  // the lists (counts for the statistics) and the CPU's misses
   if (!trace_path.empty()) trace_dies_experts(L, M);  // a trace: what each die ran, on its span
   // the place's rows of this chunk: the counts are known now
   std::vector<int> n_rows(n_dies + 1, 0);
@@ -207,10 +219,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
     CHECK(hipMemcpy(ti.i.data(), rids, KE * sizeof(int), hipMemcpyDeviceToHost));
     (*taps)["router_i"] = ti;
   }
-  if (early_gather) {  // the lists' pointers back (moe_launch)
-    d_moe.lists = (MoeList*)((char*)d_moe.lists - short_lists_off());
-    h_moe.lists = (MoeList*)((char*)h_moe.lists - short_lists_off());
-  }
+  moe_lists_back();
 }
 
 // ------------------------------------------------------------------ the CPU's experts

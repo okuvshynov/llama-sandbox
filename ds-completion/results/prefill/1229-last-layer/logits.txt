@@ -1,0 +1,8 @@
+# ds-test --e2e logits: chunk = readme1100 (chunk by chunk), load = readme20k-s --placement placements/study30.txt --prefill-load; new = the change, neg = a build whose last layer leaves out the window KV; then tests/data/e2e/expected.txt; tree of step 393 on 865ff5e; sclk 6; 2026-12-29
+chunk-new rc 0 4f224e066713d340
+chunk-neg rc 0 2554c09ab5fd1a0a
+load-new rc 0 13e7e61ba2fa7e7e
+load-neg rc 0 bb57cd6d57b08dd3
+runtime/readme1100 4f224e066713d340ef2e0
+runtime/readme200 1abe87537251f52def661a
+runtime/readme20k-s 13e7e61ba2fa7e7eba1d

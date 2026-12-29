@@ -1,0 +1,56 @@
+# scripts/ab.py, base 865ff5e against the change (step 393); clang-tidy ran beside the first of the runs; sclk 6; 2026-12-29
+# ab.py --bins base=data/unneeded/ds-completion.before,new=bin-hip/ds-completion --files p250=data/unneeded/p/p250.txt,p600=data/unneeded/p/p600.txt,p3000=data/unneeded/p/p3000.txt,p20000=results/prefill/1201/runs/p20000.txt --reps 4 --out data/unneeded/ab; commit 865ff5e; sclk 6,6,6,6; 2026-12-29 14:59
+run rep 0 p250         base     rc=0   37.93 t/s  2.24 tokens/step  out 061c796e  the prompt: 278 tokens in 4.34 s
+run rep 0 p250         new      rc=0   37.90 t/s  2.24 tokens/step  out 061c796e  the prompt: 278 tokens in 4.31 s
+run rep 0 p600         base     rc=0   40.36 t/s  2.34 tokens/step  out 63030387  the prompt: 622 tokens in 10.17 s
+run rep 0 p600         new      rc=0   40.16 t/s  2.34 tokens/step  out 63030387  the prompt: 622 tokens in 10.11 s
+run rep 0 p3000        base     rc=0   40.02 t/s  2.56 tokens/step  out f345eec1  the prompt: 3335 tokens in 11.13 s
+run rep 0 p3000        new      rc=0   38.89 t/s  2.39 tokens/step  out f345eec1  the prompt: 3335 tokens in 10.94 s
+run rep 0 p20000       base     rc=0   38.20 t/s  2.46 tokens/step  out 72e01968  the prompt: 6109 tokens in 14.92 s
+run rep 0 p20000       new      rc=0   37.16 t/s  2.33 tokens/step  out 72e01968  the prompt: 6109 tokens in 14.77 s
+run rep 1 p250         base     rc=0   37.61 t/s  2.24 tokens/step  out 061c796e  the prompt: 278 tokens in 4.35 s
+run rep 1 p250         new      rc=0   37.72 t/s  2.24 tokens/step  out 061c796e  the prompt: 278 tokens in 4.29 s
+run rep 1 p600         base     rc=0   39.57 t/s  2.31 tokens/step  out 63030387  the prompt: 622 tokens in 10.28 s
+run rep 1 p600         new      rc=0   39.85 t/s  2.34 tokens/step  out 63030387  the prompt: 622 tokens in 10.06 s
+run rep 1 p3000        base     rc=0   38.90 t/s  2.42 tokens/step  out f345eec1  the prompt: 3335 tokens in 11.14 s
+run rep 1 p3000        new      rc=0   39.08 t/s  2.44 tokens/step  out f345eec1  the prompt: 3335 tokens in 10.94 s
+run rep 1 p20000       base     rc=0   37.40 t/s  2.33 tokens/step  out 72e01968  the prompt: 6109 tokens in 14.93 s
+run rep 1 p20000       new      rc=0   37.70 t/s  2.39 tokens/step  out 72e01968  the prompt: 6109 tokens in 14.79 s
+run rep 2 p250         base     rc=0   37.67 t/s  2.20 tokens/step  out 061c796e  the prompt: 278 tokens in 4.36 s
+run rep 2 p250         new      rc=0   37.64 t/s  2.24 tokens/step  out 061c796e  the prompt: 278 tokens in 4.32 s
+run rep 2 p600         base     rc=0   40.16 t/s  2.36 tokens/step  out 63030387  the prompt: 622 tokens in 10.34 s
+run rep 2 p600         new      rc=0   39.95 t/s  2.34 tokens/step  out 63030387  the prompt: 622 tokens in 10.18 s
+run rep 2 p3000        base     rc=0   38.92 t/s  2.42 tokens/step  out f345eec1  the prompt: 3335 tokens in 11.13 s
+run rep 2 p3000        new      rc=0   38.70 t/s  2.39 tokens/step  out f345eec1  the prompt: 3335 tokens in 10.95 s
+run rep 2 p20000       base     rc=0   37.36 t/s  2.33 tokens/step  out 72e01968  the prompt: 6109 tokens in 14.90 s
+run rep 2 p20000       new      rc=0   37.26 t/s  2.33 tokens/step  out 72e01968  the prompt: 6109 tokens in 14.70 s
+run rep 3 p250         base     rc=0   37.55 t/s  2.20 tokens/step  out 061c796e  the prompt: 278 tokens in 4.38 s
+run rep 3 p250         new      rc=0   37.66 t/s  2.22 tokens/step  out 061c796e  the prompt: 278 tokens in 4.24 s
+run rep 3 p600         base     rc=0   40.28 t/s  2.34 tokens/step  out 63030387  the prompt: 622 tokens in 10.22 s
+run rep 3 p600         new      rc=0   40.19 t/s  2.34 tokens/step  out 63030387  the prompt: 622 tokens in 10.18 s
+run rep 3 p3000        base     rc=0   39.28 t/s  2.44 tokens/step  out f345eec1  the prompt: 3335 tokens in 11.17 s
+run rep 3 p3000        new      rc=0   39.15 t/s  2.42 tokens/step  out f345eec1  the prompt: 3335 tokens in 10.97 s
+run rep 3 p20000       base     rc=0   37.59 t/s  2.33 tokens/step  out 72e01968  the prompt: 6109 tokens in 15.00 s
+run rep 3 p20000       new      rc=0   37.60 t/s  2.33 tokens/step  out 72e01968  the prompt: 6109 tokens in 14.78 s
+
+prompt       build    t/s by repeat                     mean spread  against base
+p250         base     37.93 37.61 37.67 37.55          37.69   1.0%  
+p250         new      37.90 37.72 37.64 37.66          37.73   0.7%  +0.1% (by repeat: -0.1 +0.3 -0.1 +0.3); same bytes
+p600         base     40.36 39.57 40.16 40.28          40.09   2.0%  
+p600         new      40.16 39.85 39.95 40.19          40.04   0.8%  -0.1% (by repeat: -0.5 +0.7 -0.5 -0.2); same bytes
+p3000        base     40.02 38.90 38.92 39.28          39.28   2.9%  
+p3000        new      38.89 39.08 38.70 39.15          38.95   1.2%  -0.8% (by repeat: -2.8 +0.5 -0.6 -0.3); same bytes
+p20000       base     38.20 37.40 37.36 37.59          37.64   2.2%  
+p20000       new      37.16 37.70 37.26 37.60          37.43   1.4%  -0.5% (by repeat: -2.7 +0.8 -0.3 +0.0); same bytes
+all          base     mean of the prompts 38.67 t/s
+all          new      mean of the prompts 38.54 t/s  -0.4%
+
+prompt       build    the prompt, s by repeat           mean spread  against base
+p250         base     4.34 4.35 4.36 4.38               4.36   0.9%  
+p250         new      4.31 4.29 4.32 4.24               4.29   1.9%  -1.5% (by repeat: -0.7 -1.4 -0.9 -3.2)
+p600         base     10.17 10.28 10.34 10.22          10.25   1.7%  
+p600         new      10.11 10.06 10.18 10.18          10.13   1.2%  -1.2% (by repeat: -0.6 -2.1 -1.5 -0.4)
+p3000        base     11.13 11.14 11.13 11.17          11.14   0.4%  
+p3000        new      10.94 10.94 10.95 10.97          10.95   0.3%  -1.7% (by repeat: -1.7 -1.8 -1.6 -1.8)
+p20000       base     14.92 14.93 14.90 15.00          14.94   0.7%  
+p20000       new      14.77 14.79 14.70 14.78          14.76   0.6%  -1.2% (by repeat: -1.0 -0.9 -1.3 -1.5)
