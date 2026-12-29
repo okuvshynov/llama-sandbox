@@ -146,7 +146,8 @@ lines on the same branch.
 What was measured before the table, from step 6 on for generation and step 36 for prompts, is in
 `results/speed/backfill.tsv`, collected from the steps' results by `results/speed/backfill.py`.
 `scripts/speed_page.py` (run by the check at its end) writes `data/speed-page/index.html` from the
-two tables: the prompt's speed and generation's by commit, with the switch from release 1017 to 1214 marked, and the points. That file is published as
+two tables: the prompt's speed and generation's by commit, with the switch from release 1017 to 1214 marked, and the points;
+and from `results/speed/session.tsv` the long session's, its first run beside its latest. That file is published as
 the artifact <https://claude.ai/artifact/8FdxLAnKUSZzNXmKEcU2EZ> (slug
 `3abb2837-6a8a-490b-a417-10690423a73e`); publishing is not part of the check: it is done from a
 Claude Code session, which republishes the file to that slug. The two measurements use different

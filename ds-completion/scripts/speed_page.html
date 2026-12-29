@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prompt and Generation Speed</title>
-<meta name="claude:search" content="Two line charts of an inference engine's speed by commit: tokens per second for long prompts and for generation, with a table of the points and what each commit changed. A benchmark history, or performance timeline, of step-by-step optimizations.">
+<meta name="claude:search" content="Two line charts of an inference engine's speed by commit: tokens per second for long prompts and for generation, then bars for one long session before and after a change, with a table of the points and what each commit changed. A benchmark history, or performance timeline, of step-by-step optimizations.">
 <!-- the template of scripts/speed_page.py (README step 225): the script puts results/speed/backfill.tsv and history.tsv, read into
-     points per commit, in place of the DATA placeholder below. Layout: one reading column; the charts are drawn to
+     points per commit, and session.tsv's runs in place of the DATA placeholder below. Layout: one reading column; the charts are drawn to
      the column's width with one slot per commit, so the two charts line up; the table drops columns as it narrows -->
 <style>
 :root {
@@ -42,6 +42,13 @@ th.p { white-space: normal; font-size: 0.72rem; line-height: 1.2; max-width: 52p
 td.l, th.l { text-align: left; }
 td.what { white-space: normal; color: var(--ink-2); text-align: left; width: 99%; min-width: 0; overflow-wrap: anywhere; }
 td.none { color: var(--muted); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px 32px; }
+.pair h3 { font-size: 0.85rem; margin: 0 0 8px; }
+.band { display: grid; grid-template-columns: 6.6em minmax(0, 1fr); gap: 0 10px; align-items: center; padding: 5px 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.band.all { border-top: 1px solid var(--axis); margin-top: 4px; padding-top: 9px; font-weight: 600; }
+.band > span { color: var(--ink-2); }
+.bar { display: flex; align-items: center; gap: 6px; line-height: 1.25; }
+.bar i { height: 9px; border-radius: 0 3px 3px 0; }
 tr.switch td { border-top: 2px dashed var(--ink-2); }
 @container (max-width: 860px) { .c-prompt { display: none; } }
 @container (max-width: 560px) { .c-commit { display: none; } }
@@ -66,6 +73,12 @@ tr.switch td { border-top: 2px dashed var(--ink-2); }
     <h2>Generation, tokens per second</h2>
     <div class="fit" id="box2"><svg id="chart2" role="img" aria-label="Generation speed by step"></svg></div>
     <p class="note" id="note2"></p>
+  </section>
+  <section id="session">
+    <h2>A long session, tokens per second by context length</h2>
+    <div class="legend" id="legend3"></div>
+    <div class="pair" id="bars"></div>
+    <p class="note" id="note3"></p>
   </section>
   <section>
     <h2>Points</h2>
@@ -210,6 +223,23 @@ function drawTable() {
   });
   document.getElementById("tbl").innerHTML = h + "</tbody>";
 }
+// the long session: its first run and its latest, a pair of bars per stretch of the context
+(() => {
+  const R = DATA.sessions, two = R.length > 1 ? [R[0], R[R.length - 1]] : R, colors = two.length > 1 ? ["--muted", "--s1"] : ["--s1"];
+  if (!R.length) { document.getElementById("session").hidden = true; return; }
+  const kinds = [["Generation", b => b.tokens / b.replies_s], ["Prompts: what each request adds", b => b.new / b.prompts_s]];
+  const name = c => c === "all" ? "whole session" : c.endsWith("-") ? "over " + c.slice(0, -1) : c.replace(/^0k-/, "up to ").replace(/k-/, "\u2013");
+  document.getElementById("legend3").innerHTML = two.map((r, i) => `<span><i style="background:var(${colors[i]})"></i>step ${esc(r.step)}, ${esc(r.date)}${r.options ? ` (with <span class="mono">${esc(r.options)}</span>)` : ""}</span>`).join("");
+  document.getElementById("bars").innerHTML = kinds.map(([title, f]) => {
+    const top = Math.max(...two.flatMap(r => r.bands.map(f)));
+    return `<div><h3>${title}</h3>` + two[0].bands.map((b, k) => `<div class="band${b.context === "all" ? " all" : ""}"><span>${esc(name(b.context))}</span><div>` +
+      two.map((r, i) => `<div class="bar"><i style="width:${(80 * f(r.bands[k]) / top).toFixed(1)}%;background:var(${colors[i]})"></i>${fx(f(r.bands[k]))}</div>`).join("") + `</div></div>`).join("") + `</div>`;
+  }).join("");
+  const all = R[R.length - 1].bands.find(b => b.context === "all");
+  document.getElementById("note3").innerHTML = `One real coding session of ${all.requests} requests, replayed on one engine to 257,000 tokens of context with the fastest settings: ${Math.round((all.prompts_s + all.replies_s) / 60)} minutes in the latest run. ` +
+    `Later requests also add fewer tokens each, and a short prompt runs at fewer tokens per second. ` +
+    (two.some(r => r.options) ? `The run with <span class="mono">--profile</span> is a few percent slower for that alone, so part of the difference is the profiler's. Its prompts leave out one request that had to run its whole context again.` : "");
+})();
 function drawAll() { drawLines("chart1", "box1", S1, "prefill"); drawLines("chart2", "box2", S2, "heldout"); }
 drawAll(); drawTable();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
