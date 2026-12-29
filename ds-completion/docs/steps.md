@@ -16298,3 +16298,7 @@ This context is near the threshold, where the least was expected. The plain loop
 |---|---|
 | `DS_IDX_CHECK=1` on that prompt and 200 tokens | 99,147 queries against every key scored alone, 10,050 with candidates: 0 differ |
 | `bin-hip/bench-index-cands 0`, now in `unit` | 40 shapes, 16,385 to 250,000 keys, 1 to 32 queries: the same picks |
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all passed (377 s) |
+| `scripts/check.py speed`: generation, the held-out prompts (short: no candidates there) | 52.11 t/s against 52.23: the same; the same bytes |
+| the prompt, 1,989 / 6,106 / 30,504 tokens | 146.3 / 354.3 / 546.5 t/s against 144.0 / 348.6 / 540.3: the same within the check's limits |
