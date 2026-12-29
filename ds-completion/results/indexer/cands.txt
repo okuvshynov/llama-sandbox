@@ -1,4 +1,5 @@
 # step 389: the indexers of layers 24-36 scoring only the candidates' keys, step by step, ms a layer; tools/bench_index_cands.hip
+# the first version of the benchmark (commit a4391f8, with a kernel of its own for the candidates); the engine's kernels: engine.txt
 # HIP_VISIBLE_DEVICES=0 bin-hip/bench-index-cands 20 (medians); commit 5e1a409+the benchmark; sclk 6; 2026-12-28 23:46
     keys   M |   scores     mask   select      all |  cand sc   select    place      all |  ratio  the picks | the source's blocks
    20000   1 |    0.118    0.017    0.137    0.245 |    0.057    0.122    0.004    0.179 | x 1.37  the same | 0.068

@@ -49,7 +49,7 @@ otherwise turn on (docs/prefill.md, docs/testing.md section 1).
 | `DS_FP8_AHEAD` | N | 0: a prompt's fp8 matrices with 64-lane rows through step 226's kernel (default 1: step 363's, for 64 inputs or more; the same bits) | 363 | `src/fp8_gemv.hip` |
 | `DS_PREFILL_HOME_EXPERTS` | set / unset | with the loads: the home die runs its own experts in the prompt, as in step 216 (default: they are loaded onto the other dies) | 219 | `apps/ds_completion.cpp` |
 | `DS_ENGRAM_ONE` | set / unset | an engram layer's gate one token per launch, as before step 349 (default: a chunk's tokens in one launch) | 349 | `src/rt_setup.cpp` (used in `src/rt.cpp`) |
-| `DS_IDX_CANDS_ONE` | set / unset | an indexer query with candidate blocks (past 16,384 compressed positions) runs alone, and the compressor token by token there, as before step 348 (default: with the unit's) | 348 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
+| `DS_IDX_CANDS_ONE` | set / unset | an indexer query with candidate blocks (past 16,384 compressed positions) runs alone and scores every key, and the compressor token by token there, as before step 348 (default: with the unit's, and only the candidates' keys, step 389) | 348 | `src/rt_setup.cpp` (used in `src/rt_attn.cpp`) |
 | `DS_EARLY_ROWS` | a number, at least 1 (default 3) | the rows per token a die copies back early; `1` forces the second copy everywhere, a path that is otherwise rare | 97 | `src/rt_setup.cpp` |
 
 ## Checks: the same work twice, compared

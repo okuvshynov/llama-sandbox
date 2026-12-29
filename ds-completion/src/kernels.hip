@@ -952,6 +952,47 @@ void k_index_scores(const float* q, int n_head, int dim, const float* keys, int 
   index_scores_kernel<<<cdiv(n, 64), 256, 0, s>>>(q, n_head, keys, n, w, wscale, score);
 }
 
+// One score of the indexer: a query's 32 heads (qs, four dims a load; ws, the heads' weights) with a key held in registers.
+// The order of its additions is index_scores_kernel's (the comment at index_scores_m_kernel)
+constexpr int kIdxHeads = 32, kIdxDim = 128;
+__device__ __forceinline__ float index_score(const float4 (&qs)[kIdxHeads][kIdxDim / 4], const float (&ws)[kIdxHeads],
+                                             const float4 (&kv)[kIdxDim / 4]) {
+#pragma clang fp contract(off)
+  constexpr int D4 = kIdxDim / 4, QB = 8, NP = kIdxHeads / QB;
+  float part[NP];
+#pragma unroll
+  for (int p = 0; p < NP; p++) {  // heads p, p + NP, ...: v[j] is head p + NP * j
+    float d[QB];
+#pragma unroll
+    for (int j = 0; j < QB; j++) d[j] = 0.0f;
+#pragma unroll
+    for (int i = 0; i < D4; i++) {
+#pragma unroll
+      for (int j = 0; j < QB; j++) {
+        const float4 qv = qs[p + NP * j][i];
+        d[j] = __builtin_fmaf(qv.x, kv[i].x, d[j]);
+        d[j] = __builtin_fmaf(qv.y, kv[i].y, d[j]);
+        d[j] = __builtin_fmaf(qv.z, kv[i].z, d[j]);
+        d[j] = __builtin_fmaf(qv.w, kv[i].w, d[j]);
+      }
+    }
+    float v[QB / 2];
+#pragma unroll
+    for (int j = 0; j < QB / 2; j++)
+      v[j] = __builtin_fmaf(fmaxf(d[j], 0.0f), ws[p + NP * j], fmaxf(d[j + QB / 2], 0.0f) * ws[p + NP * (j + QB / 2)]);
+#pragma unroll
+    for (int o = QB / 4; o > 0; o >>= 1)
+#pragma unroll
+      for (int j = 0; j < o; j++) v[j] = v[j] + v[j + o];
+    part[p] = v[0];
+  }
+#pragma unroll
+  for (int o = NP / 2; o > 0; o >>= 1)
+#pragma unroll
+    for (int p = 0; p < o; p++) part[p] = part[p] + part[p + o];
+  return part[0];
+}
+
 // M queries in one launch (README step 221): the query at position pos0 + y scores its own
 // n = (pos0 + y + 1) / ratio keys into score + y * stride, each score index_scores_kernel's bit
 // for bit. Step 355: a block takes a tile of 256 keys against qpb queries, one after another. A
@@ -964,7 +1005,7 @@ void k_index_scores(const float* q, int n_head, int dim, const float* keys, int 
 __global__ void __launch_bounds__(256) index_scores_m_kernel(const float* q, int n_head, const float* keys, int pos0, int ratio,
                                                              int M, const float* w, float wscale, float* score, int stride, int qpb) {
 #pragma clang fp contract(off)
-  constexpr int DIM = 128, HEADS = 32, D4 = DIM / 4, QB = 8, NP = HEADS / QB;
+  constexpr int DIM = kIdxDim, HEADS = kIdxHeads, D4 = DIM / 4;
   __shared__ float4 qs[HEADS][D4];
   __shared__ float ws[HEADS];
   const int tile0 = blockIdx.x * blockDim.x, key = tile0 + threadIdx.x;
@@ -982,38 +1023,7 @@ __global__ void __launch_bounds__(256) index_scores_m_kernel(const float* q, int
       qs[i / D4][i % D4] = i / D4 < n_head ? ((const float4*)(q + (size_t)y * n_head * DIM))[i] : make_float4(0, 0, 0, 0);
     if (threadIdx.x < HEADS) ws[threadIdx.x] = (int)threadIdx.x < n_head ? w[y * n_head + threadIdx.x] * wscale : 0.0f;
     __syncthreads();
-    float part[NP];
-#pragma unroll
-    for (int p = 0; p < NP; p++) {  // heads p, p + NP, ...: v[j] is head p + NP * j
-      float d[QB];
-#pragma unroll
-      for (int j = 0; j < QB; j++) d[j] = 0.0f;
-#pragma unroll
-      for (int i = 0; i < D4; i++) {
-#pragma unroll
-        for (int j = 0; j < QB; j++) {
-          const float4 qv = qs[p + NP * j][i];
-          d[j] = __builtin_fmaf(qv.x, kv[i].x, d[j]);
-          d[j] = __builtin_fmaf(qv.y, kv[i].y, d[j]);
-          d[j] = __builtin_fmaf(qv.z, kv[i].z, d[j]);
-          d[j] = __builtin_fmaf(qv.w, kv[i].w, d[j]);
-        }
-      }
-      float v[QB / 2];
-#pragma unroll
-      for (int j = 0; j < QB / 2; j++)
-        v[j] = __builtin_fmaf(fmaxf(d[j], 0.0f), ws[p + NP * j], fmaxf(d[j + QB / 2], 0.0f) * ws[p + NP * (j + QB / 2)]);
-#pragma unroll
-      for (int o = QB / 4; o > 0; o >>= 1)
-#pragma unroll
-        for (int j = 0; j < o; j++) v[j] = v[j] + v[j + o];
-      part[p] = v[0];
-    }
-#pragma unroll
-    for (int o = NP / 2; o > 0; o >>= 1)
-#pragma unroll
-      for (int p = 0; p < o; p++) part[p] = part[p] + part[p + o];
-    if (key < n) score[(size_t)y * stride + key] = part[0];
+    if (key < n) score[(size_t)y * stride + key] = index_score(qs, ws, kv);
   }
 }
 
@@ -1179,16 +1189,64 @@ void k_candidate_blocks_m(const float* score, int stride, int pos0, int ratio, i
   keep_blocks_m_kernel<<<dim3(cdiv(topk_blocks, 256), M), 256, 0, s>>>(bscore, nb_max, bidx, topk_blocks, keep, keep_stride);
 }
 
-__global__ void mask_candidates_m_kernel(float* score, int stride, int pos0, int ratio, int block, const uint8_t* keep,
-                                         size_t keep_stride) {
-  const int n = (pos0 + (int)blockIdx.y + 1) / ratio;
-  const int i = blockIdx.x * blockDim.x + threadIdx.x;
-  if (i < n && !keep[blockIdx.y * keep_stride + i / block]) score[(size_t)blockIdx.y * stride + i] = -INFINITY;
+// Step 389: a later indexer's selections inside the source's candidate blocks, for M queries: only the
+// candidates' keys are scored, topk_blocks * block a query whatever the context's length.
+// First a query's kept blocks as a list, ascending; past their count: a block after its last key
+__global__ void keep_list_kernel(const uint8_t* keep, size_t keep_stride, int pos0, int ratio, int block, int topk_blocks, int* blocks) {
+  const int y = blockIdx.x, nb = ((pos0 + y + 1) / ratio + block - 1) / block;
+  keep += y * keep_stride;
+  blocks += (size_t)y * topk_blocks;
+  __shared__ int tmp[32];
+  const int per = (nb + blockDim.x - 1) / blockDim.x, i0 = min(nb, (int)threadIdx.x * per), i1 = min(nb, i0 + per);
+  int mine = 0, total;
+  for (int i = i0; i < i1; i++) mine += keep[i] != 0;
+  int out = block_exclusive_scan(mine, tmp, &total);
+  for (int i = i0; i < i1; i++)
+    if (keep[i] && out < topk_blocks) blocks[out++] = i;
+  for (int i = total + threadIdx.x; i < topk_blocks; i += blockDim.x) blocks[i] = nb;
 }
 
-void k_mask_candidates_m(float* score, int stride, int pos0, int ratio, int M, int block, const uint8_t* keep, size_t keep_stride,
-                         hipStream_t s) {
-  mask_candidates_m_kernel<<<dim3(cdiv((pos0 + M) / ratio, 256), M), 256, 0, s>>>(score, stride, pos0, ratio, block, keep, keep_stride);
+// query y's score of the key at place c % block of its block c / block, into score[y * n_cand + c]; -inf past its last key.
+// A thread has one key of one query: two queries' candidates differ
+__global__ void __launch_bounds__(256) cand_scores_m_kernel(const float* q, int n_head, const float* keys, int pos0, int ratio, const float* w,
+                                                            float wscale, const int* blocks, int topk_blocks, int block, float* score) {
+#pragma clang fp contract(off)
+  constexpr int DIM = kIdxDim, HEADS = kIdxHeads, D4 = DIM / 4;
+  __shared__ float4 qs[HEADS][D4];
+  __shared__ float ws[HEADS];
+  const int y = blockIdx.y, n = (pos0 + y + 1) / ratio, c = blockIdx.x * blockDim.x + threadIdx.x;
+  if (blockIdx.x * blockDim.x >= topk_blocks * block) return;  // the whole block
+  const int key = c < topk_blocks * block ? blocks[(size_t)y * topk_blocks + c / block] * block + c % block : n;
+  for (int i = threadIdx.x; i < HEADS * D4; i += blockDim.x)
+    qs[i / D4][i % D4] = i / D4 < n_head ? ((const float4*)(q + (size_t)y * n_head * DIM))[i] : make_float4(0, 0, 0, 0);
+  if (threadIdx.x < HEADS) ws[threadIdx.x] = (int)threadIdx.x < n_head ? w[y * n_head + threadIdx.x] * wscale : 0.0f;
+  const float4* kp = (const float4*)(keys + (size_t)min(key, n - 1) * DIM);
+  float4 kv[D4];
+#pragma unroll
+  for (int i = 0; i < D4; i++) kv[i] = kp[i];
+  __syncthreads();
+  const float v = index_score(qs, ws, kv);
+  if (c < topk_blocks * block) score[(size_t)y * topk_blocks * block + c] = key < n ? v : -INFINITY;
+}
+
+// the selections' places among the candidates to positions, in place (the order stays: the blocks ascend)
+__global__ void cand_place_m_kernel(const int* blocks, int topk_blocks, int block, int k, int* idx) {
+  const int y = blockIdx.y, i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i >= k) return;
+  const int c = idx[(size_t)y * k + i];
+  idx[(size_t)y * k + i] = blocks[(size_t)y * topk_blocks + c / block] * block + c % block;
+}
+
+void k_index_topk_in_candidates_m(const float* q, int n_head, int dim, const float* keys, int pos0, int ratio, int M, const float* w, float wscale,
+                                  int block, int topk_blocks, const uint8_t* keep, size_t keep_stride, int k, int* idx, int* blocks,
+                                  float* score, hipStream_t s) {
+  if (dim != kIdxDim || n_head > kIdxHeads) abort();  // written for the model's indexer shape
+  const int n_cand = topk_blocks * block;
+  if (cdiv((pos0 + 1) / ratio, block) <= topk_blocks || k >= n_cand - block) abort();  // every query has more blocks than candidates (the caller's rule)
+  keep_list_kernel<<<M, 1024, 0, s>>>(keep, keep_stride, pos0, ratio, block, topk_blocks, blocks);
+  cand_scores_m_kernel<<<dim3(cdiv(n_cand, 128), M), 128, 0, s>>>(q, n_head, keys, pos0, ratio, w, wscale, blocks, topk_blocks, block, score);
+  topk_kernel<<<M, 1024, 0, s>>>(score, 0, k, idx, n_cand * M - 1, M, n_cand, 1);  // (its rule for a row's count, (pos0 + y + 1) / ratio, gives n_cand in all M)
+  cand_place_m_kernel<<<dim3(cdiv(k, 256), M), 256, 0, s>>>(blocks, topk_blocks, block, k, idx);
 }
 
 __global__ void mask_candidates_kernel(float* score, int n, int block, const uint8_t* keep) {

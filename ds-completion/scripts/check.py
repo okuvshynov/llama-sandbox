@@ -96,6 +96,8 @@ UNIT = [
      'its output names the case; src/kernels.hip (k_topk, k_candidate_blocks)'),
     ('kernels: M tokens per launch against one, bit for bit', ['bin-hip/bench-kernels', '--bitwise'], [],
      'its output names the kernel; src/kernels.hip'),
+    ('indexer: the selections inside the candidate blocks against every key scored and masked', ['bin-hip/bench-index-cands', '0'], [],
+     'its output has the count of keys and of queries; k_index_topk_in_candidates_m, src/kernels.hip (step 389)'),
     ('registers: the prompt\'s fp8 kernel keeps none in memory', [sys.executable, 'tests/kernel_regs_check.py'], [],
      'its output names the kernel; the empty asm statements in src/fp8_gemv.hip (step 363)'),
     ('server: ds_server.py against a fake engine', [sys.executable, 'tests/test_server.py'], ENCODING,

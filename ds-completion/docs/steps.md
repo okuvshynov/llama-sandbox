@@ -16251,3 +16251,44 @@ with the loads, 516 take 5.4 without. The least length for the loads, 700, looks
 looked until an hour later. The session check now reads the clocks after every request and does not record the seconds of a slow run. The profile above is from before.
 
 **Decision:** first the indexer (`docs/plan.md`, F), a benchmark before anything in the engine; then the least length for the loads.
+
+## Step 389: the indexers above layer 20 score only the candidates' keys
+
+**The question.** In step 388's session the indexer was 22% of generation. Beyond 16,384 compressed positions the indexers of layers 24, 28, 32 and 36 choose among layer 20's 2,048 blocks
+of 8 keys, but they scored every key and masked the rest. What does it give to score only the candidates?
+
+**Expected.** At best 12% of that session (step 388's bound); from the benchmark's first version (`results/indexer/cands.txt`, `session_estimate.txt`) 310 s of its 2,567: 230 of generation, 80 of the prompts.
+
+**The change** (`k_index_topk_in_candidates_m`, `src/kernels.hip`). Four launches in place of three: the source's mask of a query as an ascending list of blocks; the scores of those blocks' keys, one after
+another; `topk_kernel` over these 16,384; the picks' places back to positions. The list ascends, so the order of the picks and the rule for ties are the ones of the whole row. The masks stay what the
+layers hand on, so the prompt's carry is as it was. The one-token path uses it too. `DS_IDX_CANDS_ONE` is the old way.
+
+**The kernels alone** (`tools/bench_index_cands.hip`, `results/indexer/engine.txt`), ms a layer, 3 queries as in a verify step:
+
+| keys | every key: scores, mask, selection | only the candidates |
+|---|---|---|
+| 20,001 | 0.32 | 0.30 |
+| 30,000 | 0.37 | 0.29 |
+| 100,000 | 1.14 | 0.30 |
+| 250,000 | 2.95 | **0.32** |
+
+- A slice of 32 queries of a prompt is slower up to ~25,000 keys (1.59 ms for 1.34 at 20,001) and faster after (1.63 for 14.85 at 250,000). No rule for it: at most 0.1 s of such a prompt.
+- **Half of the old time was the selection**, not the scores: one block of threads scans a query's whole row. Layers 2, 8, 14 and 20 still do that (`docs/plan.md`, F).
+
+**A second gain, not looked for.** The arithmetic of a score is now a function that both kernels call. The kernel for every key had used all 256 registers and spilled one; written like
+this it takes 216, spills none and is 1.4 times faster, with the same bits: 2.13 -> 1.54 ms for 32 queries at 30,504 keys. The table's left column is with it (before: 3.38 at 250,000).
+Tried for the candidates' kernel and without effect: five orders of its loads, the arithmetic in place, 4 or 16 heads a pass. 128 threads a block for 256: 11% faster with 32 queries, the same with 1 to 6.
+
+**In the engine**, 30,507 tokens and 300 generated, the builds in turn (`results/indexer/ab-30507.txt`), the same output:
+
+| | prompt, t/s | generation, t/s |
+|---|---|---|
+| before | 560.3, 559.9 | 48.65, 47.68 |
+| after | 566.9, 567.0 (+1.2%) | 50.16, 50.53 (+4.5%) |
+
+This context is near the threshold, where the least was expected. The plain loop: the same output, 21.2 -> 21.6 t/s (one run each).
+
+| check | result |
+|---|---|
+| `DS_IDX_CHECK=1` on that prompt and 200 tokens | 99,147 queries against every key scored alone, 10,050 with candidates: 0 differ |
+| `bin-hip/bench-index-cands 0`, now in `unit` | 40 shapes, 16,385 to 250,000 keys, 1 to 32 queries: the same picks |

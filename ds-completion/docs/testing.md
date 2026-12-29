@@ -73,7 +73,7 @@ beginning and run beside the others; the first check whose replies are timed wai
 
 When a check fails, section 5 says how to find where it went wrong.
 
-What `unit` needs outside the repository: ROCm and the GPUs (two checks run kernels),
+What `unit` needs outside the repository: ROCm and the GPUs (three checks run kernels),
 `~/venvs/ds-ref` (torch, for the reference's own top-k), both releases' `encoding.py` in
 `~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/` (the chat format the server test
 renders with). No weights. The special tokens' spellings the server test compares with are in
@@ -247,6 +247,7 @@ checkpoint access. **verdict**: "auto" = the test itself exits non-zero on a fai
 | `bin/test-sampler` | `src/sampler.*`: temperature, top-p, one seed gives one draw sequence, distributions (chi-square) | its own specification | nothing | 4.5 s (19 s on one thread) | auto |
 | `ref/check_topk.py` (runs `bin-hip/test-topk`) | the indexer's selection kernels: top-k, candidate blocks | torch's `topk` and the reference's `select_candidate_blocks` on 46 cases | GPU, py | 3 s | auto |
 | `bin-hip/bench-kernels --bitwise` | the batched (M-token) kernels | the one-token kernels: bit-identical | GPU | 1 s | auto |
+| `bin-hip/bench-index-cands 0` | the later indexers' selections inside the candidate blocks (step 389), 1 to 32 queries, 16,385 to 250,000 keys | every key scored, then masked: the same picks in the same order | GPU | 0.6 s | auto |
 | `python3 tests/kernel_regs_check.py` | the prompt's fp8 kernel (step 363) keeps no registers in memory: with a spill it gives the right bits 8 times slower | the built object's own count | a build | 0.1 s | auto |
 | `python3 tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed (also with a special token's spelling written out as text, step 341), streams, refusals, cancels, metrics, logs | canned replies from `tests/fake_engine.py`, cut into tokens as the model's are | both releases' `encoding.py` (`~/llms/DeepSeek-V4.1-Flash-<release>/official/encoding/`) | 9 s | auto |
 | `python3 tests/boot_test.py` | `scripts/boot`: the fans' and the clock's scripts of root, and `install.sh` (its eight files, the pool's size from the model, `--remove`). Not checked: that the units start at a boot, which is seen on a machine with them installed | the values expected in a tree of files that stands for `/sys`, and in a directory that stands for `/` | no root, no model | 0.3 s | auto |
