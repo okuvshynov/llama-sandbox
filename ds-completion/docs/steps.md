@@ -16473,3 +16473,33 @@ expert, no result for the carry, no loads for the layer. On the chunk path too, 
 | `scripts/check.py default` | all checks passed (377 s), after the count of loads that `tests/cases_check.py` expects of a prompt without the cache went from 10,848 to 10,577 |
 | `DS_PREFILL_LOAD=1 scripts/check.py default` | all checks passed (529 s) |
 | `scripts/check.py speed` | all checks passed: generation 52.00 t/s (52.23), prompts 146.6, 356.1 and 547.6 at 1,989, 6,106 and 30,504 tokens (+1.8%, +2.2%, +1.4% against a baseline from before step 392, whose run was 3.1%, 1.7% and 1.2% above it): not claimed, the baseline stays |
+
+## Step 394: a long conversation under the CPU's and the GPUs' profilers
+
+**The question** ([issue 279](https://github.com/okuvshynov/llama-sandbox/issues/279)). The profiles so far are of short prompts, or the engine's own timers (step 388). What shows only in a long conversation, seen from outside the engine?
+
+**The runs** (`results/long-profile/`). `replay.py` runs the logged session of step 388 on one engine with the fastest settings. Six requests, at 15,000 to 257,000 tokens of context, get a reply of 300 or 1,200 tokens; the others only build
+the context, with one token of reply. Three times: `perf stat`, `perf record` (user space only, both), `rocprofv3 --kernel-trace` (12.3 million launches, 2.3 GB). Each took 13-14 minutes; the clocks stayed at level 6, the hottest die was at 83 C.
+Every reply was the beginning of the logged one. The traced replies took 10-13% longer, so the shares of the GPUs are of a slower run.
+
+| context | accepting the request | the indexer's scoring of every key, in the prompt | the same, per reply token | die 0 idle in the reply | of the reply: die 0 waits before it copies the CPU's results |
+|---|---|---|---|---|---|
+| 14,710 | 0.07 s | 3% of its time | 0.35 ms | 42% | 29% |
+| 55,166 | 0.14 s | 6% | 0.46 ms | 35% | 22% |
+| 126,564 | 0.27 s | 13% | 0.92 ms | 34% | 19% |
+| 183,312 | 0.49 s | 17% | 1.13 ms | 44% | 33% |
+| 225,867 | 0.47 s | 18% | 1.49 ms | 31% | 17% |
+| 257,403 | 0.49 s | 21% | 1.47 ms | 37% | 26% |
+
+**What was found.**
+
+- **New: the engine tokenizes the whole conversation for every request**, about 2 ms per 1,000 tokens, also when the prompt goes on from the context. It happens before the prompt's clock starts, so no time the engine reports has it. The
+  functions that run then are the BPE's, the vocabulary's hash table, `std::regex` and `malloc` (`record.txt`). `tokenize_after()` (step 343) tokenizes only the text after the context's tokens, but only when the two readings differ.
+- **Only the indexer grows with the context** on the GPUs, as step 388 found with timers. In a prompt `index_scores_m_kernel` goes from 3% to 21% of the time and is die 0's largest kernel at 257,000 tokens; with the selection and the
+  candidates' scores the indexer is 25%. In a reply it is 1.5 ms of 27 per token. No function of the CPU grows during a reply.
+- **A prompt with loads has 1-2.6 s in which all four dies wait** for experts to arrive, whatever its length: 7-19% of the traced prompts, in gaps of ~90 ms. The engine reports the same wait. It belongs to issue 274.
+- **In a reply the CPU's worker threads mostly wait**: 56-71% of the process's cycles are in libgomp, 20-35% in the experts' dot products. Steps 78 and 81 found the workers spinning between calls and other wait policies no faster.
+- Once per step all dies are idle for ~2.4 ms (3% of a reply) after the head: the host copies all the logits (a session samples), samples, and lets the cache start its swaps. Not broken down.
+- Nothing in the kernel: at most 0.1 cores of system time, no major faults, the resident size +1.4 GB over the conversation.
+
+**Decision.** Next: tokenize only what is new (item 42), probably a small change worth up to 0.5 s of every request at 257,000 tokens. The scoring kernel stays with issue 269, and now with a second reason: prompts gain more from it than replies.

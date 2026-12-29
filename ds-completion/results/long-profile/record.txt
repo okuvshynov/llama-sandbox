@@ -1,0 +1,159 @@
+# python3 results/long-profile/replay.py data/long-profile/record --mode record; then: results/long-profile/cpu.py record ..., results/long-profile/accept.py ...
+# engine of 0daef4e, sclk 6, perf 5.15.227 on kernel 6.10.5, 299 samples/s per thread of user cycles, 2026-12-29 17:37-17:51
+
+window        context  tokens        s engine s accept ms     user   system   minflt   majflt RSS GB
+1 build         11571   11571    23.26    23.21      47.3     1.35     0.07   422750        0  295.1
+2 prompt        14710    3139    11.40    11.35      50.7     1.67     0.06      237        0  295.1
+2 reply         14710     300     7.35     7.35       0.0    14.91     0.07     1635        0  295.1
+4 build         26032   11023    22.84    22.77      62.8     1.34     0.05      530        0  295.1
+5 build         42525   16493    33.66    33.55     109.1     1.20     0.07   655997        0  296.2
+7 build         50948    8423    20.56    20.45     114.8     1.37     0.05      274        0  296.2
+8 prompt        55166    4218    13.77    13.64     125.8     1.52     0.05      371        0  296.2
+8 reply         55166    1200    31.92    31.93       0.0    14.44     0.07       61        0  296.3
+9 build         56723     358     2.78     2.65     123.5    14.43     0.01     8169        0  296.3
+10 build        72370   15647    32.50    32.35     153.3     1.24     0.04      360        0  296.3
+11 build        86917   14547    32.35    32.17     178.9     1.24     0.04      270        0  296.3
+12 build        98451   11534    27.34    27.14     196.6     1.27     0.04       53        0  296.3
+14 build       111645   13194    31.39    31.17     219.2     1.24     0.04      260        0  296.3
+15 build       116084    4439    15.34    15.11     231.6     1.47     0.04       62        0  296.3
+16 prompt      126564   10480    26.46    26.21     256.5     1.29     0.04      165        0  296.4
+16 reply       126564     300     9.36     9.36       0.0    14.03     0.07       14        0  296.4
+18 build       138119   11256    27.87    27.59     285.0     1.28     0.04      210        0  296.4
+20 build       153289   15170    37.30    36.99     310.9     1.21     0.04      149        0  296.4
+21 build       159779    6490    20.32    20.00     321.6     1.36     0.04       53        0  296.4
+23 build       173086   13307    34.46    34.11     348.1     1.22     0.04      129        0  296.4
+24 build       177695    4609    16.44    16.08     360.6     1.46     0.04       41        0  296.4
+25 prompt      183312    5617    18.87    18.45     425.3     1.41     0.04       91        0  296.4
+25 reply       183312     300     8.02     8.02       0.0    15.10     0.06        7        0  296.4
+27 build       197787   14176    36.14    35.76     385.6     1.22     0.04      163        0  296.4
+30 build       211521   13734    36.91    36.47     436.6     1.20     0.03      202        0  296.4
+34 build       223164   11643    32.45    31.99     461.3     1.24     0.03       98        0  296.4
+35 prompt      225867    2703    13.11    12.65     455.4     1.60     0.04       18        0  296.4
+35 reply       225867    1200    31.22    31.22       0.0    13.84     0.07        5        0  296.4
+36 build       238266   11200    31.38    30.91     471.3     1.26     0.04       84        0  296.4
+40 build       253709   15443    42.27    41.75     516.6     1.20     0.03      100        0  296.4
+41 build       254351     642     7.06     6.52     534.1    13.64     0.01     8753        0  296.5
+42 prompt      257403    3052    14.82    14.29     521.0     1.50     0.04       10        0  296.5
+42 reply       257403     300     7.44     7.44       0.0    14.81     0.07        4        0  296.5
+(user, system: cores. accept: from sending the request to the engine's "prompt" line: the tokenizer and what is kept)
+
+prompt: 1e9 user cycles a second by function (a core at full speed: ~3.2-4), by the length of the context
+thread    function                                                   in                             14k     55k    126k    183k    225k    257k
+engine    ?                                                          libhsa-runtime64.so.1.14.6   2.909   3.001   3.455   3.374   3.289   3.306
+load-die1 ?                                                          libhsa-runtime64.so.1.14.6   0.355   0.292   0.146   0.197   0.294   0.236
+load-die2 ?                                                          libhsa-runtime64.so.1.14.6   0.252   0.203   0.109   0.149   0.200   0.184
+load-die3 ?                                                          libhsa-runtime64.so.1.14.6   0.244   0.205   0.107   0.154   0.194   0.185
+engine    ?                                                          libgomp.so.1.0.0             0.092   0.100   0.046   0.067   0.098   0.090
+engine    ?                                                          libamdhip64.so.6.3.60304     0.070   0.066   0.072   0.062   0.065   0.053
+engine    dot_rows_r<4>                                              ds-completion                0.061   0.031   0.027   0.032   0.039   0.014
+load-die1 ?                                                          libamdhip64.so.6.3.60304     0.021   0.011   0.010   0.013   0.015   0.013
+load-die3 ?                                                          libamdhip64.so.6.3.60304     0.020   0.011   0.009   0.011   0.015   0.010
+load-die2 ?                                                          libamdhip64.so.6.3.60304     0.019   0.015   0.009   0.010   0.007   0.012
+engine    _int_free                                                  libc.so.6                    0.004   0.008   0.007   0.008   0.016   0.010
+engine    std::_Hashtable<std::pair<std::basic_string_view<char, std ds-completion                0.000   0.007   0.003   0.008   0.017   0.015
+engine    malloc                                                     libc.so.6                    0.008   0.011   0.007   0.006   0.008   0.008
+engine    mxfp8_to_float                                             ds-completion                0.007   0.007   0.015   0.006   0.005   0.002
+engine    llm_tokenizer_bpe_session::tokenize                        ds-completion                0.001   0.004   0.003   0.007   0.003   0.016
+engine    _int_malloc                                                libc.so.6                    0.001   0.003   0.010   0.005   0.007   0.006
+engine    __memmove_evex_unaligned_erms                              libc.so.6                    0.002   0.007   0.005   0.005   0.007   0.004
+engine    std::__detail::_Executor<__gnu_cxx::__normal_iterator<char ds-completion                0.000   0.001   0.004   0.006   0.003   0.016
+engine    ggml_bf16_to_fp32                                          ds-completion                0.004   0.006   0.006   0.004   0.003   0.003
+engine    _dl_update_slotinfo                                        ld-linux-x86-64.so.2         0.004   0.006   0.004   0.005   0.004   0.002
+engine    std::__introsort_loop<__gnu_cxx::__normal_iterator<int*, s ds-completion                0.007   0.002   0.000   0.003   0.007   0.005
+engine    cfree@GLIBC_2.2.5                                          libc.so.6                    0.001   0.001   0.003   0.006   0.005   0.005
+engine    pthread_rwlock_rdlock@GLIBC_2.2.5                          libc.so.6                    0.003   0.002   0.004   0.002   0.004   0.002
+engine    std::vector<std::__cxx11::sub_match<__gnu_cxx::__normal_it ds-completion                0.000   0.002   0.002   0.003   0.008   0.002
+engine    ?                                                          libstdc++.so.6.0.30          0.001   0.001   0.000   0.002   0.007   0.005
+engine    std::__detail::_BracketMatcher<std::__cxx11::regex_traits< ds-completion                0.000   0.002   0.001   0.002   0.005   0.006
+engine    unlink_chunk.constprop.0                                   libc.so.6                    0.005   0.002   0.004   0.002   0.001   0.001
+engine    __tls_get_addr                                             ld-linux-x86-64.so.2         0.005   0.002   0.002   0.000   0.004   0.001
+all                                                                                               4.173   4.082   4.137   4.229   4.450   4.324
+
+reply: 1e9 user cycles a second by function (a core at full speed: ~3.2-4), by the length of the context
+thread    function                                                   in                             14k     55k    126k    183k    225k    257k
+engine    ?                                                          libgomp.so.1.0.0            28.444  30.869  30.817  26.841  31.916  30.048
+engine    dot_rows_r<4>                                              ds-completion               12.131   9.237   8.442  13.221   7.478  11.487
+engine    dot_rows_tile<2>                                           ds-completion                3.091   2.036   1.635   3.679   1.337   2.046
+engine    ?                                                          libhsa-runtime64.so.1.14.6   1.805   2.107   2.160   1.731   2.318   1.906
+engine    ?                                                          libamdhip64.so.6.3.60304     0.420   0.475   0.458   0.382   0.447   0.439
+load-die2 ?                                                          libhsa-runtime64.so.1.14.6   0.464   0.301   0.274   0.427   0.228   0.409
+load-die3 ?                                                          libhsa-runtime64.so.1.14.6   0.399   0.314   0.297   0.426   0.218   0.397
+load-die1 ?                                                          libhsa-runtime64.so.1.14.6   0.446   0.277   0.270   0.368   0.235   0.382
+engine    canon_act_blocks                                           ds-completion                0.064   0.054   0.043   0.060   0.041   0.064
+engine    Runtime::dies_gather                                       ds-completion                0.029   0.064   0.093   0.012   0.077   0.022
+engine    CpuMoeKernel::forward_batch                                ds-completion                0.052   0.044   0.039   0.056   0.040   0.037
+engine    sample_token                                               ds-completion                0.042   0.033   0.038   0.036   0.049   0.034
+engine    _int_free                                                  libc.so.6                    0.028   0.036   0.047   0.036   0.036   0.033
+engine    _int_malloc                                                libc.so.6                    0.023   0.036   0.032   0.045   0.032   0.041
+engine    GOMP_loop_maybe_nonmonotonic_runtime_next                  libgomp.so.1.0.0             0.026   0.027   0.043   0.033   0.019   0.031
+engine    ?                                                          [unknown]                    0.025   0.023   0.027   0.025   0.018   0.031
+load-die2 ?                                                          libamdhip64.so.6.3.60304     0.040   0.016   0.021   0.022   0.016   0.028
+engine    _dl_update_slotinfo                                        ld-linux-x86-64.so.2         0.028   0.021   0.031   0.019   0.019   0.016
+engine    _ZGVeN8v_exp_skx                                           libmvec.so.1                 0.025   0.026   0.019   0.024   0.021   0.019
+engine    malloc                                                     libc.so.6                    0.027   0.016   0.029   0.013   0.018   0.008
+load-die3 ?                                                          libamdhip64.so.6.3.60304     0.021   0.013   0.008   0.019   0.011   0.035
+load-die1 ?                                                          libamdhip64.so.6.3.60304     0.026   0.017   0.010   0.015   0.011   0.013
+engine    __tls_get_addr                                             ld-linux-x86-64.so.2         0.009   0.014   0.021   0.013   0.012   0.013
+engine    canon_dot_rows                                             ds-completion                0.020   0.012   0.006   0.013   0.010   0.018
+engine    __memmove_evex_unaligned_erms                              libc.so.6                    0.009   0.006   0.016   0.011   0.021   0.016
+engine    pthread_rwlock_unlock@@GLIBC_2.34                          libc.so.6                    0.014   0.015   0.016   0.007   0.013   0.011
+engine    update_get_addr                                            ld-linux-x86-64.so.2         0.012   0.014   0.008   0.009   0.011   0.015
+engine    pthread_rwlock_rdlock@GLIBC_2.2.5                          libc.so.6                    0.007   0.013   0.011   0.006   0.011   0.016
+all                                                                                              47.971  46.298  45.077  47.756  44.831  47.794
+
+reply: 1e6 user cycles per token, the functions that grow or are over 1% (the longest context against the second shortest)
+engine    ?                                                          libgomp.so.1.0.0            696.97  821.24  961.29  717.61  830.25  745.29
+engine    dot_rows_r<4>                                              ds-completion               297.24  245.74  263.33  353.48  194.53  284.93
+engine    dot_rows_tile<2>                                           ds-completion                75.73   54.15   50.99   98.35   34.77   50.76
+engine    ?                                                          libhsa-runtime64.so.1.14.6   44.23   56.06   67.38   46.28   60.29   47.29
+engine    ?                                                          libamdhip64.so.6.3.60304     10.29   12.64   14.29   10.20   11.63   10.90
+load-die2 ?                                                          libhsa-runtime64.so.1.14.6   11.38    8.02    8.53   11.41    5.92   10.14
+load-die3 ?                                                          libhsa-runtime64.so.1.14.6    9.77    8.34    9.26   11.39    5.68    9.84
+load-die1 ?                                                          libhsa-runtime64.so.1.14.6   10.92    7.36    8.42    9.83    6.11    9.47
+engine    canon_act_blocks                                           ds-completion                 1.58    1.43    1.35    1.62    1.08    1.58
+engine    Runtime::dies_gather                                       ds-completion                 0.72    1.70    2.89    0.33    2.01    0.54
+engine    CpuMoeKernel::forward_batch                                ds-completion                 1.28    1.17    1.21    1.50    1.03    0.91
+engine    sample_token                                               ds-completion                 1.03    0.88    1.18    0.97    1.28    0.85
+engine    _int_free                                                  libc.so.6                     0.68    0.97    1.46    0.95    0.94    0.82
+engine    _int_malloc                                                libc.so.6                     0.56    0.95    1.01    1.20    0.85    1.02
+engine    GOMP_loop_maybe_nonmonotonic_runtime_next                  libgomp.so.1.0.0              0.63    0.72    1.33    0.89    0.48    0.78
+engine    ?                                                          [unknown]                     0.62    0.60    0.84    0.68    0.48    0.77
+load-die2 ?                                                          libamdhip64.so.6.3.60304      0.99    0.44    0.67    0.59    0.41    0.70
+engine    _dl_update_slotinfo                                        ld-linux-x86-64.so.2          0.69    0.56    0.96    0.51    0.49    0.41
+engine    _ZGVeN8v_exp_skx                                           libmvec.so.1                  0.60    0.70    0.60    0.64    0.55    0.47
+engine    malloc                                                     libc.so.6                     0.66    0.41    0.90    0.35    0.48    0.19
+load-die3 ?                                                          libamdhip64.so.6.3.60304      0.51    0.34    0.24    0.52    0.28    0.87
+load-die1 ?                                                          libamdhip64.so.6.3.60304      0.65    0.44    0.32    0.40    0.30    0.31
+engine    __tls_get_addr                                             ld-linux-x86-64.so.2          0.22    0.38    0.66    0.33    0.32    0.32
+engine    canon_dot_rows                                             ds-completion                 0.49    0.32    0.19    0.35    0.25    0.45
+engine    __memmove_evex_unaligned_erms                              libc.so.6                     0.22    0.17    0.49    0.28    0.54    0.40
+engine    pthread_rwlock_unlock@@GLIBC_2.34                          libc.so.6                     0.35    0.39    0.51    0.19    0.34    0.28
+engine    update_get_addr                                            ld-linux-x86-64.so.2          0.28    0.37    0.23    0.25    0.27    0.37
+engine    pthread_rwlock_rdlock@GLIBC_2.2.5                          libc.so.6                     0.18    0.35    0.36    0.17    0.28    0.40
+
+(0 lines of perf script not read; between the windows: 6.4e9 cycles)
+
+accept windows: 7.7 s in all, 36.0e9 cycles
+[(('ds-completion', '122398'), 30777274433), (('load-die1', '122515'), 2252162980), (('load-die2', '122516'), 1541371792)]
+ 13.2%  [unknown]  [libhsa-runtime64.so.1.14.60304]
+  8.7%  std::_Hashtable<std::pair<std::basic_string_view<char, std::char_traits<char> >, std::basi  [ds-completion]
+  7.4%  std::__detail::_Executor<__gnu_cxx::__normal_iterator<char const*, std::__cxx11::basic_str  [ds-completion]
+  7.0%  llm_tokenizer_bpe_session::tokenize  [ds-completion]
+  5.9%  _int_free  [libc.so.6]
+  4.7%  malloc  [libc.so.6]
+  3.7%  __memcmp_evex_movbe  [libc.so.6]
+  3.3%  [unknown]  [libstdc++.so.6.0.30]
+  2.8%  std::__detail::_BracketMatcher<std::__cxx11::regex_traits<char>, false, false>::_M_ready  [ds-completion]
+  2.5%  llama_vocab::text_to_token  [ds-completion]
+  2.1%  cfree@GLIBC_2.2.5  [libc.so.6]
+  2.0%  llama_vocab::find_bpe_rank  [ds-completion]
+  1.8%  std::__detail::__regex_algo_impl<__gnu_cxx::__normal_iterator<char const*, std::__cxx11::b  [ds-completion]
+  1.6%  __dynamic_cast  [libstdc++.so.6.0.30]
+  1.6%  std::vector<std::__cxx11::sub_match<__gnu_cxx::__normal_iterator<char const*, std::__cxx11  [ds-completion]
+  1.5%  std::__detail::_Executor<__gnu_cxx::__normal_iterator<wchar_t const*, std::__cxx11::basic_  [ds-completion]
+  1.5%  std::_Hash_bytes  [libstdc++.so.6.0.30]
+  1.3%  std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_append  [libstdc++.so.6.0.30]
+  1.2%  std::_Function_handler<bool  [ds-completion]
+  1.2%  llama_vocab::impl::tokenizer_st_partition  [ds-completion]
+  1.1%  std::__cxx11::collate<char>::do_transform  [libstdc++.so.6.0.30]
+  1.1%  __memmove_evex_unaligned_erms  [libc.so.6]

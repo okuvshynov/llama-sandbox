@@ -35,6 +35,7 @@ Speed
 | 24 | fp8 output head | idea | halves the 2.3 ms head, but is no longer exact vs the reference |
 | 25 | Clock level by phase | idea | sclk 4-6 for decode with CPU experts, 8 once GPU experts dominate |
 | 40 | Tuned values measured again ([issue 206](https://github.com/okuvshynov/llama-sandbox/issues/206)) | idea | the constants set by an old sweep, in one table. Not the least prompt length of `--prefill-load` (700, step 232): the follow-up prompts of a long conversation need one storage of experts that fetches all or a part, not another limit between two ways of loading: [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274), a larger project, postponed |
+| 42 | A request tokenizes only its new text ([issue 279](https://github.com/okuvshynov/llama-sandbox/issues/279)) | idea | every request's whole text is tokenized again, 0.5 s at 257,000 tokens of context (step 394). `tokenize_after()` already reads only what follows the context's tokens |
 | 32 | Further optimization ideas (2026-10-29) | ideas | cache tuning, the dense part of a verify step and TP, speculation tuning, a faster draft: see the section below |
 
 Features and limits
@@ -365,7 +366,7 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 - Layers 24, 28, 32 and 36 score only layer 20's candidates since step 389: their time does not grow with the context any more. Layers 2, 8, 14 and 20
   have to score every key, and theirs does.
 - The selection of 512 takes 0.2 ms at 250,000 keys since step 390, not 1.5.
-- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters).
+- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters). At 257,000 tokens of context the kernel is 21% of a prompt's time and 1.5 ms per reply token (step 394).
   The query in scalar registers was slower (step 391); two waves a SIMD, with at most 128 registers, is not tried. At most ~2 ms of a ~70 ms step at 250,000 tokens.
 
 ## Done
