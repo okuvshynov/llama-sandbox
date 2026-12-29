@@ -1,7 +1,7 @@
 // Step 385: forward_batch (src/cpu_moe.cpp) with call shapes that change as the engine's do; no model needed.
 //   L=~/projects/llama.cpp; g++ -std=c++17 -O3 -g -march=native -fopenmp -Isrc -I$L/ggml/include -o /tmp/shapes results/cpu-decode/shapes.cpp
 //     src/cpu_moe.cpp src/canon_dot.cpp src/fakequant.cpp $L/build/ggml/src/libggml{,-cpu,-base}.a -lpthread -ldl      from ds-completion/
-//   /tmp/shapes CALLS GAP_US      1200 1000: about 3 s
+//   [T=16] /tmp/shapes CALLS GAP_US      1200 1000: about 3 s; T: the threads
 // A line: a hash of every fifth call's output (two builds must agree), then the mean call and its phases. Random weights of 48 experts; 2-6
 // tokens and 1-9 experts a call, 3.6 pairs on average (step 377's profile: 3.5-5.0). Between two calls the host idles and
 // goes over 4 MB of other memory, so the scratch is not in its caches, as in the engine.
@@ -26,7 +26,7 @@ int main(int, char** v) {
   g.nb[1] = u.nb[1] = gr; g.nb[2] = u.nb[2] = F * gr; d.nb[1] = dr; d.nb[2] = E * dr;
   std::mt19937 r(7); std::normal_distribution<float> nd;
   std::vector<float> x(6 * E), out(36 * E), w(6, .3f); for (auto& f : x) f = nd(r);
-  CpuMoeKernel k(E, F, 6, 16);
+  CpuMoeKernel k(E, F, 6, getenv("T") ? atoi(getenv("T")) : 16);
   CpuExperts L{&g, &u, &d, 10.f};
   uint64_t h = 1469598103934665603ull; std::vector<char> other(4 << 20); volatile long sink = 0;
   double wall = 0; std::vector<double> t;

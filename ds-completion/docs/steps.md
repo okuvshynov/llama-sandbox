@@ -16169,3 +16169,24 @@ Both best distances are 4 to 6 rows. So the distance is in rows, in the kernel w
 | `scripts/check.py default` | all passed (375 s) |
 | `scripts/check.py speed`: generation, the held-out prompts | 52.31 t/s against 50.99, +2.6%, with step 385 in it: faster than the baseline, which is not stored anew here; the same bytes |
 | the prompt, 1,989 / 6,106 / 30,504 tokens | 143.4 / 348.5 / 541.1 t/s against 144.0 / 348.6 / 540.3: the same |
+
+## Step 387: more than 16 CPU threads: a call up to 6% shorter by itself, nothing in the engine; 16 stays
+
+[Issue 256](https://github.com/okuvshynov/llama-sandbox/issues/256), idea 6. Step 18 chose 16 threads for the CPU's experts, not 32, because the host's own threads had no core left. Since then the kernel, the
+handoffs and the host's work have changed (`--split-head`, step 377), and the kernel waits for memory, where a core's second thread can help. ~1% was expected at best.
+
+**The runs** (`results/cpu-decode/threads.txt`): the call by itself (`shapes.cpp`, now with the threads as `T`; medians of three rounds), then the engine with `-t`, two
+rounds of the eight held-out prompts in turn. The same output everywhere.
+
+| threads | the call by itself | generation, t/s |
+|---|---|---|
+| 14 / 15 | +10.3 / +5.6% | |
+| **16** | 739 us | **53.12** |
+| 17 | -3.8% | 52.95 (-0.3%) |
+| 20 | -4.7% | 52.81 (-0.6%) |
+| 24 | -6.4% | 52.83 (-0.5%) |
+| 32 | +1.5% (708 to 763 us) | |
+
+- **16 stays.** No count is faster in the engine; what is lost, 0.3-0.6%, is at the edge of what two rounds resolve and is not claimed.
+- What the call gains by itself does not arrive. The benchmark has none of the engine's other threads (the host's, the HIP runtime's, the cache's loads); that they take it is the likely reason, not measured.
+- Fewer than 16, to leave the host a core, costs the call 6-10%: not run in the engine.
