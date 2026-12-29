@@ -17,6 +17,7 @@ inside a run; which run a change needs is the second column (and `../CLAUDE.md`,
 | unit | `scripts/check.py unit` | after every change, documents too | 9 s and the build: ~4 s after a change of a C++ file, 11 s of `src/kernels.hip`, 45 s of `src/fp8_gemv.hip` |
 | default | `scripts/check.py default` | after every change of what the engine runs | 6-7 min; with `DS_PREFILL_LOAD=1` 9 |
 | speed | `scripts/check.py speed` | a change about speed | ~17 min when a start waits ~36 s for the registration; eleven starts wait, so 100 s more of waiting are 18 min more |
+| session | `scripts/check.py session` | when the person asks for it: after a change of the attention, the experts' moves or the context kept between requests, or for a fault that comes and goes; no change requires it | ~45 min; needs a private file, below |
 | complete | `scripts/check.py complete` | overnight, when the person asks for it (before a release, for example); no change requires it | 1-2 h by estimate; the last runs (2026-12-15) took 1.5-2.5 h, when `speed` ran every prompt twice |
 
 **`unit`** needs no model files: everything of 4.1, and that the speeds in README.md's status and the
@@ -48,6 +49,20 @@ claim under 2%, or on a path this check does not run, rests on `scripts/ab.py` (
 **`complete`** is `default`, then the logits at 20,000 tokens; the
 request test with and without speculation; six sessions; 43 more cases; two sampled runs with the
 flags on the command line; a 2,731-token prompt from a file; and `speed`.
+
+**`session`** (`tests/session_check.py`) sends a real coding session of 41 requests again, on one
+engine with the fastest settings: the context grows to 257,000 tokens, follow-up prompts have 73
+to 16,000 new tokens, replies are sampled, up to 11,335 tokens. Every reply must be the logged one.
+No other check goes past 30,504 tokens of context, or keeps one engine busy so long.
+- *The session's file is private and not in git* (`~/ds-sessions/`, or `DS_SESSION`); the repository has its sha256, and per
+  request the counts, the settings and the reply's sha256 (`tests/data/session/`). Without the file the check fails, so it
+  is not part of `complete`. Another machine needs a copy of the file. `--pack DIR` makes both from the log directory of a
+  server's start.
+- *A wrong reply* is kept with its ids in `data/session-check/`, and the check says where the texts part. The same
+  request again (`--last N`) tells a changed computation, which gives the same wrong reply, from a fault that comes
+  and goes; `--rounds R` looks for the second kind.
+- *The seconds* have no verdict: a passing run adds a line per stretch of the context to
+  `results/speed/session.tsv`, unless a die's clock was not at level 6 (after heat a die can stay at 1000 MHz until a reboot, step 378). With `-- --profile` and `results/session-profile/report.py`, where they went.
 
 `check.py` builds first (`make`, `make HIP=1`: a stale program is a wrong verdict), prints a
 line when a check starts and, for the checks that take minutes, their own lines as they come
@@ -289,6 +304,7 @@ a running engine (section 1, "Cases").
 | `python3 tests/outputs_check.py` | one session in a fresh process; the prompt's tokens for a user's text that spells special tokens (step 340) | the stored session; the official code's token counts | M, F8, D, GPU | one start with the cache, five short ones | default, complete |
 | `python3 tests/sessions_check.py` | chat and thinking over three turns, rewinds, the context kept between turns: six sessions of `-i` | the stored replies (`results/1214/ref/chat/*.out`) | M, F8, D, GPU | 20 min (step 181) | complete |
 | `tests/record_check.py HASH COMMAND...`, three runs | the command line's `--temp`, `--top-p`, `--seed`, `-p` in both loops; a 2,731-token prompt from a file | a stored `output.hash` | M, F8, D, GPU | ~2 min each | complete |
+| `python3 tests/session_check.py` | a real session of 41 requests to 257,000 tokens of context, on one engine | the logged replies' sha256 (`tests/data/session/`) | M, F8, D, GPU, the session's private file | ~45 min | session |
 | `python3 tests/speed_check.py` | the held-out prompts and the long prompts in fresh processes: their outputs, beside the speeds; the longest once more after a short request (step 380) | the stored bytes (`results/1214/ref/heldout/`, `results/1214/ref/prefill/`) | M, F8, D, GPU | ~17 min | speed, complete |
 
 ### 4.4 The request protocol and the server
