@@ -1,0 +1,35 @@
+# step 387: the number of the CPU experts' threads; W-3245 (16 cores, 32 threads), commit 5123916, sclk 6, 2026-12-28, nothing else running
+
+## 1. the call alone, random weights, us: results/cpu-decode/prefetch-distance.py 3 900 "shapes-t T=16; shapes-t T=14; ..." (shapes.cpp, T the threads)
+shapes-t T=16                                 call  738.8 ( +0.0%) gate_up  463.1 ( +0.0%) down  227.3 ( +0.0%)   calls: 739 731 739
+shapes-t T=14                                 call  815.0 (+10.3%) gate_up  500.3 ( +8.0%) down  261.8 (+15.2%)   calls: 812 818 815
+shapes-t T=15                                 call  780.2 ( +5.6%) gate_up  476.4 ( +2.9%) down  250.8 (+10.3%)   calls: 780 776 782
+shapes-t T=17                                 call  710.4 ( -3.8%) gate_up  450.2 ( -2.8%) down  230.2 ( +1.3%)   calls: 710 711 709
+shapes-t T=20                                 call  704.2 ( -4.7%) gate_up  448.7 ( -3.1%) down  226.2 ( -0.5%)   calls: 705 704 704
+shapes-t T=24                                 call  691.8 ( -6.4%) gate_up  443.1 ( -4.3%) down  220.8 ( -2.9%)   calls: 692 691 692
+shapes-t T=32                                 call  749.6 ( +1.5%) gate_up  443.9 ( -4.1%) down  221.1 ( -2.7%)   calls: 763 750 708
+the same output
+
+## 2. the engine: results/first-request/ab.py generation, each "build" a script that starts the same engine with -t N
+# results/first-request/ab.py generation t16,t17,t20,t24; sclk 6: 1608Mhz; 2026-12-28 19:25
+round 0 t16: 49.19 51.19 53.22 64.65 56.31 58.71 41.51 46.53 52.48; exit 0
+round 0 t17: 48.81 49.96 53.40 64.74 55.87 58.53 41.30 46.50 52.07; exit 0
+round 0 t20: 48.69 49.66 53.47 64.73 55.96 58.60 41.26 47.18 52.05; exit 0
+round 0 t24: 48.74 50.32 53.17 64.64 56.23 58.54 41.26 46.46 51.97; exit 0
+round 1 t24: 49.11 50.44 53.19 64.57 56.07 58.66 41.03 46.41 52.29; exit 0
+round 1 t20: 48.64 49.68 53.32 64.61 56.08 58.66 41.22 46.44 52.08; exit 0
+round 1 t17: 49.00 50.91 53.31 65.05 56.32 58.64 41.62 46.75 52.23; exit 0
+round 1 t16: 48.96 51.13 53.35 64.91 56.48 58.88 41.41 46.77 52.38; exit 0
+
+prompt, tokens                                t16                   t17                   t20                   t24   t/s
+warm-up                   8           49.19 48.96           48.81 49.00           48.69 48.64           48.74 49.11  -0.4%  -0.8%  -0.3%
+tcp-udp                  20           51.19 51.13           49.96 50.91           49.66 49.68           50.32 50.44  -1.4%  -2.9%  -1.5%
+py-lru                   27           53.22 53.35           53.40 53.31           53.47 53.32           53.17 53.19  +0.1%  +0.2%  -0.2%
+cpp-matrix               25           64.65 64.91           64.74 65.05           64.73 64.61           64.64 64.57  +0.2%  -0.2%  -0.3%
+sql-report               49           56.31 56.48           55.87 56.32           55.96 56.08           56.23 56.07  -0.5%  -0.7%  -0.4%
+geometry                 55           58.71 58.88           58.53 58.64           58.60 58.66           58.54 58.66  -0.4%  -0.3%  -0.3%
+zh-travel                17           41.51 41.41           41.30 41.62           41.26 41.22           41.26 41.03  -0.0%  -0.5%  -0.8%
+ja-email                 31           46.53 46.77           46.50 46.75           47.18 46.44           46.46 46.41  -0.1%  +0.3%  -0.5%
+summary-json             91           52.48 52.38           52.07 52.23           52.05 52.08           51.97 52.29  -0.5%  -0.7%  -0.6%
+mean of the eight: t16 53.12 t/s, t17 52.95 t/s, t20 52.81 t/s, t24 52.83 t/s
+replies: the same ids in every run
