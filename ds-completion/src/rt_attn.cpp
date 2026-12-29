@@ -104,7 +104,7 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
         k_index_scores_m(iq_m, IH, ID, keys, p0 + t0, r, n, iw_m, wscale, iscore_m, stride, s);
         if (cm)  // the source picks the blocks from its own scores, and selects among all of them
           k_candidate_blocks_m(iscore_m, stride, p0 + t0, r, n, hp.cand_block, hp.cand_topk_blocks, cand_bscore_m, cand_bidx_m, keep, keep_row, s);
-        k_topk_m(iscore_m, stride, p0 + t0, r, hp.idx_topk, n, sel, s);
+        k_topk_m(iscore_m, stride, p0 + t0, r, hp.idx_topk, n, sel, itop_pos, itop_val, s);
       }
       if (idx_check) idx_unit_check(L, xin, p0, t0, n, cm);
       t0 += n;
@@ -388,7 +388,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
         tcur[L] = iota;  // every compressed position is picked
       } else {
         int* buf = topk_buf.at(L) + (size_t)t * hp.idx_topk;
-        k_topk(iscore, n_comp, K, buf, s);
+        k_topk_m(iscore, n_comp, pos, r, K, 1, buf, itop_pos, itop_val, s);
         tcur[L] = buf;
       }
     }

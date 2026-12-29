@@ -101,10 +101,12 @@ void k_index_scores(const float* q, int n_head, int dim, const float* keys, int 
 void k_topk(const float* score, int n, int k, int* idx, hipStream_t s);
 // M queries at positions pos0 .., each with its own (pos + 1) / ratio keys (README step 221): row y of
 // q [M][n_head][dim], w [M][n_head], score [M][stride]; k_topk_m: k of each row (every row has more
-// than k keys) into idx [M][k]. Every row as the one-query kernels, bit for bit
+// than k keys) into idx [M][k]. Every row as the one-query kernels, bit for bit. With the scratch pos, val
+// [M][kTopkChunks][k] a long row is selected from in chunks, by more of the die (step 390; null: never)
+constexpr int kTopkChunks = 16;
 void k_index_scores_m(const float* q, int n_head, int dim, const float* keys, int pos0, int ratio, int M, const float* w,
                       float wscale, float* score, int stride, hipStream_t s);
-void k_topk_m(const float* score, int stride, int pos0, int ratio, int k, int M, int* idx, hipStream_t s);
+void k_topk_m(const float* score, int stride, int pos0, int ratio, int k, int M, int* idx, int* pos, float* val, hipStream_t s);
 // Candidate blocks (the reference's select_candidate_blocks, one query at decode): blocks of
 // `block` positions scored by their best position, the newest (partly filled) block pinned in;
 // keep[b] = 1 for the top `topk_blocks` blocks (those with a score above -inf), else 0. bidx: the

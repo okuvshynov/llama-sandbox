@@ -364,8 +364,8 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 **F. The indexer at a long context** (measured in step 388; the later indexers done in step 389)
 - Layers 24, 28, 32 and 36 score only layer 20's candidates since step 389: their time does not grow with the context any more. Layers 2, 8, 14 and 20
   have to score every key, and theirs does.
-- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters), and the selection of 512 runs on one
-  compute unit a query, at 250,000 keys as long as the scores.
+- The selection of 512 takes 0.2 ms at 250,000 keys since step 390, not 1.5.
+- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters).
 
 ## Done
 

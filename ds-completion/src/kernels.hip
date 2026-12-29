@@ -1073,23 +1073,14 @@ __device__ inline int block_exclusive_scan(int v, int* tmp, int* total) {
   return before;
 }
 
-// one block of 1024 threads per selection; thread i owns positions [i * per, (i + 1) * per).
-// pos0 < 0: one selection of k from score[0 .. n). Else (README step 221) block y is the query at
-// position pos0 + y: its n = (pos0 + y + 1) / ratio scores at score + y * stride, k of them
-// (k < n) into idx + y * k. block > 1 (step 348): the row is a score per block of `block` positions,
-// so n is that count rounded up. The selection is a function of the scores alone
-__global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, int k, int* idx, int pos0, int ratio, int stride,
-                                                    int block) {
-  if (pos0 >= 0) {
-    n = ((pos0 + (int)blockIdx.x + 1) / ratio + block - 1) / block;
-    score += (size_t)blockIdx.x * stride;
-    idx += (size_t)blockIdx.x * k;
-  }
+// k of score[0 .. n) by one block of threads (n >= k, a multiple of 32 threads): emit(place, i) for each, the places 0 .. k - 1
+// ascending in i, ties at the k-th value to the lower i. The selection is a function of the scores alone
+template <class F>
+__device__ inline void topk_select(const float* score, int n, int k, F emit) {
   __shared__ int hist[256];
   __shared__ int tmp[32];
   __shared__ uint32_t s_prefix;
   __shared__ int s_krem;
-  const int per = (n + blockDim.x - 1) / blockDim.x, i0 = min(n, threadIdx.x * per), i1 = min(n, i0 + per);
   // radix select, 8 bits at a time from the top: the k-th largest key and how many of its ties to take
   uint32_t prefix = 0;
   int krem = k;
@@ -1097,7 +1088,7 @@ __global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, i
     for (int i = threadIdx.x; i < 256; i += blockDim.x) hist[i] = 0;
     __syncthreads();
     const uint32_t hi_mask = shift == 24 ? 0u : ~0u << (shift + 8);
-    for (int i = i0; i < i1; i++) {
+    for (int i = threadIdx.x; i < n; i += blockDim.x) {  // neighbouring threads, neighbouring scores: 1.2 to 1.6 times faster than a stretch a thread (step 390)
       const uint32_t key = topk_key(score[i]);
       if ((key & hi_mask) == prefix) atomicAdd(&hist[(key >> shift) & 255], 1);
     }
@@ -1114,6 +1105,8 @@ __global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, i
     __syncthreads();
   }
   const uint32_t T = prefix;  // the k-th largest key; take every larger key and the first krem equal ones
+  // thread i owns positions [i * per, (i + 1) * per): the order of the picks
+  const int per = (n + blockDim.x - 1) / blockDim.x, i0 = min(n, (int)threadIdx.x * per), i1 = min(n, i0 + per);
   int gt = 0, eq = 0;
   for (int i = i0; i < i1; i++) {
     const uint32_t key = topk_key(score[i]);
@@ -1127,14 +1120,55 @@ __global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, i
   int eq_seen = 0;
   for (int i = i0; i < i1; i++) {
     const uint32_t key = topk_key(score[i]);
-    if (key > T || (key == T && eq_seen++ < take_eq)) idx[out++] = i;
+    if (key > T || (key == T && eq_seen++ < take_eq)) emit(out++, i);
   }
 }
 
+// one block of 1024 threads per selection.
+// pos0 < 0: one selection of k from score[0 .. n). Else (README step 221) block y is the query at
+// position pos0 + y: its n = (pos0 + y + 1) / ratio scores at score + y * stride, k of them
+// (k < n) into idx + y * k. block > 1 (step 348): the row is a score per block of `block` positions,
+// so n is that count rounded up
+__global__ void __launch_bounds__(1024) topk_kernel(const float* score, int n, int k, int* idx, int pos0, int ratio, int stride,
+                                                    int block) {
+  if (pos0 >= 0) {
+    n = ((pos0 + (int)blockIdx.x + 1) / ratio + block - 1) / block;
+    score += (size_t)blockIdx.x * stride;
+    idx += (size_t)blockIdx.x * k;
+  }
+  topk_select(score, n, k, [=](int at, int i) { idx[at] = i; });
+}
+
+// A long row in chunks (step 390): a pick of the row is one of its chunk's k, so k of each chunk, then k of those. The chunks and
+// their picks ascend, so the order and the rule for ties are the whole row's
+__global__ void __launch_bounds__(1024) topk_chunk_kernel(const float* score, int k, int pos0, int ratio, int stride, int chunks, int* pos,
+                                                          float* val) {
+  const int c = blockIdx.x, y = blockIdx.y, n = (pos0 + y + 1) / ratio;
+  const int lo = (int)((int64_t)n * c / chunks), hi = (int)((int64_t)n * (c + 1) / chunks);
+  score += (size_t)y * stride + lo;
+  pos += ((size_t)y * chunks + c) * k;
+  val += ((size_t)y * chunks + c) * k;
+  topk_select(score, hi - lo, k, [=](int at, int i) { pos[at] = lo + i; val[at] = score[i]; });
+}
+
+__global__ void __launch_bounds__(1024) topk_merge_kernel(const int* pos, const float* val, int chunks, int k, int* idx) {
+  pos += (size_t)blockIdx.x * chunks * k;
+  val += (size_t)blockIdx.x * chunks * k;
+  idx += (size_t)blockIdx.x * k;
+  topk_select(val, chunks * k, k, [=](int at, int i) { idx[at] = pos[i]; });
+}
+
 void k_topk(const float* score, int n, int k, int* idx, hipStream_t s) { topk_kernel<<<1, 1024, 0, s>>>(score, n, k, idx, -1, 1, 0, 1); }
-void k_topk_m(const float* score, int stride, int pos0, int ratio, int k, int M, int* idx, hipStream_t s) {
-  if ((pos0 + 1) / ratio <= k) abort();  // every query selects (the caller's rule)
-  topk_kernel<<<M, 1024, 0, s>>>(score, 0, k, idx, pos0, ratio, stride, 1);
+void k_topk_m(const float* score, int stride, int pos0, int ratio, int k, int M, int* idx, int* pos, float* val, hipStream_t s) {
+  const int n = (pos0 + 1) / ratio;
+  if (n <= k) abort();  // every query selects (the caller's rule)
+  constexpr int split_from = 40000;  // results/indexer/topk-forms.txt: below it one block is as fast
+  if (!pos || n < split_from || n / kTopkChunks <= k) {
+    topk_kernel<<<M, 1024, 0, s>>>(score, 0, k, idx, pos0, ratio, stride, 1);
+    return;
+  }
+  topk_chunk_kernel<<<dim3(kTopkChunks, M), 1024, 0, s>>>(score, k, pos0, ratio, stride, kTopkChunks, pos, val);
+  topk_merge_kernel<<<M, 1024, 0, s>>>(pos, val, kTopkChunks, k, idx);
 }
 
 __global__ void block_max_kernel(const float* score, int n, int block, float* bscore, int nb) {

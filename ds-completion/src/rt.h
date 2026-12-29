@@ -554,6 +554,8 @@ class Runtime {
   float *erows, *ekv;  // the engram: its table's rows of the tokens; [HC + 1][E] its HC keys, then the value
   int *rids, *iota;    // iota: 0, 1, 2, ..., the selection when every compressed position is attended to
   static constexpr int kIdxSlice = 32;  // queries per launch of a unit's indexer (README step 221)
+  int* itop_pos = nullptr;  // k_topk_m's scratch, [slice][kTopkChunks][idx_topk], and its scores
+  float* itop_val = nullptr;
   float *iscore_m = nullptr, *iq_m = nullptr, *iw_m = nullptr;  // [slice][..]; iscore_m: idx_m_floats in all
   size_t idx_m_floats = 0;
   bool cmp_unit = false;       // attention() -> attn_prep: tokens from cmp_head on are compressed with the unit

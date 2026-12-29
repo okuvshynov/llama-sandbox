@@ -16321,3 +16321,35 @@ This context is near the threshold, where the least was expected. The plain loop
 
 - Together 2,159 s for 2,495, 13.5% less; the estimate was 12%. Not an A/B: the engines and the machines differ by more than this step. That the gain grows with the context is
   what this change should do. Step 388's replay on this machine took 2,567 s without its request 9, but with `--profile`.
+
+## Step 390: the indexer's selection of 512 on more of the die
+
+[Issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269), its second part. One block of 1,024 threads scanned a query's whole row of scores, so one compute unit worked and the
+rest of the die waited: at 250,000 keys 1.46 ms for 3 queries, as long as the scores. Layers 2, 8, 14 (a key per two tokens) and 20 (one per token) do that.
+
+**The change** (`k_topk_m`, `src/kernels.hip`), two parts:
+- **A row of 40,000 keys or more in 16 chunks**, a block of threads each. A pick of the row is one of its chunk's 512, so each chunk gives its 512 and one more block selects 512 of those
+  8,192. The chunks and their picks ascend, so the order and the rule for ties are the whole row's. 2 x 1 MB of scratch on die 0. The one-token path uses it too.
+- **The counting passes read neighbouring scores in neighbouring threads**, not a stretch of the row a thread. For every selection, so also the candidates' and the blocks'.
+
+`bin-hip/bench-topk` (`results/indexer/topk-forms.txt`; 8 to 64 chunks and 256 to 1,024 threads a block were tried there), 3 queries, ms:
+
+| keys | before | one block, the new order of reads | the engine |
+|---|---|---|---|
+| 16,384 | 0.126 | 0.106 | 0.106 |
+| 30,000 | 0.170 | 0.131 | 0.131 |
+| 60,000 | 0.303 | 0.213 | 0.153 |
+| 125,000 | 0.604 | 0.390 | 0.160 |
+| 250,000 | 1.455 | 0.905 | **0.198** |
+
+With 32 queries (a slice of a prompt) the queries already filled the die: 1.94 -> 1.05 at 250,000, and at 40,000 to 60,000 the chunks are up to 0.08 ms slower than one block. No rule for it.
+From these, ~2.6 ms less a step at 250,000 tokens of context (an estimate); nothing to notice at 30,000.
+
+**In the engine**, 115,884 tokens and 600 generated: the same output from both builds in four runs. **No speed is claimed**: dies 0 and 1 fell to 1000 MHz during the second run and stayed
+there. The two runs that were wholly at that clock: generation 30.67 before, 31.36 after, a run each.
+
+| check | result |
+|---|---|
+| `bin-hip/bench-topk 0`, now in `unit` | 160 cases, 513 to 250,000 keys, 1 to 32 queries, also with ties and mostly -inf: the same picks |
+| `DS_IDX_CHECK=1`, 88,888 tokens and 200 generated | 274,594 queries against the one-query kernels, which do not use the chunks: 0 differ |
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
