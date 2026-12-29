@@ -16345,11 +16345,26 @@ rest of the die waited: at 250,000 keys 1.46 ms for 3 queries, as long as the sc
 With 32 queries (a slice of a prompt) the queries already filled the die: 1.94 -> 1.05 at 250,000, and at 40,000 to 60,000 the chunks are up to 0.08 ms slower than one block. No rule for it.
 From these, ~2.6 ms less a step at 250,000 tokens of context (an estimate); nothing to notice at 30,000.
 
-**In the engine**, 115,884 tokens and 600 generated: the same output from both builds in four runs. **No speed is claimed**: dies 0 and 1 fell to 1000 MHz during the second run and stayed
-there. The two runs that were wholly at that clock: generation 30.67 before, 31.36 after, a run each.
+**In the engine**, at 115,832 tokens of context, 500 tokens generated, `--profile`, a run of each build (`results/indexer/step390-engine.txt`): the same 500 tokens, and
+
+| step | indexer before, ms | after | whole step |
+|---|---|---|---|
+| 1 token | 5.3 | 4.3 | 44.5 -> 43.0 |
+| 3 tokens | 5.4 | **4.4** | 56.4 -> 55.3 |
+| 5 tokens | 6.9 | 5.85 | 69.0 -> 67.8 |
+
+1.0 ms less in a step of any length (the ranges of the two builds do not meet), as the benchmark's times say: ~2% of a step at this context, nothing below 40,000 keys. The prompt's
+indexer: 31.4 -> 30.7 s of 268. Tokens per second were 38.33 and 39.13, a run each: not claimed.
+
+**Heat.** One prompt of 115,884 tokens in one piece, 3.5 minutes, brings die 0 past 100 C and its clock down, also after a reboot, a rest and with the room's ventilation repaired (it had failed the
+night before). Stopped within 2 s, the clock came back by itself; left running, dies 0 and 1 had stayed at 1000 MHz until a reboot. In 12 pieces with rests of 20-50 s
+(`results/indexer/staged.py`) die 0 stayed at 79 C or less. Waiting only for the hottest point to reach 60 C was not enough: it does that in seconds, with the heat sink still warm.
 
 | check | result |
 |---|---|
 | `bin-hip/bench-topk 0`, now in `unit` | 160 cases, 513 to 250,000 keys, 1 to 32 queries, also with ties and mostly -inf: the same picks |
 | `DS_IDX_CHECK=1`, 88,888 tokens and 200 generated | 274,594 queries against the one-query kernels, which do not use the chunks: 0 differ |
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| one prompt of 115,884 tokens and 600 generated, twice with each build | the same output (its times were void: the heat) |
+| `scripts/check.py default` | all checks passed |
+| `scripts/check.py speed` | all checks passed: generation 52.26 t/s (52.23), prompts 353.4 and 549.3 at 6,106 and 30,504 tokens (+1.4%, +1.7%: inside the noise). 1,989 tokens 149.4 (+3.7%): not claimed, the baseline stays |
