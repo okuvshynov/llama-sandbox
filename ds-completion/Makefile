@@ -41,7 +41,7 @@ RT_FLAGS = -D__HIP_PLATFORM_AMD__ -I$(ROCM)/include
 RT_LIBS  = $(RT_OBJ) -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64
 endif
 
-# Three groups (README step 169; docs/overview.md "Code map"). `make` builds all three.
+# Three groups (README step 169; README.md "The product and the tools around it"). `make` builds all three.
 #   make product   what serves: ds-completion (HIP=1 only: it is the GPU runtime's program), and fp8pack,
 #                  which makes dense-fp8.gguf once
 #   make tests     what checks it: the unit tests and, with HIP=1, ds-test (the runtime against the golden sets)

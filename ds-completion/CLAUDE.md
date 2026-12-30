@@ -61,7 +61,7 @@ pipe it through `tail`.
 | `results/` | every measurement's raw output; a file's `#` header (or its directory's `README.txt`) says what produced it |
 | `data/` | not in git: golden sets, logs, scratch |
 
-File by file: `docs/overview.md`, "Code map". The product (what `scripts/serve.sh` runs) must
+What a single file is for: the comment at its head (of a `.cpp` or `.hip`, often in its `.h`). The product (what `scripts/serve.sh` runs) must
 not depend on the tests or the tools.
 
 ## Which document answers what
@@ -71,8 +71,7 @@ not depend on the tests or the tools.
 | what it needs, how to build, check and start it, the limits | `QUICKSTART.md` |
 | every option, which settings for which job, the model in the page cache or on huge pages | `docs/running.md` |
 | the current numbers | the status in `README.md` |
-| the first two pages for a person new to the code | `docs/start-here.md` |
-| how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
+| the first pages for a person new to the code; how a token is computed, the model's words | `docs/start-here.md` |
 | what is open, what comes next | the issues: `gh issue list`; `gh issue list --label next` is what was agreed to come next. "What is open" below |
 | which places of the code readers found confusing, and which are open | [issue 289](https://github.com/okuvshynov/llama-sandbox/issues/289) |
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
@@ -152,7 +151,7 @@ The plan's open items are issues now; its text, with the numbered items that ste
 - **Every change, in the same commit:** the documents whose statements it made wrong.
   Options: `docs/running.md`. A check: `docs/testing.md`. A `DS_*` variable:
   `docs/switches.md`. The prompt's path: `docs/prefill.md`. How a token is computed, or
-  where a file is: `docs/overview.md`, `docs/start-here.md` and "Where things are" above. What it needs or how it
+  where a file is: `docs/start-here.md` and "Where things are" above. What it needs or how it
   is built: `QUICKSTART.md`. The server: `docs/server.md`, `docs/requests.md`.
 - **Not in a document:** a description of a change to a document (the commit message); what
   a document said before (git and `docs/steps.md`: no "Earlier" sections, no "was X until

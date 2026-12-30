@@ -1,7 +1,7 @@
 # ds-completion: read this first
 
-Two pages for a person who is new to the code: what the program does, the path of one token
-with the file for each stage, which parts are hard and which are plain, and what to read
+For a person who is new to the code: what the program does, the path of one token
+with the file for each stage, the model's own words, which parts are hard and which are plain, and what to read
 next. It has no numbers of today (the status in [README.md](../README.md) has them) and no
 history ([steps.md](steps.md) has that; do not start there).
 
@@ -62,6 +62,26 @@ reads the prompt, then `generate_plain()` or `generate_spec()` produces tokens. 
 reading there, and at `Runtime` in `src/rt.h`, whose public functions are the list of what
 the engine can do (`prefill`, `decode`, `draft`, `verify`, `commit`).
 
+## The model, in its own words
+
+40 layers, hidden size 5,120, a vocabulary of 129,280.
+
+- **Attention: four kinds of layer** (`LayerKind`, `src/model.h`; `src/rt_attn.cpp`). Every layer attends to the last 128
+  tokens, its *window*. Beside it:
+
+  | layers | kind | what they attend to |
+  |---|---|---|
+  | 0, 1 | window only | |
+  | 2, 8, 14, 20 | *kv source* | a *compressor* makes a shorter KV of the whole context, and an *indexer* picks which of its positions a token attends to |
+  | 24, 28, 32, 36 | indexer only | layer 20's KV, by an indexer of their own |
+  | the other 30 | *reader* | a source's KV, with the selection an earlier indexer made |
+
+  Past 16,384 compressed positions layer 20 first picks *candidate blocks*, and the later indexers score inside those only.
+  Nothing after layer 20 adds to the compressed KV, so a long prompt can skip most of the work above it.
+- **Hyper-connections:** the residual stream is four copies; a block's input is a mix of them, by weights the
+  block before has computed (the *pre-mix*).
+- **Engram:** layers 1 and 14 add rows of a 189 GB table, found by a hash of the last tokens (`src/engram.cpp`).
+
 ## The four ideas that carry the speed
 
 These are the hard parts. Each is more than its code shows, so read its explanation first.
@@ -79,8 +99,10 @@ These are the hard parts. Each is more than its code shows, so read its explanat
 3. **Several tokens per pass** (`src/dspark.cpp`; `verify` and `commit` in `src/rt.cpp`;
    `generate_spec`). A small draft model, which came with the release, guesses the next few
    tokens; the main model checks them all in one pass, keeps the right ones and rolls back
-   the rest. One pass over a weight matrix then serves several tokens. The output is the
-   same as without it, byte for byte, and a check holds it to that.
+   the rest. One pass over a weight matrix then serves several tokens. How many guesses to check
+   is chosen per step, by the draft's own confidence and the times the run has measured. The output is the
+   same as without it, byte for byte, and a check holds it to that; also with sampling, as a token's random number is a
+   hash of the seed and its position (`src/sampler.h`).
 4. **Exact arithmetic on hardware that lacks it** (`src/fp8_gemv.hip`, `src/fp4_moe.hip`,
    `src/canon_dot.cpp`). The weights are 8-bit and 4-bit floats, which these GPUs do not
    have. The kernels compute with them exactly anyway, and an expert gives
@@ -133,11 +155,11 @@ Two things in the code that look like more than they are:
 | if you want | read | size |
 |---|---|---|
 | to build and run it | [QUICKSTART.md](../QUICKSTART.md) | 10 minutes |
-| each stage above in more detail, and what was learned | [overview.md](overview.md), sections 3 to 5 | 15 minutes |
 | where the experts are and how they move | [experts.md](experts.md) | 10 minutes |
 | where a token's time goes | [timing.md](timing.md) | 10 minutes |
 | how the output is held equal to the reference's | [testing.md](testing.md), section 2 | 5 minutes |
-| every file | [overview.md](overview.md), section 7 | a table |
+| how a prompt is processed | [prefill.md](prefill.md) | 15 minutes |
+| what a file is for | the comment at its head (of a `.cpp` or `.hip`, often in its `.h`); [CLAUDE.md](../CLAUDE.md), "Where things are" | |
 | to change something | [CLAUDE.md](../CLAUDE.md), "How a change is made" | 5 minutes |
 
 A good first hour: this page, then `run()` and `generate_plain()` in
