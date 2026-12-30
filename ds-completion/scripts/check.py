@@ -5,7 +5,7 @@
   scripts/check.py default     unit, then the checks with the model: after every change to what the engine runs
   scripts/check.py speed       tokens per second against baselines: generation on the held-out prompts, the prompt on three long ones (to 30,504
                                tokens), and two of them with the fastest settings (recorded); a line per prompt into results/speed/history.tsv
-                               (~17 min; more when a start waits long)
+                               (16-30 min: eleven starts wait for the registration)
   scripts/check.py session     a real coding session of 41 requests again, to 257,000 tokens of context, every reply against the logged one (~45 min): when
                                the person asks for it; it needs the session's file, which is private and not in git (tests/session_check.py)
   scripts/check.py complete    default, then everything else with a verdict, then speed: when the person asks for it (72 min right after a boot, step 210)
