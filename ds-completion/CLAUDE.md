@@ -22,10 +22,10 @@ where an expert runs. The rest: `docs/testing.md`, "Terms".
     make && make HIP=1            # bin/ (CPU: fp8pack, unit tests) and bin-hip/ (GPU: ds-completion, ds-test, tools)
     make HIP=1 product            # only ds-completion and fp8pack
     scripts/check.py unit         # no model files, 10 s (five of its checks use the GPUs): after every change, documents too
-    scripts/check.py default      # 6-7 min, needs the model and the GPUs: after every change to what the engine runs
-    scripts/check.py speed        # ~17 min: for a change about speed
+    scripts/check.py default      # 6-9 min, needs the model and the GPUs: after every change to what the engine runs
+    scripts/check.py speed        # 16-30 min: for a change about speed
     scripts/check.py session      # ~45 min: a real session to 257,000 tokens of context; only when the person asks for it
-    scripts/check.py complete     # 1-2 h: only when the person asks for it; no change requires it
+    scripts/check.py complete     # 1-2.5 h: only when the person asks for it; no change requires it
     scripts/tidy.sh               # clang-tidy; 0 findings is the state to keep
 
 Each `check.py` run builds first and ends with "all checks passed" or names what failed and
