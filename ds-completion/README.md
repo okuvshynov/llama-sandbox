@@ -112,14 +112,13 @@ Live ones say what holds today and change with the code. The history is not brou
 |---|---|
 | [docs/steps.md](docs/steps.md) | the lab notebook: what was done, measured and decided, in order; it still grows at its end. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row |
-| [docs/process.md](docs/process.md) | how the work was approached: the method in ten rules, the mistakes and how they were caught (up to step 332) |
 | [docs/frozen/](docs/frozen/README.md) | completed studies, each with its demo without the engine if there is one: registering memory with the GPUs, the stalls of die 0, the copy engines, the row stride |
 | [docs/llama-cpp-upstream.md](docs/llama-cpp-upstream.md) | llama.cpp: how we came to build against upstream, and what upstream reads wrong in these files |
 
 Until step 156 the documents of `docs/` with a lower-case name of one word stood in this
 directory in capitals, and code comments and results files still name them so: "PLAN.md" is
 `docs/plan.md`, and the same for OVERVIEW, TIMING, NUMERICS and PROCESS. The plan is deleted, its open items are
-issues, and its text is `git show 71cf318:ds-completion/docs/plan.md`. REPRODUCE.md, the table of which
+issues, and its text is `git show 71cf318:ds-completion/docs/plan.md`; PROCESS is deleted too, `git show af31eeb:ds-completion/docs/process.md`. REPRODUCE.md, the table of which
 command produced which results file, is deleted: a results file's `#` header says it, and the
 table is `git show 552950d:ds-completion/docs/reproduce.md`.
 
