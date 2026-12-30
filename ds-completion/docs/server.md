@@ -163,8 +163,8 @@ With a collector these are rates over a window (`rate(a[5m]) / rate(b[5m])`). Th
 start at 0 with every start of the server.
 
 Not there yet: the tokens in the engine's context, the speculative loop, the routed experts,
-bytes read from storage, the GPU clock (the engine does not report them per request; plan
-item 33, step 4).
+bytes read from storage, the GPU clock (the engine does not report them per request;
+[issue 291](https://github.com/okuvshynov/llama-sandbox/issues/291)).
 
 ## The log
 

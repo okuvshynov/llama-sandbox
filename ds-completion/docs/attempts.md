@@ -4,7 +4,7 @@ The model our server serves is weaker than the people and models that wrote this
 knows none of it. Given a task in this codebase through the pi harness ([pi.md](pi.md)), where
 it searches, what it misreads and where it stops says what is hard to find or to follow. The
 task being done is not the point; the path is. This continues "the places readers found hard
-to follow" of [plan.md](plan.md), "The code", with another kind of reader.
+to follow" ([issue 289](https://github.com/okuvshynov/llama-sandbox/issues/289)) with another kind of reader.
 
 ## A task
 
@@ -72,7 +72,7 @@ task is run with `CAP=8000` (step 345).
    commands that failed; where it stopped.
 4. **The findings**, in `results/attempts/<date>-<task>.md`: the outcome in a line, the path
    in short, and each finding as what misled it and what to change. A finding that names a
-   pattern becomes a row of [plan.md](plan.md), "The code"; a stale comment or a missing
+   pattern becomes a line of [issue 289](https://github.com/okuvshynov/llama-sandbox/issues/289); a stale comment or a missing
    pointer is fixed in a small pull request of its own.
 
 One attempt is one sample of a model that does not answer the same way twice: a finding

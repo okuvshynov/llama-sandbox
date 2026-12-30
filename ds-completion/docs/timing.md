@@ -2,8 +2,8 @@
 
 A one-page feel for the numbers: what a millisecond is worth, and what changes if a part gets
 faster or slower. Each section says what holds today, with the step or the file a number is
-from. Details and measurements: [docs/steps.md](steps.md) (steps cited), plans:
-[docs/plan.md](plan.md).
+from. Details and measurements: [docs/steps.md](steps.md) (steps cited), what is open:
+[the issues](https://github.com/okuvshynov/llama-sandbox/issues).
 
 Generation and prompt numbers are at sclk 6 (the GPU clock level), greedy unless a section
 says sampled. The clock: at sclk 6 ~35% of a generated token's time scales with it (step 90);

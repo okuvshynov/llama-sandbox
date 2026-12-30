@@ -77,4 +77,4 @@ Steps 357 and 358 came from that.
 - **Removing work that nobody waits for gives little:** steps 351 and 353 gave nothing, and
   step 352 saved 1.1 s of computing at 6,106 tokens of which the prompt got 0.14 s.
 
-What is open: [prefill.md](prefill.md), "Open".
+What is open: [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274), [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288) and [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249).

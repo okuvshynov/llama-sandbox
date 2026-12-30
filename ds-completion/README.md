@@ -97,7 +97,7 @@ Live ones say what holds today and change with the code. The history is not brou
 | | |
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | how a change is made, what to run, where things are |
-| [docs/plan.md](docs/plan.md) | what is open: the items, the plans in progress, the ideas, the places of the code readers found hard to follow |
+| [the issues](https://github.com/okuvshynov/llama-sandbox/issues) | what is open; the label `next` is what comes next |
 | [docs/testing.md](docs/testing.md) | what checks the engine: what to run, the terms, every test, what it needs and how long it takes |
 | [docs/switches.md](docs/switches.md) | every `DS_*` environment variable the programs read |
 | [docs/requests.md](docs/requests.md) | `--requests`, the protocol between the engine and the server |
@@ -119,7 +119,8 @@ Live ones say what holds today and change with the code. The history is not brou
 
 Until step 156 the documents of `docs/` with a lower-case name of one word stood in this
 directory in capitals, and code comments and results files still name them so: "PLAN.md" is
-`docs/plan.md`, and the same for OVERVIEW, TIMING, NUMERICS and PROCESS. REPRODUCE.md, the table of which
+`docs/plan.md`, and the same for OVERVIEW, TIMING, NUMERICS and PROCESS. The plan is deleted, its open items are
+issues, and its text is `git show 71cf318:ds-completion/docs/plan.md`. REPRODUCE.md, the table of which
 command produced which results file, is deleted: a results file's `#` header says it, and the
 table is `git show 552950d:ds-completion/docs/reproduce.md`.
 

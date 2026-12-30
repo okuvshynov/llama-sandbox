@@ -4,7 +4,7 @@ How the project was worked on: the rules that held, who did what, and the mistak
 (how to make a large model fast on odd hardware without losing correctness), not only the
 result. The decisions themselves, and what was expected against what was measured, are the steps:
 each says both. Details and every number: [docs/steps.md](steps.md) (the lab
-notebook). Plans and cost models as they evolved: [docs/plan.md](plan.md). A 20-minute summary: [docs/overview.md](overview.md).
+notebook). Plans and cost models as they evolved were in `docs/plan.md`, now deleted (`git show 71cf318:ds-completion/docs/plan.md`). A 20-minute summary: [docs/overview.md](overview.md).
 
 Sources: the repository (docs, scripts, results, 100+ commits) and the visible messages of the
 working sessions (a person directing, an AI assistant, Claude, implementing and measuring), from 2026-10-26 on.

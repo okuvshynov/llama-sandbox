@@ -176,5 +176,5 @@ per weight; `results/rocprof/calibration.txt`, README step 142):
 
 ## Not tried yet
 
-`--hsa-trace`, the kernel filters (`--kernel-include-regex`, which should make a counter run on
-one kernel cheap), and the timeline in a viewer.
+`--hsa-trace`, and the timeline in a viewer. (The kernel filter, `--kernel-include-regex`, is in use for counters
+since step 389: `results/indexer/counters.txt` has the command.)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The model's shards copied into a hugetlbfs directory: 2 MiB pages that the kernel neither
 reclaims nor moves, and that stay until the files are removed or the machine restarts
-(docs/plan.md item 36, C2; step 323).
+(step 323).
 
     scripts/model_hugepages.py plan   <first shard>         # the two sudo commands to run first; changes nothing
     scripts/model_hugepages.py pages  <first shard>         # the number of 2 MiB pages alone (scripts/boot/install.sh)

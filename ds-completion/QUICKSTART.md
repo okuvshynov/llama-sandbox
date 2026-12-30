@@ -227,5 +227,5 @@ cache.
   shows afterwards how long.
 
 More: [docs/overview.md](docs/overview.md) (what was built and how a token is computed, 20
-minutes), [docs/timing.md](docs/timing.md) (where the time goes), [docs/plan.md](docs/plan.md)
+minutes), [docs/timing.md](docs/timing.md) (where the time goes), [the issues](https://github.com/okuvshynov/llama-sandbox/issues)
 (what is open), [docs/steps.md](docs/steps.md) (every measurement, step by step).
