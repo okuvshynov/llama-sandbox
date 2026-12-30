@@ -47,7 +47,7 @@ endif
 #   make tests     what checks it: the unit tests and, with HIP=1, ds-test (the runtime against the golden sets)
 #   Not in a group: llama-logits (make bin/llama-logits), llama.cpp's own pipeline on the model. It gives
 #   right logits only when LLAMA_CPP is a checkout of the DeepSeek-V4.1 PR's commit (docs/llama-cpp-upstream.md): upstream
-#   reads this model's Engram table as another type, without an error (README step 175).
+#   takes this model's Engram table for another type and refuses the files.
 #   make tools     what measures and inspects: ds-inspect, the benchmarks
 # With HIP=1 each is the bin-hip/ build of the same group (and the programs only it has).
 PRODUCT = $(BIN)/fp8pack
@@ -182,7 +182,7 @@ $(BIN)/bench-fp4-decode: $(HOST)/bench_fp4_decode.o $(HOST)/canon_dot.o $(HOST)/
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)
 
 # llama.cpp's own pipeline: the "second opinion" for the reference (steps 2-3). Not in `make`: with
-# upstream llama.cpp it builds and runs but its logits are wrong (the Engram table's type, above);
+# upstream llama.cpp it builds but refuses the files (the Engram table's type, above);
 # it needs LLAMA_CPP=<a checkout of the PR's commit>, docs/llama-cpp-upstream.md.
 $(BIN)/llama-logits: ref/llama_logits.cpp
 	@mkdir -p $(BIN)

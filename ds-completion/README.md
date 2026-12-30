@@ -113,7 +113,7 @@ Live ones say what holds today and change with the code. The history is not brou
 | [docs/steps.md](docs/steps.md) | the lab notebook: what was done, measured and decided, in order; it still grows at its end. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row |
 | [docs/frozen/](docs/frozen/README.md) | completed studies, each with its demo without the engine if there is one: registering memory with the GPUs, the stalls of die 0, the copy engines, the row stride |
-| [docs/llama-cpp-upstream.md](docs/llama-cpp-upstream.md) | llama.cpp: how we came to build against upstream, and what upstream reads wrong in these files |
+| [docs/llama-cpp-upstream.md](docs/llama-cpp-upstream.md) | llama.cpp: what we take from it, and the one tensor that upstream reads differently, so that its own programs cannot run these files |
 
 Until step 156 the documents of `docs/` with a lower-case name of one word stood in this
 directory in capitals, and code comments and results files still name them so: "PLAN.md" is

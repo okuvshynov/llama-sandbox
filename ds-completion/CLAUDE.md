@@ -180,8 +180,8 @@ Work that is open is an issue, and no document has a list of it.
 
 ## Traps of this project
 
-- Do not run llama.cpp's own programs (`llama-cli`) on these GGUF files: they misread the
-  Engram table and give garbage without an error (`docs/llama-cpp-upstream.md`).
+- Do not run llama.cpp's own programs (`llama-cli`) on these GGUF files: they take the
+  Engram table for another format and refuse it, or in older versions give garbage without an error (`docs/llama-cpp-upstream.md`).
 - A safetensors download and a GGUF can be different checkpoints (once: the base release against
   the GGUF of 1017);
   check which one before comparing weights.

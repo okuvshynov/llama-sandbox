@@ -1,9 +1,9 @@
 // llama-logits: llama.cpp's own logits for a fixed token sequence (the "second opinion", steps 2-3).
 //
 // Only right when built against the DeepSeek-V4.1 PR's commit (make bin/llama-logits LLAMA_CPP=<that checkout>,
-// docs/llama-cpp-upstream.md). Upstream llama.cpp, which the rest of this code is built with, has no
-// DeepSeek-V4.1 support that reads these GGUF files right: it takes the Engram table's type 43 for
-// plain fp8 and gives wrong logits without an error. So it is not part of `make` (README step 175).
+// docs/llama-cpp-upstream.md). Upstream llama.cpp, which the rest of this code is built with, does
+// not read these GGUF files: it takes the Engram table's type 43 for plain fp8 and refuses them (versions
+// before 2026-11-27: wrong logits without an error). So it is not part of `make` (README step 175).
 //
 //   llama-logits -m <model.gguf> --tokens 0,128803,... --prefill P [-t 16] [--out logits.f32]
 //

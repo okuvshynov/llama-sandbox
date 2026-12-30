@@ -1,0 +1,10 @@
+# llama.cpp's own program at the commit we build with (59b716523, CPU build) on our GGUF files: it refuses them. tomb, 2026-12-30; no GPU, no speed
+# ~/projects/llama.cpp/build/bin/llama-completion -m <release 1214, UD-Q8_K_XL, the first file> -p "The three largest cities in Ukraine are" -n 32 --temp 0 --top-k 1 -t 16 -c 512 --no-warmup -no-cnv
+# exit code 1 after less than a second. At a4d4f2fd4 (2026-11-09, step 95) it loaded release 1017's files and generated garbage. Both releases' files have the same tensor types.
+0.00.222.461 E llama_model_load: error loading model: tensor 'per_layer_token_embd.weight' of type f8_e4m3 requires a weight scale, but 'per_layer_token_embd.scale' is missing or not used by this architecture; re-convert the model
+0.00.222.478 E llama_model_load_from_file_impl: failed to load model
+0.00.222.699 E common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model
+0.00.383.136 E llama_model_load: error loading model: tensor 'per_layer_token_embd.weight' of type f8_e4m3 requires a weight scale, but 'per_layer_token_embd.scale' is missing or not used by this architecture; re-convert the model
+0.00.383.145 E llama_model_load_from_file_impl: failed to load model
+0.00.383.148 E cmn  common_init_: failed to load model '~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf'
+0.00.383.149 E llama_completion: error: unable to create context
