@@ -16536,6 +16536,10 @@ them. The check takes 25 s, in four processes, beside the GPUs' checks.
 - Three requests of the replay were as slow as before: each follows a reply that the replay had cut, so the context ended inside text. A real reply is sent back whole.
 - The replay now rests from 75 C on, for up to three minutes; it was 80 C and one.
 
+**What it is worth** (`results/long-profile/share.txt`: the whole session's seconds from its last run, step 390's engine, and each request's tokenizing on the CPU). Of the session's 36 minutes tokenizing was 11.6 s, 0.53%; now 1.1 s. Of
+the wait for the first token it was 1.9% over the session, 16% for the seven requests with under 700 new tokens, 36% for the last one (0.50 of 1.4 s); now 0.2%, 1.4% and 3.5%. A small change for the total, and a visible one for a short
+follow-up late in a long conversation.
+
 **Decision:** kept. A request that goes on from the context is accepted in 0.01-0.06 s.
 
 | check | result |
