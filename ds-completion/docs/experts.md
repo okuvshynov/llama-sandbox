@@ -5,7 +5,7 @@ A description of the code as it is (2026-12-24, step 373), for the fastest setti
 speculation, `--prefill-load`) and one request: a long prompt, then generated tokens.
 The reasons and the measurements are in [steps.md](steps.md); the prompt's path as a whole is
 [prefill.md](prefill.md); what registering memory costs is
-[frozen/registration-and-stalls.md](frozen/registration-and-stalls.md).
+[frozen/registration.md](frozen/registration.md).
 
 ## The pieces
 

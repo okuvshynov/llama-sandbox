@@ -1,26 +1,22 @@
-# Registration and stalls: a study of how experts get onto the GPUs (2026-11-24)
+# Registration: how host memory becomes readable by the GPUs (2026-11-24)
 
-A report on one day of measurements. Two questions were asked:
+Why does "registering" the model's expert weights with the GPUs take 1 to 5 minutes at every
+start, and can it be made faster or avoided?
 
-1. Why does "registering" the model's expert weights with the GPUs take 1 to 5 minutes at every
-   start, and can it be made faster or avoided?
-2. Why did the engine get 8% faster when the expert cache stopped loading into GPU 0 (step 86)?
-   That change was kept because it helped; the mechanism was never found.
+**A demo without the engine:** [gpu-page-tables](../../../gpu-page-tables/), what a registration costs in GPU memory, and who can see it.
 
-Nothing in the engine was changed. The probes, their outputs and the build lines are in
-`results/register/1124/` (see its `README.txt`). Numbers are from one boot (commit `c6c42fb`,
+**Since then** (the rest is as written that day, but for the notes that name a later step): recommendation 1 is
+`scripts/model_cache.py` (step 204). Recommendation 2 was measured in step 203: 6.6% slower. The speculation "experts on
+huge pages we own" exists as an option, the model's files in the pool of 2 MiB pages, and registers in half a minute
+(step 323, `DS_MODEL`). What is open on the start: [issue 285](https://github.com/okuvshynov/llama-sandbox/issues/285).
+
+One day of measurements, together with [the stalls of die 0](die0-stalls.md) (steps 201, 202). Nothing in the engine was changed. The probes,
+their outputs and the build lines are in `results/register/1124/` (see its `README.txt`). Numbers are from one boot (commit `c6c42fb`,
 clock level 6, kernel 6.10.5, ROCm 6.3.4) and mostly from one or two runs each; where a figure is
 an extrapolation or an inference, the text says so.
 
-**Since then** (the rest is as written that day, but for the notes that name a later step): recommendation 1 is `scripts/model_cache.py` (step 204);
-the speculation "experts on huge pages we own" exists as an option, the model's files in the pool of 2 MiB pages, and
-registers in half a minute (step 323, `DS_MODEL`). The stalls were measured again in step 399: the same size and the same
-period, so step 86's rule stays. Recommendation 2 was measured in step 203 (6.6% slower), and recommendation 4 is not today's
-way: a long prompt's loads go to die 1 more than to the others (step 361). What is open on the start: [issue 285](https://github.com/okuvshynov/llama-sandbox/issues/285).
-
 ## Summary
 
-**Registration**
 
 - Registering memory means writing the GPU's own page tables so that it can read pages of system
   RAM directly. It costs one 8-byte entry per 4 KiB page, per GPU: for our 289 GB up to 565 MB of
@@ -32,23 +28,6 @@ way: a long prompt's loads go to die 1 more than to the others (step 361). What 
 - HIP has no setting that fixes this. Calling the runtime below HIP does: about 10 to 31 s for
   the 289 GB instead of 39 to 100 s (extrapolated), and the copies run as fast with less CPU.
 - Registration is an optimization, not a requirement. The engine is correct without it.
-
-**Stalls**
-
-- While a bulk copy from system RAM is in flight to GPU 0, GPU 0's kernels take 2.2 times as
-  long. Copies to the other GPU of the same card cost about 6%; copies to the other card nothing.
-- The slowdown is not uniform. About every 90 to 96 µs one kernel is held up by 50 to 70 µs.
-- It does not depend on the loader's unpack kernel, on its separate stream, or on whether the
-  copy's source is registered or pinned memory. Only not copying to GPU 0 avoids it, which is
-  what step 86 did.
-- A benchmark of plain kernels with the same copies does not reproduce the stalls, so the
-  engine has some ingredient on GPU 0 that is still unidentified.
-- Separately, every bulk copy to a card adds a few microseconds to each kernel launch on both
-  GPUs of that card. That part is understood and reproduced.
-
-**Recommended**, in order: read the model sequentially before runs (already known, worth 3x);
-measure the engine with registration switched off; make GPU 1 the last choice for cache loads;
-trace the kernel driver during a copy to GPU 0. Details in "Recommendations".
 
 ## Background for readers new to the project
 
@@ -72,9 +51,7 @@ of the kernel's page cache. Those pages can end up physically consecutive (after
 read of the file into free memory: "cat-filled") or scattered (when 16 threads touched them in
 the order the model happened to need them: "fault-filled").
 
-## Part 1: registration
-
-### What problem it solves
+## What problem it solves
 
 A copy from RAM to a GPU is done by the GPU: its copy engine reads system memory over PCIe.
 It can only read pages that are mapped into its own address space and that will not move while
@@ -95,7 +72,7 @@ The engine registers the 289 GB on a background thread after startup, in 64 MB p
 cache starts no load until it is done. That took 52 s today, 75 s yesterday after a sequential
 read, 116 to 139 s on earlier boots, and 285 s on the boot of step 198.
 
-### What a registration is: page tables on the GPU
+## What a registration is: page tables on the GPU
 
 Each die has its own memory-management unit, and each process has its own virtual address
 space on each die, described by page tables that live in the die's memory. They have the same
@@ -141,7 +118,7 @@ die 0. Since then nothing is allocated on a die after startup, so the reserve is
 tables' alone. Since step 321 the startup table's last row and a line after the registration
 show each die's free memory by the kernel's count.
 
-### Why it is slow
+## Why it is slow
 
 All figures: 6 GiB of one model shard in 64 MB pieces, wall time.
 
@@ -177,7 +154,7 @@ A larger BAR would at best halve the scattered case and do nothing for the conse
 (waiting is 0.46 of 0.89 s and 0.04 of 0.26 s). It would not remove the need to register: the
 BAR is about the CPU reaching GPU memory, and registration is about the GPU reaching RAM.
 
-### What was tried
+## What was tried
 
 | idea | result |
 |---|---|
@@ -202,128 +179,12 @@ kernel on a HIP stream has to wait for the copy's completion signal by hand; the
 loads per die, not hours; and the pageable path's old crash with four dies loading says this
 needs a long run before it is trusted.
 
-### Die 0 is registered for nothing
+## Die 0 is registered for nothing
 
 Since step 86 the cache never loads into die 0. HIP does not know that: it maps every piece for
 every device. Die 0 gets the same 330 to 540 MB of page tables and a quarter of the per-die work,
 and it is the die with the least room. Below HIP the registration can name dies 1 to 3 only:
 0.69 against 0.89 s (fault-filled), 0.21 against 0.26 s (cat-filled).
-
-## Part 2: stalls on die 0
-
-### What was known
-
-Step 86 saw that a draft (8 ms of work on die 0) took 14 to 18 ms whenever the cache was
-loading an expert into die 0, and stopped loading into die 0. Step 122 measured that rule as
-worth 8%. Two guesses, the host thread and the loader's unpack kernel, had been ruled out; the
-mechanism stayed open.
-
-### Effect one: a copy taxes every launch on its card (understood)
-
-A microbenchmark: 400 small kernels in a row on die 0 take 0.98 ms with nothing else running.
-With 6.27 MB copies running back to back in the background (13 GB/s):
-
-| background copies | host to device | device to host |
-|---|---|---|
-| die 0 | 2.27 ms | 1.20 ms |
-| die 1 (same card) | 2.28 ms | 1.10 ms |
-| die 2 (other card) | 0.97 ms | 0.97 ms |
-
-A single kernel reading 1 GiB (32 to 36 ms) is unaffected in every case. So this is a cost per
-launch of about 3 µs, shared by the two dies of a card, for copies in the direction RAM to GPU.
-It scales with how much of the time a copy is in flight (one copy per ms: 1.30 ms; one per 4 ms:
-1.01 ms). A second stream running tiny kernels costs nothing by itself.
-
-The reading that fits: a die fetches each launch's packet and arguments from system memory over
-the card's PCIe link, and a bulk copy nearly fills that link (about 13.5 GB/s per card). That the
-launch queues live in system memory is from knowledge of the runtime, not checked here. The
-sharing per card and the direction are measured.
-
-In the engine this is the 6% that loads into die 1 cost die 0.
-
-### Effect two: periodic stalls when the copy lands on die 0 (not understood)
-
-The engine was built with a switch that turns step 86's rule off and run under AMD's profiler
-(`rocprofv3`, kernel and memory-copy traces; cpp-matrix prompt, 150 tokens, about 310 loads
-into die 0). Each of the 72,000 kernels on die 0's main stream during generation was classed by
-which load-sized copy was in flight when it started. Mean time per kernel:
-
-| run | copy to die 0 | copy to die 1 only | none on this card |
-|---|---|---|---|
-| the engine's normal load | 47.8 µs | 22.7 µs | 21.4 µs |
-| the same, repeated | 47.9 µs | 23.0 µs | 21.6 µs |
-| unpack kernel skipped on die 0 | 47.3 µs | 22.2 µs | 21.5 µs |
-| pinned path instead of registered on die 0 | 48.9 µs | 25.4 µs | 21.5 µs |
-
-Load copies to die 0 were in flight 15 to 16% of the time. The slowdown is the same with the
-unpack kernel removed and with the other source memory, and kernels close to an unpack kernel
-are no slower than the rest (49 to 50 against 47 µs).
-
-**The shape.** Kernel run times with a copy to die 0 in flight split into two groups:
-
-| run time | copy to die 0 in flight | no such copy |
-|---|---|---|
-| under 20 µs | 58% | 74% |
-| 20 to 60 µs | 3% | 17% |
-| 60 to 100 µs | 32% | 7% |
-| over 100 µs | 8% | 3% |
-
-One stretch of die 0's main stream during a single 918 µs copy (µs from the copy's start):
-
-| start | run | kernel |
-|---|---|---|
-| 216.8 | 88.5 | `copy16` |
-| 305.3 | 71.7 | `moe_combine` |
-| 377.0 | 8.0 | `hc_post` |
-| 385.0 | 7.4 | a device-to-device copy |
-| 392.4 | 73.0 | `gemv_partial_m` |
-| 465.3 | 10.4 | `split_sum_m` |
-| 475.7 | 78.2 | `hc_split` |
-
-Over the four runs, the time from the end of one held-up kernel to the end of the next is
-sharply peaked: 57% of 8,426 intervals fall between 80 and 100 µs (quartiles 91, 96, 114). So
-while the copy runs, something recurs about every 93 µs and holds up whichever kernel is at the
-head of the queue by 50 to 70 µs.
-
-**Which kernels are hit** (pooled over the four runs, a hold-up counted as 40 µs or more above
-the kernel's normal time):
-
-| kernel's normal time | held up | mean added |
-|---|---|---|
-| under 6 µs | 6% | 8 µs |
-| 6 to 12 µs | 48% | 33 µs |
-| 12 to 25 µs | 52% | 33 µs |
-| 25 to 50 µs | 77% | 47 µs |
-| 50 to 120 µs | 21% | 20 µs |
-
-Per kernel type the rates are consistent and far apart: `router` 94%, `hc_split` 83%, `copy16`
-81%, most fp8 projections 60 to 95%; `hc_post`, `swiglu`, `rope` and `quant_act` 0 to 5%; the
-long `attn_partial` (81 µs) 13% against 9% without a copy. The kernels run in a fixed order
-within a layer, so a kernel's rate may say more about where it sits in that order than about
-what it computes.
-
-**Ruled out**, each by a measurement: the loader's unpack kernel and stream; registered against
-pinned source memory; die 0's own small copies waiting behind the load's (one ends inside only
-1% of held-up kernels); a queue waking from idle (95% of held-up kernels start when the previous
-one ends); kernels of die 0's other streams running at the same time (3% overlap); a message
-about queue oversubscription in the kernel log (none).
-
-**Not reproduced outside the engine.** A benchmark with tiny, 23 µs and 75 µs kernels and the
-same copies shows only the per-launch tax of effect one (a few µs, equal for die 0 and die 1),
-with the kernels' reads packed or spread over 28 GiB. Its test kernel's timing shifted between
-builds, so its figures are rough, but there is no sign of 70 µs hold-ups.
-
-A caveat on the profiler's times: a kernel's reported start equals the previous kernel's end in
-over 90% of cases, with no gap at all. So a "run time" here is probably the time from a kernel
-reaching the head of its queue to its completion, launch latency included, and a hold-up may be
-a delay in starting a kernel rather than in running it.
-
-### How this fits step 86
-
-Loads into die 0 make die 0's roughly 2,000 kernels per verify step take 2.2 times as long for
-15 to 16% of the time, which is the order of the 8% of step 122. The earlier puzzle that the bus
-tax alone was too small is resolved: most of it is effect two. The pinned path makes no
-difference to it, in either direction.
 
 ## A side measurement: how busy the CPU's experts are
 
@@ -357,15 +218,9 @@ Busy share is exposure, not predicted loss: step 30 measured +17% on the CPU ker
 3. **If registration stays, do it below HIP for dies 1 to 3 only.** About a third of today's
    time, less CPU per load, and die 0 gets its page-table memory back. Turn the probe into a tool
    beside `bench-expert-load` and give it a long four-die run before the loader uses it.
-4. **Make die 1 the last choice for a load.** Its copies tax die 0 by about 6% while they fly,
-   about a third of the time in these runs. One speed run with victims preferred on dies 2 and 3
-   says whether the placement's loss outweighs it.
-5. **Do not lower the 0.75 GB reserve** while registration exists. It is page tables, and how
+4. **Do not lower the 0.75 GB reserve** while registration exists. It is page tables, and how
    much depends on the page cache's layout. (On huge pages it is 0.02-0.05 GB: there `--reserve-gb` can be less, step 379.)
-6. **Keep step 86's rule.** Nothing about how a load is issued changes the stalls.
-7. **Trace the kernel driver during a copy to die 0.** A recurring 93 µs is specific enough that
-   the driver's own trace events and the interrupts should show what it is.
-8. Apart from this study: the loader threads create their GPU objects at the same moment,
+5. Apart from this study: the loader threads create their GPU objects at the same moment,
    which is where step 198's crash was. One lock around that, before any loader change.
 
 ## Speculation
@@ -387,35 +242,8 @@ Clearly marked as such: none of this is measured.
   copy does not fit in RAM beside the page cache (step 200); it would need the file read without
   the page cache, or a shared-memory copy that outlives the process.
 
-**What if the dense part were a few large kernels instead of about 2,000 small ones per step?**
-
-- The per-launch tax (effect one) is per launch, so it would shrink in proportion. So would the
-  launch overhead itself, which the timing page put at 7 to 12% of a step then.
-- For the stalls the evidence points the same way, without settling it. The hold-ups come on a
-  clock of about 93 µs, and what they cost depends on the kernel: 8 to 50 µs kernels gain 33 to
-  47 µs each, the under-6 µs ones mostly slip through, and several 70 to 110 µs kernels are
-  barely touched (`attn_partial` +7 µs, two fp8 projections +7 to +9 µs). If a hold-up delays the
-  *start* of a kernel and leaves a running one alone, then one long kernel pays once where twenty
-  short ones pay ten times, and fusion would remove most of the cost. If instead the die's
-  computation is paused, a fused kernel would be paused just the same. Other 75 to 81 µs kernels
-  are held up 44 to 74% of the time, so the first reading is not safe yet.
-- If fusion did remove the stalls, die 0 could take cache loads again. Step 122 put the price
-  of die 0's fixed set at 0.1 points of expert uses on GPUs, so the prize there is small; the
-  larger prize would be the launch overhead and the tax from the other dies' loads.
-- Plan item 14 already estimates fusion at 37 to 22 launches per layer for 2 to 3 ms per step.
-  This study adds a second reason, not a new estimate.
-
-**What might the 93 µs be?** A copy of 6.27 MB at 7 to 10 GB/s moves 0.65 to 0.9 MB in 93 µs,
-so it could be the copy engine working in chunks of about that size, with something on the die
-(an address-translation flush, a queue hand-over) at each chunk. That is a guess.
-
 ## Open questions
 
-- What recurs every 93 µs during a copy to die 0, and what does the engine have on die 0 that
-  the benchmark lacks? Kernel-side tracing, or removing die 0's other work piece by piece in a
-  scratch build, would answer it.
-- Is the period tied to bytes copied or to time? The pinned and registered runs can be compared
-  by copy rate.
 - Why did yesterday's boot register 2.5 times slower in both layouts?
 - What does the pinned-only loader cost today, per kind of request?
 - Does the page-table write really go through the GPU's queue, and is that the waiting?
@@ -425,23 +253,16 @@ so it could be the copy engine working in chunks of about that size, with someth
 - Probes: `results/register/1124/`, with the build lines and which output belongs to which
   probe. The profiler's raw traces (108 MB) were not kept; the commands that write them are in
   the `README.txt` there, about two minutes per run.
-- The profiled engine is a scratch copy with three environment switches
-  (`scratch-build.diff`). The repository's engine was not changed.
-- The profiler slows generation (37.6 to 38.1 t/s against 54.5 unprofiled in step 122), so no total from those
-  runs is a speed measurement. In the run with the unpack kernel skipped, die 0's slots held the
-  wrong experts: its timing was used, its text is not the model's.
 - No kernel-side profile was available (no root; the installed `perf` does not match this
   kernel). Every statement about what the driver does inside is inferred from timing.
-- Two early readings were wrong and are corrected above: that a copy on die 0 stops during a
-  registration (it does not), and that a second stream's kernels slow the die (the test kernel was
-  simply heavy).
+
+- An early reading was wrong and is corrected above: that a copy on die 0 stops during a
+  registration (it does not).
 
 ## Addendum: the kernel's side (later the same day)
 
-With kernel profiling and trace events opened by root for this boot, both questions were looked
+With kernel profiling and trace events opened by root for this boot, the registration was looked
 at from the driver's side (`results/register/1124/kernel-side.txt`).
-
-**The registration.**
 
 - The path is the driver's shared-virtual-memory code: `kfd_ioctl_svm`, `svm_range_set_attr`,
   `svm_range_validate_and_map`. Of the call's CPU time, 28% is that last function's own loop
@@ -458,25 +279,3 @@ at from the driver's side (`results/register/1124/kernel-side.txt`).
   which would make HIP's four one-die calls cost 1+2+3+4 mappings. It fits the timing; it was
   not checked against the driver's source.
 - The runtime's `HSA_USERPTR_FOR_PAGED_MEM` switch changes nothing for a registration.
-
-**The stalls.**
-
-- Sampled system-wide during generation, the host is quiet with loads into die 0 and without:
-  no driver or interrupt function above 0.01% of samples, the same user-space profile. The
-  speeds were 50.24 and 54.46 t/s (the 8% of step 122 again, this time not under the profiler).
-- With trace events on the profiler's clock, every kernel completion on die 0 shows as an
-  interrupt 2 to 6 µs after the kernel's reported end (27,000 interrupts per second on die 0,
-  6,000 on each other die). A held-up kernel has no copy-engine interrupt and no other event
-  inside it (1 to 5% of 2,769). The copy engines raise one interrupt per copy, not one per
-  93 µs. No page-table or scheduler event occurs during generation at all.
-- Cutting the load's copy into 256 KB or 64 KB pieces changes nothing: the share of held-up
-  kernels and the drafts' time stay as with whole 6.27 MB copies, and the 64 KB run is slower
-  for its extra calls.
-
-So the hold-up is not started by the host, not marked by anything the driver sees, and not tied
-to the size of one copy request. It happens inside the card while its copy engine is writing
-into the die that is computing. That closes the cheap ways of finding a cause; what is left is
-removing die 0's other work piece by piece, or accepting step 86's rule as the answer.
-
-One more practical point from the interrupt counts: every kernel on die 0 raises a completion
-interrupt, about 2,000 per verify step. Fewer, larger kernels would cut those too.

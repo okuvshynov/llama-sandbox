@@ -113,7 +113,7 @@ Live ones say what holds today and change with the code. The history is not brou
 | [docs/steps.md](docs/steps.md) | the lab notebook: what was done, measured and decided, in order; it still grows at its end. "README step N" and "step N", in code comments, results files and the other documents, mean its section "Step N" (it was this file until step 156) |
 | [docs/steps-index.md](docs/steps-index.md) | every step in one row |
 | [docs/process.md](docs/process.md) | how the work was approached: the method in ten rules, the mistakes and how they were caught (up to step 332) |
-| [docs/frozen/registration-and-stalls.md](docs/frozen/registration-and-stalls.md) | frozen: a study (2026-11-24) of registering memory with the GPUs, their page tables, the stalls of die 0. `docs/frozen/` has the reports that are complete and not brought up to date |
+| [docs/frozen/](docs/frozen/README.md) | completed studies, each with its demo without the engine if there is one: registering memory with the GPUs, the stalls of die 0, the copy engines, the row stride |
 | [docs/llama-cpp-upstream.md](docs/llama-cpp-upstream.md) | llama.cpp: how we came to build against upstream, and what upstream reads wrong in these files |
 
 Until step 156 the documents of `docs/` with a lower-case name of one word stood in this

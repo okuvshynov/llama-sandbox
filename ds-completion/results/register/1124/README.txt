@@ -1,4 +1,4 @@
-# Probes and outputs of the registration and stall study of 2026-11-24 (docs/registration-and-stalls.md).
+# Probes and outputs of the registration and stall study of 2026-11-24 (docs/frozen/registration.md, die0-stalls.md; the outputs name it by its old name, docs/registration-and-stalls.md).
 # Commit c6c42fb (engine unchanged; a scratch build with scratch-build.diff for the profiled runs); sclk 6 (manual, all four cards);
 # booted 2026-11-24 08:26; kernel 6.10.5-1-t2-jammy; ROCm 6.3.4. README step 201.
 #

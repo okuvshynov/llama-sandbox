@@ -249,7 +249,7 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
   something shares a copy engine or a hardware queue with the loads. The rule: a copy that waits long (a unit's
   input, issued a front ahead) must not be on the engine of one that should not wait. HIP
   gives the engines out by the order of the streams' first copies, so a new stream, or a copy added at the start, can
-  change it (`setup_shared_away` in `src/rt_prefill_load.cpp`; step 372; a program that shows it: issue 216).
+  change it (`setup_shared_away` in `src/rt_prefill_load.cpp`; step 372; [frozen/copy-engine.md](frozen/copy-engine.md)).
 - A trace of a prompt shows what depends on what. Click a block: an arrow comes
   from each block it waited for, and one goes to each block that waited for it. Blocks that are
   only next to each other in time have none. The block's arguments say how long before its start

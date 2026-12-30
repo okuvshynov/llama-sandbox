@@ -7557,7 +7557,7 @@ expected to give and its check). The person tests by hand before any of it start
 
 ## Step 201: the registration and the stalls on die 0, studied
 
-A day of probes, no engine change; the whole of it is `docs/frozen/registration-and-stalls.md`, the
+A day of probes, no engine change; the whole of it is `docs/frozen/registration.md` and `die0-stalls.md`, the
 probes and outputs `results/register/1124/`. The person's questions: why does the registration
 take minutes, can it be made faster or avoided; and why did step 86's rule (no loads into die
 0) help.
@@ -12500,7 +12500,7 @@ while `hipMemGetInfo` reports 501 MB free on die 0. Two small programs on an idl
 no limit of the driver's: 40,000 allocations of 4 KB succeed, and a die can be filled to its
 last byte.
 
-**The cause** is what step 201 measured (`docs/frozen/registration-and-stalls.md`): pinning the 289
+**The cause** is what step 201 measured (`docs/frozen/registration.md`): pinning the 289
 GB of expert tensors writes page tables into every die's memory, 330 MB per die when the
 page cache was filled by `cat` and about 540 MB when it was filled by page faults. The 0.75
 GB kept free per die is mostly for them. `hipMemGetInfo` does not count them, and the
@@ -16656,7 +16656,7 @@ same at temperature 1 and top-p 0.95, seed 1, so that each starts from the cache
 
 ## Step 399: loads into die 0 again: the stalls of step 201 are as they were
 
-**The question** (the person's, before the study of step 201 was put away as `docs/frozen/registration-and-stalls.md`). The cache loads nothing into die 0 (step 86), as a
+**The question** (the person's, before the study of step 201 was put away in `docs/frozen/`). The cache loads nothing into die 0 (step 86), as a
 load there holds up die 0's kernels. That was last measured in steps 122, 201 and 202, with an engine at 54 t/s on cpp-matrix. Its kernels, the draft and the head
 have changed since. Is it still so?
 
