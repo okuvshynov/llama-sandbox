@@ -272,8 +272,8 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
 
 ## What holds it back
 
-- **Die 0's own work** sets the pace of a long prompt; the other three dies are busy about half of the time
-  (the table above). [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288), [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249).
+- **Die 0's own work** sets the pace of a long prompt; the other three dies are busy for about 12 of
+  a unit's 17 ms since they run the shared expert too (steps 372, 378; the table above is from before). [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288), [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249).
 - **The loads.** The host waits for them 2.9-3.3 s of a prompt from 6,000 tokens up with the plain settings, 1.2 with the cache
   (step 361): 0.3 s before layer 0; the layers from about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768
   borrowed experts back before the first token (with the cache that runs beside generation, step 354). The loads run one layer

@@ -171,6 +171,8 @@ Work that is open is an issue, and no document has a list of it.
   An issue gets `next` when the person agrees to it.
 - An issue says what is known (the steps), what to try, what was tried and is not worth trying again, and what
   has to hold. Small related things share one issue as a checklist; not an issue an idea.
+- **Before an idea goes into an issue, look for it in `docs/steps-index.md`:** many were simulated or tried and not kept. A number gets
+  its step, and today's if there is one (`docs/timing.md`, `docs/prefill.md`).
 - **What was learned is in the step,** also when nothing was kept: an issue is not reviewed, and a reader without the
   network does not have it. So nothing that has to be known may stand in an issue alone.
 - The pull request that finishes an issue says `Closes #N`. One that finishes a part ticks its line or comments.
