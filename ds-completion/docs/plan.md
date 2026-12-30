@@ -365,8 +365,8 @@ front 48.2, the wait for the CPU 26.7, the tail 4.7, outside the layers 5.0; the
 - Layers 24, 28, 32 and 36 score only layer 20's candidates since step 389: their time does not grow with the context any more. Layers 2, 8, 14 and 20
   have to score every key, and theirs does.
 - The selection of 512 takes 0.2 ms at 250,000 keys since step 390, not 1.5.
-- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel's arithmetic units are busy 41% of the time (step 389's counters). At 257,000 tokens of context the kernel is 21% of a prompt's time and 1.5 ms per reply token (step 394).
-  The query in scalar registers was slower (step 391); two waves a SIMD, with at most 128 registers, is not tried. At most ~2 ms of a ~70 ms step at 250,000 tokens.
+- Open, in [issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269): the scoring kernel, 1.4-1.55 times faster since step 396 (before it: 21% of a prompt's time and 1.5 ms per reply token at 257,000 tokens of context, step 394). Its arithmetic units are busy 63% of the time; 80% is the most
+  for its instructions with one wave a SIMD, 91% with two (at most 128 registers, not tried). With 1 to 3 queries it is further from that than with 32, and why is not known.
 
 ## Done
 

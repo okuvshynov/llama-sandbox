@@ -16548,3 +16548,57 @@ follow-up late in a long conversation.
 | `tests/tokenize_check.py` | all checks passed |
 | `tests/requests_test.py`, with speculation and with `--no-spec` | all checks passed, 76 lines each |
 | `scripts/check.py default` | all checks passed (378 s) |
+
+## Step 396: the scoring kernel: a query's values shared by four lanes
+
+[Issue 269](https://github.com/okuvshynov/llama-sandbox/issues/269), its first part again. **The question.** The arithmetic units of `index_scores_m_kernel` were busy 41% of the time (step 389). The issue took that for
+waiting, and proposed two waves a SIMD or reads further ahead. Is it waiting?
+
+**No: bandwidth.** A lane read 16 bytes of the query for 4 multiply-adds. A compute unit can do 64 multiply-adds a clock, so it needed 256 bytes a clock. A probe (`results/indexer-dpp/`) measures 127.6, also when
+all lanes read one address. So 50% was the most this kernel could reach, however its waits were filled, and two waves a SIMD could have given 1.2 times at best.
+
+**The change** (`index_score`, `src/kernels.hip`). All lanes multiply by the same query, so four neighbours share it: of 16 dims each reads 4, and `v_fmac_f32_dpp` with `quad_perm` takes a neighbour's value as its operand.
+16 multiply-adds a read, the same chain in the same order. The compiler makes a separate move for each value, so it is inline assembly. The passes over the heads are a loop now, since these instructions are
+8 bytes long and 4,096 of them would fill the instruction cache. One rule comes with it, written at the function: every lane of a quad must be active at the call.
+
+**The kernels alone**, ms, the median of 15 (`results/indexer-dpp/times.txt`), the same bits in every case:
+
+| queries, keys | before | after | |
+|---|---|---|---|
+| 32, 30,504 | 1.570 | 1.034 | x1.52 |
+| 32, 250,000 | 12.866 | 8.345 | x1.54 |
+| 3, 250,000 | 1.517 | 1.039 | x1.46 |
+| 3, 125,000 | 0.774 | 0.538 | x1.44 |
+| 3, 30,504 | 0.222 | 0.158 | x1.41 |
+| 1, 250,000 | 0.701 | 0.540 | x1.30 |
+
+- The counters (`counters.txt`): the arithmetic units busy 63% of the time for 41, shared-memory reads 4,420 a work-item for 16,477, 34% fewer cycles.
+- The candidates' kernel (step 389) calls the same function: its whole selection at 250,000 keys 0.301 -> 0.247 ms for 3 queries, 1.584 -> 1.079 for 32 (`cands-before.txt`, `cands-after.txt`).
+- The new limit: the instruction alone, with one wave a SIMD, runs at 80% of the nominal rate (`rates.hip`), as every 8-byte one does; two waves give 91%. 4-byte instructions reach 99%.
+- Tried and not better: the next dims' reads asked for ahead, 4 heads a pass, and the next query fetched into registers while one is computed. What holds the kernel at 59% of the nominal rate and not 80 is not known.
+
+**What it should give** (an estimate from the table): a step of 3 tokens at 250,000 tokens of context 0.5 ms in layer 20, 0.7 in layers 2, 8 and 14 and 0.2 in the four later indexers: ~1.4 of ~70 ms. In short prompts nothing to notice.
+
+**Decision:** kept.
+
+| check | result |
+|---|---|
+| `scripts/tidy.sh`, `scripts/check.py unit` (with `bench-index-cands 0`) | 0 findings; all checks passed |
+| the compiled code | no DPP instruction within two instructions of a write to the register it takes from a neighbour (the hardware's rule; the compiler does not look into inline assembly) |
+| `scripts/check.py default` | all checks passed (535 s, the first load after a boot in it) |
+| `scripts/check.py speed` | all checks passed. The prompt 356.6 t/s at 6,106 tokens and 554.3 at 30,504; the last step's run had 356.1 and 547.6 (+0.1%, +1.2%, a run each: inside the noise, not claimed). Generation 51.80 against 52.23 (-0.8%, the same within 2%); the held-out prompts are too short for the indexer to run |
+| `DS_IDX_CHECK=1`, 30,507 tokens and 200 generated | 99,147 queries against the one-query kernels (10,050 with candidate blocks, 3,034 masks): 0 differ |
+| `scripts/check.py session`: 41 requests to 257,000 tokens | 41 of 41 replies the logged ones; the clocks at level 6 throughout |
+
+**The long session** (`results/speed/session.tsv`), seconds against step 389's run of the day before. Steps 390 (the selection) and 393 (the last layer in a prompt) are between the two as well, so this is what the three gave together, a run each:
+
+| context at the request | prompts | replies |
+|---|---|---|
+| to 60,000 | 130.0 for 133.9 (-3%) | 88.7 for 89.4 (-1%) |
+| 60,000-130,000 | 154.5 for 163.5 (-6%) | 70.2 for 71.5 (-2%) |
+| 130,000-190,000 | 136.3 for 149.0 (-9%) | 564.3 for 587.3 (-4%) |
+| 190,000-230,000 | 86.4 for 95.5 (-10%) | 518.5 for 547.1 (-5%) |
+| 230,000 and more | 51.0 for 55.9 (-9%) | 251.2 for 265.5 (-5%) |
+| all | 558.2 for 597.9 (-6.6%) | 1,492.9 for 1,560.8 (-4.4%): 39.7 t/s for 38.0 |
+
+Together 2,051 s for 2,159, 5.0% less. The gain grows with the context, as it should for the indexer. This step's own share was not measured.

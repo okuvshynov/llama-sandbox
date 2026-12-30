@@ -300,8 +300,7 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
   tokens with the cache, which no trace here covers. It and the item above take from the same wait, so their gains do not add up.
 - The indexer at a long context: about 3.3 s of a 30,504-token prompt, 0.86 s in each of layers
   2, 8 and 14 (layer 20's 1.50 s went with step 362, which runs only its last tokens' queries).
-  Since step 389 the scoring kernel is at about a third of a die's nominal rate, and the scores
-  are about 0.2 s of a layer; the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
+  The scores were about 0.2 s of a layer after step 389, and step 396 made their kernel 1.5 times faster (59% of a die's nominal rate); the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
   kernel per 32 queries. What is left in the scores is not to compute most of them (a
   threshold while scoring, with the exact repair), or keys of fewer bytes.
 - Where the loads' wait is (2.9-3.3 s of a prompt from 6,000 tokens up with the plain settings, 1.2 with the cache,
