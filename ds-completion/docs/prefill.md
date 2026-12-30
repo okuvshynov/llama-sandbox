@@ -212,7 +212,7 @@ Step 400's traces (`results/prefill/1230-traces/`, one run each), seconds. "Plai
   3.2-3.7: no copy by the CPU).
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
 
-On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.md), "Prompt").
+On the chunk path the CPU's experts set the pace: 13.8 ms of CPU work per token beside 7.6 ms of die 0's, which overlap (step 211, 1,989 tokens, plain loop).
 
 ## Looking at it
 

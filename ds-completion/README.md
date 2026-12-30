@@ -90,7 +90,7 @@ Live ones say what holds today and change with the code. The history is not brou
 | [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, the code map |
 | [docs/experts.md](docs/experts.md) | where the routed experts are and how they move: startup, a prompt's loads, the adaptive cache in generation |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed: chunk by chunk, layer by layer, with the experts loaded |
-| [docs/timing.md](docs/timing.md) | where the time goes in generation, in the prompt, in a request and at the start |
+| [docs/timing.md](docs/timing.md) | where the time goes in generation, in a request and at the start, and what fills the GPUs' memory |
 | [docs/numerics.md](docs/numerics.md) | operand types, how they map to the GPUs, accumulation |
 
 **To work on it**
