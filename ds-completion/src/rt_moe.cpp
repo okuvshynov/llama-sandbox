@@ -210,7 +210,7 @@ void Runtime::moe_finish(int L, float* out, int M, Taps* taps) {
   dies_gather(M, n_rows, more);
   mark("ffn.add");
   k_moe_combine(ysh, canon_rows, kChunk * KE, d_moe.lists, canon_where, KE, M, out, E, s);
-  if (rows_side) CHECK(hipEventRecord(ev_combined, s));  // (step 350) the rows are read: the next unit's may come
+  if (s_gather) CHECK(hipEventRecord(ev_combined, s));  // (step 350) the rows are read: the next unit's may come
   if (taps) {
     tap(taps, "router_w", rw, {KE, 1});  // (synchronizes the stream)
     Tap ti;
@@ -311,7 +311,7 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
       use(d);
       const bool tr = !trace_path.empty() && n_rows[i];
       const double issued = tr ? trace_us() : 0;
-      if (rows_side) CHECK(hipStreamWaitEvent(d.st, d.taken, 0));  // (step 350) the unit before has left h_y
+      CHECK(hipStreamWaitEvent(d.st, d.taken, 0));  // (step 350) the unit before has left h_y
       hipEvent_t tr_a = nullptr;
       if (tr) CHECK(hipEventRecord(tr_a = trace_ev(i), d.st));
       if (n_rows[i]) CHECK(hipMemcpyAsync(d.h_y, d.d_y, (size_t)n_rows[i] * E * 4, hipMemcpyDeviceToHost, d.st));
@@ -374,8 +374,7 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
   // step 350: a chunk's rows on the gather stream, each die's when it is done and
   // the die with the fewest rows first; the main stream waits for the last. The rows of the
   // unit before must have been read first: the buffer is the same
-  const bool side = rows_side && !early_gather && s_gather;
-  if (side) {
+  if (!early_gather && s_gather) {
     while (!gather_issued.load()) __builtin_ia32_pause();  // (a short forward's job is on the stream)
     std::vector<int> order;
     for (int i = 0; i < n_dies; i++)
@@ -401,11 +400,6 @@ void Runtime::dies_gather(int M, const std::vector<int>& n_rows, const std::vect
     CHECK(hipEventRecord(ev_rows_home, s_gather));
     CHECK(hipStreamWaitEvent(s, ev_rows_home, 0));
   }
-  for (int i = 0; i < n_dies && !early_gather && !side; i++)
-    if (dies[i].st) {
-      CHECK(hipStreamWaitEvent(s, dies[i].done, 0));
-      if (n_rows[i]) CHECK(hipMemcpyAsync(place_rows(i), dies[i].h_y, (size_t)n_rows[i] * E * 4, hipMemcpyHostToDevice, s));
-    }
 }
 
 // ------------------------------------------------------------------ what a run reports

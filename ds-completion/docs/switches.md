@@ -40,21 +40,6 @@ Each prints a count of differences on stderr at exit; 0 is expected. Not for tim
 | `DS_IDX_CHECK` | set | every indexer query of a prompt unit again with the one-query kernels; with candidate blocks the source's masks too | 221, 348 |
 | `DS_CMP_CHECK` | set | after a prompt unit's compressor the same tokens one by one over its result, which must not change | 222 |
 
-## An older form kept beside today's
-
-Each was the "before" of one measurement. No check runs them, and they can go ([issue 289](https://github.com/okuvshynov/llama-sandbox/issues/289)).
-
-| variable | read as | what it brings back | step |
-|---|---|---|---|
-| `DS_PREFILL_HOME_EXPERTS` | set | in a prompt with the loads die 0 runs its own experts | 219 |
-| `DS_IDX_CANDS_ONE` | set | an indexer query with candidate blocks runs alone and scores every key | 348 |
-| `DS_ENGRAM_ONE` | set | an Engram layer's gate takes one token per launch | 349 |
-| `DS_ROWS_MAIN_STREAM` | set | the other dies' rows are copied into die 0 in its main stream | 350 |
-| `DS_PREFILL_MARGIN` | a number | how many tokens at a prompt's end the upper layers keep beyond their windows; it was 512 | 352 |
-| `DS_REFILL_WAIT` | set | a prompt ends only when its borrowed slots hold experts again | 354 |
-| `DS_FP8_AHEAD` | a number, default 1 | `0`: step 226's kernel for a prompt's fp8 matrices | 363 |
-| `DS_CACHE_NO_ADOPT` | set | the cache loads a prompt's experts again and does not keep them where they are | 373 |
-
 ## Read by one tool, test or script
 
 | variable | what it does | read in |
@@ -71,5 +56,5 @@ Each was the "before" of one measurement. No check runs them, and they can go ([
 A new switch gets its row here in the commit that adds it. One for a measurement is removed when the measurement is written down: to
 compare with an older form, build that step's commit.
 
-A name that is in a step or a results file and not here was removed. `git show f6cfe7d:ds-completion/docs/switches.md` has the last list of those, each
-with the commit or the patch that still reads it.
+A name that is in a step or a results file and not here was removed. Those of steps 219 and 348 to 373 that kept an older form are read up to commit f6b6451, whose copy of this page lists them;
+`git show f6cfe7d:ds-completion/docs/switches.md` has the earlier ones, each with the commit or the patch that still reads it.

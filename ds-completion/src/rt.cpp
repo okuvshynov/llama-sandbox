@@ -373,11 +373,7 @@ void Runtime::engram(int L, int M) {
   const int part = engram_part >= 0 ? engram_part : m.layers[L].kind.engram;
   quant(erows + (size_t)part * kChunk * n, n, B, M);
   gemv8(W[L].engram_kv, B, ekv, 0, M);
-  if (engram_one)  // (DS_ENGRAM_ONE: a launch per token, as before step 349)
-    for (int t = 0; t < M; t++)
-      k_engram(h + (size_t)t * E * HC, ekv + (size_t)t * E * (HC + 1), W[L].engram_gate, HC, E, hp.rms_eps, s, 1);
-  else  // step 349: the gate of every token of the chunk in one launch
-    k_engram(h, ekv, W[L].engram_gate, HC, E, hp.rms_eps, s, M);
+  k_engram(h, ekv, W[L].engram_gate, HC, E, hp.rms_eps, s, M);  // the gate of every token of the chunk in one launch (step 349)
 }
 
 void Runtime::block(int L, Taps* taps, int M) {

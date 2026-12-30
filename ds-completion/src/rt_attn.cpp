@@ -55,14 +55,12 @@ void Runtime::attention(int L, const float* xin, float* out, int M) {
   idx_unit = M > 1;
   // README step 222: a kv source's compressor for the unit's tokens from the first group that
   // starts in it (cmp_head; the tokens before it complete a group begun earlier, one by one).
-  // Not when a token's own indexer reads the keys inside the loop below (candidate
-  // blocks with DS_IDX_CANDS_ONE). A verify step too: its rows for commit are the projections, copied above
+  // Nothing in the loop below reads the keys: the unit's indexer runs after it (step 348).
+  // A verify step too: its rows for commit are the projections, copied above
   cmp_unit = false;
   if (kind.ratio && kind.kv_source && idx_unit) {
-    const int n_last = (p0 + M) / kind.ratio;
     cmp_head = (kind.ratio - p0 % kind.ratio) % kind.ratio;
-    // (step 348: with the candidate queries in the unit's indexer too, nothing reads the keys inside the loop)
-    cmp_unit = cmp_head < M && (idx_cands_unit || (n_last + hp.cand_block - 1) / hp.cand_block <= hp.cand_topk_blocks);
+    cmp_unit = cmp_head < M;
   }
   for (int t = 0; t < M; t++) {
     pos = p0 + t;
@@ -353,7 +351,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
     if (k.index_source && K > 0 && K == n_comp && !cands) {
       if (k.cand_source) cand_cur[t] = nullptr;
       tcur[L] = iota;
-    } else if (k.index_source && K > 0 && idx_unit && K < n_comp && (idx_cands_unit || !cands)) {
+    } else if (k.index_source && K > 0 && idx_unit && K < n_comp) {
       // with the unit's other queries, in attention() (README step 221); the selection's place is known now
       if (idx_defer < 0) idx_defer = idx_t;
       idx_defer_end = idx_t + 1;  // (a run of tokens: the key count and the candidate rule only grow)
@@ -372,7 +370,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
       k_gemv_bf16(w.idx_proj, hp.idx_heads, E, xin, iw, partial, s);
       const float* keys = S[k.kv_from].idx_k;
       const float wscale = 1.0f / sqrtf((float)hp.idx_dim) / sqrtf((float)hp.idx_heads);
-      if (idx_cands_unit && k.uses_cands && cand_cur[t]) {  // inside the source's blocks: only their keys (step 389)
+      if (k.uses_cands && cand_cur[t]) {  // inside the source's blocks: only their keys (step 389)
         int* buf = topk_buf.at(L) + (size_t)t * hp.idx_topk;
         k_index_topk_in_candidates_m(iq, hp.idx_heads, hp.idx_dim, keys, pos, r, 1, iw, wscale, hp.cand_block, hp.cand_topk_blocks, cand_cur[t], 0, K, buf,
                                      cand_bidx, iscore, s);
@@ -382,7 +380,7 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
       }
       k_index_scores(iq, hp.idx_heads, hp.idx_dim, keys, n_comp, iw, wscale, iscore, s);
       // two-level top-k beyond cand_topk_blocks blocks: the source picks candidate blocks from its
-      // own scores, later indexers score only inside them (a no-op below 16,384 positions)
+      // own scores, later indexers score only inside them (above; a no-op below 16,384 positions)
       if (k.cand_source) {
         cand_cur[t] = nullptr;
         if (cands) {
@@ -390,8 +388,6 @@ void Runtime::attn_prep(int L, int t, const float* xin, Codes qr_t, int& K, cons
           k_candidate_blocks(iscore, n_comp, hp.cand_block, hp.cand_topk_blocks, cand_bscore, cand_bidx, keep, s);
           cand_cur[t] = keep;
         }
-      } else if (k.uses_cands && cand_cur[t]) {
-        k_mask_candidates(iscore, n_comp, hp.cand_block, cand_cur[t], s);
       }
       if (K == n_comp) {
         tcur[L] = iota;  // every compressed position is picked

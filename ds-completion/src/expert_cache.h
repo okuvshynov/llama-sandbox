@@ -59,7 +59,7 @@ class ExpertCache {
   // README step 230. A prompt borrows slots for its layers' experts (Runtime::load_begin): the n
   // least used experts on the dies that adapt (not loading) leave the table and their slots have
   // no owner. The caller uploads the table, says what a slot holds while the prompt runs
-  // (lent_holds: observe() counts by it) and loads the experts back before the next step(), or leaves that to lent_return.
+  // (lent_holds: observe() counts by it) and gives them back with lent_return before the next step().
   struct Lent { int die, slot, key; };
   std::vector<Lent> lend(size_t n);
   void lent_holds(int die, int slot, PairKey key) { slot_owner[die][slot] = key; }  // key: the pair, or -1
@@ -67,8 +67,7 @@ class ExpertCache {
   // direct path), before its swaps. The finished ones into lent slots, since the last call
   void lent_load(int die, int slot, int layer, int expert, int group) { loader->submit({die, slot, layer, expert, true, group}); }
   std::vector<ExpertLoader::Request> lent_done();
-  void lent_end() { is_lent.clear(); }  // the slots are the cache's again (their last loads are done)
-  // step 354: the same without a wait. The pairs given are loaded into the lent slots (before
+  // step 354: the slots are the cache's again, without a wait. The pairs given are loaded into the lent slots (before
   // the swaps) and enter the table as a swap's newcomer does, in publish(); until then the
   // CPU runs them. No load into a lent slot may be in flight
   void lent_return(const std::vector<Lent>& back);

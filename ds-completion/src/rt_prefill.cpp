@@ -334,7 +334,6 @@ void Runtime::unit_back(const PromptPass& p, int k) {
 // D of prompt_first_token (step 352): the prompt's last tokens that something other than the
 // next token's attention reads after the prompt
 int Runtime::prompt_margin(const PromptPass& p) const {
-  if (prefill_margin >= 0) return prefill_margin;  // DS_PREFILL_MARGIN (512: as before step 352)
   const int T = (int)p.toks.size();
   int D = 0;
   // the draft: its rings keep the last window positions (the debug log writes every seeded one)
@@ -562,7 +561,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       if (lent[d]) by += (by.empty() ? "" : ", ") + std::to_string(lent[d]) + " on GPU " + std::to_string(dies[d].dev);
     fprintf(stderr, "# prompt loads: %ld experts into %zu borrowed slots (%s; %.1f GB), the host waited %.0f ms for them; %s %.0f ms%s%s%s\n",
             prompt_loads.loads, prompt_loads.slots.size(), by.c_str(), (prompt_loads.loads + prompt_loads.slots.size()) * 3.0 * (double)mxfp4_bytes((size_t)hp.n_embd * hp.n_ff_exp) / 1e9, prompt_loads.wait_ms,
-            prompt_loads.back_waited ? "the borrowed pairs back in" : "the borrowed slots' loads left to the cache in", prompt_loads.back_ms,
+            cache ? "the borrowed slots' loads left to the cache in" : "the borrowed pairs back in", prompt_loads.back_ms,
             cache ? (" (" + std::to_string(prompt_loads.refilled) + " of the slots with other experts than before: the prompt's most used)").c_str() : "",
             cache ? ("; " + std::to_string(prompt_loads.adopted) + " loaded experts kept in place by the cache").c_str() : "",
             prompt_loads.short_of ? (std::string("; ") + std::to_string(prompt_loads.short_of) + " pairs found no free slot").c_str() : "");

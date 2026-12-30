@@ -324,11 +324,6 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
     if (L < hp.n_layer && m.layers[L].loaded) topk_buf[L] = dalloc<int>((size_t)C * hp.idx_topk);
   attn_check = env_has("DS_ATTN_CHECK");  // README step 68
   idx_check = env_has("DS_IDX_CHECK");
-  idx_cands_unit = !env_has("DS_IDX_CANDS_ONE");
-  if (const char* e = getenv("DS_PREFILL_MARGIN")) prefill_margin = std::max(0, atoi(e));
-  engram_one = env_has("DS_ENGRAM_ONE");
-  refill_wait = env_has("DS_REFILL_WAIT");
-  cache_adopt = !env_has("DS_CACHE_NO_ADOPT");
   if (const char* v = getenv("DS_LOAD_COST")) load_shared_cost = atof(v);
   cmp_check = env_has("DS_CMP_CHECK");
   mem_mark("activations and scratch (sized for 512-token chunks)");
@@ -465,7 +460,6 @@ void Runtime::setup_experts() {
       CHECK(hipEventCreateWithFlags(&d.taken, hipEventDisableTiming));
       CHECK(hipEventRecord(d.taken, s));
     }
-  rows_side = !env_has("DS_ROWS_MAIN_STREAM");
   setup_shared_away();
   mem_mark("expert path buffers (per die: scratch, staging)");
   if (opt.split_head && has_head()) {  // before the pools take the rest

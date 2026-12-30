@@ -51,7 +51,7 @@ A die's rows are copied back when the host knows their number, in the back;
 the next unit's experts are queued on that die after this copy, not in front of it (step 219).
 From the host's memory the rows go into die 0 on the gather stream, each die's when it is
 done, beside the next unit's front; the main stream waits for the last (step 350; 31 MB a
-unit of 256 tokens. `DS_ROWS_MAIN_STREAM=1`: in the main stream).
+unit of 256 tokens).
 
 After a chunk: the cache takes a step, the draft's rings are seeded from the chunk's hiddens,
 and a stop (`prefill_stop`, a cancelled request) is looked at. A stopped prompt keeps its
@@ -125,8 +125,7 @@ Differences from the chunk path:
 
 The layer-by-layer path, and no expert runs on the CPU or on die 0: before a layer runs, its
 experts that no die holds, and those die 0 holds, are loaded onto dies 1-3 (`load_begin` ..
-`load_end`). Die 0 does the dense work alone. (`DS_PREFILL_HOME_EXPERTS=1`: die 0 runs its
-own experts, as in step 216.)
+`load_end`). Die 0 does the dense work alone.
 Die 0 launches no experts' kernels for a layer none of whose experts it holds
 (step 359: the launch on empty lists was 0.5-0.7% of a long prompt in runs in turn; step 346
 had found nothing in single runs). In a trace die 0's expert row keeps a span per unit, with
@@ -165,7 +164,7 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
 
 Per prompt about 10,600 loads (none for the last layer) and 768 on the way back, 213-215 GB over the bus, whatever the length.
 How long the host waits for them: "Where the time goes now". The way back takes 0.9 s; with the cache the host does not wait
-for it (step 354: the pairs enter the table as their loads finish, in the reply's first tokens; `DS_REFILL_WAIT=1`: it waits).
+for it (step 354: the pairs enter the table as their loads finish, in the reply's first tokens).
 
 A short prompt waits for the bus: the loads are a floor of about 9 s with the fastest settings (step 398), where 422 tokens chunk by
 chunk take 2.9. So with `--prefill-load` a prompt of fewer than
