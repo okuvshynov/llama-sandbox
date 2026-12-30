@@ -1,0 +1,14 @@
+# results/home-loads/holdups.py data/prof/off 3.75; commit 7281400 + rule-switch.patch, the rule off; sclk 6; 2026-12-30; release 1214. The run (2 min; its csv files, 29 MB, are not kept), cpp-matrix of the held-out prompts:
+#   touch FLAG; DS_HOME_ADAPT=FLAG rocprofv3 --kernel-trace --memory-copy-trace -d data/prof -o off --output-format csv -- <the command of scripts/fastest.sh> --canon -p "<cpp-matrix>" --chat -n 150
+# off: 3.8 s; die 0 kernels by queue [(1, 66498), (4, 9252), (18, 928), (3, 105)]; load-sized copies by die [950, 2221, 2180, 2342], in flight % [17, 37, 46, 49]
+to die 0             8634 kernels, mean  47.2 us, over the same kernels without a load +25.4 us a kernel, held up 34.9%; run time <20/20-60/60-100/>100 us: 53% / 4% / 34% / 10%
+to die 1 only       14123 kernels, mean  23.7 us, over the same kernels without a load  +3.1 us a kernel, held up  3.6%; run time <20/20-60/60-100/>100 us: 70% / 18% / 9% / 4%
+none on this card   43741 kernels, mean  21.6 us, over the same kernels without a load  +0.2 us a kernel, held up  0.5%; run time <20/20-60/60-100/>100 us: 72% / 18% / 7% / 4%
+by normal time (us), held up % with a load to die 0 | to die 1 only | none:
+   <6      14% (+13 us)     1% (+2 us)       0% (+0 us)
+   6-12    47% (+34 us)     5% (+4 us)       0% (+0 us)
+   12-25   49% (+32 us)     4% (+4 us)       0% (+0 us)
+   25-50   79% (+55 us)     7% (+7 us)       2% (+2 us)
+   50-120  24% (+14 us)     2% (-2 us)       1% (-2 us)
+   >120    92% (+61 us)     18% (+16 us)     3% (+2 us)
+2990 held up; from one's end to the next's end: quartiles [91, 98, 151] us, 49% between 80 and 100

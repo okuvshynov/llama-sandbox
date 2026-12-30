@@ -1,0 +1,30 @@
+diff --git a/src/expert_cache.cpp b/src/expert_cache.cpp
+index 30e37ba..5d13ef3 100644
+--- a/src/expert_cache.cpp
++++ b/src/expert_cache.cpp
+@@ -1,3 +1,6 @@
++#include <unistd.h>
++#include <cstdlib>
++#include <cstdio>
+ #include "expert_cache.h"
+ 
+ #include <cstdlib>
+@@ -85,6 +88,18 @@ void ExpertCache::start_loads(const std::vector<ExpertLoader::Request>& start) {
+ void ExpertCache::rebalance() {
+   st.rebalances++;
+   if (g_expert_log) g_expert_log->mark("rebalance", (int)tokens);
++  // scratch: while the file DS_HOME_ADAPT names exists, step 86's rule is off (loads go into the home die too)
++  static const char* flag = getenv("DS_HOME_ADAPT");
++  static const int fixed = opt.fixed_die;
++  if (flag) {
++    const int now = access(flag, F_OK) == 0 ? -1 : fixed;
++    if (now != opt.fixed_die) const_cast<Options&>(opt).fixed_die = now;
++  }
++  if (flag && st.rebalances % 5 == 0) {
++    fprintf(stderr, "# by die:");
++    for (long n : st.started_by_die) fprintf(stderr, " %ld", n);
++    fprintf(stderr, "\n");
++  }
+   std::vector<int> cand, res;
+   rank(n_pairs, cand, res);
+   plan.clear();

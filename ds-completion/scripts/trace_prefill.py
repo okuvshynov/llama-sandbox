@@ -30,7 +30,7 @@ layer's loads, and per die the loads (the loader thread's view: from taking a re
 copies and unpack done), mean and median, and the loads that took more than 10 times the median:
 how many, the longest, and which layers ran when they began. One to three a die at the prompt's start are
 usual. Many, or a mean far over the median: look at what shares a copy engine or a hardware
-queue with the loads (step 372, issue 216).
+queue with the loads (step 372, docs/frozen/copy-engine.md).
 
 With --prefill-load, while the host waited for a layer's loads: each die's time without one.
 Last: which of its inputs each kind of block started after (its "held by", from

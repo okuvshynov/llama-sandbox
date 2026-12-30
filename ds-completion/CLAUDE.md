@@ -159,6 +159,9 @@ its text, with the numbered items that steps and comments cite: `git show 71cf31
   a document said before (git and `docs/steps.md`: no "Earlier" sections, no "was X until
   step N"); a current number in a second place (the status in `README.md` has it: link
   there, or give it only as one side of a comparison); a row per step in a second document.
+- **A study that is complete** goes into `docs/frozen/`, with a row in its `README.md`: it is not brought up to date, but for a note
+  at its top that names a later step. If it can be shown without the engine, the demo is a directory beside `ds-completion/`
+  (as `../gpu-page-tables/`), linked from it. Its issue is closed. What holds today must not stand there alone.
 - **A mistake worth keeping** is an entry in "Mistakes" of the sandbox's `CLAUDE.md`, which
   every session reads. The list in `docs/process.md` is of the mistakes up to step 332.
 
