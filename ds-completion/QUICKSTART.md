@@ -65,7 +65,7 @@ of the lab notebook, [docs/steps.md](docs/steps.md): the evidence behind a state
   tokenizer, as static libraries in `~/projects/llama.cpp/build/` (`make LLAMA_CPP=<dir>` for another
   place; the Python reference reads the same variable from the environment). No fork and no
   pull request is needed. Do not run upstream's *own* programs (`llama-cli`) on these GGUF files:
-  they read the Engram table's type as another one and generate garbage without an error; we
+  they take the Engram table's type for another one and refuse the files (versions before 2026-11-27 generate garbage without an error); we
   decode that table ourselves (step 168, [docs/llama-cpp-upstream.md](docs/llama-cpp-upstream.md)).
 
 ## Build and prepare (once)
