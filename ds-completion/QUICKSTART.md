@@ -108,7 +108,7 @@ so it doubles as a check of the build and the model files.
     scripts/check.py default   # 6-7 min: builds; the checks without the model; logits against stored hashes;
                                # the product's outputs (held-out prompts, sampling, a second turn, a session) against stored ids
     scripts/check.py unit      # only the part without the model, 10 s
-    scripts/check.py speed     # ~15 min: tokens per second against the stored baselines (generation on the held-out
+    scripts/check.py speed     # ~17 min: tokens per second against the stored baselines (generation on the held-out
                                # prompts, the prompt on three long ones to 30,504 tokens); adds the run to results/speed/history.tsv
     scripts/check.py session   # ~45 min: a real session to 257,000 tokens of context; needs a private file (docs/testing.md)
     scripts/check.py complete  # 1-2 h: default, long context, sessions, sampling, the request test, speed
@@ -157,8 +157,8 @@ Without `--temp` a single prompt and `scripts/chat.sh` take the most likely toke
 loop on long reasoning ("Limits"); the server samples with these two values by default.
 
 `--chat` in place of `--think` for an answer without reasoning; `-p "text"` for a prompt on the
-command line. The cache pays off for runs of a few minutes or more; for a short run leave out
-`--cache-loads 800 --cache-period 8`. The other options, what each costs, and keeping
+command line. The cache makes the start about 37 s longer (minutes, if the model was not read into memory first), which pays
+off from a reply of about 3,000 tokens; for a single short run leave out `--cache-loads 800 --cache-period 8 --cache-wait`. The other options, what each costs, and keeping
 the model in memory (the page cache, or huge pages): [docs/running.md](docs/running.md).
 
 ## A server
@@ -178,7 +178,7 @@ DS_RELEASE=$R python3 server/ds_server.py --port 8080 -- \
 `DS_RELEASE` gives the server the release's `encoding.py` and the model's name in replies
 (`--encoding`, `--model-name` to say them outright). `scripts/serve.sh` is this command with every log kept in a new directory under
 `~/ds-serve-logs/` per start. It prints `listening 8080` when the model
-is loaded (one to five minutes: "The start" in README's status). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
+is loaded (under a minute if the model is in memory as "Run" says, up to five if not: "The start" in README's status). A client: the Anthropic SDK with `base_url="http://127.0.0.1:8080"` and
 any API key, or the [pi](https://github.com/earendil-works/pi) coding harness
 ([docs/pi.md](docs/pi.md)). One request at a time; no authentication, so a private network
 only. What it reads of a request, what it refuses, the logs and the metrics:
@@ -212,7 +212,8 @@ cache.
 - Context: 65,536 tokens by default (prompt + generation), up to the model's
   1,048,576 with `--max-ctx N` (~6.4 KB of GPU 0 memory per position). A 30k-token prompt takes
   about a minute with `--prefill-load` (its speed: the status in README.md) and 5-7.5 min in chunks.
-- The dense part uses one GPU; the others only hold experts with `--placement`.
+- The dense part runs on one GPU (die 0), but for the output head (`--split-head`) and a long prompt's shared expert
+  (`--prefill-load`), which all four share. The others hold experts, with `--placement`.
 - At exit the process sometimes aborts (signal 6, exit code 134) inside the GPU runtime's
   shutdown, after `main` has returned: the output and the timing lines are complete by then
   (README steps 93 and 96; unexplained; seen again once in 16 runs in step 175).
