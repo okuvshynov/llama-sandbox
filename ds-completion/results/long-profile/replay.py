@@ -8,7 +8,7 @@ between them only build the context: their prompts, joined up to 16,000 new toke
 of the logged one (one seed, one reply), so the next prompt still goes on from the context; a measured reply that is not is an error.
 --mode stat: `perf stat --per-thread` for every window (stat-<request>-<phase>.txt). record: `perf record` from the first prompt to the last reply
 (perf.data, times on CLOCK_MONOTONIC as in windows.tsv). rocprof: the engine under `rocprofv3 --kernel-trace` (OUT/roc/).
-Between two requests it rests while a die is over 80 C, and it stops when a clock falls (steps 378, 388).
+Between two requests it rests while a die is over 75 C (up to 3 minutes), and it stops when a clock falls (steps 378, 388).
 windows.tsv has counts and times only; engine.txt and the traces stay out of git.
 """
 import glob
@@ -97,7 +97,7 @@ def main():
         if n == 1 and following and following['request'] not in measure and following['prompt_tokens'] - kept <= JOIN:
             continue
         rest = time.monotonic()
-        while hottest() > 80 and time.monotonic() - rest < 60:
+        while hottest() > 75 and time.monotonic() - rest < 180:
             time.sleep(1)
         if sc.sclk() != sc.CLOCK:
             sys.exit(f'clocks {sc.sclk()} before request {r}')

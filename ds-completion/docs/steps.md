@@ -16519,5 +16519,28 @@ What is lost: the line on stderr that says where the context's tokens and the to
 **What was expected.** Under 0.1 s at 257,000 tokens: what is left is to compare the context's text, token by token, and to read the request.
 
 **The tokens.** `tests/tokenize_check.py` cuts its prompts at every edge of a special token: at all 13,489 places the ids are the whole text's. 4,187 contexts that end inside text are refused; without the condition the check fails on all of
-them. The check takes 25 s (it was 19 s of requests one by one; now in four processes), beside the GPUs' checks.
+them. The check takes 25 s, in four processes, beside the GPUs' checks.
 
+**The run** (`results/long-profile/accept-after.txt`): step 394's conversation again, the time from sending a request to the engine's `prompt` line. In the logged session the context ends at a special token's edge at all 40 next turns.
+
+| context | new tokens | before | after |
+|---|---|---|---|
+| 14,710 | 3,139 | 73 ms | 12 ms |
+| 55,166 | 4,218 | 140 ms | 15 ms |
+| 98,451 | 11,534 | 225 ms | 45 ms |
+| 126,564 | 10,480 | 265 ms | 46 ms |
+| 153,289 | 15,170 | 311 ms | 54 ms |
+
+- The run stopped itself after 153,289 tokens: from heat dies 0 and 1 had fallen to 1000 MHz, as in steps 378 and 390. It had started right after 22 minutes of checks, and a die reached 93 C. So the longest contexts are measured without the
+  engine: `bin/ds-tokenize` reads the session's last request, 257,403 tokens, in 0.53 s whole and 0.05 s after its context.
+- Three requests of the replay were as slow as before: each follows a reply that the replay had cut, so the context ended inside text. A real reply is sent back whole.
+- The replay now rests from 75 C on, for up to three minutes; it was 80 C and one.
+
+**Decision:** kept. A request that goes on from the context is accepted in 0.01-0.06 s.
+
+| check | result |
+|---|---|
+| `scripts/tidy.sh`, `scripts/check.py unit` | 0 findings; all checks passed |
+| `tests/tokenize_check.py` | all checks passed |
+| `tests/requests_test.py`, with speculation and with `--no-spec` | all checks passed, 76 lines each |
+| `scripts/check.py default` | all checks passed (378 s) |
