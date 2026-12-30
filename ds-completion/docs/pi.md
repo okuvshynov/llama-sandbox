@@ -220,6 +220,6 @@ For one line per request (its time, tokens kept and run, seconds, where the engi
 ## Not tested
 
 pi's print mode (`-p`) was run, on small tasks and on long ones with over 100,000 tokens of context, also with the
-server on another machine ([attempts.md](attempts.md)). The interactive interface uses the
+server on another machine (steps 341-345). The interactive interface uses the
 same requests, but it was not driven here. Not tried: pi's extensions, MCP servers and sessions
 resumed across restarts of the server.
