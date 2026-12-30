@@ -73,8 +73,8 @@ not depend on the tests or the tools.
 | the current numbers | the status in `README.md` |
 | the first two pages for a person new to the code | `docs/start-here.md` |
 | how a token is computed, what was learned | `docs/overview.md` (20 minutes) |
-| what is open, what comes next | `docs/plan.md`: the "Overview" tables, then the plans in progress and the ideas; "Done" at its end for an item that is not there |
-| which places of the code readers found confusing, and which are open | `docs/plan.md`, "The code" |
+| what is open, what comes next | the issues: `gh issue list`; `gh issue list --label next` is what was agreed to come next. "What is open" below |
+| which places of the code readers found confusing, and which are open | [issue 289](https://github.com/okuvshynov/llama-sandbox/issues/289) |
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
 | why something was decided | the step (`docs/steps.md`) |
@@ -88,7 +88,8 @@ not depend on the tests or the tools.
 
 `docs/steps.md` is over 800 KB: never read it whole. Find the step in `docs/steps-index.md`, then
 its heading, and read that section. In comments and older documents "README step N" means its "Step N", and "PLAN.md",
-"PROCESS.md" and the like are `docs/plan.md`, `docs/process.md`.
+"PROCESS.md" and the like are `docs/plan.md`, `docs/process.md`. The plan is deleted (its open items are issues now);
+its text, with the numbered items that steps and comments cite: `git show 71cf318:ds-completion/docs/plan.md`.
 
 ## How a change is made
 
@@ -115,7 +116,7 @@ its heading, and read that section. In comments and older documents "README step
      the pull request has a new comment or review or is merged or closed. A comment is
      answered on the branch (a commit, or a reply when nothing changes), and the watch is
      started again. A question about what the code does is answered in the code; if it
-     names a pattern, it gets a row in `docs/plan.md`, "The code".
+     names a pattern, it gets a line in [issue 289](https://github.com/okuvshynov/llama-sandbox/issues/289).
   5. **The result**: when the check ends, its verdict goes into a comment on the pull
      request; if the change is a step, its lines also go into the step, as a commit on the
      same branch, and with them the rows `speed` appended to `results/speed/history.tsv`. A check that fails is said there at once, with the line that failed, and
@@ -132,7 +133,7 @@ its heading, and read that section. In comments and older documents "README step
   | results files | the rows `speed` appended to `results/speed/history.tsv`, if it ran | `results/<topic>/`, and the rows of `history.tsv` | `results/<topic>/`, with the script that made them |
   | the code of what was not kept | | | a patch in `results/<topic>/`, named in the step |
   | the status in `README.md` | no | when a baseline moves, below | when it changes a number of the status |
-  | `docs/plan.md` | a place of "The code" that is closed leaves its table | the item's status; an item that is done becomes a row of "Done" | what it opens or closes |
+  | the issues | a place of the code that is closed is ticked in [issue 289](https://github.com/okuvshynov/llama-sandbox/issues/289) | `Closes #N` in the pull request, or a comment on what is left | what it opens or closes |
 
 - **A step** says the question, what is expected, the run, the result, the decision; its
   index row the question and what was found and decided, in a line. A choice about the
@@ -161,6 +162,18 @@ its heading, and read that section. In comments and older documents "README step
   there, or give it only as one side of a comparison); a row per step in a second document.
 - **A mistake worth keeping** is an entry in "Mistakes" of the sandbox's `CLAUDE.md`, which
   every session reads. The list in `docs/process.md` is of the mistakes up to step 332.
+
+## What is open
+
+Work that is open is an issue, and no document has a list of it.
+
+- `next`: agreed to be worked on next, at most three. `idea`: not decided. `log`: a running log, not a task.
+  An issue gets `next` when the person agrees to it.
+- An issue says what is known (the steps), what to try, what was tried and is not worth trying again, and what
+  has to hold. Small related things share one issue as a checklist; not an issue an idea.
+- **What was learned is in the step,** also when nothing was kept: an issue is not reviewed, and a reader without the
+  network does not have it. So nothing that has to be known may stand in an issue alone.
+- The pull request that finishes an issue says `Closes #N`. One that finishes a part ticks its line or comments.
 
 ## Traps of this project
 

@@ -138,7 +138,7 @@ cold stays on its die until something hotter needs the slot.
 The numbers of one run are in the lines the engine prints at its end (`# prompt loads: ...`,
 `# expert cache: ...`, `# routed experts on GPUs: ...`); the current speeds are the status in
 [README.md](../README.md). In a prompt: the host waits before layer 0 and before the upper
-layers, whose loads take longer than they compute ([prefill.md](prefill.md), "Open"). In generation: a load takes a die's copy engine and a few
+layers, whose loads take longer than they compute ([prefill.md](prefill.md), "What holds it back"). In generation: a load takes a die's copy engine and a few
 milliseconds of its stream, and the pairs not yet on a die run on the CPU, which is what the
 share "generation N% on GPUs" says.
 

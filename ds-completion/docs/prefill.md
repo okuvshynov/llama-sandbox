@@ -1,8 +1,8 @@
 # How the prompt is processed (2026-12-24, step 373)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-373 for the rest); what is planned is
-in [plan.md](plan.md), item 37. What each of steps 347-360 gave, in one table:
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-373 for the rest); what is open is
+in [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274) (the loads), [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288) and [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249) (die 0's work). What each of steps 347-360 gave, in one table:
 [prefill-improvements.md](prefill-improvements.md).
 
 ## The task
@@ -270,55 +270,14 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
 - `DS_PREFILL_LAYERS=1` / `DS_PREFILL_LOAD=1` in the environment turn the paths on for any
   command, e.g. `scripts/check.py default` ([testing.md](testing.md)).
 
-## Open
+## What holds it back
 
-- Die 0's wait for the other dies is gone (0.6 s of a 30,504-token prompt after steps 357 and
-  358, about 14 ms a layer). The other three dies
-  are busy about half of the time (the table above): part of die 0's dense work can run on them. The shared expert does since step 372, which used up
-  the slack inside a unit (1.6 ms left of 6). The largest left: the units of a layer in turn on two dies, a layer's dense
-  weights loaded there as its experts are; whether a layer's units depend on each other only
-  through state that is made from the layer's input is to be checked first.
-- The fp8 kernel of step 363 waits less for memory, but by its count of instructions the
-  arithmetic is still under two thirds of its time.
-- Heat: a 30,504-token prompt ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or
-  a longer one, can lower its clock (step 363); not logged at 60,000 tokens.
-- The engram layers (1 and 14): 9.6 ms of die 0 per unit for the projection of
-  a token's 24 rows (25,600 x 6,144 weights, as many as the rest of a layer's dense part).
-- The loads of the layers above 20, which run only the prompt's last tokens: 38% of the experts loaded for
-  layers 22 to 39 are never used. Load the likely part by the placement's order, a smaller
-  share the higher the layer, and leave the rest to the CPU: by a model (step 364) about 1.8 s
-  at 6,106 tokens and 1.5 at 30,504 without the cache, 0.3 with it on huge pages. The path can
-  already run an expert on the CPU (`--prefill-layers` does), so the change is in which loads a layer
-  submits. To model first: a prompt of 1,000 to 3,000 tokens, where every layer waits for its loads.
-- The same wait from the other side: loads that run further ahead than one layer, so that the lower layers,
-  where the loaders are idle, bank loads for the upper ones. The slots for it: those of the layers the prompt has
-  finished, whose own experts it does not need again (about 110 a layer on GPUs 1-3). By a model (step 368) 768 of
-  them save 0.8-0.9 s with the plain settings and 0.6 at 30,504 tokens with the cache on huge pages, nearly
-  the whole wait there. Only with the cache, whose loads after a prompt run beside the reply: a prompt that waits for
-  its experts to come back loses what it gained. Memory left free is too little (72 slots, 0.1 s). To find
-  out first: what a reply loses while twice as many slots are being filled; and 1,000 to 6,000
-  tokens with the cache, which no trace here covers. It and the item above take from the same wait, so their gains do not add up.
-- The indexer at a long context: about 3.3 s of a 30,504-token prompt, 0.86 s in each of layers
-  2, 8 and 14 (layer 20's 1.50 s went with step 362, which runs only its last tokens' queries).
-  The scores were about 0.2 s of a layer after step 389, and step 396 made their kernel 1.5 times faster (59% of a die's nominal rate); the rest, about 0.5 s a layer, is the queries' projections, the top-k and a launch of each
-  kernel per 32 queries. What is left in the scores is not to compute most of them (a
-  threshold while scoring, with the exact repair), or keys of fewer bytes.
-- Where the loads' wait is (2.9-3.3 s of a prompt from 6,000 tokens up with the plain settings, 1.2 with the cache,
-  step 361; the way back takes 0.9 more without it): 0.3 s before layer 0; the layers from
-  about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768 borrowed
-  experts back before the first token. The loads run one layer ahead, because 768 slots hold
-  two layers; more slots are the item above on loads further ahead than one layer. With the cache the way back runs beside
-  generation (step 354); to try: the same without a cache. Whatever shortens the upper layers' compute turns into this wait until then: step
-  352 took 1.1 s of compute from a 6,106-token prompt and the prompt gained 0.14 s.
-  With the cache on, its own loads between the layers are not part of this wait (step 353).
-- What is on the dies when generation starts: the bus time the skipped layers leave could
-  load for generation (it starts cold after a long prompt).
-- The direct loads for the plain loop's prompt (15% at 1,989 tokens with the cache, step 231; the registration at startup is the cost).
-- The attention core's scores: 12.7 of the core's 23 us a token at 640 keys, bound by the reads of the keys and not by the arithmetic (step 360: a block that reads a token's keys for 8 heads only is slower). (The query's second matrix: measured in step 229, nothing to take.)
-- The loads at about 2,000 tokens: the host waits 5.7-5.8 s of 13.3 for them without the cache (step 361).
-  Most of a load there is the CPU's copy into the pinned buffer, 2.4 ms of 3.0-3.5, and its speed
-  moves the prompt by 2.5% either way; with direct loads by 0.4% (step 371).
-- About half of a unit's attention output on the other dies: 5.6% less per unit in a benchmark, at best 2.3 s of a 30,507-token prompt,
-  and the experts' loads would take part of that (step 378; not built; low priority, after faster experts and loads:
-  [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249)).
-- Why a small copy from host memory holds the main stream 3 ms (step 224).
+- **Die 0's own work** sets the pace of a long prompt; the other three dies are busy about half of the time
+  (the table above). [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288), [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249).
+- **The loads.** The host waits for them 2.9-3.3 s of a prompt from 6,000 tokens up with the plain settings, 1.2 with the cache
+  (step 361): 0.3 s before layer 0; the layers from about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768
+  borrowed experts back before the first token (with the cache that runs beside generation, step 354). The loads run one layer
+  ahead, because 768 slots hold two layers. Whatever shortens the upper layers' compute turns into this wait: step 352 took 1.1 s of
+  compute from a 6,106-token prompt and the prompt gained 0.14 s. [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274).
+- **Heat.** A 30,504-token prompt ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or a longer one,
+  can lower its clock (steps 363, 390).

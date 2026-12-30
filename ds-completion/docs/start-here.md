@@ -125,8 +125,8 @@ Two things in the code that look like more than they are:
 - **"step 101" in a comment.** The work was recorded as numbered steps, and a comment names
   the step that explains a choice. You rarely need it. When you do:
   `grep -n '^## Step 101:' docs/steps.md` and read that section only. Most comments say
-  "README step 101", as the steps were in README.md once: it is the same section. "PLAN.md" is
-  `docs/plan.md`.
+  "README step 101", as the steps were in README.md once: it is the same section. "PLAN.md" was
+  `docs/plan.md`, now deleted: `git show 71cf318:ds-completion/docs/plan.md`.
 
 ## What to read next
 

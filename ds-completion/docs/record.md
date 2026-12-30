@@ -59,7 +59,7 @@ extra work, is not a clean timing.
 **What a record does not say:** `--prefill-layers` and `--prefill-chunk`, the draft's file, the commit
 the program was built from, and which model files it read. `scripts/run_matrix.py` writes the commit, the clock and the whole
 matrix, with every option, to `matrix.txt` beside its records. What is to be added:
-[plan.md](plan.md), "The checks: what is left".
+[issue 290](https://github.com/okuvshynov/llama-sandbox/issues/290).
 
 ## Which inputs may change the output
 

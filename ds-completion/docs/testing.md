@@ -2,7 +2,7 @@
 
 What checks this engine: what to run, what "correct" means here, the terms, and every test with
 what it tests, what it is compared against, what it needs and how long it takes. What is left to
-do about the checks: [plan.md](plan.md), "The checks: what is left".
+do about the checks: [issue 290](https://github.com/okuvshynov/llama-sandbox/issues/290).
 
 Times are from this machine at sclk 6 with the model in the page cache. "Measured at step N"
 names the results file's step; times without a step are in `results/dist/testing-times.txt`.

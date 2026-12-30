@@ -14,7 +14,7 @@ an extrapolation or an inference, the text says so.
 
 **Since then** (the rest is as written that day, but for the notes that name a later step): recommendation 1 is `scripts/model_cache.py` (step 204);
 the speculation "experts on huge pages we own" exists as an option, the model's files in the pool of 2 MiB pages, and
-registers in half a minute (step 323, `DS_MODEL`); step 86's rule still holds. What is open: [plan.md](plan.md), "The load".
+registers in half a minute (step 323, `DS_MODEL`); step 86's rule still holds. What is open: [issue 285](https://github.com/okuvshynov/llama-sandbox/issues/285).
 
 ## Summary
 

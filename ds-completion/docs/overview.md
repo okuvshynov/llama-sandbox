@@ -2,7 +2,7 @@
 
 A ~20-minute read: what was built, how it works, what we measured and what we learned, as
 things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
-[docs/steps.md](steps.md). What is open: [docs/plan.md](plan.md). Operand types and accumulation:
+[docs/steps.md](steps.md). What is open: [the issues](https://github.com/okuvshynov/llama-sandbox/issues). Operand types and accumulation:
 [docs/numerics.md](numerics.md).
 
 ## 1. Goal and scope
