@@ -16585,3 +16585,8 @@ all lanes read one address. So 50% was the most this kernel could reach, however
 |---|---|
 | `scripts/tidy.sh`, `scripts/check.py unit` (with `bench-index-cands 0`) | 0 findings; all checks passed |
 | the compiled code | no DPP instruction within two instructions of a write to the register it takes from a neighbour (the hardware's rule; the compiler does not look into inline assembly) |
+| `scripts/check.py default` | all checks passed (535 s, the first load after a boot in it) |
+| `scripts/check.py speed` | all checks passed. The prompt 356.6 t/s at 6,106 tokens and 554.3 at 30,504; the last step's run had 356.1 and 547.6 (+0.1%, +1.2%, a run each: inside the noise, not claimed). Generation 51.80 against 52.23 (-0.8%, the same within 2%); the held-out prompts are too short for the indexer to run |
+| `DS_IDX_CHECK=1`, 30,507 tokens and 200 generated | 99,147 queries against the one-query kernels (10,050 with candidate blocks, 3,034 masks): 0 differ |
+
+Not measured: the engine at the long contexts where the gain is expected (`scripts/check.py session`, 45 minutes, when the person asks for it).
