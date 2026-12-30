@@ -104,7 +104,6 @@ Live ones say what holds today and change with the code. The history is not brou
 | [docs/requests.md](docs/requests.md) | `--requests`, the protocol between the engine and the server |
 | [docs/record.md](docs/record.md) | `--record`: a run as one JSON object |
 | [docs/rocprof.md](docs/rocprof.md) | the GPU side under AMD's profiler |
-| [docs/attempts.md](docs/attempts.md) | how a weaker model is set to work on a task here, and how its path is read |
 | [scripts/README.md](scripts/README.md) | the scripts still in use |
 
 **History**
