@@ -16688,3 +16688,30 @@ All 8 prompts were slower with the rule off, by 0.8 to 14%, and the replies were
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 400: where a prompt's time goes today
+
+**The question.** The table in `docs/prefill.md` was made from step 363's traces: before the shared expert went to the other dies (step 372), before the cache kept a prompt's loaded
+experts (step 373) and before the last layer stopped loading (step 393), and with the plain settings only. What is it today, and with the fastest settings?
+
+**The run** (`results/prefill/1230-traces/run.sh`; release 1214, sclk 6 at each run's start and end, 9 minutes): prompts of 1,989, 6,106 and 30,504 tokens, each traced once with `--prefill-load`
+and the placement ("plain") and once with `scripts/fastest.sh`; `scripts/trace_prefill.py` on each. In seconds:
+
+| | 1,989: plain | fastest | 6,106: plain | fastest | 30,504: plain | fastest |
+|---|---|---|---|---|---|---|
+| the prompt (traced) | 13.5 | 9.6 | 17.6 | 14.9 | 55.1 | 53.4 |
+| die 0's own work | 5.3 | 5.7 | 11.7 | 12.1 | 49.1 | 49.7 |
+| die 0 waiting for the other dies | 0.5 | 0.5 | 0.7 | 0.7 | 0.9 | 1.2 |
+| the host waiting for loads between layers | 6.3 | 3.0 | 3.7 | 1.4 | 3.0 | 1.2 |
+
+- **A long prompt is still die 0's own work:** 93% at 30,504 tokens with the fastest settings. Per token, plain settings: 1.85 ms in step 363, 1.61 now.
+- **A short one is the loads:** at 1,989 tokens with the fastest settings two of the three dies load for the whole prompt. The cache's direct loads (1.9-3.0 ms each against
+  3.2-3.7) are most of what the fastest settings gain there.
+- **The more tokens, the less the settings matter:** 3.9 s of difference at 1,989 tokens, 2.7 at 6,106, 1.7 at 30,504.
+- The traced speeds (147, 348 and 553 t/s, plain) are within 3% of the status's untraced ones: one run each, so no cost of tracing is claimed.
+
+**Decision:** `docs/prefill.md` has these numbers. Nothing in the engine changes; what they say about what to try next is what issues 274 (the loads) and 288 (die 0) say already.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |

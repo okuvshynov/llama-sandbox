@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-24, step 373)
+# How the prompt is processed (2026-12-30, step 400)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-373 for the rest); what is open is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-400 for the rest); what is open is
 in [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274) (the loads), [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288) and [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249) (die 0's work).
 
 ## The task
@@ -14,16 +14,17 @@ the first part in one of three ways and always ends with `decode(last token)`.
 The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. (The words for
 the layers' attention, kv source, compressor, indexer, reader, candidate blocks, and the pre-mix: [overview.md](overview.md), section 3.) Die 0
 does the dense work of every layer (attention, router, shared expert). The routed experts run
-where they are: on a die that holds them (6,484 of the 15,360 with `placements/study30.txt` and no draft, 6,058 with it) or
+where they are: on a die that holds them (6,484 of the 15,360 with `placements/study30.txt` alone, 6,060 with the draft and the split head) or
 on the CPU.
 
-| | option | 1,989 tokens | what limits it |
-|---|---|---|---|
-| chunk by chunk | (default) | 69 t/s | the CPU's experts |
-| layer by layer | `--prefill-layers` | 67 | the same; a step towards the next |
-| layer by layer, experts loaded (a prompt of 700 tokens or more) | `--prefill-load` | 134 in step 233 (today's: the status in README.md) | at this length the loads; from 6,000 tokens die 0's dense work (95% of the time at 30,504) |
+| | option | what limits it |
+|---|---|---|
+| chunk by chunk | (default) | the CPU's experts |
+| layer by layer | `--prefill-layers` | the same; a step towards the next |
+| layer by layer, experts loaded (a prompt of 700 tokens or more) | `--prefill-load` | at 2,000 tokens the loads; from 6,000 die 0's dense work |
 
-The three give the same bytes. Plain generation is 22 t/s.
+The three give the same bytes. Their speeds are in the status in [README.md](../README.md); layer by layer without the loads is
+1-3% slower than chunk by chunk (step 215).
 
 ## Chunk by chunk (the default)
 
@@ -120,9 +121,6 @@ Differences from the chunk path:
   (nothing of it is kept);
 - with `--log-routing`, or a chunk shorter than the draft's window, the chunk path runs.
 
-By itself this is 1-3% slower (measured in step 215, with the
-copies on the main stream; step 224 changed nothing here).
-
 ## With the experts loaded (`--prefill-load`, steps 216, 219, 230-232)
 
 The layer-by-layer path, and no expert runs on the CPU or on die 0: before a layer runs, its
@@ -165,24 +163,15 @@ had found nothing in single runs). In a trace die 0's expert row keeps a span pe
   (`Runtime::LayerPart`): without a cache, or for the units it does not count, a unit computes its window KV
   only; for the units it counts, the attention and the router as well.
 
-Per prompt about 10,600 loads (none for the last layer, step 393) and 768 on the way back, 213 GB over the bus, whatever the length.
-The host waits 2.9-3.3 s for them in all at 30,504 and at 6,106 tokens, 1.2 with the cache (step 361's traces), nearly all of it in the
-layers above 20, which run few tokens (0.3 s before step 347); at 2,000
-tokens 5.7-5.8 s of 13.3 without the cache: a faster prompt of that length waits for the bus. The way back
-takes under 1 s; with the cache the host does not wait for it (step 354: the pairs enter the
-table as their loads finish, in the reply's first tokens; `DS_REFILL_WAIT=1`: it waits). A short prompt waits for the bus: with the cache, the draft and speculation
-(step 232) the loads are a floor of 11.2 s (87 tokens: 11.2 s against 1.5 chunk by chunk),
-and the two paths cross at about 720 tokens. So with `--prefill-load` a prompt of fewer than
+Per prompt about 10,600 loads (none for the last layer) and 768 on the way back, 213-215 GB over the bus, whatever the length.
+How long the host waits for them: "Where the time goes now". The way back takes 0.9 s; with the cache the host does not wait
+for it (step 354: the pairs enter the table as their loads finish, in the reply's first tokens; `DS_REFILL_WAIT=1`: it waits).
+
+A short prompt waits for the bus: the loads are a floor of about 9 s with the fastest settings (step 398), where 422 tokens chunk by
+chunk take 2.9. So with `--prefill-load` a prompt of fewer than
 700 tokens runs chunk by chunk (`--prefill-load-min N`; 0: every prompt loads;
 `DS_PREFILL_LOAD=1` has no least length). The count is of the tokens the prompt runs: on
 the server, the new ones after what the context keeps.
-
-By length, before step 347 (since then: the status in README.md; at 30,504 tokens the skip is 1.82 times every layer in the same session, 94.9 s against 173.4): 134 t/s at 1,989 tokens, 203 at 6,106,
-176 at 30,504, against 70, 84 and 77 chunk by chunk.
-
-By the GPU clock (step 233; everything else here is at sclk 6): 170 / 203 / 205 t/s at sclk
-2 / 6 / 8 at 6,106 tokens; 1,989 tokens with the cache 145 / 162 / 163, without it 130-134
-at any level.
 
 One stream per die for the experts, and no second one: a second stream on a die slows the
 loads to it (step 219; the reason is not known).
@@ -195,39 +184,32 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
   layers done (they are not read again in the prompt), at up to `--cache-loads` per second.
 - The prompt's loads go through the cache's loader (one stream per die, the direct path from
   the registered mapping) and are served before the swaps.
-- With the draft and speculation, before step 347 (since then: the status in README.md): 201.6 t/s at 6,106 tokens and 162 at 1,989 (chunk by chunk
-  111 and 70); generation after it 38.9 against 39.8 t/s over 300 tokens, and 32.5 against
-  34.1 (at 1,989 tokens the swaps get little time in the prompt).
 
 ## Where the time goes now
 
-`--prefill-load`, per prompt token (step 363's traces, from before step 372 moved the shared expert off die 0;
-`results/prefill/1222-fp8-ahead/`, one run each from a cool start; a layer from 20 up runs only the
-prompt's last tokens in full, so its time is spread over all of them):
+Step 400's traces (`results/prefill/1230-traces/`, one run each), seconds. "Plain" is `--prefill-load` with the placement, "fastest"
+`scripts/fastest.sh`:
 
-| | 6,106 tokens | 30,504 tokens |
-|---|---|---|
-| wall (traced) | 2.24 ms | 1.87 ms |
-| die 0's own work | 2.11 | 1.85 |
-| die 0 waiting for the other dies' experts | 0.09 | 0.02 |
-| the host waiting for loads between layers | 0.54 | 0.10 |
-| dies 1-3 busy with experts | 48-53% of the time | 46-51% |
+| | 1,989 tokens: plain | fastest | 6,106: plain | fastest | 30,504: plain | fastest |
+|---|---|---|---|---|---|---|
+| the prompt (traced) | 13.5 | 9.6 | 17.6 | 14.9 | 55.1 | 53.4 |
+| the layers running | 6.1 | 6.4 | 12.6 | 13.2 | 50.5 | 51.4 |
+| of it die 0's own work | 5.3 | 5.7 | 11.7 | 12.1 | 49.1 | 49.7 |
+| of it die 0 waiting for the other dies | 0.5 | 0.5 | 0.7 | 0.7 | 0.9 | 1.2 |
+| the host waiting for loads between layers | 6.3 | 3.0 | 3.7 | 1.4 | 3.0 | 1.2 |
+| dies 1-3 busy with experts, of the layers' time | 46-52% | 46-52% | 54-60% | 54-61% | 57-62% | 56-64% |
 
-- (Before step 372, which took the shared expert off die 0 in the layers of 16 units or more: a unit from 20.3 ms to 18.1.)
-- Die 0's work at 30,504 tokens: the attention output 0.39, the attention core 0.45, the
-  query 0.21, the shared expert 0.18, the stream mixing 0.19, the indexer 0.11, the router
-  0.09, the engram layers 0.08, the compressor 0.05. At 6,106: 0.47, 0.52, 0.25, 0.22, 0.24,
-  0.06, 0.12, 0.08, 0.05. The indexer grows with the length. (Step 369 took 0.03 of the stream mixing at 30,504,
-  the engram rows' copy that was counted there.)
-- Die 0's own work sets the pace of every layer below 20: since step 358 the other dies'
-  experts take less than half of a layer's time, and die 0 waits for them 0.6 s of a
-  30,504-token prompt (5.2 s before step 357, 2.5 before step 358): about 14 ms in every layer,
-  layer 0 too.
-- A unit of 256 tokens: die 0's cycle is 23 ms in a reader layer (step 357's traces); a die's
-  experts about 11 ms since step 358 (an expert's weights decoded once for its tokens of the
-  unit; 17.5 ms before), and the rows are in die 0 2.0-2.4 ms after the last die ends (step 351).
-- Every token in every layer, before step 347 (step 229's traces, `results/trace/prefill-228/`):
-  5.16 ms at 6,106 tokens, die 0's own work 4.43, its wait for the dies 0.61.
+- **At 30,504 tokens die 0's own work is 93% of the prompt** with the fastest settings, at 6,106 81%. ms per token at 30,504: the attention core 0.45,
+  the attention output 0.40, the query 0.21, the stream mixing 0.17, the router 0.10, the engram layers 0.08, the
+  indexer 0.06, the compressor 0.05, the rest 0.11. The indexer grows with the length.
+- **By layer at 30,504:** 2.1-2.3 s in most layers below 20, 3.0 in 2 and 8 (a compressor and an indexer), 2.7 in layer 1 (engram) and 4.2 in 14 (both).
+  Layer 20 takes 0.7 s and the 19 above it 3.0 together: they run only the prompt's last tokens.
+- **A unit of 256 tokens** is about 18 ms of die 0 in a layer below 20, and 9 to 16 of another die's.
+- **At 1,989 tokens the loads set the pace:** with the fastest settings dies 2 and 3 load from the first moment to the last. Every
+  layer up to 38 but two waits for its loads.
+- **In longer prompts the host waits** 0.3 s before layer 0, and in the upper layers, which compute in less time than their
+  loads take: from about layer 21 up with the plain settings, from 26 with the cache, whose loads are faster (1.9-3.0 ms each against
+  3.2-3.7: no copy by the CPU).
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
 
 On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.md), "Prompt").
@@ -240,10 +222,10 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
   ("prompt layer 35: 768 tokens"); a kv source that also ran earlier tokens through its
   compressor alone adds them ("prompt layer 20: 2560 tokens (+3545 compressor)"), and the
   span's arguments give the prompt's length ("prompt tokens"). The reader's per-layer t/s uses
-  the layer's own count; the totals at the end are per token of the prompt. Traces stored
-  before this change name the prompt's length in every layer, so their upper layers' t/s reads
-  too high (the reader cannot know better). Stored traces: `results/trace/prefill/` (chunk by chunk),
-  `results/trace/prefill-356/` (step 356's, the newest kept whole; of the steps since, the reader's tables: `results/prefill/1220-expert-tokens/`, `1221-expert-groups/`, `1221-home-idle/`, `1221-attn-core/`; step 228's: `prefill-228/`; step 219's: `prefill-home/`; step 217's: `prefill-load/`).
+  the layer's own count; the totals at the end are per token of the prompt. The prompt's last token is the span
+  `decode (the prompt's last token)` after them. Stored traces: `results/prefill/1230-traces/` (with the loads, the fastest
+  settings) and `results/trace/prefill/` (chunk by chunk). Older ones with the loads are in `results/trace/prefill-*`; they name the prompt's
+  length in every layer, so their upper layers' t/s reads too high.
 - Slow loads: the same script gives each die's mean and median time per load, and the loads over 10 times
   the median. One to three a die at the prompt's start are usual. Many of them, or a mean far over the median, mean that
   something shares a copy engine or a hardware queue with the loads. The rule: a copy that waits long (a unit's
@@ -271,12 +253,10 @@ On the chunk path the CPU's experts set the pace (step 211; [timing.md](timing.m
 
 ## What holds it back
 
-- **Die 0's own work** sets the pace of a long prompt; the other three dies are busy for about 12 of
-  a unit's 17 ms since they run the shared expert too (steps 372, 378; the table above is from before). [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288), [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249).
-- **The loads.** The host waits for them 2.9-3.3 s of a prompt from 6,000 tokens up with the plain settings, 1.2 with the cache
-  (step 361): 0.3 s before layer 0; the layers from about 28 up, which compute in 0.1-0.3 s where their 285 loads take 0.36; the 768
-  borrowed experts back before the first token (with the cache that runs beside generation, step 354). The loads run one layer
-  ahead, because 768 slots hold two layers. Whatever shortens the upper layers' compute turns into this wait: step 352 took 1.1 s of
-  compute from a 6,106-token prompt and the prompt gained 0.14 s. [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274).
+- **Die 0's own work** in a long prompt. The other dies have 2 to 9 ms of a unit's 18 left, so moving more of it to them gains little: the
+  attention's output shared out was 5.6% less per unit in a benchmark (step 378). [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288), [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249).
+- **The loads**, of a prompt of 700 to 4,000 tokens above all: whole layers are loaded, whatever the prompt uses of them.
+  They run one layer ahead, because 768 slots hold two layers, and whatever shortens the upper layers' compute turns into a wait for
+  loads: step 352 took 1.1 s of compute from a 6,106-token prompt and the prompt gained 0.14 s. [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274).
 - **Heat.** A 30,504-token prompt ends with die 0 at about 90 C (limit 100). Two such prompts in a row, or a longer one,
   can lower its clock (steps 363, 390).
