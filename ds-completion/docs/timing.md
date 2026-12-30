@@ -66,7 +66,7 @@ The server adds nothing measurable per token (steps 152-154).
 | accepting a request | 12-54 ms at 15,000-153,000 tokens of context (step 395) |
 
 A request that goes on from the last one runs only its new tokens, and a new conversation can start from a saved point
-([server.md](server.md)).
+([requests.md](requests.md), "A kept context").
 
 ## The start
 
