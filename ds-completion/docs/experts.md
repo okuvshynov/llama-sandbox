@@ -103,7 +103,9 @@ no expert kernel (step 359).
 
 Per prompt, whatever its length: about 10,600 loads and 768 at the end, 215 GB over the bus. A
 layer from 20 up runs its experts only for the prompt's last tokens (steps 347, 362) but loads
-all its pairs; the last layer, 39, runs none and loads none (step 393).
+all its pairs. The last layer, 39, runs none and loads none (step 393): what a layer's experts give is read by the next
+layer, and after the last one only by the output head, to choose the next token. In a prompt the next token is known. Only
+the prompt's last token needs the head, and it runs alone afterwards, as a generated token does.
 
 ### 3. Generation
 
