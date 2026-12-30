@@ -8,6 +8,9 @@ the program that starts it, such as the HTTP server ([server.md](server.md)), an
 Not with `-p`, `-f`, `-i`, `--chat`, `--think`, `--record`. stdout is the protocol alone; the engine's own lines (`# ...`) go to stderr.
 After the load the engine says `ready`.
 
+`--chat` and `--think` only wrap a text in the chat template, and here the prompt comes wrapped. So whether the model reasons is in the prompt: one that
+ends in `<think>` gets the reasoning, `</think>` and the answer; one that ends in `</think>` gets the answer at once. To the engine both are the same.
+
 ## A request
 
     gen n=N [temp=T] [top_p=P] [seed=S] [keep=0|1] bytes=B [spans=K]
