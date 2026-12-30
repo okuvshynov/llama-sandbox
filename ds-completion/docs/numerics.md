@@ -16,7 +16,8 @@ only by summation order.
 ## Why fp8/fp4 can be exact on fp16 hardware
 
 Every e4m3 value is exactly representable in fp16 after a power-of-two shift, so decoding is a
-bit operation: an e4m3 code `<< 7`, read as fp16, is the value x 2^-8 (subnormals included).
+bit operation: the code's sign goes to bit 15 and its other seven bits to bits 13-7, and the pattern read as fp16 is
+the value x 2^-8 (subnormals included; `e4m3x4_to_half2x2` in `src/fp8_gemv.hip`).
 (The routed experts, fp4 x fp8, are summed in integers instead: "Routed experts" below.)
 
 An fp16 x fp16 product has at most 22 significant bits, so it is exact in fp32. Block scales are
@@ -38,29 +39,34 @@ Fake quantization (the reference's rounding points): activations before every fp
 (e4m3, ue8m0 per 32); window KV (fp8); compressed KV (fp4 with an e4m3 scale per 16); indexer
 q/k (fp4, e8m0 per 32).
 
+The draft (`src/dspark.cpp`) uses the same kernels.
+
 ## Routed experts
 
-Every expert's output has the same bits on any die and on the CPU (`src/canon_dot.h` has the specification,
-README steps 28, 31, 80), and a token's experts are added in the router's order. That is what lets the
-adaptive cache move experts while decoding, speculation match plain decoding under it (and what let two
-machines print one machine's bytes, README step 111).
-
-Until step 366 this was the option `--canon`; without it "fast" kernels summed in an order of their own
-on each device, so the output depended on where an expert ran. Both are as close to the reference: in a layer
-given the reference's own input they differ in the last bits of fp32 (step 365). The fast kernels are gone; the last commit
-with them is badbccd.
+Every expert's output has the same bits on any die and on the CPU: `src/canon_dot.h` has the specification of the
+products and their sum, `src/canon_math.h` that of the activation. A token's experts are added in the router's order.
+So the output does not depend on where an expert runs, and the adaptive cache can move experts while decoding. (Why these are the only
+numerics, and what they cost: steps 365 and 366.)
 
 ## Why fp16 and not fp32 for the dense fp8 weights
 
 - **The results are the same:** the products are exact either way.
 - **Fewer instructions:** `v_dot2` does two multiply-adds per instruction, and fp16 needs fewer
   bit operations to decode.
-- **Less to read:** 1 byte per weight instead of 2 (bf16) or 4 (fp32), with a cheap decode.
+- **Less to read:** 1 byte per weight instead of 2 (fp16) or 4 (fp32), with a cheap decode.
 
 ## Against the official model
 
-The reference prescribes the same fake-quantization points and fp8 matmuls with fp32
-accumulation (fp8 tensor cores on newer GPUs). Our reference runs are the CPU in fp32. The only
-remaining difference is summation order: per-layer errors are ~1e-7, apart from occasional fp8
-rounding flips at near ties. End to end the top token is the reference's at 16 of 17 steps (the miss is a near tie), with a
-median KL of ~1e-5.
+The reference prescribes the same fake-quantization points, and fp8 matmuls with fp32 accumulation (fp8 tensor cores on
+newer GPUs). It computes the rest in bf16, where we have fp32; its fp32 variant ([testing.md](testing.md), "Terms")
+differs from us by the summation order alone.
+
+What the differences come to (step 365):
+
+| compared with | a layer's output, given the reference's input: relative error, median and largest | the top token, end to end |
+|---|---|---|
+| the fp32 variant, 12 tokens | 1.2e-5, 1.4e-2 | the same in 5 of 5 steps |
+| the real one, 202 and 1,102 tokens | 2.3e-2, 1.6e-1 | the same in 14 of 14 |
+| the real one, 20,002 tokens | | the same in 7 of 9, both misses near ties |
+
+Fp8 rounding magnifies the last bits: a value that lies near the middle of two fp8 steps goes to the other one, 6 to 12% away.
