@@ -1,4 +1,4 @@
-# ds-completion: overview (2026-12-24)
+# ds-completion: overview (2026-12-30)
 
 A ~20-minute read: what was built, how it works, what we measured and what we learned, as
 things are today. How to run it: [QUICKSTART.md](../QUICKSTART.md). Where the time goes, one page: [docs/timing.md](timing.md). Every step and number in detail:
@@ -29,15 +29,13 @@ allows, with **outputs that match the official reference implementation**. One m
 Speed: the status in [README.md](../README.md) has today's numbers: generation with the cache, on the static placement and
 plain, the prompt on both of its paths, the start. For scale, the model on the CPU alone runs at
 3.5 t/s (llama.cpp with the model's pull request, and our first implementation; steps 2-3), and
-a prompt started from its own routing, a bound no request can have, 24% above the status's
-mean (step 325).
+a prompt started from its own routing, a bound no request can have, 24% above the same
+settings with the default start (step 325).
 
-Sampled (temperature 1, top-p 0.95; README steps 149-151): 43.1 t/s mean on the same prompts
-against 44.9 greedy in the same session. The loss is the draws (~0.5 ms each on the host), not
-acceptance: as many drafts are accepted as with greedy decoding.
+Sampled (temperature 1, top-p 0.95): 50.2 t/s on the same prompts against 53.3 greedy, on one engine (step 398).
 
-Through the server (README step 153): one request of the benchmark it was written for, 1,305
-prompt tokens and 42,960 tokens of reasoning ending in a tool call, at 38.5 t/s: 19 minutes.
+A real session, 41 requests to 257,000 tokens of context: 198,000 new prompt tokens in 9.3 minutes and
+59,000 tokens of replies in 24.9, 39.7 t/s (step 396).
 
 The fastest settings per job: [running.md](running.md).
 
@@ -80,11 +78,11 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   block before has computed (the *pre-mix*).
 - **Routed experts on GPUs** (`src/expert_pool.hip`, `src/fp4_moe.hip`): each die holds a pool of
   expert slots (18.8 MB each). A placement file ranks (layer, expert) pairs by how often the router
-  chose them in a 30-prompt study; at startup the top ones that fit are uploaded (6,058 of the 15,360 experts =
-  39.4%, with the draft at the default context; the rest of the dies' memory: [timing.md](timing.md), "Memory"). The fp4 kernel is exact too: a block's products are summed as integers, so an expert gives the same bits on any die and on the CPU ([numerics.md](numerics.md)).
+  chose them in a 30-prompt study; at startup the top ones that fit are uploaded (6,060 of the 15,360 experts =
+  39.5%, with the draft at the default context; the rest of the dies' memory: [timing.md](timing.md), "Memory"). The fp4 kernel is exact too: a block's products are summed as integers, so an expert gives the same bits on any die and on the CPU ([numerics.md](numerics.md)).
 - **Routed experts on the CPU** (`src/cpu_moe.cpp`): an AVX-512 kernel reading the mxfp4 weights in
-  place from the memory-mapped GGUF; exact; a cold call ~0.25-0.3 ms per expert after the
-  runtime's wait for the GPU (README steps 77-82: neither DRAM nor arithmetic alone sets it).
+  place from the memory-mapped GGUF; exact; a call after the
+  runtime's wait for the GPU ~0.28 ms for one expert, ~0.21 each for six (step 386; neither DRAM nor arithmetic alone sets it, steps 77-82).
 - **Per layer, the split:** a dispatch kernel sorts the router's 6 experts into one list per die
   and one for the CPU. One 20 KB copy brings the input and lists to host memory; dies 1-3 get it
   from there (cards are not peer-connected), GPU 0 runs its own list next to the shared expert,
@@ -97,14 +95,14 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   tokens, each token seeing only the state it would see alone. Every result bit-identical to token by token. With `--prefill-load`
   (README steps 215-233): layer by layer, each layer's experts loaded onto dies 1-3 before it
   runs, no expert on the CPU; the layers above the last source of compressed KV (layer 20) run
-  the prompt's last tokens only (step 347), and that layer only its compressor for the tokens
-  before its own last ones (step 362). Die 0 then does the dense work, but for a long prompt's shared expert
+  the prompt's last tokens only (step 347), that layer only its compressor for the tokens
+  before its own last ones (step 362), and the last layer no expert but for the last token (step 393). Die 0 then does the dense work, but for a long prompt's shared expert
   (step 372: on dies 1-3), and sets the prompt's pace; dies 1-3 run the experts, an expert's weights decoded once for its tokens of a
   unit (step 358) ([prefill.md](prefill.md)).
 - **Speculative decoding** (`src/dspark.cpp`, `Runtime::verify/commit`): the release's DSpark
   draft (3 small layers reading the main model's layers 37-39, 8.0 GB on GPU 0) guesses the
-  next 5 tokens, 3-8 ms per step. The main model then runs [last token, guesses] as one chunk:
-  projections, the head and the expert block read their weights once for all tokens; attention
+  next 5 tokens, ~6 ms per step. The main model then runs [last token, guesses] as one chunk:
+  projections, the head (its rows split over the four dies with `--split-head`) and the expert block read their weights once for all tokens; attention
   runs for all its tokens in one launch, each seeing only the positions before it. The longest correct prefix plus the model's own next token
   is kept, the rest rolled back (window slots, compressor state). How many guesses to verify is
   chosen per step from the draft's confidence head, which turned out to be calibrated: the n
@@ -116,8 +114,8 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   and accepts a draft if it is that token.
 - **Requests and the server** (`--requests`, `server/ds_server.py`): the engine reads a whole
   rendered prompt and its settings from stdin, goes on from its context if the prompt starts
-  with all of it and from an empty one otherwise (the same reply either way), and writes the
-  reply's tokens as lines. The server in front converts an API request to the model's own
+  with all of it, else from a saved point (what the last conversations share, as a system prompt with tools) or from an empty
+  one, and writes the reply's tokens as lines ([requests.md](requests.md) has the one case in which that can change a reply). The server in front converts an API request to the model's own
   message format and lets the model's `encoding.py` render the prompt (system block, tools,
   reasoning effort) and parse the reply (reasoning, text, tool calls). One request at a time;
   a signal cancels a request whose client left.
@@ -179,8 +177,8 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
   bought little at step 27, when CPU expert misses were half of a verify step: level 2 -> 8 gave +8% plain,
   +9% `--spec`, for ~30% more power (a later sweep: [timing.md](timing.md)); level 0 was slower at the same energy per
   token as level 2.
-- **Sampling at temperature 1 did not lower the draft's acceptance** on the held-out prompts
-  (2.80 tokens per step against 2.58 greedy; predicted: clearly fewer). The model is sure of
+- **Sampling at temperature 1 hardly lowers the draft's acceptance** on the held-out prompts
+  (2.80 tokens per step against 2.58 greedy in step 150, 3.04 against 3.25 in step 398, other texts each time; predicted: clearly fewer). The model is sure of
   most tokens, and where it is not, the draft was often wrong under greedy decoding too
   (README step 150).
 - **129,280 scalar `exp` calls are a millisecond.** A draw from the whole vocabulary cost more
@@ -203,7 +201,7 @@ token -> embedding (host) -> 40 x [ engram (layers 1, 14) -> attention block -> 
 the cache: a step is a draft and a verify, and yields about four tokens on code and structured
 text, three on chat and a little over two on Chinese and Japanese. Die 0's dense work
 (attention, the shared expert, hyper-connections) is about two thirds of a verify step and
-its wait for the CPU's experts a quarter; in a reply's first steps, before the cache has
+its wait for the CPU's experts a sixth to a quarter; in a reply's first steps, before the cache has
 followed the prompt, that wait is about three times as long. Sampling adds one draw per
 accepted draft and one more.
 
@@ -286,6 +284,10 @@ Also the product's: `scripts/serve.sh` and `scripts/chat.sh` (the two ways to st
 | `tests/test_fakequant.cpp`, `tests/test_topk.cpp` | the host rounding functions (`src/fakequant.cpp`) and the indexer's selection against the reference's, bit for bit |
 | `tests/data/e2e/`, `tests/data/fq/` | what the checks compare with, in git: golden sets cut to tokens and logits with the expected hashes (`ref/trim_golden.py`, step 187); the rounding test's vectors; `tests/data/cases/expected.json`, the expected token ids of `tests/cases_check.py` (steps 188, 205-206); `tests/data/speed/baseline.tsv` and `prefill.tsv`, the speed check's baselines |
 | `tests/*_check.py` | the checks `scripts/check.py` runs that are more than one command: one interactive session in a fresh process, and the prompt's tokens of `--chat`, `--think`, `-i` and a raw prompt for a user's text that spells special tokens (`outputs_check.py`, step 340; until step 206 also the product's outputs in one load, now cases), tokens per second for generation and the prompt, and the table of them by commit (`speed_check.py`, steps 190 and 225), sessions (`sessions_check.py`), a matrix against stored records (`matrix_check.py`; by hand since step 207), one run against a hash (`record_check.py`) (steps 188, 190) |
+| `tests/moves_check.py`, `tests/expert_log_check.py` | the experts' moves around long prompts, one cancelled: every slot in use and no expert in two; an experts' log against the rules of [experts.md](experts.md) |
+| `tests/session_check.py`, `tests/token_diff.py` | a real session of 41 requests against its logged replies, to 257,000 tokens of context; the first token at which two runs of a request computed something else, from their token records |
+| `tests/test_row_picks.cpp`, `tests/kernel_regs_check.py` | the kernel that reads a greedy step's logits, against the host; that some kernels keep no registers in memory |
+| `tests/status_check.py`, `tests/boot_test.py`, `tests/session_trace_test.py` | the documents' speeds are the stored ones; `scripts/boot` and `scripts/session_trace.py` without the machine or the model |
 | `tests/engine.py`, `tests/cases_check.py`, `tests/data/cases/` | checks as a table of cases: one `--requests` engine per configuration takes the cases one after another, each reply against stored token ids (step 205); `default`'s product outputs are its cases (step 206), the sampling matrices of `complete` (step 207) and the sessions' single runs (step 208); `engine.py` is what such checks share |
 | `ref/` | the Python reference, golden export, weight checks, logits comparison |
 
@@ -297,6 +299,7 @@ Also the product's: `scripts/serve.sh` and `scripts/chat.sh` (the two ways to st
 | path | what |
 |---|---|
 | `tools/ds_inspect.cpp` | load the model, or some layers, through the real loader and show what it found |
+| `tools/ds_tokenize.cpp` | a prompt's token ids, for `tests/tokenize_check.py` |
 | `tools/bench_*` | benchmarks of each kernel and of the loader, CPU and GPU (the Makefile knows which need `HIP=1`) |
 | `tools/reg_probe.cpp` | how fast the expert tensors would register with the GPUs in this state of the page cache, from a sample, per shard (step 204); `scripts/model_cache.py` reads it |
 | `scripts/` | the tools still in use ([scripts/README.md](../scripts/README.md)): the checks as fixed runs (`check.py`, step 186), the runner of a matrix of runs (`run_matrix.py`) and the reader of their records (`records.py`; README steps 128-129), the chat launcher (`chat.sh`), the held-out measurement (`spec-measure.sh`), the trace tools, `route_stats.py`, the Mac Pro's fans and GPU clock (`fans_full.sh`, `set_vega_freq.sh`). A script written for one step lies with its results under `results/` (README step 130) |
