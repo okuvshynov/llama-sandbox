@@ -147,6 +147,8 @@ What was measured before the table, from step 6 on for generation and step 36 fo
 `results/speed/backfill.tsv`, collected from the steps' results by `results/speed/backfill.py`.
 `scripts/speed_page.py` (run by the check at its end) writes `data/speed-page/index.html` from the
 two tables: the prompt's speed and generation's by commit, with the switch from release 1017 to 1214 marked, and the points;
+from `results/speed/fixed-prompt.tsv` one prompt of 30,507 tokens on the workstation with huge pages (the person's runs in
+[issue 188](https://github.com/okuvshynov/llama-sandbox/issues/188), only those with the default settings: a new comment there is a line a run, by hand);
 and from `results/speed/session.tsv` the long session's, its first run beside its latest. That file is published as
 the artifact <https://claude.ai/artifact/8FdxLAnKUSZzNXmKEcU2EZ> (slug
 `3abb2837-6a8a-490b-a417-10690423a73e`); publishing is not part of the check: it is done from a
