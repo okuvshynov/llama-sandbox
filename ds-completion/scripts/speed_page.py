@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The page of results/speed/history.tsv, backfill.tsv and session.tsv: prompt and generation speed by commit (README step 225), and a long session's.
+"""The page of results/speed/history.tsv, backfill.tsv, fixed-prompt.tsv and session.tsv: prompt and generation speed by commit (README step 225),
+one prompt on the workstation with huge pages, and a long session's.
 
   scripts/speed_page.py [--out FILE]      default data/speed-page/index.html (data/ is not in git)
 
@@ -41,6 +42,19 @@ def sessions():
     return list(runs.values())
 
 
+def fixed():
+    """one prompt run by hand on the workstation with huge pages (issue 188): a point per pull request, the mean of its runs and their range"""
+    lines = [l.rstrip('\n').split('\t') for l in open('results/speed/fixed-prompt.tsv') if l.strip() and not l.startswith('#')]
+    points = {}
+    for r in (dict(zip(lines[0], f)) for f in lines[1:]):
+        p = points.setdefault(r['pr'], {'pr': r['pr'], 'commit': r['commit'], 'date': r['date'], 'reserve': r['reserve_gb'], 'prompt': [], 'gen': []})
+        p['prompt'].append(float(r['prefill_tps']))
+        p['gen'].append(float(r['decode_tps']))
+    for p in points.values():
+        p['summary'] = re.sub(r'^ds-completion: ', '', git('log', '-1', '--format=%b', p['commit']).split('\n')[0])  # a merge's body starts with the pull request's title
+    return list(points.values())
+
+
 def main():
     os.chdir(ROOT)
     args = sys.argv[1:]
@@ -69,7 +83,7 @@ def main():
         d = [v['decode'] for v in p['heldout'].values() if v['decode']]
         p['mean'] = round(sum(d) / len(d), 2) if d else None
     data = {'points': sorted(points.values(), key=lambda p: p['order']), 'prefill': PREFILL,
-            'heldout': sorted({n for p in points.values() for n in p['heldout']}), 'sessions': sessions()}
+            'heldout': sorted({n for p in points.values() for n in p['heldout']}), 'fixed': fixed(), 'sessions': sessions()}
     for p in data['points']:
         del p['order']
     os.makedirs(os.path.dirname(out), exist_ok=True)
