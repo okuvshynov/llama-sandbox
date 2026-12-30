@@ -2,8 +2,7 @@
 
 A short description of the code as it is. The measurements and the reasons are in
 [steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-373 for the rest); what is open is
-in [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274) (the loads), [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288) and [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249) (die 0's work). What each of steps 347-360 gave, in one table:
-[prefill-improvements.md](prefill-improvements.md).
+in [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274) (the loads), [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288) and [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249) (die 0's work).
 
 ## The task
 
