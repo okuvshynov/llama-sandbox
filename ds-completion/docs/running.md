@@ -12,7 +12,7 @@ differs between the two releases is in its "The two releases".
 **Long generation** (reasoning, long answers): speculative decoding + the adaptive expert cache.
 The fastest setting; a long reasoning run gains most. The
 cache first registers the experts' memory with the GPUs (half a minute to five
-from the page cache, half a minute from huge pages: both below), so it pays off for runs of a few minutes or more:
+from the page cache, half a minute from huge pages: both below), so it pays off from a reply of about 3,000 tokens with half a minute of registration, later with more:
 
 ```bash
 cd ~/projects/llama-sandbox/ds-completion

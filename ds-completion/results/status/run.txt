@@ -1,0 +1,31 @@
+# results/status/run.py; commit da0a17d; sclk 6,6,6,6; 2026-12-29 23:57; release 1214
+
+# bin-hip/ds-completion -m ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --dspark ~/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf --spec --split-head --requests
+# ready after 12.8 s
+(warm-up)                   8 prompt tokens    24.4 t/s     40 tokens  36.07 t/s
+tcp-udp                    20 prompt tokens    42.6 t/s    300 tokens  35.99 t/s
+py-lru                     27 prompt tokens    52.7 t/s    300 tokens  34.91 t/s
+cpp-matrix                 25 prompt tokens    50.4 t/s    300 tokens  34.98 t/s
+sql-report                 49 prompt tokens    49.4 t/s    300 tokens  33.08 t/s
+geometry                   55 prompt tokens    47.6 t/s    350 tokens  38.08 t/s
+zh-travel                  17 prompt tokens    33.7 t/s    300 tokens  23.66 t/s
+ja-email                   31 prompt tokens    44.0 t/s    206 tokens  23.78 t/s
+summary-json               91 prompt tokens    70.6 t/s    103 tokens  40.27 t/s
+mean of the held-out prompts 33.1 t/s (23.7-40.3)
+1800 bytes, in chunks     513 prompt tokens    69.3 t/s     60 tokens  23.19 t/s
+6000 bytes, in chunks    1988 prompt tokens    63.9 t/s     60 tokens  23.90 t/s
+
+# bin-hip/ds-completion -m ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --requests
+# ready after 10.1 s
+(warm-up)                   8 prompt tokens    25.6 t/s     40 tokens  28.85 t/s
+tcp-udp                    20 prompt tokens    45.2 t/s     60 tokens  25.28 t/s
+py-lru                     27 prompt tokens    57.3 t/s     60 tokens  25.93 t/s
+cpp-matrix                 25 prompt tokens    54.5 t/s     60 tokens  25.10 t/s
+sql-report                 49 prompt tokens    53.2 t/s     60 tokens  21.59 t/s
+geometry                   55 prompt tokens    51.0 t/s     60 tokens  24.96 t/s
+zh-travel                  17 prompt tokens    35.3 t/s     60 tokens  21.25 t/s
+ja-email                   31 prompt tokens    47.0 t/s     60 tokens  20.35 t/s
+summary-json               91 prompt tokens    77.8 t/s     60 tokens  25.53 t/s
+mean of the held-out prompts 23.7 t/s (20.4-25.9)
+1800 bytes, in chunks     513 prompt tokens    75.2 t/s     60 tokens  21.86 t/s
+6000 bytes, in chunks    1988 prompt tokens    69.3 t/s     60 tokens  21.79 t/s

@@ -16602,3 +16602,29 @@ all lanes read one address. So 50% was the most this kernel could reach, however
 | all | 558.2 for 597.9 (-6.6%) | 1,492.9 for 1,560.8 (-4.4%): 39.7 t/s for 38.0 |
 
 Together 2,051 s for 2,159, 5.0% less. The gain grows with the context, as it should for the indexer. This step's own share was not measured.
+
+## Step 397: the status's rows that no check measures
+
+**The question.** Three rows of `README.md`'s status were old: a prompt in chunks (step 211), generation without the cache (step 325, on release 1017) and plain
+generation. What are they today?
+
+**The run** (`results/status/run.py`, `run.txt`; release 1214, sclk 6, the model in the page cache; two engines, each request once, 4 minutes).
+
+| | before | today |
+|---|---|---|
+| speculative decoding on the static placement, no cache, the head split: the mean of the 8 held-out prompts | 30.5 t/s (21.6-36.0), the head whole | 33.1 (23.7-40.3) |
+| plain generation, the first 60 tokens of the same prompts | | 23.7 (20.4-25.9) |
+| the same after a prompt of 1,988 tokens | 22-23 | 21.8 |
+| a prompt in chunks of 512, 1,988 tokens | 68-69 | 69.3; 63.9 with the draft |
+| the same, 513 tokens | | 75.2; 69.3 with the draft |
+
+- **Generation without the cache is 8.5% faster than the status said.** Another release, the split head and the steps between are all in it; they were not separated.
+- **A prompt in chunks is where it was.** The draft makes it 8% slower: its windows are filled from every chunk, and its experts leave 373 fewer slots on die 0 for
+  the model's. Which of the two costs more was not measured.
+- **What the cache's start costs a single run:** 11 ms a token against the fastest settings (33.1 and 52.2 t/s), so 37 s of registration are paid back after about 3,300 tokens.
+
+**Decision:** the status has these numbers. One run each, so a few percent either way.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |

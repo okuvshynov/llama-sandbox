@@ -12,7 +12,7 @@ many users at once.
 New to the code: [docs/start-here.md](docs/start-here.md), two pages. How to build and run it:
 [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2026-12-28, step 386)
+## Status (2026-12-30, step 397)
 
 The one place for today's numbers: the other documents link here. `scripts/check.py unit`
 compares the first two rows with the speed check's baselines (`tests/status_check.py`).
@@ -23,17 +23,18 @@ Speed in tokens per second, on the 1214 release at sclk 6 (the GPU clock level):
 |---|---|---|
 | **generation**, the fastest settings | **52.2** mean (41-60) | the 8 held-out prompts; speculative decoding, the adaptive expert cache, the output head split over the dies |
 | **a long prompt**, `--prefill-load` | **144** at 1,989 tokens, **349** at 6,106, **540** at 30,504 | the first moves by 2.5% either way (step 371) |
-| the same with the fastest settings | 204 at 1,989 tokens, 410 at 6,109, 561 at 30,507 | the draft and the cache on; the reply after 30,507 tokens runs at 50 (steps 371-386) |
-| a prompt in chunks of 512 | 68-69 at 1,989 tokens | the engine's default, and what a prompt of fewer than 700 tokens gets with `--prefill-load` too (steps 211, 232) |
-| generation without the cache | 30.5 mean (21.6-36.0) | speculative decoding, experts where the placement put them (step 325, on 1017) |
-| plain generation | 22-23 | no speculative decoding, no cache; after a long prompt |
+| the same with the fastest settings | 204 at 1,989 tokens, 416 at 6,109, 576 at 30,507 | the draft and the cache on; the reply after 30,507 tokens runs at 50 (steps 372, 396) |
+| a long conversation, the same settings | 39.7 for its replies | a logged session of 41 requests, sampled, to 257,000 tokens of context (step 396) |
+| a prompt in chunks of 512 | 75 at 513 tokens, 69 at 1,988; with the draft 69 and 64 | the engine's default, and what a prompt of fewer than 700 tokens gets with `--prefill-load` too (step 397) |
+| generation without the cache | 33.1 mean (24-40) | speculative decoding, the head split, experts where the placement put them (step 397) |
+| plain generation | 23.7 mean (20-26) | no speculative decoding, no cache; 22 after a prompt of 1,988 tokens (step 397) |
 | the CPU alone | 3.5 | llama.cpp with the model's pull request (steps 2-3) |
 
 `scripts/chat.sh` and `scripts/serve.sh` use the fastest settings (`scripts/fastest.sh`). Where the time goes:
 [docs/timing.md](docs/timing.md), and for a prompt [docs/prefill.md](docs/prefill.md).
 
-**The start**, with `--cache-wait`: the engine is loaded in 50 s right after a boot's sequential read of the model
-(step 371), in up to five minutes when page faults brought the files into the page cache (step 199), and in 41 s with the
+**The start**, with `--cache-wait`: the engine is loaded in 47-48 s right after a boot's sequential read of the model
+(step 396's speed check; 10-13 s without the cache), in up to five minutes when page faults brought the files into the page cache (step 199), and in 37-44 s with the
 model on huge pages (`DS_MODEL`, an option; step 323). Most of it is registering the experts' memory with the
 GPUs: 35-285 s from the page cache, 27-29 s from huge pages.
 
@@ -129,5 +130,7 @@ table is `git show 552950d:ds-completion/docs/reproduce.md`.
 A change that measured or decided something about the engine is a step: an entry at the end
 of `docs/steps.md` and its row in `docs/steps-index.md`. Any other change is its commit
 message and its pull request. The documents say what holds today, and a current number stands
-in this page's status alone. The rule in full, with where each part of a change goes:
-[CLAUDE.md](CLAUDE.md), "How a change is made". A change is a pull request, opened when the code builds and the short checks pass; its long check runs while it is read, and the result is added to it (step 298). (The rule for the assistant is in the sandbox's CLAUDE.md; [CLAUDE.md](CLAUDE.md) here is an agent's first page: what to run, where things are, which document answers what.)
+in this page's status alone. A change is a pull
+request, opened when the code builds and the short checks pass; its long check runs while it is read, and the
+result is added to it (step 298). The one place the rule is written in full, with where each part of a change goes:
+[CLAUDE.md](CLAUDE.md), "How a change is made".
