@@ -62,4 +62,5 @@ with them is badbccd.
 The reference prescribes the same fake-quantization points and fp8 matmuls with fp32
 accumulation (fp8 tensor cores on newer GPUs). Our reference runs are the CPU in fp32. The only
 remaining difference is summation order: per-layer errors are ~1e-7, apart from occasional fp8
-rounding flips at near ties.
+rounding flips at near ties. End to end the top token is the reference's at 16 of 17 steps (the miss is a near tie), with a
+median KL of ~1e-5.

@@ -227,6 +227,5 @@ cache.
   51 s in step 322; nothing while memory is free). `cat /sys/class/kfd/kfd/proc/<pid>/stats_*/evicted_ms`
   shows afterwards how long.
 
-More: [docs/overview.md](docs/overview.md) (what was built and how a token is computed, 20
-minutes), [docs/timing.md](docs/timing.md) (where the time goes), [the issues](https://github.com/okuvshynov/llama-sandbox/issues)
+More: [docs/start-here.md](docs/start-here.md) (how a token is computed, and what to read next), [docs/timing.md](docs/timing.md) (where the time goes), [the issues](https://github.com/okuvshynov/llama-sandbox/issues)
 (what is open), [docs/steps.md](docs/steps.md) (every measurement, step by step).

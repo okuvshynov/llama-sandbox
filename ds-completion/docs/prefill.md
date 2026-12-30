@@ -12,7 +12,7 @@ through the generation path and gives the first logits. `Runtime::prefill` (`src
 the first part in one of three ways and always ends with `decode(last token)`.
 
 The model: 40 layers, each with attention and 384 routed experts of which a token uses 6. (The words for
-the layers' attention, kv source, compressor, indexer, reader, candidate blocks, and the pre-mix: [overview.md](overview.md), section 3.) Die 0
+the layers' attention, kv source, compressor, indexer, reader, candidate blocks, and the pre-mix: [start-here.md](start-here.md), "The model".) Die 0
 does the dense work of every layer (attention, router, shared expert). The routed experts run
 where they are: on a die that holds them (6,484 of the 15,360 with `placements/study30.txt` alone, 6,060 with the draft and the split head) or
 on the CPU.

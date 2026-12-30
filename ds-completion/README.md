@@ -9,7 +9,7 @@ Priorities, in order: correctness (outputs that match the official reference imp
 clarity, performance. Non-goals: other models, other quantizations, other hardware, serving
 many users at once.
 
-New to the code: [docs/start-here.md](docs/start-here.md), two pages. How to build and run it:
+New to the code: [docs/start-here.md](docs/start-here.md). How to build and run it:
 [QUICKSTART.md](QUICKSTART.md).
 
 ## Status (2026-12-30, step 397)
@@ -56,8 +56,7 @@ computed): upstream, at one commit of its main branch (step 270); ROCm 6.3.4; Py
 
 ## The product and the tools around it
 
-Three kinds of code live here, and the directories alone do not say which is which
-(file by file: [docs/overview.md](docs/overview.md), "Code map"):
+Three kinds of code live here, and the directories alone do not say which is which:
 
 | | what | where |
 |---|---|---|
@@ -86,8 +85,7 @@ Live ones say what holds today and change with the code. The history is not brou
 
 | | |
 |---|---|
-| [docs/start-here.md](docs/start-here.md) | two pages for a person new to the code: one token's path with the file for each stage, which parts are hard, what to read next |
-| [docs/overview.md](docs/overview.md) | a 20-minute read: what was built, how a token is computed, what we learned, the code map |
+| [docs/start-here.md](docs/start-here.md) | for a person new to the code: one token's path with the file for each stage, the model's words, which parts are hard, what to read next |
 | [docs/experts.md](docs/experts.md) | where the routed experts are and how they move: startup, a prompt's loads, the adaptive cache in generation |
 | [docs/prefill.md](docs/prefill.md) | how the prompt is processed: chunk by chunk, layer by layer, with the experts loaded |
 | [docs/timing.md](docs/timing.md) | where the time goes in generation, in a request and at the start, and what fills the GPUs' memory |
@@ -118,7 +116,7 @@ Live ones say what holds today and change with the code. The history is not brou
 Until step 156 the documents of `docs/` with a lower-case name of one word stood in this
 directory in capitals, and code comments and results files still name them so: "PLAN.md" is
 `docs/plan.md`, and the same for OVERVIEW, TIMING, NUMERICS and PROCESS. The plan is deleted, its open items are
-issues, and its text is `git show 71cf318:ds-completion/docs/plan.md`; PROCESS is deleted too, `git show af31eeb:ds-completion/docs/process.md`. REPRODUCE.md, the table of which
+issues, and its text is `git show 71cf318:ds-completion/docs/plan.md`; PROCESS and OVERVIEW are deleted too, `git show af31eeb:ds-completion/docs/process.md` and `git show b5e963a:ds-completion/docs/overview.md`. REPRODUCE.md, the table of which
 command produced which results file, is deleted: a results file's `#` header says it, and the
 table is `git show 552950d:ds-completion/docs/reproduce.md`.
 
