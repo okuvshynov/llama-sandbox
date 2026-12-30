@@ -16588,5 +16588,17 @@ all lanes read one address. So 50% was the most this kernel could reach, however
 | `scripts/check.py default` | all checks passed (535 s, the first load after a boot in it) |
 | `scripts/check.py speed` | all checks passed. The prompt 356.6 t/s at 6,106 tokens and 554.3 at 30,504; the last step's run had 356.1 and 547.6 (+0.1%, +1.2%, a run each: inside the noise, not claimed). Generation 51.80 against 52.23 (-0.8%, the same within 2%); the held-out prompts are too short for the indexer to run |
 | `DS_IDX_CHECK=1`, 30,507 tokens and 200 generated | 99,147 queries against the one-query kernels (10,050 with candidate blocks, 3,034 masks): 0 differ |
+| `scripts/check.py session`: 41 requests to 257,000 tokens | 41 of 41 replies the logged ones; the clocks at level 6 throughout |
 
-Not measured: the engine at the long contexts where the gain is expected (`scripts/check.py session`, 45 minutes, when the person asks for it).
+**The long session** (`results/speed/session.tsv`), seconds against step 389's run of the day before. Steps 390 (the selection) and 393 (the last layer in a prompt) are between the two as well, so this is what the three gave together, a run each:
+
+| context at the request | prompts | replies |
+|---|---|---|
+| to 60,000 | 130.0 for 133.9 (-3%) | 88.7 for 89.4 (-1%) |
+| 60,000-130,000 | 154.5 for 163.5 (-6%) | 70.2 for 71.5 (-2%) |
+| 130,000-190,000 | 136.3 for 149.0 (-9%) | 564.3 for 587.3 (-4%) |
+| 190,000-230,000 | 86.4 for 95.5 (-10%) | 518.5 for 547.1 (-5%) |
+| 230,000 and more | 51.0 for 55.9 (-9%) | 251.2 for 265.5 (-5%) |
+| all | 558.2 for 597.9 (-6.6%) | 1,492.9 for 1,560.8 (-4.4%): 39.7 t/s for 38.0 |
+
+Together 2,051 s for 2,159, 5.0% less. The gain grows with the context, as it should for the indexer. This step's own share was not measured.
