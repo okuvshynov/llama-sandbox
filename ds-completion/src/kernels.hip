@@ -954,28 +954,43 @@ void k_index_scores(const float* q, int n_head, int dim, const float* keys, int 
 }
 
 // One score of the indexer: a query's 32 heads (qs, four dims a load; ws, the heads' weights) with a key held in registers.
-// The order of its additions is index_scores_kernel's (the comment at index_scores_m_kernel)
+// The order of its additions is index_scores_kernel's (the comment at index_scores_m_kernel).
+// Step 396: a compute unit's shared memory gives 128 bytes a clock, and a lane that reads every value of the query for itself
+// needs 256 for a multiply-add a clock. So four neighbouring lanes share: of 16 dims lane l reads 4 l .. 4 l + 3, and
+// v_fmac_f32_dpp's quad_perm hands each to the other three. EVERY LANE OF A QUAD MUST BE ACTIVE at the call (no
+// `if (this thread has a key)` around it): a masked lane hands on nothing, and the scores are wrong without an error.
 constexpr int kIdxHeads = 32, kIdxDim = 128;
+// d += q . k over 16 dims in order; q: this lane's 4 of them, k: all 16 of its key
+#define FMAC_QUAD(l, c, k) "v_fmac_f32_dpp %0, %" #c ", %" #k " quad_perm:[" #l "," #l "," #l "," #l "] row_mask:0xf bank_mask:0xf\n"
+__device__ __forceinline__ void fmac16_quad(float& d, float4 q, const float4* k) {
+  asm volatile(FMAC_QUAD(0, 1, 5) FMAC_QUAD(0, 2, 6) FMAC_QUAD(0, 3, 7) FMAC_QUAD(0, 4, 8)
+               FMAC_QUAD(1, 1, 9) FMAC_QUAD(1, 2, 10) FMAC_QUAD(1, 3, 11) FMAC_QUAD(1, 4, 12)
+               FMAC_QUAD(2, 1, 13) FMAC_QUAD(2, 2, 14) FMAC_QUAD(2, 3, 15) FMAC_QUAD(2, 4, 16)
+               FMAC_QUAD(3, 1, 17) FMAC_QUAD(3, 2, 18) FMAC_QUAD(3, 3, 19) FMAC_QUAD(3, 4, 20)
+               : "+v"(d)
+               : "v"(q.x), "v"(q.y), "v"(q.z), "v"(q.w), "v"(k[0].x), "v"(k[0].y), "v"(k[0].z), "v"(k[0].w), "v"(k[1].x), "v"(k[1].y),
+                 "v"(k[1].z), "v"(k[1].w), "v"(k[2].x), "v"(k[2].y), "v"(k[2].z), "v"(k[2].w), "v"(k[3].x), "v"(k[3].y), "v"(k[3].z), "v"(k[3].w));
+}
+#undef FMAC_QUAD
+
 __device__ __forceinline__ float index_score(const float4 (&qs)[kIdxHeads][kIdxDim / 4], const float (&ws)[kIdxHeads],
                                              const float4 (&kv)[kIdxDim / 4]) {
 #pragma clang fp contract(off)
   constexpr int D4 = kIdxDim / 4, QB = 8, NP = kIdxHeads / QB;
+  const int l = threadIdx.x & 3;
   float part[NP];
-#pragma unroll
-  for (int p = 0; p < NP; p++) {  // heads p, p + NP, ...: v[j] is head p + NP * j
+#pragma unroll 1
+  for (int p = 0; p < NP; p++) {  // heads p, p + NP, ...: v[j] is head p + NP * j. Not unrolled: 4,096 instructions of 8 bytes would fill the instruction cache
     float d[QB];
 #pragma unroll
     for (int j = 0; j < QB; j++) d[j] = 0.0f;
 #pragma unroll
-    for (int i = 0; i < D4; i++) {
+    for (int i = 0; i < D4; i += 4) {
+      float4 qv[QB];
 #pragma unroll
-      for (int j = 0; j < QB; j++) {
-        const float4 qv = qs[p + NP * j][i];
-        d[j] = __builtin_fmaf(qv.x, kv[i].x, d[j]);
-        d[j] = __builtin_fmaf(qv.y, kv[i].y, d[j]);
-        d[j] = __builtin_fmaf(qv.z, kv[i].z, d[j]);
-        d[j] = __builtin_fmaf(qv.w, kv[i].w, d[j]);
-      }
+      for (int j = 0; j < QB; j++) qv[j] = qs[p + NP * j][i + l];
+#pragma unroll
+      for (int j = 0; j < QB; j++) fmac16_quad(d[j], qv[j], kv + i);
     }
     float v[QB / 2];
 #pragma unroll
@@ -985,7 +1000,8 @@ __device__ __forceinline__ float index_score(const float4 (&qs)[kIdxHeads][kIdxD
     for (int o = QB / 4; o > 0; o >>= 1)
 #pragma unroll
       for (int j = 0; j < o; j++) v[j] = v[j] + v[j + o];
-    part[p] = v[0];
+#pragma unroll
+    for (int i = 0; i < NP; i++) part[i] = i == p ? v[0] : part[i];  // (part[p] = v[0], with part in registers)
   }
 #pragma unroll
   for (int o = NP / 2; o > 0; o >>= 1)
@@ -998,8 +1014,8 @@ __device__ __forceinline__ float index_score(const float4 (&qs)[kIdxHeads][kIdxD
 // n = (pos0 + y + 1) / ratio keys into score + y * stride, each score index_scores_kernel's bit
 // for bit. Step 355: a block takes a tile of 256 keys against qpb queries, one after another. A
 // thread has one key, read once into registers, and makes its dot products with 8 heads at a
-// time, the heads' q from shared memory four dims a load: 0.25 loads for a multiply-add where
-// index_scores_kernel has 2. Per (query, head, key) the same chain of fused multiply-adds over
+// time, the heads' q from shared memory four dims a load, shared by four lanes (step 396): a load
+// for 16 multiply-adds where index_scores_kernel has 2 for one. Per (query, head, key) the same chain of fused multiply-adds over
 // the dims in order; then the heads' sum as that kernel's shuffles make it: head h < 16 joins
 // head h + 16 (the compiler fuses that addition with h's product: written out here), the
 // results join those 8 on, ... and the last addition joins the even and the odd heads.
@@ -1016,15 +1032,23 @@ __global__ void __launch_bounds__(256) index_scores_m_kernel(const float* q, int
   float4 kv[D4];
 #pragma unroll
   for (int i = 0; i < D4; i++) kv[i] = kp[i];
-  for (int y = blockIdx.y * qpb; y < y_end; y++) {
+  constexpr int QT = HEADS * D4 / 256;  // of a query's reads, a thread's (the launch has 256 threads a block)
+  // from the first query that has a key of the tile
+  for (int y = max((int)blockIdx.y * qpb, (tile0 + 1) * ratio - pos0 - 1); y < y_end; y++) {
     const int n = (pos0 + y + 1) / ratio;
-    if (tile0 >= n) continue;  // (the whole block)
+    float4 qt[QT];
+#pragma unroll
+    for (int j = 0; j < QT; j++) {
+      const int i = threadIdx.x + 256 * j;
+      qt[j] = i / D4 < n_head ? ((const float4*)(q + (size_t)y * n_head * DIM))[i] : make_float4(0, 0, 0, 0);
+    }
     __syncthreads();  // every thread is done with the last query
-    for (int i = threadIdx.x; i < HEADS * D4; i += blockDim.x)
-      qs[i / D4][i % D4] = i / D4 < n_head ? ((const float4*)(q + (size_t)y * n_head * DIM))[i] : make_float4(0, 0, 0, 0);
+#pragma unroll
+    for (int j = 0; j < QT; j++) qs[(threadIdx.x + 256 * j) / D4][threadIdx.x % D4] = qt[j];
     if (threadIdx.x < HEADS) ws[threadIdx.x] = (int)threadIdx.x < n_head ? w[y * n_head + threadIdx.x] * wscale : 0.0f;
     __syncthreads();
-    if (key < n) score[(size_t)y * stride + key] = index_score(qs, ws, kv);
+    const float v = index_score(qs, ws, kv);  // in every thread, also one past the keys: its quad needs it
+    if (key < n) score[(size_t)y * stride + key] = v;
   }
 }
 

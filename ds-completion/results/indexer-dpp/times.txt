@@ -1,0 +1,116 @@
+# step 396: k_index_scores_m (the engine) against forms that share a query's values between four lanes by DPP: ms, the least / the median of 15, forms alternating
+# results/indexer-dpp/run.sh; commit fcfbe54 and the step's change; sclk 6; 2026-12-29 21:51
+# the peak: 64 multiply-adds a clock in each of 64 compute units at 1608 MHz
+== rates.hip: v_fmac_f32 alone, by its encoding; waves: a SIMD
+e32, 4 bytes           body  256:  1 waves  96.4%  2 waves  98.1%  4 waves  98.9%
+e32, 4 bytes           body 2048:  1 waves  99.3%  2 waves  99.5%  4 waves  99.6%
+e64, 8 bytes           body  256:  1 waves  77.8%  2 waves  90.2%  4 waves  94.4%
+e64, 8 bytes           body 2048:  1 waves  79.5%  2 waves  91.0%  4 waves  94.9%
+dpp, 8 bytes           body  256:  1 waves  77.8%  2 waves  90.2%  4 waves  94.4%
+dpp, 8 bytes           body 2048:  1 waves  79.5%  2 waves  91.0%  4 waves  94.9%
+e32 and dpp in turn    body  256:  1 waves  96.3%  2 waves  98.1%  4 waves  98.9%
+e32 and dpp in turn    body 2048:  1 waves  99.3%  2 waves  99.5%  4 waves  99.6%
+== the engine's kernels: kernels_before.o
+shared memory, neighbouring addresses:       127.6 bytes a clock and compute unit (at 1608 MHz)
+shared memory, all lanes one address:        127.6 bytes a clock and compute unit (at 1608 MHz)
+32 queries, 30504 keys, qpb 30
+  the engine                           1.564 /   1.570 ms   38.8% of the peak  x1.00  the same bits
+  dpp, 8 heads                         1.043 /   1.044 ms   58.2% of the peak  x1.50  the same bits
+  dpp, 8 heads, next query             1.057 /   1.060 ms   57.4% of the peak  x1.48  the same bits
+  dpp, 8 heads, ahead, next query      1.046 /   1.049 ms   58.0% of the peak  x1.50  the same bits
+  dpp, 4 heads, next query             1.154 /   1.158 ms   52.6% of the peak  x1.36  the same bits
+  dpp, 4 heads, ahead, next query      1.069 /   1.070 ms   56.8% of the peak  x1.47  the same bits
+32 queries, 250000 keys, qpb 32
+  the engine                          12.862 /  12.866 ms   38.7% of the peak  x1.00  the same bits
+  dpp, 8 heads                         8.253 /   8.262 ms   60.3% of the peak  x1.56  the same bits
+  dpp, 8 heads, next query             8.443 /   8.462 ms   58.9% of the peak  x1.52  the same bits
+  dpp, 8 heads, ahead, next query      8.344 /   8.353 ms   59.6% of the peak  x1.54  the same bits
+  dpp, 4 heads, next query             9.286 /   9.305 ms   53.6% of the peak  x1.38  the same bits
+  dpp, 4 heads, ahead, next query      8.588 /   8.601 ms   57.9% of the peak  x1.50  the same bits
+3 queries, 250000 keys, qpb 3
+  the engine                           1.512 /   1.517 ms   30.8% of the peak  x1.00  the same bits
+  dpp, 8 heads                         1.056 /   1.067 ms   44.2% of the peak  x1.42  the same bits
+  dpp, 8 heads, next query             1.130 /   1.144 ms   41.3% of the peak  x1.33  the same bits
+  dpp, 8 heads, ahead, next query      1.118 /   1.131 ms   41.7% of the peak  x1.34  the same bits
+  dpp, 4 heads, next query             1.146 /   1.168 ms   40.7% of the peak  x1.30  the same bits
+  dpp, 4 heads, ahead, next query      1.076 /   1.098 ms   43.3% of the peak  x1.38  the same bits
+3 queries, 125000 keys, qpb 3
+  the engine                           0.771 /   0.774 ms   30.2% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.558 /   0.561 ms   41.8% of the peak  x1.38  the same bits
+  dpp, 8 heads, next query             0.607 /   0.611 ms   38.4% of the peak  x1.27  the same bits
+  dpp, 8 heads, ahead, next query      0.598 /   0.603 ms   39.0% of the peak  x1.28  the same bits
+  dpp, 4 heads, next query             0.623 /   0.627 ms   37.4% of the peak  x1.23  the same bits
+  dpp, 4 heads, ahead, next query      0.592 /   0.595 ms   39.4% of the peak  x1.30  the same bits
+3 queries, 30504 keys, qpb 3
+  the engine                           0.221 /   0.222 ms   25.7% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.161 /   0.162 ms   35.4% of the peak  x1.37  the same bits
+  dpp, 8 heads, next query             0.167 /   0.169 ms   34.1% of the peak  x1.31  the same bits
+  dpp, 8 heads, ahead, next query      0.166 /   0.168 ms   34.3% of the peak  x1.32  the same bits
+  dpp, 4 heads, next query             0.170 /   0.171 ms   33.5% of the peak  x1.30  the same bits
+  dpp, 4 heads, ahead, next query      0.161 /   0.162 ms   35.3% of the peak  x1.37  the same bits
+1 queries, 250000 keys, qpb 1
+  the engine                           0.693 /   0.701 ms   22.4% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.550 /   0.560 ms   28.3% of the peak  x1.25  the same bits
+  dpp, 8 heads, next query             0.657 /   0.663 ms   23.7% of the peak  x1.06  the same bits
+  dpp, 8 heads, ahead, next query      0.652 /   0.661 ms   23.9% of the peak  x1.06  the same bits
+  dpp, 4 heads, next query             0.629 /   0.634 ms   24.7% of the peak  x1.11  the same bits
+  dpp, 4 heads, ahead, next query      0.607 /   0.615 ms   25.6% of the peak  x1.14  the same bits
+1 queries, 5000 keys, qpb 1
+  the engine                           0.061 /   0.062 ms    5.1% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.047 /   0.053 ms    6.6% of the peak  x1.16  the same bits
+  dpp, 8 heads, next query             0.049 /   0.055 ms    6.4% of the peak  x1.12  the same bits
+  dpp, 8 heads, ahead, next query      0.046 /   0.048 ms    6.7% of the peak  x1.29  the same bits
+  dpp, 4 heads, next query             0.046 /   0.050 ms    6.7% of the peak  x1.24  the same bits
+  dpp, 4 heads, ahead, next query      0.047 /   0.047 ms    6.6% of the peak  x1.30  the same bits
+== the engine's kernels: kernels_step396.o
+shared memory, neighbouring addresses:       127.6 bytes a clock and compute unit (at 1608 MHz)
+shared memory, all lanes one address:        127.6 bytes a clock and compute unit (at 1608 MHz)
+32 queries, 30504 keys, qpb 30
+  the engine                           1.031 /   1.034 ms   58.9% of the peak  x1.00  the same bits
+  dpp, 8 heads                         1.043 /   1.047 ms   58.2% of the peak  x0.99  the same bits
+  dpp, 8 heads, next query             1.054 /   1.057 ms   57.6% of the peak  x0.98  the same bits
+  dpp, 8 heads, ahead, next query      1.046 /   1.047 ms   58.0% of the peak  x0.99  the same bits
+  dpp, 4 heads, next query             1.154 /   1.159 ms   52.6% of the peak  x0.89  the same bits
+  dpp, 4 heads, ahead, next query      1.068 /   1.070 ms   56.8% of the peak  x0.97  the same bits
+32 queries, 250000 keys, qpb 32
+  the engine                           8.336 /   8.345 ms   59.7% of the peak  x1.00  the same bits
+  dpp, 8 heads                         8.240 /   8.266 ms   60.4% of the peak  x1.01  the same bits
+  dpp, 8 heads, next query             8.440 /   8.450 ms   58.9% of the peak  x0.99  the same bits
+  dpp, 8 heads, ahead, next query      8.330 /   8.345 ms   59.7% of the peak  x1.00  the same bits
+  dpp, 4 heads, next query             9.287 /   9.299 ms   53.6% of the peak  x0.90  the same bits
+  dpp, 4 heads, ahead, next query      8.584 /   8.599 ms   58.0% of the peak  x0.97  the same bits
+3 queries, 250000 keys, qpb 3
+  the engine                           1.033 /   1.039 ms   45.1% of the peak  x1.00  the same bits
+  dpp, 8 heads                         1.054 /   1.070 ms   44.3% of the peak  x0.97  the same bits
+  dpp, 8 heads, next query             1.125 /   1.153 ms   41.5% of the peak  x0.90  the same bits
+  dpp, 8 heads, ahead, next query      1.115 /   1.133 ms   41.8% of the peak  x0.92  the same bits
+  dpp, 4 heads, next query             1.157 /   1.181 ms   40.3% of the peak  x0.88  the same bits
+  dpp, 4 heads, ahead, next query      1.085 /   1.106 ms   43.0% of the peak  x0.94  the same bits
+3 queries, 125000 keys, qpb 3
+  the engine                           0.535 /   0.538 ms   43.6% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.559 /   0.561 ms   41.7% of the peak  x0.96  the same bits
+  dpp, 8 heads, next query             0.607 /   0.611 ms   38.4% of the peak  x0.88  the same bits
+  dpp, 8 heads, ahead, next query      0.599 /   0.605 ms   38.9% of the peak  x0.89  the same bits
+  dpp, 4 heads, next query             0.624 /   0.629 ms   37.4% of the peak  x0.86  the same bits
+  dpp, 4 heads, ahead, next query      0.589 /   0.595 ms   39.6% of the peak  x0.90  the same bits
+3 queries, 30504 keys, qpb 3
+  the engine                           0.156 /   0.158 ms   36.4% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.162 /   0.163 ms   35.2% of the peak  x0.97  the same bits
+  dpp, 8 heads, next query             0.166 /   0.169 ms   34.2% of the peak  x0.94  the same bits
+  dpp, 8 heads, ahead, next query      0.167 /   0.168 ms   34.1% of the peak  x0.94  the same bits
+  dpp, 4 heads, next query             0.171 /   0.172 ms   33.2% of the peak  x0.92  the same bits
+  dpp, 4 heads, ahead, next query      0.161 /   0.163 ms   35.4% of the peak  x0.97  the same bits
+1 queries, 250000 keys, qpb 1
+  the engine                           0.526 /   0.540 ms   29.6% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.551 /   0.564 ms   28.2% of the peak  x0.96  the same bits
+  dpp, 8 heads, next query             0.656 /   0.666 ms   23.7% of the peak  x0.81  the same bits
+  dpp, 8 heads, ahead, next query      0.650 /   0.659 ms   23.9% of the peak  x0.82  the same bits
+  dpp, 4 heads, next query             0.626 /   0.633 ms   24.8% of the peak  x0.85  the same bits
+  dpp, 4 heads, ahead, next query      0.605 /   0.613 ms   25.7% of the peak  x0.88  the same bits
+1 queries, 5000 keys, qpb 1
+  the engine                           0.049 /   0.051 ms    6.4% of the peak  x1.00  the same bits
+  dpp, 8 heads                         0.047 /   0.050 ms    6.7% of the peak  x1.02  the same bits
+  dpp, 8 heads, next query             0.050 /   0.054 ms    6.2% of the peak  x0.94  the same bits
+  dpp, 8 heads, ahead, next query      0.050 /   0.054 ms    6.2% of the peak  x0.95  the same bits
+  dpp, 4 heads, next query             0.046 /   0.049 ms    6.8% of the peak  x1.04  the same bits
+  dpp, 4 heads, ahead, next query      0.047 /   0.048 ms    6.6% of the peak  x1.07  the same bits

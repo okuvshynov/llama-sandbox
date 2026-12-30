@@ -1,0 +1,10 @@
+# step 396: index_scores_m_kernel before (commit fcfbe54) and with the step: hardware counters, medians of 6 launches
+# rocprofv3 --pmc SET --kernel-include-regex index_scores_m_kernel -- bench-index-scores 5 (a run per set), the benchmark linked with each kernels.o;
+#   die 0, sclk 6; 2026-12-29. 32 queries, 30,504 keys (the first shape of the benchmark)
+counter             before       after
+GRBM_GUI_ACTIVE     2,483,381    1,636,540    cycles with the die busy
+VALUBusy            40.9%        63.1%        the share of the time the arithmetic units work
+SQ_INSTS_VALU       64,792,512   66,056,064   vector instructions, all waves
+LDSInsts            16,476.8     4,420.0      shared-memory instructions a work-item
+LDSBankConflict     0            0
+registers           216          189          (the first from results/indexer/counters.txt)
