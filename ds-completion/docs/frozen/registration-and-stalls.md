@@ -14,7 +14,9 @@ an extrapolation or an inference, the text says so.
 
 **Since then** (the rest is as written that day, but for the notes that name a later step): recommendation 1 is `scripts/model_cache.py` (step 204);
 the speculation "experts on huge pages we own" exists as an option, the model's files in the pool of 2 MiB pages, and
-registers in half a minute (step 323, `DS_MODEL`); step 86's rule still holds. What is open: [issue 285](https://github.com/okuvshynov/llama-sandbox/issues/285).
+registers in half a minute (step 323, `DS_MODEL`). The stalls were measured again in step 399: the same size and the same
+period, so step 86's rule stays. Recommendation 2 was measured in step 203 (6.6% slower), and recommendation 4 is not today's
+way: a long prompt's loads go to die 1 more than to the others (step 361). What is open on the start: [issue 285](https://github.com/okuvshynov/llama-sandbox/issues/285).
 
 ## Summary
 

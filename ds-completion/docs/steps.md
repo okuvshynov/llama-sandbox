@@ -7557,7 +7557,7 @@ expected to give and its check). The person tests by hand before any of it start
 
 ## Step 201: the registration and the stalls on die 0, studied
 
-A day of probes, no engine change; the whole of it is `docs/registration-and-stalls.md`, the
+A day of probes, no engine change; the whole of it is `docs/frozen/registration-and-stalls.md`, the
 probes and outputs `results/register/1124/`. The person's questions: why does the registration
 take minutes, can it be made faster or avoided; and why did step 86's rule (no loads into die
 0) help.
@@ -12500,7 +12500,7 @@ while `hipMemGetInfo` reports 501 MB free on die 0. Two small programs on an idl
 no limit of the driver's: 40,000 allocations of 4 KB succeed, and a die can be filled to its
 last byte.
 
-**The cause** is what step 201 measured (`docs/registration-and-stalls.md`): pinning the 289
+**The cause** is what step 201 measured (`docs/frozen/registration-and-stalls.md`): pinning the 289
 GB of expert tensors writes page tables into every die's memory, 330 MB per die when the
 page cache was filled by `cat` and about 540 MB when it was filled by page faults. The 0.75
 GB kept free per die is mostly for them. `hipMemGetInfo` does not count them, and the
@@ -16649,6 +16649,41 @@ same at temperature 1 and top-p 0.95, seed 1, so that each starts from the cache
 - **Memory:** 6,060 of the model's experts on the GPUs, 831 on die 0 and 1,743 on each other die. The split head takes 0.34 GB of every die.
 
 **Decision:** the two documents have these numbers.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 399: loads into die 0 again: the stalls of step 201 are as they were
+
+**The question** (the person's, before the study of step 201 was put away as `docs/frozen/registration-and-stalls.md`). The cache loads nothing into die 0 (step 86), as a
+load there holds up die 0's kernels. That was last measured in steps 122, 201 and 202, with an engine at 54 t/s on cpp-matrix. Its kernels, the draft and the head
+have changed since. Is it still so?
+
+**1. The rule on and off** (`results/home-loads/ab.py`, `ab.txt`; release 1214, sclk 6, the fastest settings; a scratch build in which a file switches the rule while the engine
+runs, `rule-switch.patch`): one engine, passes over the 8 held-out prompts in the order on, off, off, on.
+
+| | on | off | |
+|---|---|---|---|
+| the mean of the 8 prompts | 52.9, 53.6 t/s | 49.3, 49.7 | -7.0% (-8.1% on cpp-matrix in step 122) |
+| a draft | 6.0 ms | 9.1, 8.9 | +51% (+50%) |
+| expert uses on GPUs | 89.2, 90.2% | 90.1, 90.3% | |
+| loads into die 0 | 0, 40 (the end of the pass before) | 3,396 and 3,426 of about 25,200 | |
+
+All 8 prompts were slower with the rule off, by 0.8 to 14%, and the replies were the same ids.
+
+**2. The kernels** (`holdups.py`, `holdups.txt`: rocprofv3, cpp-matrix, 150 tokens, the rule off), die 0's main stream by the load that was in flight when a kernel started:
+
+| | to die 0 | to die 1 only | none on this card |
+|---|---|---|---|
+| the mean kernel | 47.2 us (step 201: 47.8) | 23.7 (22.7) | 21.6 (21.4) |
+| held up by 40 us or more | 35% | 3.6% | 0.5% |
+
+- From the end of one held-up kernel to the end of the next: the median 98 us, the quartiles 91 and 151 (step 201: 96, 91 and 114). The same hold-ups, on the same clock.
+- Kernels of 25 to 50 us are hit the most often again (79%; 77% then), those under 6 us seldom (14%).
+- A load into die 1 costs a kernel of die 0 about 3 us, as then.
+
+**Decision:** the rule stays, and the engine is not changed. The cause inside the card is still not known; step 202 has what was ruled out. The study is complete and frozen.
 
 | check | result |
 |---|---|

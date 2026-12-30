@@ -1,0 +1,8 @@
+# results/home-loads/ab.py; commit 7281400 + rule-switch.patch; sclk 6,6,6,6; 2026-12-30 00:30; release 1214
+# ready after 49.3 s
+rule on   52.87 t/s  step  65.11 ms  draft  5.97 ms  on GPUs  89.2%  loads by die [0, 8258, 8528, 8517]  | tcp-udp=50.3 py-lru=53.2 cpp-matrix=64.8 sql-report=55.8 geometry=58.7 zh-travel=41.6 ja-email=46.3 summary-json=52.3
+rule off  49.28 t/s  step  74.80 ms  draft  9.10 ms  on GPUs  90.1%  loads by die [3396, 7170, 7306, 7424]  | tcp-udp=41.3 py-lru=53.5 cpp-matrix=62.0 sql-report=53.0 geometry=53.2 zh-travel=38.2 ja-email=44.8 summary-json=48.3
+rule off  49.69 t/s  step  73.36 ms  draft  8.94 ms  on GPUs  90.3%  loads by die [3426, 7092, 7234, 7400]  | tcp-udp=45.1 py-lru=52.7 cpp-matrix=62.4 sql-report=52.7 geometry=52.8 zh-travel=38.3 ja-email=44.9 summary-json=48.7
+rule on   53.59 t/s  step  64.97 ms  draft  5.96 ms  on GPUs  90.2%  loads by die [40, 8292, 8499, 8341]  | tcp-udp=50.1 py-lru=53.8 cpp-matrix=65.0 sql-report=56.2 geometry=58.9 zh-travel=41.9 ja-email=47.5 summary-json=55.2
+off against on: tps -7.0%, step +13.9%, draft +51.1%; by prompt tcp-udp -14.0 py-lru -0.8 cpp-matrix -4.3 sql-report -5.6 geometry -9.8 zh-travel -8.3 ja-email -4.4 summary-json -9.9
+# sclk at the end: 6,6,6,6; exit 0
