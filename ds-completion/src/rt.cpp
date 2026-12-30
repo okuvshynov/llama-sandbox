@@ -584,7 +584,7 @@ std::vector<float> Runtime::decode(int32_t tok, bool want_logits) {
   end_step();
   step_stats();
   last.total_ms = ms_since(t0);
-  trace_host("decode", t0, Clock::now(), 3);
+  trace_host(in_prefill ? "decode (the prompt's last token)" : "decode", t0, Clock::now(), 3);
   return logits;
 }
 
