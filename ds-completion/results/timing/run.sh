@@ -5,7 +5,7 @@
 # --profile. 10 starts of the engine, one at a time: about 20 min with the model in the page
 # cache. From the ds-completion directory, with the GPUs free. Then:
 #   results/timing/step.py <out dir> > results/timing/step.txt
-# and docs/timing.md's three tables of "Generation" are brought to step.txt
+# and docs/timing.md's two tables of "Generation" are brought to step.txt
 # (tests/status_check.py compares them). When: after `scripts/check.py speed --store`.
 set -u
 S=${1:?an output directory}

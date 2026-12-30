@@ -145,7 +145,7 @@ The plan's open items are issues now; its text, with the numbered items that ste
 - **When a speed baseline moves** (`scripts/check.py speed --store`, only for a change meant
   to move it; it writes every baseline that moved by more than its limit, also one the change did
   not touch: look at the diff of `tests/data/speed/` and put such a line back): the status in `README.md` gets the new numbers, `results/timing/run.sh` and
-  `results/timing/step.py` make `results/timing/step.txt` again, and the three tables of
+  `results/timing/step.py` make `results/timing/step.txt` again, and the two tables of
   `docs/timing.md`, "Generation", are brought to it. `scripts/check.py unit` fails until
   the status equals the baselines and the tables equal `step.txt`
   (`tests/status_check.py`).
