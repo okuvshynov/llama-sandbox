@@ -78,7 +78,6 @@ not depend on the tests or the tools.
 | which step did something, each step in a line | `docs/steps-index.md` (`grep -n -i word docs/steps-index.md`) |
 | what step N did | `docs/steps.md`: `grep -n '^## Step N:' docs/steps.md`, then read from that line |
 | why something was decided | the step (`docs/steps.md`) |
-| how the work is approached, the mistakes and how they were caught | `docs/process.md` |
 | which command made a results file | the file's `#` header: command or script, commit, sclk, date; for a file of the first steps without one, the step |
 | what each check is | `docs/testing.md` |
 | where the time goes | `docs/timing.md`, `docs/prefill.md` |
@@ -87,8 +86,8 @@ not depend on the tests or the tools.
 
 `docs/steps.md` is over 1 MB: never read it whole. Find the step in `docs/steps-index.md`, then
 its heading, and read that section. In comments and older documents "README step N" means its "Step N", and "PLAN.md",
-"PROCESS.md" and the like are `docs/plan.md`, `docs/process.md`. The plan is deleted (its open items are issues now);
-its text, with the numbered items that steps and comments cite: `git show 71cf318:ds-completion/docs/plan.md`.
+"PROCESS.md" and the like are `docs/plan.md`, `docs/process.md`. Both are deleted: `git show af31eeb:ds-completion/docs/process.md`.
+The plan's open items are issues now; its text, with the numbered items that steps and comments cite: `git show 71cf318:ds-completion/docs/plan.md`.
 
 ## How a change is made
 
@@ -163,7 +162,7 @@ its text, with the numbered items that steps and comments cite: `git show 71cf31
   at its top that names a later step. If it can be shown without the engine, the demo is a directory beside `ds-completion/`
   (as `../gpu-page-tables/`), linked from it. Its issue is closed. What holds today must not stand there alone.
 - **A mistake worth keeping** is an entry in "Mistakes" of the sandbox's `CLAUDE.md`, which
-  every session reads. The list in `docs/process.md` is of the mistakes up to step 332.
+  every session reads.
 
 ## What is open
 
