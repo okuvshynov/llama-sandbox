@@ -16628,3 +16628,28 @@ generation. What are they today?
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 398: sampling against greedy, and what a server's request takes, today
+
+**The question.** `docs/timing.md` and `docs/overview.md` had sampling's cost from step 151, a request's times from step 153, before `--prefill-load`, and a table of
+the GPUs' memory from before the output head was split. What are they today?
+
+**The run** (`results/timing/sampled.py`, `sampled.txt`; sclk 6, the fastest settings, one engine with `--requests`, 3 minutes): the 8 held-out prompts greedy, then the
+same at temperature 1 and top-p 0.95, seed 1, so that each starts from the cache as the prompt before it left it; then three prompts of other texts.
+
+| | greedy | sampled |
+|---|---|---|
+| the mean of the 8 prompts | 53.3 t/s | 50.2 (-5.9%; -4.2% in step 151) |
+| tokens per step, all steps together | 3.25 | 3.04 |
+| ms per step | 61.5 | 61.8 |
+
+- **A sampled step yields fewer tokens here**, where step 151 had more (2.80 against 2.58). Both compare other texts, one seed each, so neither says what sampling does to the
+  acceptance in general. The draws are in the time per step, beside fewer drafts verified; the two were not separated.
+- **A prompt's time:** 422 tokens 2.9 s in chunks, 1,228 tokens 9.0 s and 3,114 tokens 10.3 s with their experts loaded: the floor of about 9 s that issue 274 is about.
+- **Memory:** 6,060 of the model's experts on the GPUs, 831 on die 0 and 1,743 on each other die. The split head takes 0.34 GB of every die.
+
+**Decision:** the two documents have these numbers.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |

@@ -1,0 +1,25 @@
+# results/timing/sampled.py; commit ac2bbc9; sclk 6,6,6,6; 2026-12-30 00:03; release 1214
+# bin-hip/ds-completion -m ~/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf --rt ~/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf --canon --placement placements/study30.txt --cache-loads 800 --cache-period 8 --cache-wait --dspark ~/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf --spec --split-head --prefill-load --requests
+# ready after 49.3 s
+(warm-up)      greedy                 prompt     8 in   0.36 s     60 tokens  38.52 t/s   # drafts verified per step: 0: 9 1: 5 2: 8 3: 6 4: 1 5: 1 (of the 0s, 5 plain steps without a draft); verify cost fit 34.1 + 7.5 n ms
+tcp-udp        greedy                 prompt    20 in   0.32 s    300 tokens  51.66 t/s   # drafts verified per step: 0: 6 1: 19 2: 34 3: 26 4: 12 5: 5 (of the 0s, 3 plain steps without a draft); verify cost fit 33.1 + 6.3 n ms
+py-lru         greedy                 prompt    27 in   0.47 s    300 tokens  53.57 t/s   # drafts verified per step: 0: 10 1: 9 2: 11 3: 10 4: 9 5: 34 (of the 0s, 7 plain steps without a draft); verify cost fit 37.6 + 6.5 n ms
+cpp-matrix     greedy                 prompt    25 in   0.43 s    300 tokens  65.16 t/s   # drafts verified per step: 0: 2 1: 1 2: 4 3: 5 4: 14 5: 42 (of the 0s, 1 plain steps without a draft); verify cost fit 41.7 + 4.4 n ms
+sql-report     greedy                 prompt    49 in   0.92 s    300 tokens  56.61 t/s   # drafts verified per step: 0: 7 1: 4 2: 10 3: 10 4: 14 5: 32 (of the 0s, 4 plain steps without a draft); verify cost fit 41.9 + 5.6 n ms
+geometry       greedy                 prompt    55 in   1.16 s    350 tokens  58.92 t/s   # drafts verified per step: 0: 0 1: 10 2: 6 3: 10 4: 10 5: 51 (of the 0s, 0 plain steps without a draft); verify cost fit 50.8 + 2.4 n ms
+zh-travel      greedy                 prompt    17 in   0.48 s    300 tokens  41.38 t/s   # drafts verified per step: 0: 4 1: 35 2: 47 3: 25 4: 13 5: 9 (of the 0s, 2 plain steps without a draft); verify cost fit 31.6 + 5.5 n ms
+ja-email       greedy                 prompt    31 in   0.48 s    206 tokens  46.59 t/s   # drafts verified per step: 0: 11 1: 35 2: 28 3: 11 4: 5 5: 2 (of the 0s, 6 plain steps without a draft); verify cost fit 29.3 + 7.2 n ms
+summary-json   greedy                 prompt    91 in   1.41 s    103 tokens  52.50 t/s   # drafts verified per step: 0: 0 1: 0 2: 3 3: 5 4: 6 5: 9 (of the 0s, 0 plain steps without a draft); verify cost fit 49.6 + 7.2 n ms
+tcp-udp        temp=1 top_p=0.95 seed=1 prompt    20 in   0.31 s    300 tokens  44.13 t/s   # drafts verified per step: 0: 6 1: 31 2: 38 3: 30 4: 10 5: 3 (of the 0s, 3 plain steps without a draft); verify cost fit 31.0 + 8.1 n ms
+py-lru         temp=1 top_p=0.95 seed=1 prompt    27 in   0.49 s    300 tokens  50.30 t/s   # drafts verified per step: 0: 7 1: 15 2: 21 3: 10 4: 13 5: 24 (of the 0s, 4 plain steps without a draft); verify cost fit 31.7 + 8.6 n ms
+cpp-matrix     temp=1 top_p=0.95 seed=1 prompt    25 in   0.44 s    300 tokens  62.33 t/s   # drafts verified per step: 0: 4 1: 2 2: 5 3: 11 4: 11 5: 36 (of the 0s, 2 plain steps without a draft); verify cost fit 38.3 + 6.1 n ms
+sql-report     temp=1 top_p=0.95 seed=1 prompt    49 in   0.92 s    300 tokens  50.34 t/s   # drafts verified per step: 0: 7 1: 5 2: 7 3: 16 4: 17 5: 32 (of the 0s, 4 plain steps without a draft); verify cost fit 42.9 + 5.9 n ms
+geometry       temp=1 top_p=0.95 seed=1 prompt    55 in   1.17 s    321 tokens  57.91 t/s   # drafts verified per step: 0: 0 1: 8 2: 4 3: 10 4: 9 5: 45 (of the 0s, 0 plain steps without a draft); verify cost fit 57.9 + 1.7 n ms
+zh-travel      temp=1 top_p=0.95 seed=1 prompt    17 in   0.45 s    300 tokens  43.22 t/s   # drafts verified per step: 0: 10 1: 34 2: 38 3: 17 4: 15 5: 9 (of the 0s, 5 plain steps without a draft); verify cost fit 32.4 + 6.4 n ms
+ja-email       temp=1 top_p=0.95 seed=1 prompt    31 in   0.49 s    300 tokens  41.42 t/s   # drafts verified per step: 0: 19 1: 55 2: 49 3: 18 4: 5 5: 2 (of the 0s, 12 plain steps without a draft); verify cost fit 32.5 + 6.5 n ms
+summary-json   temp=1 top_p=0.95 seed=1 prompt    91 in   1.39 s     99 tokens  51.79 t/s   # drafts verified per step: 0: 0 1: 1 2: 5 3: 5 4: 5 5: 7 (of the 0s, 0 plain steps without a draft); verify cost fit 44.1 + 8.9 n ms
+mean: greedy 53.30, sampled 50.18 t/s (-5.9%)
+3900 bytes     greedy                 prompt  1228 in   9.00 s     60 tokens  27.76 t/s   # drafts verified per step: 0: 2 1: 16 2: 11 3: 2 4: 0 5: 0 (of the 0s, 1 plain steps without a draft); verify cost fit 56.0 + 4.4 n ms
+9500 bytes     greedy                 prompt  3114 in  10.27 s     60 tokens  29.34 t/s   # drafts verified per step: 0: 6 1: 25 2: 3 3: 0 4: 1 5: 0 (of the 0s, 3 plain steps without a draft); verify cost fit 41.5 + 9.8 n ms
+1700 bytes     greedy                 prompt   422 in   2.91 s     60 tokens  38.08 t/s   # drafts verified per step: 0: 7 1: 9 2: 9 3: 1 4: 0 5: 1 (of the 0s, 4 plain steps without a draft); verify cost fit 33.4 + 14.5 n ms
+# sclk at the end: 6,6,6,6

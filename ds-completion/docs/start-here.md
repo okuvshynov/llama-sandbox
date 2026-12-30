@@ -118,8 +118,8 @@ Read these when you need them; they hold no surprises.
 
 Two things in the code that look like more than they are:
 
-- **`DS_...` environment variables.** In `src/` and `apps/` each switches on a measurement or a
-  check of some past experiment. None of those is set in normal use; when reading, take the branch where it is
+- **`DS_...` environment variables.** In `src/` and `apps/` each switches on a check, a log, or a path that is not the
+  default. None of those is set in normal use; when reading, take the branch where it is
   not set. (Two are settings of the scripts: `DS_RELEASE`, which release of the model, and
   `DS_MODEL`, where its file is.) [switches.md](switches.md) lists them.
 - **"step 101" in a comment.** The work was recorded as numbered steps, and a comment names

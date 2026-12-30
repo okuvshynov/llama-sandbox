@@ -24,7 +24,7 @@ registration), put in tables by `results/timing/step.py` (`results/timing/step.t
 
 The held-out mean and range: the status in [README.md](../README.md) (the speed check's baseline).
 
-    step  ~=  draft (3-8 ms)  +  verify: ~36 ms for one token, ~+8 ms per token after it
+    step  ~=  draft (~6 ms)  +  verify: ~38 ms for one token, ~+6 ms per token after it   (the loop's own fits, step 398)
 
 **A step, prompt by prompt** (unprofiled; ms per step):
 
@@ -82,8 +82,8 @@ By the tokens verified, the chat prompt: 48.2 / 54.5 / 57.6 ms for 3 / 4 / 5.
   pairs on the CPU throughout; in-sample, a bound) the same 8 prompts run at 56.4 t/s, +24%
   (step 325).
 - **A CPU miss:** per layer ~0.27 ms per distinct expert plus ~0.1 ms for having any, little
-  of it hidden behind the GPUs (step 50); a cold CPU call is ~0.24-0.32 ms per expert (step
-  82). A verify step's expert streams at ~55-62 GB/s against ~90-105 GB/s for a plain read
+  of it hidden behind the GPUs (step 50); a call after the wait for the GPU is 0.28 ms for one expert and
+  0.21 each for six (step 386). A verify step's expert streams at ~55-62 GB/s against ~90-105 GB/s for a plain read
   (step 56). That gap is not DRAM: from cache the call is only x1.2 faster (step 77); a cold
   call's memory and compute nearly add up, and after the runtime's wait for the GPU a call
   loses ~0.03-0.04 ms (step 81). Contiguous rows per thread stream best; the tasks go out in
@@ -105,12 +105,12 @@ With `--temp` the host draws each token from the logits instead of taking the de
 
 | | |
 |---|---|
-| plain loop | one draw per token: ~0.5 ms on a ~35-40 ms step |
+| plain loop | one draw per token: ~0.5 ms on a ~42 ms step |
 | speculative loop | the chunk's logits copied to the host (up to 6 x 129,280 floats: 0.3 ms), then one draw per accepted draft and one more: 2.4 ms per step (mean, traced) |
-| held-out mean, temperature 1, top-p 0.95 | 43.1 t/s against 44.9 greedy in the same session (-4.2%) |
+| held-out mean, temperature 1, top-p 0.95 | 50.2 t/s against 53.3 greedy on the same engine (-5.9%, one run each; step 398) |
 
-- The acceptance does not pay for it: 2.80 tokens per step sampled against 2.58 greedy on the
-  held-out prompts (other texts, so a comparison of two workloads).
+- In that run a sampled step yields 3.04 tokens against 3.25 greedy, and takes as long with fewer drafts verified. They are
+  other texts, so a comparison of two workloads: in step 151 the sampled ones had more tokens per step.
 - Top-p sorts only the tokens above a floor; on logits where the tail holds most of the
   probability (not what the model gives) a draw is 6.6 ms.
 
@@ -135,16 +135,14 @@ Step 211's runs (`results/prefill/1201/`, the plain loop on the fixed placement,
 | wall | ~50 ms profiled, 45 without | 14.8 ms |
 
 (1,989 tokens; at 6,106 tokens: CPU 11.6 ms, die 0's work 8.3 ms.) Without the profile:
-68-69 t/s at 1,989 tokens and 80-81 at 6,106, against 22-23 t/s of
-plain generation after the prompt: a prompt token costs about a third of a generated one.
+69 t/s at 1,988 tokens, against 22 t/s of plain generation after the prompt (step 397; 80-81 at 6,106 in step 211): a prompt token costs about a third of a generated one.
 Die 0's work per prompt token: the attention core 1.9 ms, its output 1.35, the indexer 0.8 (1.2 at
 6,106 tokens), the shared expert 1.8 (die 0's own experts running beside it, step 213: over 13 layers 1.82 s with them, 0.34 without), q 0.5, the compressor 0.4, hc 0.3. The
 CPU sets the pace; dies 1-3 run their experts 10-12% of the time (step 212's traces, `results/trace/prefill/`).
 The host issues the fronts for 0.74 ms per token and never waits for a GPU.
 
-**Scale:** a 30,000-token document takes ~6.5 min at ~77 t/s, about a minute with `--prefill-load` (its speed: the status in README.md; 2.9 min at 176 t/s before step 347; it took ~30 min token by token).
-10,000 tokens of reasoning take ~3 min at ~57 t/s (the held-out long proof's speed; ~3.4 min
-at the held-out mean).
+**Scale:** a 30,000-token document takes about a minute with `--prefill-load` (its speed: the status in README.md), ~7 in chunks.
+10,000 tokens of reasoning take ~3.2 min at the held-out mean.
 
 ## A request through the server
 
@@ -153,29 +151,29 @@ the engine's (README steps 152-154):
 
 | | |
 |---|---|
-| the benchmark's request: 1,305 prompt tokens | 23.9 s (55 t/s; the cache's loads running) |
-| its reply: 42,960 tokens of reasoning and a tool call | 1,117 s at 38.5 t/s (2.97 tokens per step) |
-| a 3,008-token prompt | 40 s (74 t/s) |
-| replies on the held-out prompts in `--requests` mode | as single runs (38.9 / 47.9 / 51.2 against 38.9 / 50.8 / 52.0 t/s) |
+| a prompt of 422 tokens (in chunks) | 2.9 s (step 398) |
+| of 1,228 tokens (with its experts loaded, as from 700 on) | 9.0 s |
+| of 3,114 tokens | 10.3 s: from 700 to a few thousand tokens the loads set the time ([issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274)) |
+| a real session: 41 requests, to 257,000 tokens of context | 198,000 new prompt tokens in 558 s, 59,000 tokens of replies in 1,493 s (39.7 t/s; step 396) |
+| accepting a request | 12-54 ms at 15,000-153,000 tokens of context (step 395) |
+| the held-out prompts one after another on one engine | 53.3 t/s: as single runs, the cache warm from the prompt before (step 398) |
 | the engine ready after its start | "The start" in README's status. The load is 10-13 s of it; the rest is the registration of the expert tensors for the cache, whose rate is set by how the files came into the page cache (step 199); a run that ends first stops it |
 
-- **Requests wait in line:** one at a time, so a second client's 19-minute request starts
+- **Requests wait in line:** one at a time, so a second client's request starts
   when the first one ends.
 - **A cancel** (the client left): seen within 1 s; a reply stops within one step (~0.1 s), a
-  prompt at its next chunk of 512 tokens (up to ~10 s; with `--prefill-load`, which `scripts/serve.sh`
+  prompt at its next chunk of 512 tokens (up to ~8 s; with `--prefill-load`, which `scripts/serve.sh`
   has since step 232, a prompt of 700 tokens or more stops at its next layer and keeps nothing).
 - **A request that goes on from the last one runs only its new tokens** (step 158): in pi's
   tool loops a follow-on prompt of 1,661-2,312 tokens took 1.1-1.3 s, not 15-25 s, and two
   small tasks 63 s, not 118. **A new conversation returns to a point saved at the end of what
   it shares with the last ones** (step 160), from the third on: pi's system prompt and tools,
-  ~1,500 tokens, 0.3 s where they took 14 s. Not yet measured on the benchmark, whose prompts share
-  their tools block and rules (95% of the stored request's characters come before its
-  history: an estimate of ~20 s of each request's 24).
+  ~1,500 tokens, 0.3 s where they took 14 s.
 
 ## Seeing a step: traces
 
 `results/trace/tcp-udp.json.gz` (chat) and `cpp-matrix.json.gz` (code), 300 tokens each with
-speculation and the tuned cache (the stored ones from step 155), open in ui.perfetto.dev. Per layer: die
+speculation and the tuned cache (stored in step 155, so a step in them is longer than today's), open in ui.perfetto.dev. Per layer: die
 0's "layer N" span with its groups nested (attention, router, shared expert, the wait for the
 CPU, the sum); the host's "CPU experts" span with how many experts and tokens and its phases (`cpu.*`, step 84);
 the draft's parts (`draft.*`), commit's parts and the cache's loads per die (step 86);
@@ -208,21 +206,21 @@ after its copy and unpack finish; its victim leaves the routing table before its
 overwritten, so outputs never depend on load timing.
 
 **What the cache asks for:** every 8 tokens it swaps the most-used experts not on a GPU for the
-least-used ones that are, at up to 800 loads/s. In 300-token runs it starts 310-465 loads/s,
-**~11-12 per generated token**, about a quarter of what the links could carry (README step 62's
-runs). A token takes ~20 ms (at the held-out mean); a missed expert costs the CPU ~0.25-0.3 ms on the critical path, a load
+least-used ones that are, at up to 800 loads/s. In the speed check's 100-350-token replies it starts 415-650 loads/s,
+**11-17 per generated token**, less than half of what the links could carry (step 396's run; its `loads_started`).
+A token takes ~19 ms (at the held-out mean); a missed expert costs the CPU ~0.2-0.3 ms on the critical path, a load
 ~2 ms of one GPU's copy engine in the background.
 
 **What loads cost generation:** not nothing. Loading at 100 / 200 loads/s cost a decode 1-2% / 5%
 when only loads were added (README step 30), and the copies share the PCIe links and host memory
 with the CPU's expert reads. Letting the cache load ~60% more often (`--cache-min 1`) gained 1-1.6
 points of experts on GPUs and lost ~0.7% (README step 59). The tuned rate and threshold are where
-loads still pay.
+loads still pay; swept again in step 383, 800 loads/s and 8 tokens stay.
 
 **At startup:** before the first load the 289 GB of expert tensors must be registered with HIP,
 in the background (in 64 MB pieces so the rest of the process is not stalled, README step 43);
-generation runs meanwhile on the startup placement. `--cache-wait` waits for it, for
-measurements. How long it takes, from the page cache and from huge pages: the status in [README.md](../README.md).
+generation runs meanwhile on the startup placement. `--cache-wait` waits for it before the first prompt, as
+`scripts/chat.sh` and `scripts/serve.sh` do. How long it takes, from the page cache and from huge pages: the status in [README.md](../README.md).
 
 Could loads be timed by the experts the next layers will choose? Layer L's router input passed
 through layer L+j's router guesses them well (README step 63), but a load needs ~2.9 ms, so it
@@ -231,23 +229,22 @@ decode time at best against a 10% bound for perfect guesses (step 64).
 
 ## Memory
 
-Expert slots fill 88% of the four GPUs: 21.9 GB on die 0 and 33.1 GB on each other die, a slot
-18.8 MB. Die 0 also holds the dense fp8 weights (6.88 GB), the small weights (1.92),
-activations and scratch (0.98), the sequence's state at 65,536 tokens of context (0.50), the
+Expert slots fill 88% of the four GPUs: 22.9 GB on die 0 and 32.8 GB on each other die, a slot
+18.8 MB. Die 0 also holds the dense fp8 weights (6.88 GB), the small weights (0.59),
+activations and scratch (0.99), the sequence's state at 65,536 tokens of context (0.50; 1.76 at 262,144), the
 draft's own weights (0.79; its 384 routed experts are 384 slots of die 0's pool, step 123) and
-what requests need (0.34, step 320), so the model's experts have 778 slots there against
-1,760 on each other die (5 fewer since step 372, for the shared expert's weights and buffers): 6,058 pairs at
-startup, 39.4% (the ledger of a run of 2026-12-24, the model in the page cache after a boot's sequential
-read). The registration's page tables come out of the 0.75 GB left free on each die: 0.03-0.06 GB in
+what requests need (0.34, step 320). A quarter of the output head (0.34) is on every die, and the others have 0.41 of
+buffers, the shared expert's of a long prompt among them (step 372). So the model's experts have 831 slots on die 0 and
+1,743 on each other die: 6,060 pairs at startup, 39.5% (the ledger of step 398's run, the fastest settings, the model in
+the page cache after a boot's sequential read). The registration's page tables come out of the 0.75 GB left free on each die: 0.03-0.05 GB in
 that run, 0.3-0.5 when the page cache was laid out badly (step 201). The runtime prints this ledger at
 startup, with each die's free memory by the kernel's count (step 321).
 
 ## Fixed costs
 
-Model load ~9-20 s (from the page cache; minutes if it must come back from disk), expert upload
-for a placement 5-30 s, the cache's expert registration in the background (its loads
-start only after it; how long: the status in [README.md](../README.md)). For short runs these dominate: a 20-token prompt and 100 tokens of answer
-take ~5 s of work after ~20-30 s of startup.
+The model and the placement's experts are loaded in 10-13 s from the page cache (minutes if they must come back from
+disk). With the cache the registration follows (how long: the status in [README.md](../README.md)). For short runs these
+dominate: without the cache a 20-token prompt and 100 tokens of answer take ~3.5 s of work after ~13 s of startup.
 
 **After a reboot** the page cache is empty, and a run reads what it touches from disk: the
 experts once, and the engram table's rows for every new text (1.2 -> 13 ms per verify step,
