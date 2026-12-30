@@ -150,7 +150,7 @@ The plan's open items are issues now; its text, with the numbered items that ste
   (`tests/status_check.py`).
 - **Every change, in the same commit:** the documents whose statements it made wrong.
   Options: `docs/running.md`. A check: `docs/testing.md`. A `DS_*` variable:
-  `docs/switches.md`. The prompt's path: `docs/prefill.md`. How a token is computed, or
+  `docs/switches.md`. The prompt's path: `docs/prefill.md`. The arithmetic: `docs/numerics.md`. How a token is computed, or
   where a file is: `docs/start-here.md` and "Where things are" above. What it needs or how it
   is built: `QUICKSTART.md`. The server: `docs/server.md`, `docs/requests.md`.
 - **Not in a document:** a description of a change to a document (the commit message); what
