@@ -67,9 +67,6 @@ struct RtOptions {
   // with prefill_load: a prompt of fewer tokens runs chunk by chunk (README step 232: the loads
   // of a prompt take ~10 s whatever its length, so below ~700 tokens the chunk path is faster)
   int prefill_load_min = 700;
-  // with prefill_load (README step 219): the home die's experts of a layer are loaded onto the
-  // other dies too, so the home die runs no routed expert in the prompt (false: it runs its own)
-  bool prefill_load_home = true;
   // routed experts on GPUs (expert_pool.h): a ranked placement file fills these dies' free
   // memory, keeping `reserve_gb` free on each; empty = every routed expert on the CPU
   std::string placement;
@@ -342,7 +339,6 @@ class Runtime {
     long loads = 0, short_of = 0;         // this prompt: loads started; pairs left to the CPU for want of a free slot
     long adopted = 0;                     // this prompt: loaded pairs the cache kept in place (step 373)
     double wait_ms = 0, back_ms = 0;      // the host waiting for a layer's loads; for the borrowed pairs at the end
-    bool back_waited = true;              // false: the pairs' loads at the end were left to the cache (step 354)
     bool home_idle = false;               // the layer whose loads are in the table has no pair on the home die (step 359)
   } prompt_loads;
   // Step 372. With --prefill-load a layer's shared expert runs on the other dies, each taking a part
@@ -403,7 +399,6 @@ class Runtime {
   // pairs it wants where they are (ExpertCache::adopt) and gives a slot of its own for each; the
   // borrowed slots' record follows
   void load_adopt(int L);
-  bool cache_adopt = true;  // false (DS_CACHE_NO_ADOPT): the cache loads them again, as before step 373
   // everything back as load_begin found it (L_on: the layer in the table, or -1). With a
   // cache: the slots get the experts the prompt used most instead (step 230)
   void load_end(int L_on);
@@ -489,7 +484,6 @@ class Runtime {
   // (31 MB a unit of 256 tokens). ev_combined: the main stream has read the rows of the unit
   // before (the buffer is one); ev_rows_home: this unit's rows are all there. Die::taken: its
   // host buffer has been read (the die's next copy to the host waits for it)
-  bool rows_side = false;  // set with the dies (setup_experts); stays false with DS_ROWS_MAIN_STREAM: the copies in the main stream, as before
   hipEvent_t ev_combined = nullptr, ev_rows_home = nullptr;
   // A short forward (step 307): the copies of the dies' rows into the home die are
   // issued when the lists are on the host, by the counts (dies_copy_back), and by a thread of
@@ -582,11 +576,7 @@ class Runtime {
   int idx_t = 0;          // the token's index in the unit
   int idx_defer = -1, idx_defer_end = 0;  // attention(): the first token of the unit whose indexer runs with the unit's (-1: none)
   int idx_cand_from = -1;  // of those, the first whose query has candidate blocks (step 348; -1: none); all after it have
-  bool engram_one = false;  // DS_ENGRAM_ONE: the engram gate one token per launch, as before step 349
-  bool refill_wait = false;  // DS_REFILL_WAIT: with a cache, a prompt ends when its borrowed slots hold experts again (before step 354)
   double load_shared_cost = 0;  // DS_LOAD_COST=X: load_cost of a die that shares its card's link (tests; 0: the measured ones)
-  int prefill_margin = -1;  // DS_PREFILL_MARGIN=N: prompt_margin is N (tests; 512 is what it was before step 352)
-  bool idx_cands_unit = true;  // false (DS_IDX_CANDS_ONE): a query with candidate blocks runs alone, as before step 348
   std::map<int, int*> topk_buf;  // [index source] its selection buffers, [kChunk][idx_topk]
   // [token of the chunk][index source] its selection (topk_buf or iota)
   std::vector<std::map<int, const int*>> topk_cur = std::vector<std::map<int, const int*>>(kChunk);

@@ -83,7 +83,7 @@ no expert kernel (step 359).
    - the cache keeps the pairs of L-1 it wants where the prompt loaded them (`load_adopt`, step
      373): one used more in the window than the cache's least used pair of the layers done, on the
      same die, changes places with it. That pair leaves the table and its slot becomes the borrowed one; no
-     bytes move (`DS_CACHE_NO_ADOPT=1`: without it, the cache loads them again);
+     bytes move;
    - layer L-1's other loaded pairs leave the table and their slots are free again; die 0's own
      pairs of L-1 point at die 0 again;
    - the cache publishes its finished swaps and starts new ones among the layers already

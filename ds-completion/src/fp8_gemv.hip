@@ -1,7 +1,6 @@
 #include <stdexcept>
 #include <string>
 #include "fp8_gemv.h"
-#include "env.h"
 
 #include <cstdlib>
 
@@ -702,11 +701,10 @@ void fp8_gemm_cfg(const uint8_t* w, const uint8_t* w_scale, int N, int K, int ro
   // built-in choice (results/prefill/bench-fp8-gemm*.txt): 64-lane rows 2 rows x 8 inputs; 8- and
   // 16-lane rows 2 x 16 at 3 blocks per CU
   if (r == 0 && mt == 0) {
-    // 64-lane rows: step 363's kernel, or (DS_FP8_AHEAD=0) step 226's at 32 physical lanes, 2 rows, tiles
-    // of 8 (bench-fp8 --gemm-virt). The same bits.
-    static const bool ahead = env_int("DS_FP8_AHEAD", 1) != 0;
-    // Below 64 inputs its large blocks are too few to fill the die on the small matrices.
-    if (ahead && M >= 64 && fp8_gemm_ahead(w, w_scale, N, K, rows_per_group, x, M, y, stream, w_stride)) return;
+    // 64-lane rows: step 363's kernel from 64 inputs on (below, its large blocks are too few to fill the die
+    // on the small matrices), else step 226's at 32 physical lanes, 2 rows, tiles of 8 (bench-fp8 --gemm-virt).
+    // The same bits.
+    if (M >= 64 && fp8_gemm_ahead(w, w_scale, N, K, rows_per_group, x, M, y, stream, w_stride)) return;
     if (lpr == 64 && fp8_gemm_virt(w, w_scale, N, K, rows_per_group, x, M, y, stream, 32, 2, 8, w_stride)) return;
     r = 2;
     mt = lpr == 64 ? 8 : 16;
