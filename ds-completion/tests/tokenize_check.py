@@ -10,6 +10,7 @@ text), and without (every spelling is its token). bin/ds-tokenize gives the engi
 both, by the functions ds-completion uses (src/prompt_tokens.cpp). Needs the model's first
 file (the vocabulary), no GPU; a second.
 """
+import concurrent.futures
 import json
 import os
 import subprocess
@@ -18,14 +19,18 @@ import sys
 import engine
 
 
-def ask(reqs):
-    """requests (text, spans, ids of a context or None) -> bin/ds-tokenize's answers: ids, 'no' or an error's line"""
-    data = b''
+def ask(reqs, edge=False):
+    """requests (text, spans, ids of a context or None; edge: tokenize_after()'s at_edge) -> bin/ds-tokenize's answers: ids, 'no' or an error's line"""
+    data = []
     for text, spans, held in reqs:
         s = ' '.join(f'{a}-{b}' for a, b in spans).encode()
         h = ' '.join(map(str, held)).encode() if held is not None else b''
-        data += b'bytes=%d spans=%d' % (len(text), len(s)) + (b' after=%d' % len(h) if held is not None else b'') + b'\n' + text + s + h
-    out = subprocess.run(['bin/ds-tokenize', '-m', engine.M], input=data, stdout=subprocess.PIPE).stdout.decode().split('\n')[:-1]
+        data.append(b'bytes=%d spans=%d' % (len(text), len(s)) + (b' after=%d' % len(h) if held is not None else b'') + (b' edge=1' if edge else b'') + b'\n' + text + s + h)
+    k = 4 if len(data) > 4000 else 1  # (four at once: a tokenizer's call has a cost of its own per span)
+    n = -(-len(data) // k)
+    with concurrent.futures.ThreadPoolExecutor(k) as ex:
+        outs = ex.map(lambda i: subprocess.run(['bin/ds-tokenize', '-m', engine.M], input=b''.join(data[i:i + n]), stdout=subprocess.PIPE).stdout, range(0, len(data), n))
+        out = [l for o in outs for l in o.decode().split('\n')[:-1]]
     return [l if l == 'no' or l.startswith('error') else [int(x) for x in l.split()] for l in out]
 
 
@@ -64,6 +69,39 @@ def after(cases):
     return bool(bad) or not other or bool(not_no)
 
 
+def at_edges(cases):
+    """Step 395, tokenize_after() with at_edge: a context that is the start of the tokenizer's reading of the
+    whole text and ends where a span starts or ends. Expected at every such place but the text's end: the
+    reading of the whole text. A context that ends anywhere else: refused, also when it is the text's start.
+    Asked in one go; the ids' places come from the readings of the parts between the spans. -> failed"""
+    pieces, places = [], []
+    for c in cases:
+        text, at = c['text'].encode(), 0
+        for s, e in c['spans'] + [[len(c['text'].encode())] * 2]:
+            pieces += [(text[at:s], [], None)] if s > at else []
+            places.append((c, at, s, e))
+            at = e
+    n_ids = iter([len(p) for p in ask(pieces)])
+    edges, inside, k, last = [], [], 0, None
+    for c, at, s, e in places:
+        k, last = (k if c is last else 0), c
+        ids, text = c['ids'], c['text'].encode()
+        if s > at:
+            n = next(n_ids)
+            inside += [(text, c['spans'], ids[:k + 1])] if n > 1 else []
+            k += n
+            edges += [(c, k)] if e > s else []
+        if e > s:
+            k += 1
+            edges += [(c, k)] if e < len(text) else []
+    got = ask([(c['text'].encode(), c['spans'], c['ids'][:k]) for c, k in edges], edge=True)
+    bad = [(c['name'], k) for (c, k), g in zip(edges, got) if g != c['ids']]
+    not_no = sum(g != 'no' for g in ask(inside, edge=True))
+    print(('FAIL  ' if bad or not edges else 'ok    ') + f'{len(edges) - len(bad)} of {len(edges)} contexts that end at a special token\'s edge: with only the rest tokenized, the ids of the whole text' + (f': {bad[:5]}' if bad else ''))
+    print(('FAIL  ' if not_no or not inside else 'ok    ') + f'{len(inside) - not_no} of {len(inside)} contexts that end inside text: left to the whole text\'s reading')
+    return bool(bad) or not edges or bool(not_no) or not inside
+
+
 def main():
     os.chdir(engine.ROOT)
     path = sys.argv[sys.argv.index('--cases') + 1] if '--cases' in sys.argv else 'tests/data/tokenize/cases.jsonl'
@@ -98,7 +136,7 @@ def main():
             ours = l if l.startswith('error') else [int(x) for x in l.split()]
             k = next((i for i, (a, b) in enumerate(zip(ours, c['ids'])) if a != b), min(len(ours), len(c['ids']))) if isinstance(ours, list) else 0
             print(f'      {c["name"]}: {c["text"]!r}\n        ours      {ours if isinstance(ours, str) else ours[max(0, k - 3):k + 6]} (from id {max(0, k - 3)})\n        reference {c["ids"][max(0, k - 3):k + 6]}')
-    failed = bool(bad['spans'] or bad['all']) or after(cases[::2])
+    failed = bool(bad['spans'] or bad['all']) or after(cases[::2]) or at_edges(cases[::2])
     print('FAILED' if failed else 'all checks passed')
     return 1 if failed else 0
 

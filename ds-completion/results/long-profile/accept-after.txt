@@ -1,0 +1,28 @@
+# python3 results/long-profile/replay.py data/long-profile/after (step 395's engine, 33176a1), sclk 6, no profiler, 2026-12-29 19:14-19:22; before: stat.txt's run
+# stopped by itself after request 20: dies 0 and 1 had fallen to 1000 MHz from heat (93 C at request 16, after 22 minutes of checks)
+# ms from sending a request to the engine's prompt line; * the request before had its reply cut short by the replay, so the context ends inside text and the whole text is tokenized
+request	context	new	before	after
+1	11571	11571	29.3	47.7
+2	14710	3139	72.6	11.7
+4	26032	11023	64.5	64.7 *
+5	42525	16493	95.0	34.1
+7	50948	8423	112.5	24.8
+8	55166	4218	139.5	15.4
+9	56723	358	117.5	115.5 *
+10	72370	15647	154.1	32.7
+11	86917	14547	179.5	48.1
+12	98451	11534	225.1	45.0
+14	111645	13194	240.4	60.4
+15	116084	4439	231.8	32.8
+16	126564	10480	265.3	45.5
+18	138119	11256	256.1	258.8 *
+20	153289	15170	310.9	53.9
+
+# without the engine, bin/ds-tokenize on the same session (seconds with writing and reading the ids): the whole text, and after a context that ends at a special token
+1 47092 bytes 11571 tokens: whole 0.027 s, after 1325 tokens 0.018 s, same ids: True
+2 57313 bytes 14710 tokens: whole 0.031 s, after 11751 tokens 0.008 s, same ids: True
+8 198623 bytes 55166 tokens: whole 0.111 s, after 51228 tokens 0.021 s, same ids: True
+16 427326 bytes 126564 tokens: whole 0.227 s, after 116382 tokens 0.063 s, same ids: True
+26 631952 bytes 186923 tokens: whole 0.353 s, after 183664 tokens 0.051 s, same ids: True
+36 804747 bytes 238266 tokens: whole 0.451 s, after 237203 tokens 0.054 s, same ids: True
+42 866003 bytes 257403 tokens: whole 0.526 s, after 257306 tokens 0.049 s, same ids: True

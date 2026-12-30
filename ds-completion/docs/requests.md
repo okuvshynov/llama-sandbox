@@ -93,8 +93,11 @@ where the tokenizer has "kB" "os"). The prompt's tokens then part from the conte
 the reply, although the text goes on from it. For a request with spans the engine checks the
 text: if the context's tokens spell the prompt's start, with a special token exactly where a
 span is and text everywhere else, the context stays as it is and only the text after it is
-tokenized (`how=continue`, `kept` the whole context; a line on stderr says where the two
-readings part). The model then goes on from the tokens it wrote. This is the one case in
+tokenized (`how=continue`, `kept` the whole context). The model then goes on from the tokens
+it wrote. A context that ends at a special token's edge, as after a whole reply, is checked
+before anything is tokenized, so a conversation's next turn costs its new text only and not
+0.5 s at 257,000 tokens (step 395); whether the two readings part is then not known. For a
+context that ends inside text the whole text is tokenized, and a line on stderr says where they part. This is the one case in
 which a reply can differ from the same request with `keep=0`, which reads the whole text by
 the tokenizer: the two are different tokens for the same text. A request without spans is
 compared by tokens alone.

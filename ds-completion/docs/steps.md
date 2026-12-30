@@ -16503,3 +16503,48 @@ Every reply was the beginning of the logged one. The traced replies took 10-13% 
 - Nothing in the kernel: at most 0.1 cores of system time, no major faults, the resident size +1.4 GB over the conversation.
 
 **Decision.** Next: tokenize only what is new (item 42), probably a small change worth up to 0.5 s of every request at 257,000 tokens. The scoring kernel stays with issue 269, and now with a second reason: prompts gain more from it than replies.
+
+## Step 395: a request tokenizes only its new text
+
+**The question.** Step 394 found that every request's whole text is tokenized again: 0.5 s at 257,000 tokens of context, before the prompt's clock starts. Can a conversation's next turn tokenize only what is new, with the same tokens?
+
+**When that is exact.** The text between two special tokens is tokenized on its own (`tokenize_spans`). So when the context's tokens spell the prompt's start and end where a special token starts or ends, a cut there changes no token after
+it. If the tokenizer's reading of the whole text starts with the context's tokens, then the context's tokens and the reading of the rest are that reading. If it does not, step 343 had already decided for the same tokens, the context's own
+and then the rest's. In both cases the prompt is the one it was. A context that ends inside text is another matter, since a word can lie across the cut: there the whole text is tokenized, as before. A next turn is of the first kind: the
+context ends with the reply's last token that was run, and the end-of-sentence token follows.
+
+**The change.** `tokenize_after()` has `at_edge`; `read_request()` asks it first, for a request with spans and without `keep=0`. When it says no, or the prompt would be too long, the old path runs, with its error messages.
+What is lost: the line on stderr that says where the context's tokens and the tokenizer's part. Nobody computes the tokenizer's any more, but for a context that ends inside text.
+
+**What was expected.** Under 0.1 s at 257,000 tokens: what is left is to compare the context's text, token by token, and to read the request.
+
+**The tokens.** `tests/tokenize_check.py` cuts its prompts at every edge of a special token: at all 13,489 places the ids are the whole text's. 4,187 contexts that end inside text are refused; without the condition the check fails on all of
+them. The check takes 25 s, in four processes, beside the GPUs' checks.
+
+**The run** (`results/long-profile/accept-after.txt`): step 394's conversation again, the time from sending a request to the engine's `prompt` line. In the logged session the context ends at a special token's edge at all 40 next turns.
+
+| context | new tokens | before | after |
+|---|---|---|---|
+| 14,710 | 3,139 | 73 ms | 12 ms |
+| 55,166 | 4,218 | 140 ms | 15 ms |
+| 98,451 | 11,534 | 225 ms | 45 ms |
+| 126,564 | 10,480 | 265 ms | 46 ms |
+| 153,289 | 15,170 | 311 ms | 54 ms |
+
+- The run stopped itself after 153,289 tokens: from heat dies 0 and 1 had fallen to 1000 MHz, as in steps 378 and 390. It had started right after 22 minutes of checks, and a die reached 93 C. So the longest contexts are measured without the
+  engine: `bin/ds-tokenize` reads the session's last request, 257,403 tokens, in 0.53 s whole and 0.05 s after its context.
+- Three requests of the replay were as slow as before: each follows a reply that the replay had cut, so the context ended inside text. A real reply is sent back whole.
+- The replay now rests from 75 C on, for up to three minutes; it was 80 C and one.
+
+**What it is worth** (`results/long-profile/share.txt`: the whole session's seconds from its last run, step 390's engine, and each request's tokenizing on the CPU). Of the session's 36 minutes tokenizing was 11.6 s, 0.53%; now 1.1 s. Of
+the wait for the first token it was 1.9% over the session, 16% for the seven requests with under 700 new tokens, 36% for the last one (0.50 of 1.4 s); now 0.2%, 1.4% and 3.5%. A small change for the total, and a visible one for a short
+follow-up late in a long conversation.
+
+**Decision:** kept. A request that goes on from the context is accepted in 0.01-0.06 s.
+
+| check | result |
+|---|---|
+| `scripts/tidy.sh`, `scripts/check.py unit` | 0 findings; all checks passed |
+| `tests/tokenize_check.py` | all checks passed |
+| `tests/requests_test.py`, with speculation and with `--no-spec` | all checks passed, 76 lines each |
+| `scripts/check.py default` | all checks passed (378 s) |
