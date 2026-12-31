@@ -22,7 +22,7 @@ harness we use: [pi.md](pi.md).
          "provider": "anthropic",
          "api_base": "http://127.0.0.1:8080",
          "auth": "api_key",
-         "api_key_env": "DS_API_KEY",
+         "api_key_env": "FREEHAND_API_KEY",
          "model": "deepseek-v4.1-flash-1214",
          "reasoning_effort": "medium",
          "context_window": 262144,
@@ -41,7 +41,7 @@ harness we use: [pi.md](pi.md).
 
 4. **A key**, any word, saved under that name:
 
-       echo none | freehand login --key-env DS_API_KEY
+       echo none | freehand login --key-env FREEHAND_API_KEY
 
 5. **A first task:**
 
