@@ -104,6 +104,8 @@ UNIT = [
      'its output names the check; k_pick_rows, src/kernels.hip, and src/row_hash.h (the token record)'),
     ('token records: tests/token_diff.py finds the first difference', [sys.executable, 'tests/token_diff.py', '--self-test'], [],
      'tests/token_diff.py'),
+    ('a logged request again: the verdicts of scripts/rerun_request.py', [sys.executable, 'scripts/rerun_request.py', '--self-test'], [],
+     'scripts/rerun_request.py'),
     ('registers: the prompt\'s fp8 kernel keeps none in memory', [sys.executable, 'tests/kernel_regs_check.py'], [],
      'its output names the kernel; the empty asm statements in src/fp8_gemv.hip (step 363)'),
     ('server: ds_server.py against a fake engine', [sys.executable, 'tests/test_server.py'], ENCODING,
@@ -162,7 +164,7 @@ WAITS = {'default': 2, 'speed': 11, 'session': 1, 'complete': 24}  # the starts 
 LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py', 'session_check.py')  # long: their lines are shown as they come
 # the checks that use neither the GPUs nor many threads: started together at the beginning, beside the others (their lines come as
 # they end). Before the first check whose engine's replies are timed (cases, moves, speed), the run waits for all of them
-BESIDE = ('test-fakequant', 'test-sampler', 'kernel_regs_check.py', 'test_server.py', 'boot_test.py', 'session_trace_test.py', 'status_check.py', 'tokenize_check.py', 'token_diff.py')
+BESIDE = ('test-fakequant', 'test-sampler', 'kernel_regs_check.py', 'test_server.py', 'boot_test.py', 'session_trace_test.py', 'status_check.py', 'tokenize_check.py', 'token_diff.py', 'rerun_request.py')
 TIMED = ('cases_check.py', 'moves_check.py', 'speed_check.py', 'session_check.py')
 STORING = ('speed_check.py', 'cases_check.py')  # the checks that keep their own expectation and take --store
 
