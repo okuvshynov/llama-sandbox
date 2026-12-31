@@ -52,7 +52,9 @@ def fixed():
     lines = [l.rstrip('\n').split('\t') for l in open('results/speed/fixed-prompt.tsv') if l.strip() and not l.startswith('#')]
     points = {}
     for r in (dict(zip(lines[0], f)) for f in lines[1:]):
-        p = points.setdefault(r['pr'], {'pr': r['pr'], 'commit': r['commit'], 'date': r['date'], 'reserve': r['reserve_gb'], 'prompt': [], 'gen': []})
+        p = points.setdefault(r['pr'], {'pr': r['pr'], 'commit': r['commit'], 'date': r['date'], 'reserve': r['reserve_gb'],
+                                         'prompt_tokens': int(r['prompt_tokens']), 'gen_tokens': int(r['gen_tokens']),
+                                         'prompt': [], 'gen': []})
         p['prompt'].append(float(r['prefill_tps']))
         p['gen'].append(float(r['decode_tps']))
     for p in points.values():
@@ -79,6 +81,12 @@ def compact_data(pts, fx, ss):
     mean = lambda a: sum(a) / len(a)
     def band_all(s):
         return next(b for b in s['bands'] if b['context'] == 'all')
+    n_heldout = len({n for p in pts for n in p['heldout']})
+    fixed_tokens = fx[0]['prompt_tokens'] if fx else 0
+    fixed_gen_tokens = fx[0]['gen_tokens'] if fx else 0
+    sess_all = band_all(ss[-1]) if ss else {}
+    sess_turns = sess_all.get('requests', 0)
+    sess_tokens = sess_all.get('new', 0) + sess_all.get('tokens', 0)
     return {
         'xMin': min(all_orders), 'xMax': max(all_orders), 'releaseAt': release_at,
         'steps': [[p['order'][0], str(p['step'])] for p in pts],
@@ -88,14 +96,14 @@ def compact_data(pts, fx, ss):
                          'points': [[p['order'][0], p['prefill'][name]['prefill']] for p in pts
                                     if name in p['prefill'] and p['prefill'][name]['prefill'] is not None]}
                         for i, (name, label) in enumerate(PREFILL)]},
-            {'id': 'generation', 'title': 'Generation, t/s', 'unit': 't/s',
+            {'id': 'generation', 'title': f'Generation, mean of {n_heldout} prompts, t/s', 'unit': 't/s',
              'series': [{'name': 'mean', 'color': '--s1',
                          'points': [[p['order'][0], p['mean']] for p in pts if p['mean'] is not None]}]},
-            {'id': 'fixed', 'title': 'Fixed prompt, huge pages, t/s', 'unit': 't/s',
+            {'id': 'fixed', 'title': f'Fixed prompt ({fixed_tokens:,} tokens), huge pages, t/s', 'unit': 't/s',
              'series': [
                  {'name': 'prompt', 'color': '--s3', 'points': [[f['order'], mean(f['prompt'])] for f in fx]},
                  {'name': 'generation', 'color': '--s1', 'points': [[f['order'], mean(f['gen'])] for f in fx]}]},
-            {'id': 'session', 'title': 'Long session, seconds', 'unit': 's',
+            {'id': 'session', 'title': f'Long session ({sess_turns} turns, {sess_tokens:,} tokens), seconds', 'unit': 's',
              'series': [
                  {'name': 'prompts', 'color': '--s2', 'points': [[s['order'], band_all(s)['prompts_s']] for s in ss]},
                  {'name': 'generation', 'color': '--s1', 'points': [[s['order'], band_all(s)['replies_s']] for s in ss]}]},
