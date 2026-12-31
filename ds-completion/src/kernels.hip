@@ -162,13 +162,19 @@ int f32_row_stride(int K) {
   return (K * 4) % 4096 == 0 ? K + 16 : K;
 }
 
+// A row's K in chunks: enough (row, chunk) waves to fill the GPU; a chunk is a multiple of one wave step. Every GEMV of a matrix
+// takes the same chunks, whatever its number of inputs: they are part of the sum's order, so of its bits
+struct KChunks { int splits, chunk; };
+static KChunks k_chunks(int N, int K, int step) {
+  int splits = 1;
+  while (splits < kSplitMax && (int64_t)N * splits < 2048 && K / (splits * 2) >= step * 2) splits *= 2;
+  const int chunk = cdiv(cdiv(K, splits), step) * step;
+  return {cdiv(K, chunk), chunk};
+}
+
 template <typename T, int VEC>
 static void gemv(const T* W, int N, int K, int ST, const float* x, float* y, float* partial, hipStream_t s) {
-  // enough (row, chunk) waves to fill the GPU; chunks a multiple of one wave step
-  int splits = 1;
-  while (splits < kSplitMax && (int64_t)N * splits < 2048 && K / (splits * 2) >= 64 * VEC * 2) splits *= 2;
-  const int step = 64 * VEC, chunk = cdiv(cdiv(K, splits), step) * step;
-  splits = cdiv(K, chunk);
+  const auto [splits, chunk] = k_chunks(N, K, 64 * VEC);
   const int nx = cdiv(N, 4), b1 = gemv_split(nx, splits, 1);
   gemv_partial_kernel<T, VEC><<<dim3(b1, splits), 256, 0, s>>>(W, N, K, ST ? ST : K, chunk, 0, x, partial);
   if (b1 < nx) gemv_partial_kernel<T, VEC><<<dim3(nx - b1, splits), 256, 0, s>>>(W, N, K, ST ? ST : K, chunk, b1, x, partial);
@@ -273,10 +279,7 @@ static bool gemv_head_launch(const uint16_t* W, int N, int K, int ST, const floa
 template <typename T, int VEC>
 static void gemv_m(const T* W, int N, int K, int ST, const float* x, int M, float* y, float* partial, hipStream_t s) {
   if (!ST) ST = K;
-  int splits = 1;  // exactly as gemv()
-  while (splits < kSplitMax && (int64_t)N * splits < 2048 && K / (splits * 2) >= 64 * VEC * 2) splits *= 2;
-  const int step = 64 * VEC, chunk = cdiv(cdiv(K, splits), step) * step;
-  splits = cdiv(K, chunk);
+  const auto [splits, chunk] = k_chunks(N, K, 64 * VEC);
   // several rows per wave only when the rows alone fill the GPU many times over (the head);
   // measured on the head (bench-kernels --bitwise): 4 rows best up to 3 inputs, 2 above
   if constexpr (sizeof(T) == 2) {
@@ -308,10 +311,61 @@ static void gemv_m(const T* W, int N, int K, int ST, const float* x, int M, floa
   split_sum_m_kernel<<<dim3(cdiv(N, 256), M), 256, 0, s>>>(partial, N, splits, y);
 }
 
-// more than 8 inputs: slices of 8 (each row's result does not depend on M)
+// More than 8 inputs, f32: a prompt's unit in one launch (step 404). A wave does R rows for a tile of MT inputs in one K chunk, and the
+// group's four waves share the inputs, read once a step into shared memory. Per row and input the steps, lanes, tree and chunks of
+// gemv_partial_kernel, in its order: the same bits.
+constexpr int GM_MT = 8, GM_R = 4, GM_WAVES = 4, GM_STEP = 256;  // the shape: results/prefill/1230-gemm-f32/gemm.txt
+__global__ void __launch_bounds__(64 * GM_WAVES) gemm_f32_partial_kernel(const float* __restrict__ W, int N, int K, int ST, int chunk, int splits, int M,
+                                                                         const float* __restrict__ x, float* __restrict__ partial) {
+  constexpr int MT = GM_MT, R = GM_R, EACH = MT / GM_WAVES;  // EACH: a thread's reads of a step's inputs
+  __shared__ float4 xt[MT][64];
+  const int wave = threadIdx.x >> 6, lane = threadIdx.x & 63, row0 = ((int)blockIdx.x * GM_WAVES + wave) * R;
+  const int m0 = blockIdx.y * MT, split = blockIdx.z, k1 = min(K, (split + 1) * chunk);
+  const float* wr[R];
+  float acc[R][MT];
+#pragma unroll
+  for (int r = 0; r < R; r++) {
+    wr[r] = W + (size_t)min(row0 + r, N - 1) * ST;  // rows past N redo the last one, unwritten; so do inputs past M
+#pragma unroll
+    for (int m = 0; m < MT; m++) acc[r][m] = 0.0f;
+  }
+  for (int k = split * chunk; k < k1; k += GM_STEP) {
+    float4 in[EACH];
+#pragma unroll
+    for (int e = 0; e < EACH; e++) in[e] = load_x<float>(x + (size_t)min(m0 + wave + e * GM_WAVES, M - 1) * K, k + lane * 4).a;
+    __syncthreads();
+#pragma unroll
+    for (int e = 0; e < EACH; e++) xt[wave + e * GM_WAVES][lane] = in[e];
+    __syncthreads();
+    float4 wv[R];
+#pragma unroll
+    for (int r = 0; r < R; r++) wv[r] = *(const float4*)(wr[r] + k + lane * 4);
+#pragma unroll
+    for (int m = 0; m < MT; m++) {
+      const XV<float> xv = {xt[m][lane]};
+#pragma unroll
+      for (int r = 0; r < R; r++) acc[r][m] += dotw<float>((const float*)&wv[r], 0, xv);
+    }
+  }
+#pragma unroll
+  for (int r = 0; r < R; r++)
+#pragma unroll
+    for (int m = 0; m < MT; m++) {
+      const float v = warp_sum(acc[r][m]);
+      if (lane == 0 && row0 + r < N && m0 + m < M) partial[((size_t)(m0 + m) * splits + split) * N + row0 + r] = v;
+    }
+}
+
 void k_gemv_f32_m(const float* W, int N, int K, const float* x, int M, float* y, float* partial, hipStream_t s, int stride) {
+  if (M > 8 && K % GM_STEP == 0) {
+    const auto [splits, chunk] = k_chunks(N, K, GM_STEP);
+    gemm_f32_partial_kernel<<<dim3(cdiv(N, GM_WAVES * GM_R), cdiv(M, GM_MT), splits), 64 * GM_WAVES, 0, s>>>(W, N, K, stride ? stride : K, chunk, splits, M, x, partial);
+    split_sum_m_kernel<<<dim3(cdiv(N, 256), M), 256, 0, s>>>(partial, N, splits, y);
+    return;
+  }
   for (int m0 = 0; m0 < M; m0 += 8) gemv_m<float, 4>(W, N, K, stride, x + (size_t)m0 * K, std::min(8, M - m0), y + (size_t)m0 * N, partial, s);
 }
+// bf16: slices of 8 inputs (each row's result does not depend on M)
 void k_gemv_bf16_m(const uint16_t* W, int N, int K, const float* x, int M, float* y, float* partial, hipStream_t s, int stride) {
   for (int m0 = 0; m0 < M; m0 += 8) gemv_m<uint16_t, 8>(W, N, K, stride, x + (size_t)m0 * K, std::min(8, M - m0), y + (size_t)m0 * N, partial, s);
 }

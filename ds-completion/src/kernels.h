@@ -26,7 +26,7 @@ int f32_row_stride(int K);
 constexpr int kSplitMax = 64;
 void k_gemv_f32(const float* W, int N, int K, const float* x, float* y, float* partial, hipStream_t s, int stride = 0);
 void k_gemv_bf16(const uint16_t* W, int N, int K, const float* x, float* y, float* partial, hipStream_t s, int stride = 0);
-// the same for M inputs at once (x [M][K] -> y [M][N]; slices of 8, each weight read once per slice); every row's
+// the same for M inputs at once (x [M][K] -> y [M][N]). More than 8: f32 in one launch, bf16 in slices of 8. Every row's
 // sum per input is the single-input kernel's, bit for bit. partial: N * kSplitMax * M floats
 // at most (N * M when the rows alone fill the GPU, as for the head).
 void k_gemv_f32_m(const float* W, int N, int K, const float* x, int M, float* y, float* partial, hipStream_t s, int stride = 0);

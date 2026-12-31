@@ -43,22 +43,25 @@ __global__ void fill_bf16_kernel(uint16_t* x, size_t n, uint32_t seed) {
 static int bitwise_tests(hipStream_t s) {
   struct Case { const char* name; int N, K; bool bf16; };
   const Case cases[] = {{"head bf16 129280 x 5120", 129280, 5120, true}, {"hc_fn f32 24 x 20480", 24, 20480, false},
-                        {"router f32 384 x 5120", 384, 5120, false}, {"idx_proj bf16 32 x 5120", 32, 5120, true}};
+                        {"router f32 384 x 5120", 384, 5120, false}, {"idx_proj bf16 32 x 5120", 32, 5120, true},
+                        {"compressor f32 512 x 5120", 512, 5120, false}, {"idx_k f32 128 x 512", 128, 512, false}};
   int bad = 0;
   for (const Case& c : cases) {
+    const int top = c.bf16 ? 8 : 256;  // f32: above 8 inputs another kernel, a prompt's (step 404)
     void* w;
     float *x, *y1, *yM, *part;
     CHECK(hipMalloc(&w, (size_t)c.N * c.K * (c.bf16 ? 2 : 4)));
-    CHECK(hipMalloc(&x, (size_t)8 * c.K * 4));
+    CHECK(hipMalloc(&x, (size_t)top * c.K * 4));
     CHECK(hipMalloc(&y1, (size_t)c.N * 4));
-    CHECK(hipMalloc(&yM, (size_t)8 * c.N * 4));
-    CHECK(hipMalloc(&part, (size_t)kSplitMax * c.N * 8 * 4));
+    CHECK(hipMalloc(&yM, (size_t)top * c.N * 4));
+    CHECK(hipMalloc(&part, (size_t)kSplitMax * c.N * top * 4));
     const size_t nw = (size_t)c.N * c.K;
     if (c.bf16) fill_bf16_kernel<<<(unsigned)((nw + 255) / 256), 256, 0, s>>>((uint16_t*)w, nw, 7);
     else fill_kernel<<<(unsigned)((nw + 255) / 256), 256, 0, s>>>((float*)w, nw, 7);
-    fill_kernel<<<(8 * c.K + 255) / 256, 256, 0, s>>>(x, (size_t)8 * c.K, 11);
-    std::vector<float> h1(c.N), hM((size_t)8 * c.N);
-    for (int M = 2; M <= 8; M++) {
+    fill_kernel<<<(top * c.K + 255) / 256, 256, 0, s>>>(x, (size_t)top * c.K, 11);
+    std::vector<float> h1(c.N), hM((size_t)top * c.N);
+    for (int M : {2, 3, 4, 5, 6, 7, 8, 9, 100, 256}) {
+      if (M > top) continue;
       if (c.bf16) k_gemv_bf16_m((const uint16_t*)w, c.N, c.K, x, M, yM, part, s);
       else k_gemv_f32_m((const float*)w, c.N, c.K, x, M, yM, part, s);
       CHECK(hipMemcpyAsync(hM.data(), yM, (size_t)M * c.N * 4, hipMemcpyDeviceToHost, s));

@@ -16831,3 +16831,21 @@ can tell from noise. The stored baseline (52.23, step 386) is not moved: about a
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `scripts/check.py default` | all checks passed (512 s) |
 | `scripts/check.py speed` | all checks passed (1732 s) |
+
+## Step 404: a prompt's f32 matrix products in one launch
+
+**The question** (the person's: what does the router cost in a prompt?). At 30,504 tokens 0.10 ms of a token's 1.61 (step 400), nearly all of it the router's matrix product: `k_gemv_f32_m` took at most 8 tokens a launch,
+so a unit of 256 read the matrix 32 times, in 64 launches. The stream mixing (two products a layer) and the compressor use the same function. Step 222 named it as the next candidate.
+
+**The kernel** (`gemm_f32_partial_kernel`): the whole unit in one launch. A wave does 4 rows for 8 tokens in one pass, and the four waves of a group share the inputs through shared memory. The sums' order is the
+one-token kernel's, so the bits are too. It is taken above 8 tokens; a verify step keeps the kernel it had. No more GPU memory: the scratch buffer is sized for the output head.
+
+**Without the engine** (`results/prefill/1230-gemm-f32/`: 47 other shapes, all with the same bits):
+
+| us for 256 tokens | before | now | |
+|---|---|---|---|
+| router, 384 x 5,120 | 1,081 | 477 | 2.3x |
+| stream mixing, 24 x 20,480 | 599 | 172 | 3.5x |
+| compressor, 512 x 5,120 | 1,380 | 543 | 2.5x |
+
+It is faster from 9 tokens on. **Expected:** 1.5 ms less in a unit's ~18 ms of die 0 in a layer, so about 7% at 30,504 tokens, less at 1,989, where the loads set the pace.

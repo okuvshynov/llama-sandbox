@@ -1,0 +1,179 @@
+# results/prefill/1230-gemm-f32/gemm.cpp (its head has the command and the columns), a unit of 256 tokens; engine sources of commit 4c91225, sclk 6, 2026-12-30
+matrix	MT	R	waves	inputs	chunks	us_per_unit	result
+router	8	1	4	-	-  (now)	1081	same
+router	4	1	4	-	-	880	same
+router	4	1	4	-	seq	818	same
+router	4	1	4	lds	-	870	same
+router	4	1	4	lds	seq	817	same
+router	4	1	8	lds	-	680	same
+router	4	1	8	lds	seq	778	same
+router	4	2	4	-	-	678	same
+router	4	2	4	-	seq	723	same
+router	4	2	4	lds	-	666	same
+router	4	2	4	lds	seq	682	same
+router	4	2	8	lds	-	635	same
+router	4	2	8	lds	seq	589	same
+router	4	4	4	-	-	591	same
+router	4	4	4	-	seq	628	same
+router	4	4	4	lds	-	567	same
+router	4	4	4	lds	seq	570	same
+router	4	4	8	lds	-	592	same
+router	4	4	8	lds	seq	676	same
+router	8	1	4	-	-	764	same
+router	8	1	4	-	seq	905	same
+router	8	1	4	lds	-	672	same
+router	8	1	4	lds	seq	676	same
+router	8	1	8	lds	-	580	same
+router	8	1	8	lds	seq	609	same
+router	8	2	4	-	-	636	same
+router	8	2	4	-	seq	698	same
+router	8	2	4	lds	-	541	same
+router	8	2	4	lds	seq	545	same
+router	8	2	8	lds	-	792	same
+router	8	2	8	lds	seq	658	same
+router	8	4	4	-	-	539	same
+router	8	4	4	-	seq	638	same
+router	8	4	4	lds	-	477	same
+router	8	4	4	lds	seq	496	same
+router	8	4	8	lds	-	676	same
+router	8	4	8	lds	seq	595	same
+router	16	1	4	-	-	961	same
+router	16	1	4	-	seq	1845	same
+router	16	1	4	lds	-	708	same
+router	16	1	4	lds	seq	663	same
+router	16	1	8	lds	-	854	same
+router	16	1	8	lds	seq	558	same
+router	16	2	4	-	-	594	same
+router	16	2	4	-	seq	905	same
+router	16	2	4	lds	-	553	same
+router	16	2	4	lds	seq	575	same
+router	16	2	8	lds	-	696	same
+router	16	2	8	lds	seq	574	same
+mixing	8	1	4	-	-  (now)	599	same
+mixing	4	1	4	-	-	294	same
+mixing	4	1	4	-	seq	252	same
+mixing	4	1	4	lds	-	251	same
+mixing	4	1	4	lds	seq	254	same
+mixing	4	1	8	lds	-	195	same
+mixing	4	1	8	lds	seq	221	same
+mixing	4	2	4	-	-	211	same
+mixing	4	2	4	-	seq	215	same
+mixing	4	2	4	lds	-	200	same
+mixing	4	2	4	lds	seq	196	same
+mixing	4	2	8	lds	-	218	same
+mixing	4	2	8	lds	seq	188	same
+mixing	4	4	4	-	-	216	same
+mixing	4	4	4	-	seq	196	same
+mixing	4	4	4	lds	-	191	same
+mixing	4	4	4	lds	seq	229	same
+mixing	4	4	8	lds	-	193	same
+mixing	4	4	8	lds	seq	231	same
+mixing	8	1	4	-	-	229	same
+mixing	8	1	4	-	seq	305	same
+mixing	8	1	4	lds	-	194	same
+mixing	8	1	4	lds	seq	190	same
+mixing	8	1	8	lds	-	157	same
+mixing	8	1	8	lds	seq	200	same
+mixing	8	2	4	-	-	197	same
+mixing	8	2	4	-	seq	362	same
+mixing	8	2	4	lds	-	158	same
+mixing	8	2	4	lds	seq	204	same
+mixing	8	2	8	lds	-	285	same
+mixing	8	2	8	lds	seq	280	same
+mixing	8	4	4	-	-	189	same
+mixing	8	4	4	-	seq	211	same
+mixing	8	4	4	lds	-	172	same
+mixing	8	4	4	lds	seq	304	same
+mixing	8	4	8	lds	-	281	same
+mixing	8	4	8	lds	seq	559	same
+mixing	16	1	4	-	-	271	same
+mixing	16	1	4	-	seq	579	same
+mixing	16	1	4	lds	-	206	same
+mixing	16	1	4	lds	seq	257	same
+mixing	16	1	8	lds	-	213	same
+mixing	16	1	8	lds	seq	400	same
+mixing	16	2	4	-	-	177	same
+mixing	16	2	4	-	seq	274	same
+mixing	16	2	4	lds	-	157	same
+mixing	16	2	4	lds	seq	358	same
+mixing	16	2	8	lds	-	312	same
+mixing	16	2	8	lds	seq	520	same
+compressor	8	1	4	-	-  (now)	1380	same
+compressor	4	1	4	-	-	1165	same
+compressor	4	1	4	-	seq	1002	same
+compressor	4	1	4	lds	-	1165	same
+compressor	4	1	4	lds	seq	1057	same
+compressor	4	1	8	lds	-	856	same
+compressor	4	1	8	lds	seq	1002	same
+compressor	4	2	4	-	-	855	same
+compressor	4	2	4	-	seq	916	same
+compressor	4	2	4	lds	-	848	same
+compressor	4	2	4	lds	seq	891	same
+compressor	4	2	8	lds	-	759	same
+compressor	4	2	8	lds	seq	823	same
+compressor	4	4	4	-	-	726	same
+compressor	4	4	4	-	seq	848	same
+compressor	4	4	4	lds	-	713	same
+compressor	4	4	4	lds	seq	785	same
+compressor	4	4	8	lds	-	676	same
+compressor	4	4	8	lds	seq	791	same
+compressor	8	1	4	-	-	918	same
+compressor	8	1	4	-	seq	1263	same
+compressor	8	1	4	lds	-	919	same
+compressor	8	1	4	lds	seq	828	same
+compressor	8	1	8	lds	-	698	same
+compressor	8	1	8	lds	seq	732	same
+compressor	8	2	4	-	-	760	same
+compressor	8	2	4	-	seq	900	same
+compressor	8	2	4	lds	-	658	same
+compressor	8	2	4	lds	seq	654	same
+compressor	8	2	8	lds	-	851	same
+compressor	8	2	8	lds	seq	735	same
+compressor	8	4	4	-	-	572	same
+compressor	8	4	4	-	seq	693	same
+compressor	8	4	4	lds	-	543	same
+compressor	8	4	4	lds	seq	575	same
+compressor	8	4	8	lds	-	718	same
+compressor	8	4	8	lds	seq	636	same
+compressor	16	1	4	-	-	1376	same
+compressor	16	1	4	-	seq	2627	same
+compressor	16	1	4	lds	-	886	same
+compressor	16	1	4	lds	seq	778	same
+compressor	16	1	8	lds	-	914	same
+compressor	16	1	8	lds	seq	622	same
+compressor	16	2	4	-	-	658	same
+compressor	16	2	4	-	seq	1137	same
+compressor	16	2	4	lds	-	628	same
+compressor	16	2	4	lds	seq	640	same
+compressor	16	2	8	lds	-	728	same
+compressor	16	2	8	lds	seq	623	same
+
+# gemm m: the chosen shape (8 tokens, 4 rows, 4 waves, lds) against the call of commit 7c3c6b8, by the number of tokens; sclk 6, 2026-12-31
+matrix	tokens	now_us	one_launch_us
+router	8	34	30
+router	9	50	44
+router	12	60	45
+router	16	68	47
+router	24	102	63
+router	32	136	76
+router	64	270	134
+router	128	540	234
+router	256	1081	477
+mixing	8	19	22
+mixing	9	31	27
+mixing	12	35	26
+mixing	16	38	27
+mixing	24	57	31
+mixing	32	76	39
+mixing	64	153	56
+mixing	128	296	97
+mixing	256	610	171
+compressor	8	43	31
+compressor	9	65	46
+compressor	12	95	49
+compressor	16	86	56
+compressor	24	129	71
+compressor	32	172	91
+compressor	64	344	151
+compressor	128	688	266
+compressor	256	1376	543
