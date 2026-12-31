@@ -79,7 +79,7 @@ Live ones say what holds today and change with the code. The history is not brou
 | [QUICKSTART.md](QUICKSTART.md) | what it needs, how to build, check and start it, the limits |
 | [docs/running.md](docs/running.md) | every option, which settings suit which job, the model in the page cache or on huge pages |
 | [docs/server.md](docs/server.md) | the HTTP server: what it reads of a request, streaming, the metrics, the log |
-| [docs/pi.md](docs/pi.md) | the pi coding harness on this engine: the setup, step by step |
+| [docs/pi.md](docs/pi.md) | the pi coding harness on this engine: the setup, what to expect, what goes wrong |
 
 **How it works**
 
