@@ -1,0 +1,29 @@
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 1.75 GiB of small weights on GPU 0
+# dspark: --dspark-keep: 384 of 384 experts kept
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: 6077 experts (39.6% of the loaded layers' pairs) on GPUs (0: 782, 1: 1765, 2: 1765, 3: 1765), loaded in 6.2 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             1.92   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.99   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.79   0.00   0.00   0.00
+#   for requests: the marks' copies, verify's backups, the prompt's stages   0.25   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.09   0.32   0.32   0.32
+#   expert slots                                                    21.93  33.20  33.20  33.20
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.76   0.76   0.76   0.76
+#   total                                                           34.34  34.34  34.34  34.34
+#   free by the kernel's count (less: the page tables, step 201)     0.72   0.74   0.74   0.74
+# loaded in 12.9 s; prompt 2 tokens; fake-quant on; 16 threads
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 8 (of the 0s, 0 plain steps without a draft); verify cost fit 58.1 + 23.4 n ms
+# speculative: 8 verify steps, 0.88 drafts accepted per step, 2.00 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 23.3% (112 of 480), generation 37.4% (4304 of 11520)
+# logits: 16 tokens' hashes, together a39c8ac15756fa5b; the nearest choice: token 8 (position 10), id 6340 by 0.0387 of a logit before id 6287
+# prompt: 2 tokens in 0.19 s = 10.63 t/s; generation: 16 tokens in 1.45 s = 11.01 t/s
+# short forwards: 1 of 1200 (die, layer) results needed a second copy (3 rows per token in the first)
