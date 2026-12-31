@@ -122,4 +122,7 @@ The tokens and seconds in the metrics are those of completed requests, so their 
 
     jq -c '[.request, .outcome, .how, .kept, .prompt_s]' FILE
 
+**A reply that looks wrong:** `scripts/rerun_request.py DIR REQUEST` runs a logged request again and compares the logits of every token with the logged ones: the engine's
+fault, or the model's own reply.
+
 `scripts/session_trace.py DIR` makes a trace for ui.perfetto.dev of a start's logs: where the time went, the engine's and the client's (its head has the details).

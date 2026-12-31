@@ -178,6 +178,7 @@ Each has an exit code, but where it says "by hand".
 | `bin-hip/bench-topk 0` (GPU) | the selection of 512 with long rows in chunks, to 250,000 keys (step 390) | one block a row |
 | `bin-hip/test-row-picks` (GPU) | a greedy step's rows: the first and second logit and the row's hash (step 392) | the host's sort and `row_hash` |
 | `tests/token_diff.py --self-test` | the comparison of two token records | made-up records |
+| `scripts/rerun_request.py --self-test` | its verdicts: the same, a fault that went, a fault that stays | made-up records |
 | `tests/kernel_regs_check.py` | the prompt's fp8 kernel keeps no registers in memory: with a spill it is right and 8 times slower (step 363) | the built object's own count |
 | `tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed, streams, refusals, cancels, metrics, logs | canned replies of `tests/fake_engine.py`; both releases' `encoding.py` |
 | `tests/boot_test.py` | `scripts/boot`: the fans' and the clock's scripts, and `install.sh`. Not that the units start at a boot | a tree of files that stands for `/sys` and `/` |
@@ -255,6 +256,7 @@ the reference: minutes for the short ones, ~42 min and ~500 GB of RAM for `readm
 | an output's bytes, ids or hash | the logits checks of `default`: is the arithmetic off, or the loop around it (speculation, cache, chunks, session)? | arithmetic: the next row. The loop: `--spec-log`, the `# context:` lines, the same run without `--spec` or without the cache |
 | the logits | `ref/compare_logits.py`: at the reference's noise level, or a real difference? And at which step | `ds-test`'s table on the same set, then `--per-token`: the step, the layer, and the part of it |
 | the selection (the table's `topk` column) | `ref/check_topk_ties.py`: a near-tie or not | `ref/check_topk.py`: the kernel alone |
+| a reply of the server that looks wrong | keep the start's directory of logs; `scripts/rerun_request.py DIR REQUEST`: did the engine compute it wrongly, or is it the model's own | wrongly: the next row, with the token and the step it names. The model's own: nothing to fix |
 | a reply that is wrong only sometimes | two runs with `--token-log`, `tests/token_diff.py`: the first position whose logits differ, and how near its choice was | the `DS_*_CHECK` variables ([switches.md](switches.md)) |
 | the experts' moves, or a wrong reply with the cache | `--log-experts FILE`, `tests/expert_log_check.py FILE`: the log's line, the pair and the slot | [experts.md](experts.md) |
 | the draft's acceptance | `--spec-log`, `ref/compare_dspark.py` | `ref/dspark_check.py`: the draft itself, or the hidden states the model hands it |
