@@ -3,6 +3,7 @@
 one prompt on the workstation with huge pages, and a long session's.
 
   scripts/speed_page.py [--out FILE]      default data/speed-page/index.html (data/ is not in git)
+  scripts/speed_page.py --compact         single-screen charts-only version, data/speed-page/compact.html
 
 Reads the table tests/speed_check.py appends to (scripts/check.py speed) and the one of what was
 measured before it (results/speed/backfill.py), and writes one HTML
@@ -10,6 +11,9 @@ file with the data in it: a point per commit that has a line in the table, in th
 order, with the commit's subject as what changed. Of several runs of a commit and prompt the
 last one counts. The file is what is published as the artifact (docs/testing.md, "The speed
 table and its page"); this script only writes it.
+
+--compact writes a single-screen version: four line charts on one shared X axis (commit order),
+no table, no notes. Each chart shows only the commits where that measurement exists.
 """
 import json
 import os
@@ -56,10 +60,57 @@ def fixed():
     return list(points.values())
 
 
+def order_of(commit):
+    """the commit's position in the history: git rev-list count"""
+    return int(git('rev-list', '--count', commit.rstrip('+')) or 0)
+
+
+def compact_data(pts, fx, ss):
+    """the single-screen version: four line charts on one shared X axis (commit order).
+    Each series is a list of [order, value] pairs, only where the measurement exists."""
+    all_orders = [p['order'][0] for p in pts]
+    for f in fx:
+        f['order'] = order_of(f['commit'])
+        all_orders.append(f['order'])
+    for s in ss:
+        s['order'] = order_of(s['commit'])
+        all_orders.append(s['order'])
+    release_at = next((p['order'][0] for p in pts if p['release'] == '1214'), None)
+    mean = lambda a: sum(a) / len(a)
+    def band_all(s):
+        return next(b for b in s['bands'] if b['context'] == 'all')
+    return {
+        'xMin': min(all_orders), 'xMax': max(all_orders), 'releaseAt': release_at,
+        'steps': [[p['order'][0], str(p['step'])] for p in pts],
+        'charts': [
+            {'id': 'prefill', 'title': 'Prompt processing, t/s', 'unit': 't/s',
+             'series': [{'name': label, 'color': f'--s{i + 1}',
+                         'points': [[p['order'][0], p['prefill'][name]['prefill']] for p in pts
+                                    if name in p['prefill'] and p['prefill'][name]['prefill'] is not None]}
+                        for i, (name, label) in enumerate(PREFILL)]},
+            {'id': 'generation', 'title': 'Generation, t/s', 'unit': 't/s',
+             'series': [{'name': 'mean', 'color': '--s1',
+                         'points': [[p['order'][0], p['mean']] for p in pts if p['mean'] is not None]}]},
+            {'id': 'fixed', 'title': 'Fixed prompt, huge pages, t/s', 'unit': 't/s',
+             'series': [
+                 {'name': 'prompt', 'color': '--s3', 'points': [[f['order'], mean(f['prompt'])] for f in fx]},
+                 {'name': 'generation', 'color': '--s1', 'points': [[f['order'], mean(f['gen'])] for f in fx]}]},
+            {'id': 'session', 'title': 'Long session, seconds', 'unit': 's',
+             'series': [
+                 {'name': 'prompts', 'color': '--s2', 'points': [[s['order'], band_all(s)['prompts_s']] for s in ss]},
+                 {'name': 'generation', 'color': '--s1', 'points': [[s['order'], band_all(s)['replies_s']] for s in ss]}]},
+        ],
+    }
+
+
 def main():
     os.chdir(ROOT)
     args = sys.argv[1:]
-    out = args[args.index('--out') + 1] if '--out' in args else 'data/speed-page/index.html'
+    compact = '--compact' in args
+    if compact:
+        args.remove('--compact')
+    out = args[args.index('--out') + 1] if '--out' in args else (
+        'data/speed-page/compact.html' if compact else 'data/speed-page/index.html')
     rows = []
     for table in TABLES:
         lines = [l.rstrip('\n').split('\t') for l in open(table) if l.strip() and not l.startswith('#')]
@@ -83,16 +134,23 @@ def main():
         p['release'] = '1214' if subprocess.run(['git', 'merge-base', '--is-ancestor', RELEASE_1214, sha]).returncode == 0 else '1017'
         d = [v['decode'] for v in p['heldout'].values() if v['decode']]
         p['mean'] = round(sum(d) / len(d), 2) if d else None
-    data = {'points': sorted(points.values(), key=lambda p: p['order']), 'prefill': PREFILL,
-            'heldout': sorted({n for p in points.values() for n in p['heldout']}), 'fixed': fixed(), 'sessions': sessions()}
-    for p in data['points']:
-        del p['order']
+    pts = sorted(points.values(), key=lambda p: p['order'])
+    fx, ss = fixed(), sessions()
+    if compact:
+        data = compact_data(pts, fx, ss)
+        template = 'scripts/speed_page_compact.html'
+    else:
+        data = {'points': pts, 'prefill': PREFILL,
+                'heldout': sorted({n for p in pts for n in p['heldout']}), 'fixed': fx, 'sessions': ss}
+        for p in data['points']:
+            del p['order']
+        template = 'scripts/speed_page.html'
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    page = open(os.path.join(ROOT, 'scripts/speed_page.html')).read()
+    page = open(os.path.join(ROOT, template)).read()
     assert page.count('/*DATA*/null') == 1
     open(out, 'w').write(page.replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/')))
-    n_pre, n_dec = sum(1 for p in data['points'] if p['prefill']), sum(1 for p in data['points'] if p['heldout'])
-    print(f'{out} written: {len(data["points"])} commits ({n_pre} with the prompt\'s speed, {n_dec} with generation\'s); to be published as the artifact (docs/testing.md)')
+    n_pre, n_dec = sum(1 for p in pts if p['prefill']), sum(1 for p in pts if p['heldout'])
+    print(f'{out} written: {len(pts)} commits ({n_pre} with the prompt\'s speed, {n_dec} with generation\'s)')
 
 
 if __name__ == '__main__':
