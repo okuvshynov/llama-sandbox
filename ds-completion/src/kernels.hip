@@ -311,13 +311,14 @@ static void gemv_m(const T* W, int N, int K, int ST, const float* x, int M, floa
   split_sum_m_kernel<<<dim3(cdiv(N, 256), M), 256, 0, s>>>(partial, N, splits, y);
 }
 
-// More than 8 inputs, f32: a prompt's unit in one launch (step 404). A wave does R rows for a tile of MT inputs in one K chunk, and the
-// group's four waves share the inputs, read once a step into shared memory. Per row and input the steps, lanes, tree and chunks of
+// f32, a matrix of many rows or more than 8 inputs (a prompt's unit in one launch, step 404; a verify step's router and compressor, step 405).
+// A wave does R rows for a tile of MT inputs in one K chunk, and the group's four waves share the inputs, read once a step into shared memory. Per row and input the steps, lanes, tree and chunks of
 // gemv_partial_kernel, in its order: the same bits.
-constexpr int GM_MT = 8, GM_R = 4, GM_WAVES = 4, GM_STEP = 256;  // the shape: results/prefill/1230-gemm-f32/gemm.txt
+constexpr int GM_WAVES = 4, GM_STEP = 256;  // the shapes: results/prefill/1230-gemm-f32/gemm.txt, results/verify-gemm/verify.txt
+template <int MT, int R>
 __global__ void __launch_bounds__(64 * GM_WAVES) gemm_f32_partial_kernel(const float* __restrict__ W, int N, int K, int ST, int chunk, int splits, int M,
                                                                          const float* __restrict__ x, float* __restrict__ partial) {
-  constexpr int MT = GM_MT, R = GM_R, EACH = MT / GM_WAVES;  // EACH: a thread's reads of a step's inputs
+  constexpr int EACH = (MT + GM_WAVES - 1) / GM_WAVES;  // a thread's reads of a step's inputs; the last ones may be past MT
   __shared__ float4 xt[MT][64];
   const int wave = threadIdx.x >> 6, lane = threadIdx.x & 63, row0 = ((int)blockIdx.x * GM_WAVES + wave) * R;
   const int m0 = blockIdx.y * MT, split = blockIdx.z, k1 = min(K, (split + 1) * chunk);
@@ -332,10 +333,12 @@ __global__ void __launch_bounds__(64 * GM_WAVES) gemm_f32_partial_kernel(const f
   for (int k = split * chunk; k < k1; k += GM_STEP) {
     float4 in[EACH];
 #pragma unroll
-    for (int e = 0; e < EACH; e++) in[e] = load_x<float>(x + (size_t)min(m0 + wave + e * GM_WAVES, M - 1) * K, k + lane * 4).a;
+    for (int e = 0; e < EACH; e++)
+      if (wave + e * GM_WAVES < MT) in[e] = load_x<float>(x + (size_t)min(m0 + wave + e * GM_WAVES, M - 1) * K, k + lane * 4).a;
     __syncthreads();
 #pragma unroll
-    for (int e = 0; e < EACH; e++) xt[wave + e * GM_WAVES][lane] = in[e];
+    for (int e = 0; e < EACH; e++)
+      if (wave + e * GM_WAVES < MT) xt[wave + e * GM_WAVES][lane] = in[e];
     __syncthreads();
     float4 wv[R];
 #pragma unroll
@@ -357,9 +360,14 @@ __global__ void __launch_bounds__(64 * GM_WAVES) gemm_f32_partial_kernel(const f
 }
 
 void k_gemv_f32_m(const float* W, int N, int K, const float* x, int M, float* y, float* partial, hipStream_t s, int stride) {
-  if (M > 8 && K % GM_STEP == 0) {
+  if ((M > 8 || (M > 1 && N >= 256)) && K % GM_STEP == 0) {  // few inputs and few rows (the stream mixing's 24): no faster
     const auto [splits, chunk] = k_chunks(N, K, GM_STEP);
-    gemm_f32_partial_kernel<<<dim3(cdiv(N, GM_WAVES * GM_R), cdiv(M, GM_MT), splits), 64 * GM_WAVES, 0, s>>>(W, N, K, stride ? stride : K, chunk, splits, M, x, partial);
+    switch (std::min(M, 9)) {
+#define CASE(mm) case mm: gemm_f32_partial_kernel<mm, 2><<<dim3(cdiv(N, GM_WAVES * 2), 1, splits), 64 * GM_WAVES, 0, s>>>(W, N, K, stride ? stride : K, chunk, splits, M, x, partial); break;
+      CASE(2) CASE(3) CASE(4) CASE(5) CASE(6) CASE(7) CASE(8)
+#undef CASE
+      default: gemm_f32_partial_kernel<8, 4><<<dim3(cdiv(N, GM_WAVES * 4), cdiv(M, 8), splits), 64 * GM_WAVES, 0, s>>>(W, N, K, stride ? stride : K, chunk, splits, M, x, partial);
+    }
     split_sum_m_kernel<<<dim3(cdiv(N, 256), M), 256, 0, s>>>(partial, N, splits, y);
     return;
   }

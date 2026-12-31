@@ -16886,3 +16886,29 @@ One run each. The prompts gain less than a first prompt of 30,504 tokens: a requ
 | `scripts/check.py default` | all checks passed (513 s) |
 | `scripts/check.py speed` | all checks passed (1726 s); generation 53.1 t/s (53.4 before; its kernels are the same) |
 | `scripts/check.py session` | all checks passed (2140 s): 41 of 41 replies, their 59,326 tokens with the logits of the correct run |
+
+## Step 405: a verify step's router and compressor on the prompt's kernel shape
+
+**The question.** Step 404's kernel shape (a wave does several rows, a group's waves share the inputs) was faster than the kernel for up to 8 tokens at 8 tokens too. Generation never runs 8:
+a verify step has 1 to 6 (in the speed check's 674 steps 7, 17, 23, 15, 12 and 25%). Is the shape faster there, when it is compiled for the number of tokens?
+
+**Without the engine** (`results/verify-gemm/verify.cpp`, `verify.txt`: 18 shapes, all with the same bits), us a product, for 2 rows a wave and 4 waves a group, the best of them over the three matrices:
+
+| tokens | router, before | now | compressor, before | now | stream mixing, before | with it |
+|---|---|---|---|---|---|---|
+| 2 | 18.1 | 18.4 | 25.0 | 21.5 | 13.7 | 14.0 |
+| 4 | 25.9 | 21.6 | 51.8 | 24.2 | 16.2 | 15.6 |
+| 6 | 32.6 | 26.2 | 51.9 | 27.7 | 18.3 | 17.1 |
+
+By the steps' numbers of tokens that is 3.4 us a router product (40 a step), 16 a compressor's (7) and 0.4 a stream mixing's (80, left as it is): 0.25 ms of a step of 48 to 68.
+
+**The change.** `gemm_f32_partial_kernel` has the tokens and the rows as template arguments: `<8, 4>` for a prompt's unit as before, `<M, 2>` for 2 to 8 tokens of a matrix of 256 rows or more.
+
+**In the engine** (cpp-matrix, 96 tokens, 25 verify steps, a kernel trace before and after; `results/verify-gemm/trace.txt`; the same reply), the sum over the reply:
+
+| | before | now | median at 6 tokens | |
+|---|---|---|---|---|
+| router | 24.4 ms | 22.2 | 28.2 us | 25.1 |
+| compressor | 7.9 ms | 4.2 | 51.4 us | 26.1 |
+
+That is 0.24 ms a step, as expected, about 0.4%. The router gains half of what it does without the engine and loses 1 us at 2 tokens: its code is 1.5 to 3.3 KB, 0.9 to 1.8 before, and starts cold in every layer (step 402).

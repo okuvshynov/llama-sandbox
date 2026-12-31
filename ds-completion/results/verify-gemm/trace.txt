@@ -1,0 +1,61 @@
+# results/verify-gemm/trace.sh DIR ds-before ds-after, then trace.py: cpp-matrix, 96 tokens, 25 verify steps; release 1214, sclk 6, 2026-12-31
+# ds-before: the engine of commit d3092ea; ds-after: with step 405's kernels. "128 rows": the draft's stream mixing and other small products, not told apart
+matrix	tokens	products	median_us	sum_ms
+ds-before
+128 rows	1	21	5.6	0.11
+128 rows	2	25	5.0	0.13
+128 rows	3	31	6.9	0.22
+128 rows	4	3	6.6	0.02
+128 rows	5	76	12.2	0.91
+128 rows	6	18	7.6	0.14
+compressor	1	7	20.0	0.14
+compressor	2	7	24.2	0.17
+compressor	3	28	27.5	0.80
+compressor	4	21	49.4	1.06
+compressor	5	28	52.7	1.44
+compressor	6	84	51.4	4.32
+mixing	1	80	6.9	0.54
+mixing	2	80	7.1	0.57
+mixing	3	320	8.8	2.83
+mixing	4	240	9.1	2.22
+mixing	5	464	10.2	4.78
+mixing	6	960	11.4	11.06
+router	1	40	14.0	0.60
+router	2	40	15.1	0.60
+router	3	160	18.9	3.00
+router	4	120	22.6	2.73
+router	5	160	23.8	3.85
+router	6	480	28.2	13.64
+128 rows	all	174		1.53
+compressor	all	175		7.92
+mixing	all	2144		22.01
+router	all	1000		24.42
+ds-after
+128 rows	1	21	5.6	0.11
+128 rows	2	25	4.8	0.13
+128 rows	3	31	6.7	0.21
+128 rows	4	3	6.6	0.02
+128 rows	5	76	12.0	0.88
+128 rows	6	18	8.1	0.15
+compressor	1	7	21.4	0.15
+compressor	2	7	19.5	0.14
+compressor	3	28	20.5	0.57
+compressor	4	21	21.9	0.46
+compressor	5	28	23.6	0.67
+compressor	6	84	26.1	2.20
+mixing	1	80	6.9	0.55
+mixing	2	80	7.0	0.57
+mixing	3	320	8.8	2.84
+mixing	4	240	9.6	2.34
+mixing	5	464	10.6	4.92
+mixing	6	960	11.4	10.96
+router	1	40	14.2	0.57
+router	2	40	16.1	0.64
+router	3	160	17.8	2.85
+router	4	120	19.4	2.33
+router	5	160	22.7	3.66
+router	6	480	25.1	12.12
+128 rows	all	174		1.50
+compressor	all	175		4.18
+mixing	all	2144		22.19
+router	all	1000		22.18
