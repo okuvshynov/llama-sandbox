@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """tests/session_check.py: a real coding session of 41 requests again, every reply against the logged one, to 257,000 tokens of context.
 
-  tests/session_check.py [--last N] [--rounds R] [--no-record] [--out DIR] [-- MORE ENGINE OPTIONS]      ~45 min
+  tests/session_check.py [--last N] [--rounds R] [--no-record] [--store-tokens] [--out DIR] [-- MORE ENGINE OPTIONS]      ~45 min
   tests/session_check.py --pack DIR        makes the session's file and what is expected from a start's directory of scripts/serve.sh
 
 What no other check has: a context that grows through every length to 257,000 tokens on one engine, follow-up prompts of 73 to 16,000
-tokens, sampled replies of up to 11,335 tokens, the settings of scripts/fastest.sh. One token computed otherwise shows as another reply.
+tokens, sampled replies of up to 11,335 tokens, the settings of scripts/fastest.sh. Every token's logits have to be those of a correct run
+(their hashes, apps/token_record.h), so a wrong computation shows also when it changes no token.
 
 The session is a person's conversation, and this repository is public. So its text is not here but in SESSION (below; DS_SESSION for another
 place), and tests/data/session/<name>.json has only hashes, counts and settings. Without the file the check cannot run and has not passed.
+The correct run's token record lies beside it (TOKENS: <name>.tokens.tsv; its sha256 is in tests/data/session too). --store-tokens makes it of a
+whole run whose replies are the logged ones: after a change that is meant to move the logits, or where there is none.
 Each prompt is sent as it was logged, so after a wrong reply the next request finds another context and starts on an empty one: it
 takes minutes longer, and its own reply still has to be the logged one.
+
+After the first difference the next request goes on from the context that the wrong one left, and then the wrong one runs again from an empty
+context: wrong weights, a wrong context and a fault that is over look different there, and only while that engine lives (issue 284). A failed run's DIR is renamed to DIR-failed-<time>: keep it.
 
 The seconds are recorded, without a verdict: a line per stretch of the context into results/speed/session.tsv (a whole run without more options, at the full clock).
 --last N: the first N requests only. --rounds R: all of it R times on one engine, for a fault that comes and goes. DIR (default
@@ -23,14 +29,17 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
 
 import engine as eng
+import token_diff
 
 NAME = '20261227-freehand'
 SESSION = os.environ.get('DS_SESSION', os.path.expanduser(f'~/ds-sessions/{NAME}.json.gz'))
+TOKENS = SESSION.removesuffix('.json.gz') + '.tokens.tsv'  # a correct run's token record: as private as the session
 EXPECTED = f'tests/data/session/{NAME}.json'
 TABLE = 'results/speed/session.tsv'
 CLOCK = '6,6,6,6'  # the level of every measurement (scripts/set_vega_freq.sh)
@@ -60,7 +69,7 @@ def pack(d):
     os.chmod(SESSION, 0o600)
     with open(EXPECTED, 'w') as f:
         f.write('{"sha256": "%s", "requests": [\n%s\n]}\n' % (sha(data), ',\n'.join(json.dumps(w) for w in want)))
-    print(f'{SESSION}: {len(data)} bytes, {len(out)} requests; {EXPECTED} written')
+    print(f'{SESSION}: {len(data)} bytes, {len(out)} requests; {EXPECTED} written; next: a whole run with --store-tokens')
 
 
 def sclk():
@@ -85,6 +94,48 @@ def requests():
     return out
 
 
+def stored_tokens():
+    """-> {token_diff's key of a request: its tokens in the correct run}"""
+    want = json.load(open(EXPECTED)).get('tokens_sha256')
+    if not os.path.exists(TOKENS):
+        sys.exit(f'FAILED: {TOKENS} is not there, the logits of a correct run (--store-tokens makes it; -- --no-token-record: the replies alone)')
+    if sha(open(TOKENS, 'rb').read()) != want:
+        sys.exit(f'FAILED: {TOKENS} is not the token record of {EXPECTED} (its sha256); --store-tokens makes a new one')
+    return {key: tokens for _, key, tokens in token_diff.read(TOKENS)}
+
+
+def store_tokens(path):
+    shutil.copyfile(path, TOKENS)
+    os.chmod(TOKENS, 0o600)
+    head, rest = open(EXPECTED).read().split('"requests"', 1)
+    head = '{"sha256": "%s", "tokens_sha256": "%s", ' % (json.loads(head.rstrip(' ,') + '}')['sha256'], sha(open(path, 'rb').read()))
+    with open(EXPECTED, 'w') as f:
+        f.write(head + '"requests"' + rest)
+    print(f'{TOKENS} written, and its sha256 to {EXPECTED}')
+
+
+def difference(want, log):
+    """the last reply of the token record `log` against the correct run's -> None (the same logits) or a text"""
+    _, key, now = token_diff.read(log)[-1]
+    was = want.get(key)
+    if was is None:
+        return 'the correct run has no reply to these prompt tokens: the prompt was read as other tokens'
+    d = token_diff.first_difference(was, now)
+    if d is None:
+        return None
+    i, what = d
+    return f'other {what} from token {i} on (position {now[i].position})\n      stored  {token_diff.show(was[i])}\n      now     {token_diff.show(now[i])}'
+
+
+def meaning(again_right, next_row):
+    """after a wrong reply: was it right again from an empty context on the same engine; next_row: the request after it, or None -> what that says"""
+    if not again_right:
+        return 'it is there on an empty context too: weights in memory, a die, or the code'
+    if next_row is None or not next_row['kept']:
+        return 'the fault is over, or it was in the context, which is gone (no request went on from it)'
+    return 'the fault is over, and the context it left was right' if next_row['same'] else 'the context it left was wrong, the weights are not'
+
+
 def main():
     args, more = sys.argv[1:], []
     if '--' in args:
@@ -98,11 +149,23 @@ def main():
         print(f'FAILED: no session: {SESSION} is not there (this file\'s head says what it is)')
         return 1
     reqs = [r for r in requests() if r[0]['request'] <= last]
+    recorded, store = '--no-token-record' not in more, '--store-tokens' in args
+    if store and (not recorded or len(reqs) != len(requests()) or rounds != 1 or more):
+        sys.exit('--store-tokens: of a whole run without other options')
+    want_tokens = stored_tokens() if recorded and not store else None
     os.makedirs(out, exist_ok=True)
-    eng.CONFIGS['session'] = eng.CONFIGS['full'] + ['--prefill-load', '--max-ctx', '262144'] + ([] if '--no-token-record' in more else ['--token-log', out + '/tokens.tsv']) + more
+    eng.CONFIGS['session'] = eng.CONFIGS['full'] + ['--prefill-load', '--max-ctx', '262144'] + (['--token-log', out + '/tokens.tsv'] if recorded else []) + more
     e = eng.Engine('session', out + '/engine.txt')
     print('#', e.command(), flush=True)
     rows, bad, clock = [], [], sclk()
+    tokens_right, first_wrong, first_wrong_again = 0, None, False
+
+    def again(row, next_row, w, prompt, spans, wrong):
+        """the first wrong request once more, on this engine and from an empty context"""
+        a = e.request(f'gen n={w["n"]} temp={w["temp"]!r} top_p={w["top_p"]!r} seed={w["seed"]} keep=0', prompt, spans)
+        said = 'no reply: ' + e.said if a is None else wrong(a)
+        print(f'      request {row["request"]} again on this engine, from an empty context: {"right" if said is None else said}\n      so: {meaning(said is None, next_row)}', flush=True)
+
     slow = '' if clock == CLOCK else f'the clock levels were {clock} at the start, not {CLOCK}'
     if slow:
         print(f'# {slow}: the replies count, the seconds do not', flush=True)
@@ -115,7 +178,9 @@ def main():
                     print(f'FAILED: request {w["request"]}: no reply: {e.said}')
                     return 1
                 text = a.text.decode('utf-8', 'replace')
-                same = sha(text) == w['reply'] and len(a.ids) == w['generated']
+                right = lambda a, w=w: sha(a.text.decode('utf-8', 'replace')) == w['reply'] and len(a.ids) == w['generated']
+                other = difference(want_tokens, out + '/tokens.tsv') if want_tokens is not None else None
+                same = right(a) and other is None
                 row = {'round': k, 'request': w['request'], 'same': same, 'from': at, 'prompt_tokens': int(a.end['prompt_tokens']), 'kept': int(a.end['kept']),
                        'generated': len(a.ids), 'prompt_s': float(a.end['prompt_s']), 'gen_s': float(a.end['gen_s'])}
                 rows.append(row)
@@ -125,7 +190,10 @@ def main():
                 log.write(json.dumps(row) + '\n')
                 log.flush()
                 said = ''
-                if not same:
+                if right(a) and other:
+                    bad.append(row)
+                    said = '   the logged reply, but '
+                elif not same:
                     n = len(os.path.commonprefix([text, reply]))
                     bad.append(row)
                     kept = f'{out}/reply-{w["request"]}-round{k}.json'
@@ -134,7 +202,16 @@ def main():
                 elif row['kept'] != w['kept']:
                     said = f'   ({row["kept"]} tokens kept, logged {w["kept"]})'
                 print(f'{time.strftime("%T")} {"ok  " if same else "FAIL"} request {w["request"]:2d}: prompt {row["prompt_tokens"]:6d} ({row["prompt_tokens"] - row["kept"]:5d} run) {row["prompt_s"]:6.1f} s, '
-                      f'reply {row["generated"]:5d} {row["gen_s"]:6.1f} s = {row["generated"] / row["gen_s"]:5.1f} t/s{said}', flush=True)
+                      f'reply {row["generated"]:5d} {row["gen_s"]:6.1f} s = {row["generated"] / row["gen_s"]:5.1f} t/s{said}{("" if right(a) else chr(10) + "      ") + other if other else ""}', flush=True)
+                if same and want_tokens is not None:
+                    tokens_right += len(a.ids)
+                if first_wrong and not first_wrong_again:
+                    again(first_wrong[0], row, *first_wrong[1:])
+                    first_wrong_again = True
+                if len(bad) == 1 and bad[0] is row:
+                    first_wrong = (row, w, prompt, spans, lambda b, right=right: difference(want_tokens, out + '/tokens.tsv') if want_tokens is not None else None if right(b) else 'another reply')
+    if first_wrong and not first_wrong_again:
+        again(first_wrong[0], None, *first_wrong[1:])
     rc = e.close()
     commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
     commit += '+' if subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', 'src', 'apps', 'tools', 'Makefile', 'placements']).returncode else ''
@@ -153,12 +230,16 @@ def main():
         with open(TABLE, 'a') as f:
             f.write(''.join(l + '\n' for l in lines))
         print(f'# {TABLE}: {len(lines)} lines added')
-    print(f'{len(rows) - len(bad)} of {len(rows)} replies are the logged ones; the engine\'s exit code {rc}')
+    print(f'{len(rows) - len(bad)} of {len(rows)} replies are the logged ones' + (f', their {tokens_right} tokens with the logits of the correct run' if want_tokens is not None else
+          ' (only the replies were compared, not the logits)') + f'; the engine\'s exit code {rc}')
     if bad:
-        first = bad[0]['request']
-        print(f'FAILED. Again, only up to the first one: tests/session_check.py --last {first} --out data/session-check-again\n'
-              '  the same wrong reply: the computation changed; the logged one: a fault that comes and goes (--rounds; the kernel log)\n'
-              f'The first token whose logits differ: tests/token_diff.py {out}/tokens.tsv data/session-check-again/tokens.tsv')
+        kept = f'{out}-failed-{time.strftime("%Y%m%d-%H%M%S")}'
+        os.rename(out, kept)
+        print(f'FAILED. Keep {kept}: the tokens, the engine\'s lines, the wrong replies. The kernel\'s lines of that time: journalctl _TRANSPORT=kernel --since ...\n'
+              f'Again on a new engine, up to the first one: tests/session_check.py --last {bad[0]["request"]}\n'
+              '  wrong in the same way: the computation changed (docs/testing.md, section 5); right: a fault that comes and goes')
+    elif store and not rc:
+        store_tokens(out + '/tokens.tsv')
     return 1 if bad or rc else 0
 
 

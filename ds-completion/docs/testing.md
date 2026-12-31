@@ -49,14 +49,18 @@ speculation, six interactive sessions, 43 more cases, two sampled runs with the 
 
 **`session`** sends a real coding session of 41 requests again, on one engine with the fastest
 settings: the context grows to 257,000 tokens, follow-up prompts have 73 to 16,000 new tokens,
-sampled replies up to 11,335. Every reply must be the logged one. No other check goes past
+sampled replies up to 11,335. Every reply must be the logged one, and every token's logits those of a correct run, so a wrong
+computation shows also when it changes no token. No other check goes past
 30,504 tokens of context, or keeps one engine busy so long.
 - *The session's file is private and not in git* (`~/ds-sessions/`, or `DS_SESSION`); the repository has
   its sha256 and, per request, the counts, the settings and the reply's sha256 (`tests/data/session/`). Without the
   file the check fails, so it is not part of `complete`. `tests/session_check.py --pack DIR` makes both from the log directory of a server's start.
-- *A wrong reply* is kept in `data/session-check/`, and the check says where the texts part. The same
-  request again (`--last N`) tells a changed computation, which gives the same wrong reply, from a
-  fault that comes and goes; `--rounds R` looks for the second kind.
+- *The correct run's logits* are hashes, in `<name>.tokens.tsv` beside it, as private. `--store-tokens` makes that file again, after a change meant to move the logits.
+- *After the first difference* the check names the token and the step, lets the next request go on from that context, and runs the wrong one
+  again from an empty one: that tells wrong weights, a wrong context and a fault that is over from each other, while the engine still lives. The run's files are
+  kept as `data/session-check-failed-<time>/`.
+- *Then* the same on a new engine (`--last N`): a changed computation is wrong in the same way, a fault that comes and goes is not;
+  `--rounds R` looks for the second kind.
 - *The seconds* have no verdict. A passing run adds them to `results/speed/session.tsv`, unless a die's
   clock was not at level 6 (after heat a die can stay at 1000 MHz until a reboot, step 378).
 
@@ -234,7 +238,7 @@ the reference: minutes for the short ones, ~42 min and ~500 GB of RAM for `readm
 | `tests/outputs_check.py` | one session in a fresh process; the prompt's tokens for a user's text that spells special tokens (step 340) | the stored session; the official code's token counts | 1 min | default, complete |
 | `tests/sessions_check.py` | six interactive sessions: chat and thinking over three turns, rewinds, the context kept between turns | `results/1214/ref/chat/*.out` | ~20 min | complete |
 | `tests/record_check.py HASH COMMAND...`, three runs | the command line's `--temp`, `--top-p`, `--seed`, `-p` in both loops; a prompt from a file | a stored `output.hash` | ~2 min each | complete |
-| `tests/session_check.py` | a real session to 257,000 tokens of context | the logged replies' sha256 (`tests/data/session/`) | ~45 min | session |
+| `tests/session_check.py` | a real session to 257,000 tokens of context | the logged replies' sha256 (`tests/data/session/`), a correct run's logits by their hashes | ~45 min | session |
 | `tests/speed_check.py` | the outputs of the held-out and the long prompts, beside their speeds | `results/1214/ref/heldout/`, `results/1214/ref/prefill/` | 16-30 min | speed, complete |
 
 ### 4.4 The request protocol and the server

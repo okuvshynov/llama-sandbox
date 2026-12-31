@@ -139,7 +139,7 @@ DEFAULT = UNIT + [TOKENS] + LOGITS + [cases('default'), MOVES, SESSION]
 SPEED = [('speed: the held-out prompts and the long prompts in fresh processes', [PY, 'tests/speed_check.py'], FULL,
           'its output has each prompt against its baseline and says how to look further')]
 LONG_SESSION = [('session: a real session of 41 requests to 257,000 tokens of context', [PY, 'tests/session_check.py'], FULL,
-                 'its output names the request, where the replies part, and the command that tells a changed computation from a fault that comes and goes')]
+                 'its output names the request, the first token with other logits, what the same engine gives after it, and the command that tells a changed computation from a fault that comes and goes')]
 PROD = ['bin-hip/ds-completion', '-m', MODEL, '--rt', F8, '--placement', 'placements/study30.txt', '--canon']
 CACHE = ['--cache-loads', '800', '--cache-period', '8', '--cache-wait']
 COMPLETE = UNIT + [TOKENS] + LOGITS + [cases('complete'), MOVES, SESSION] + [
