@@ -537,7 +537,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     k_gemv_f32_m(w.gate_inp, n_expert, E, xa, B, rlog, rt.partial, s);
     k_router(rlog, w.gate_bias, n_expert, n_used, route_norm, route_scale, rids, rw, s, B, 8);
     if (total_kept > 0)  // --dspark-keep: remap router expert ids to compacted slot indices
-      k_remap_ids(rids, id_to_slot_dev[l], s, B * 8);
+      k_remap_ids(rids, id_to_slot_dev[l], B, 8, n_used, s);
     // the routed experts on the home die's second stream, next to the shared expert (as the main
     // model's own experts there): they wait for the ids, the sum waits for them
     hipStream_t sx = rt.s_local ? rt.s_local : s;  // (no placement: no second stream)

@@ -142,10 +142,11 @@ void k_compress_pool_m(const float* kv, const float* score, int ratio, int dim, 
 // (one wave each): logits at + t * n_expert, ids / w at + t * id_stride.
 void k_router(const float* logits, const float* bias, int n_expert, int k, bool norm, float route_scale, int* ids,
               float* w, hipStream_t s, int M = 1, int id_stride = 8);
-// ids[i] = table[ids[i]] for every entry: remap router expert ids to compacted slot indices
-// (--dspark-keep). table[expert_id] = slot, or -1 for a pruned expert (must not be selected:
-// the router bias is masked). In place, M * id_stride entries.
-void k_remap_ids(int* ids, const int* table, hipStream_t s, int n);
+// ids[t * stride + j] = table[ids[t * stride + j]] for t < rows, j < valid: remap router expert
+// ids to compacted slot indices (--dspark-keep). Only the first `valid` entries per row are
+// remapped; the rest of the stride is garbage from prior runs and must not be table indices.
+// table[expert_id] = slot, or -1 for a pruned expert (must not be selected: bias is masked).
+void k_remap_ids(int* ids, const int* table, int rows, int stride, int valid, hipStream_t s);
 // out = silu(min(gate, lim)) * clamp(up, -lim, lim) * (weight ? *weight : 1)
 void k_swiglu(const float* gate, const float* up, float lim, int n, float* out, hipStream_t s);
 

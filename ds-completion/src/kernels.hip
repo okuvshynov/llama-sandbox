@@ -1503,16 +1503,20 @@ void k_swiglu(const float* gate, const float* up, float lim, int n, float* out, 
   swiglu_kernel<<<cdiv(n, 256), 256, 0, s>>>(gate, up, lim, n, out);
 }
 
-// ids[i] = table[ids[i]]: remap router expert ids to compacted slot indices (--dspark-keep)
-__global__ void remap_ids_kernel(int* ids, const int* table, int n) {
+// ids[t * stride + j] = table[ids[t * stride + j]] for t < rows, j < valid.
+// Only the first `valid` entries per row are remapped; the rest of the stride is garbage.
+__global__ void remap_ids_kernel(int* ids, const int* table, int rows, int stride, int valid) {
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
-  if (i >= n) return;
-  ids[i] = table[ids[i]];
+  if (i >= rows * valid) return;
+  const int t = i / valid, j = i % valid;
+  int* p = ids + (size_t)t * stride + j;
+  *p = table[*p];
 }
 
-void k_remap_ids(int* ids, const int* table, hipStream_t s, int n) {
+void k_remap_ids(int* ids, const int* table, int rows, int stride, int valid, hipStream_t s) {
+  const int n = rows * valid;
   if (n < 1) return;
-  remap_ids_kernel<<<cdiv(n, 256), 256, 0, s>>>(ids, table, n);
+  remap_ids_kernel<<<cdiv(n, 256), 256, 0, s>>>(ids, table, rows, stride, valid);
 }
 
 // ================================================================== engram
