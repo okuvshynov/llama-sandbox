@@ -15,15 +15,40 @@ Anthropic Messages API. This page is pi's side; the server's: [server.md](server
 
        curl -fsSL https://pi.dev/install.sh | sh
 
-3. **pi's `models.json`**, which tells it about the server:
+3. **The server, in pi's `~/.pi/agent/models.json`** (add `ds` to its `providers` if there are others):
 
-       mkdir -p ~/.pi/agent
-       cp server/pi-models.json ~/.pi/agent/models.json
+       {
+         "providers": {
+           "ds": {
+             "baseUrl": "http://127.0.0.1:8080",
+             "api": "anthropic-messages",
+             "apiKey": "none",
+             "models": [
+               {
+                 "id": "deepseek-v4.1-flash-1214",
+                 "reasoning": true,
+                 "thinkingLevelMap": { "xhigh": "xhigh", "max": "max" },
+                 "contextWindow": 262144,
+                 "maxTokens": 16384,
+                 "compat": { "forceAdaptiveThinking": true, "sendSessionAffinityHeaders": true }
+               }
+             ]
+           }
+         }
+       }
 
-   If there is a `models.json` already, add the provider `ds` to its `providers` instead. For another machine or port edit `baseUrl`: the server's
-   address without `/v1`. Then `pi --offline --list-models ds` prints a line for each of the two releases.
+   | field | |
+   |---|---|
+   | `baseUrl` | the server's address, without `/v1` |
+   | `apiKey` | pi wants one; the server does not read it |
+   | `id` | only a label: the server serves the release it was started with, whatever name a request has |
+   | `thinkingLevelMap` | without it pi sends `high` for these two levels; the others need no entry |
+   | `contextWindow` | the server's context, never more |
+   | `maxTokens` | the most pi asks for in one reply |
+   | `forceAdaptiveThinking` | pi sends a reasoning effort. Without it, it sends a token budget, which the server ignores |
+   | `sendSessionAffinityHeaders` | pi sends its session's id, which the server's log keeps |
 
-   **The two names are only labels.** The server serves the release it was started with, whatever name a request has: choose that one.
+   `pi --offline --list-models ds` then prints the model.
 
 4. **A first task:**
 
@@ -56,17 +81,6 @@ In the directory pi should work in (it reads and writes files there and runs she
 - **The same conversation gives the same replies**: they are sampled with one fixed seed (`scripts/serve.sh --seed N` for another).
 - **pi compacts a conversation** at `contextWindow` minus 16,384 tokens, so at about 246,000. For another size start the server with
   `MAX_CTX=N scripts/serve.sh` and set the same `contextWindow`. It must not be larger than the server's (the script warns).
-
-## What the fields of `models.json` are for
-
-| field | why |
-|---|---|
-| `reasoning`, `compat.forceAdaptiveThinking` | pi then sends a reasoning effort. Without the second it sends a token budget, which the server ignores |
-| `thinkingLevelMap` | pi's levels to the server's efforts: `minimal` is `low` |
-| `compat.sendSessionAffinityHeaders` | pi then sends its session's id, which the server's log keeps |
-| `input` | text only: the server refuses images |
-| `contextWindow`, `maxTokens` | the server's context, as above; the most pi asks for in one reply |
-| `apiKey`, `cost` | pi wants them; the server reads neither |
 
 ## When it does not work
 
