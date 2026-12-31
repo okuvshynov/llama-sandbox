@@ -21,7 +21,7 @@
 template <int MT, int R, int NT, bool LDS, bool SEQ>
 __global__ void __launch_bounds__(NT) gemm_f32(const float* __restrict__ W, int N, int K, int ST, int chunk, int splits, int M, const float* __restrict__ x,
                                                float* __restrict__ out) {
-  constexpr int STEP = 256, WAVES = NT / 64, EACH = MT * 64 / NT > 0 ? MT * 64 / NT : 1;  // EACH: a thread's part of a step's inputs
+  constexpr int STEP = 256, WAVES = NT / 64, EACH = (MT * 64 + NT - 1) / NT;  // EACH: a thread's part of a step's inputs
   __shared__ float4 xt[LDS ? MT : 1][64];
   const int tid = threadIdx.x, lane = tid & 63, row0 = ((int)blockIdx.x * WAVES + (tid >> 6)) * R;
   const int m0 = blockIdx.y * MT, s0 = SEQ ? 0 : blockIdx.z, s1 = SEQ ? splits : s0 + 1;
