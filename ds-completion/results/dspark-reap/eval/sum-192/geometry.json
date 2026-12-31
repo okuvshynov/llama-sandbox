@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "think", "effort": 75, "n": 500, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 5, "temp": 0, "top_p": 1, "seed": 0,
+           "max_ctx": 65536, "prefill_load": false, "prefill_load_min": 0, "split_head": false, "reserve_gb": 0.75,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 55, "hash": "fnv1a64:31111264fac1a7a5"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_API_KEY": "nokey", "DS_DRAFT_KEEP": "results/dspark-reap/keep-sets/sum-192.txt"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 82, "plain_steps": 0, "accepted": 268, "verified": [0, 0, 0, 0, 0, 82], "draft_ms": 590.2, "verify_ms": 21726.7},
+  "experts": {"gpu_uses": 0, "cpu_uses": 130956, "dies": [], "placed": [],
+               "cache": null},
+  "output": {"tokens": 350, "hash": "fnv1a64:86202b032baa41c5"},
+  "counters": {"load_s": 8.039, "prompt_s": 1.9832, "prompt_tps": 27.733, "gen_tokens": 350, "gen_s": 22.3516, "gen_tps": 15.659}
+}
