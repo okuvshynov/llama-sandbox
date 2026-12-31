@@ -1,0 +1,39 @@
+# Word Frequency Counter in Rust
+
+Here's a complete Rust CLI tool that counts word frequencies in a file and prints the top 20, with proper Unicode handling.
+
+## `Cargo.toml`
+
+```toml
+[package]
+name = "wordfreq"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+unicode-segmentation = "1"
+```
+
+## `src/main.rs`
+
+```rust
+use clap::Parser;
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{self, BufRead, BufReader};
+use std::path::PathBuf;
+use unicode_segmentation::UnicodeSegmentation;
+
+/// Count word frequencies in a file and print the top N words.
+#[derive(Parser, Debug)]
+#[command(name = "wordfreq", version, about)]
+struct Args {
+    /// Path to the input file (use "-" for stdin)
+    file: PathBuf,
+
+    /// Number of top words to display
+    #[arg(short = 'n', long, default_value_t = 20)]
+    top: usize,
+
+    /// Case-sensitive

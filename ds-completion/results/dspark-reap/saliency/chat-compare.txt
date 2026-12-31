@@ -1,0 +1,17 @@
+# Go vs Rust: An Honest Comparison
+
+Both are excellent modern languages, but they solve different problems and attract different temperaments. Here's the real trade-off.
+
+## Go: The Pragmatist's Choice
+
+**Strengths:**
+- **Fast to learn** — you can be productive in a week. The language spec is tiny.
+- **Simple concurrency** — goroutines and channels are genuinely easy to reason about for most workloads.
+- **Excellent tooling out of the box** — `go fmt`, `go test`, `go mod`, race detector, profiler. No configuration debates.
+- **Fast compiles** — seconds, even for large projects. This changes how you work.
+- **Great for services** — HTTP servers, CLIs, network daemons, DevOps tooling. Kubernetes, Docker, Terraform, Prometheus are all Go.
+- **Boring in a good way** — one obvious way to do most things, easy onboarding, huge standard library.
+
+**Weaknesses:**
+- **No generics until 1.18**, and even now they're limited. You'll write some boilerplate.
+- **Error handling is verbose** — `if err != nil` everywhere. Some love it, some

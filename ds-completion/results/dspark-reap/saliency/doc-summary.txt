@@ -1,0 +1,17 @@
+# Document Summary: DeepSeek-V4.1-Flash Model Card
+
+## Metadata Header
+The document opens with YAML front matter specifying:
+- **License:** MIT
+- **Library:** transformers
+- **Pipeline tag:** image-text-to-text
+
+## Title & Branding
+The title is **"DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression."** Below it are markdownlint disable comments, a centered DeepSeek logo, and a set of badge links to the DeepSeek homepage, chat interface, Hugging Face page, Twitter/X account, and MIT license. A link to the **Technical Report** (PDF) is also provided.
+
+## Introduction
+This section describes the model as a **multimodal Mixture-of-Experts (MoE)** system with **552B backbone parameters** and support for contexts up to **one million tokens**, natively processing images and text and generating text autoregressively.
+
+**Architecture:**
+- Uses a **Causal Encoder-Decoder (CED)** architecture — a 40-layer Transformer split into a 20-layer causal encoder and 20-layer decoder.
+- The decoder's global KV cache is projected from final encoder hidden states rather than per-layer hidden

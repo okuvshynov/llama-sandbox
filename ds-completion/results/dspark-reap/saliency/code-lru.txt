@@ -1,0 +1,34 @@
+# Thread-Safe LRU Cache in C++17
+
+Here's a complete implementation using a single mutex to protect both the hash map and the intrusive doubly-linked list. This is the simplest correct approach; I'll discuss alternatives at the end.
+
+```cpp
+#include <list>
+#include <mutex>
+#include <optional>
+#include <unordered_map>
+#include <cassert>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <vector>
+
+template <typename Key, typename Value>
+class LRUCache {
+public:
+    explicit LRUCache(std::size_t capacity) : capacity_(capacity) {
+        assert(capacity_ > 0);
+    }
+
+    // Returns a copy of the value if present, and marks the key as most-recently used.
+    std::optional<Value> get(const Key& key) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = map_.find(key);
+        if (it == map_.end()) return std::nullopt;
+
+        // Move to front (MRU position).
+        items_.splice(items_.begin(), items_, it->second);
+        return it->second->second;
+    }
+
+    // Inserts or updates the key. Ev

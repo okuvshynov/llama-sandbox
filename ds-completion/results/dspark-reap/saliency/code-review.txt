@@ -1,0 +1,25 @@
+# Code Review: `avg` function
+
+```javascript
+function avg(a){let s=0;for(i=0;i<=a.length;i++)s+=a[i];return s/a.length}
+```
+
+## 🐛 Bugs
+
+### 1. **Off-by-one error in loop condition** (critical)
+```javascript
+for(i=0;i<=a.length;i++)
+```
+`i <= a.length` iterates one past the end of the array. On the last iteration, `a[a.length]` is `undefined`, so `s += undefined` produces `NaN`, and the function returns `NaN` for every input.
+
+**Fix:** use `i < a.length`.
+
+### 2. **Implicit global variable `i`** (critical)
+`i` is not declared with `let`/`var`/`const`. In non-strict mode this creates a global `i`, which:
+- Pollutes the global scope
+- Can cause subtle bugs if `avg` is called re-entrantly or concurrently (e.g., inside another loop using `i`)
+- Throws a `ReferenceError` in strict mode / ES modules
+
+**Fix:** `for (let i = 0; ...)`.
+
+### 3

@@ -1,0 +1,7 @@
+We need answer. Need solve. Need be careful ambiguity "right" from observer? Row positions left to right. Five people A B C D E. Eve at left end pos1. Alice not ends pos2-4. Bob immediately right of Carol => C,B adjacent in positions i,i+1. Dan not next to Alice. Need list all valid arrangements.
+
+Let's enumerate. Positions 1-5. E at 1. Remaining A,B,C,D positions 2-5. A not ends => A pos2,3,4 (not 5; pos1 E). C immediately left of B among remaining positions, can be (2,3),(3,4),(4,5) but pos2 etc. D remaining. Constraint D not adjacent A.
+
+Enumerate CB pair:
+(2,3): pos2 C pos3 B. Remaining pos4,5 for A,D. A cannot pos5 end, so A pos4, D pos5. D pos5 adjacent A pos4 -> violates Dan not next to Alice. invalid.
+(3,4): pos3 C pos4 B. Remaining pos2,5 for A,D. A can pos2 (not end) or? pos5 end no.

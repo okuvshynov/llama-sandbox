@@ -1,0 +1,13 @@
+# How mRNA Vaccines Work
+
+## The core idea
+
+Your cells already contain mRNA — it's the temporary "working copy" of your DNA that tells your cells which proteins to build. An mRNA vaccine hijacks this natural process: it delivers a short, synthetic mRNA strand that instructs a few of your cells to build one specific piece of a pathogen (for COVID-19 vaccines, the "spike" protein on the virus surface). Your immune system then learns to recognize that piece — without ever encountering the actual pathogen.
+
+## The step-by-step process
+
+**1. Delivery.** The mRNA is wrapped in tiny lipid nanoparticles (fat-like bubbles). Bare mRNA would be destroyed quickly by enzymes in your body, and it can't easily cross cell membranes on its own. The lipid shell protects it and helps it enter cells. This is also why mRNA vaccines must be kept very cold — the mRNA degrades easily.
+
+**2. Protein production.** Once inside a cell, the mRNA is read by the cell's existing protein-making machinery (ribosomes), exactly as if it were the cell's own mRNA. The cell produces many copies of the target protein — just that one protein, not the whole virus.
+
+**3. Immune recognition.** The produced proteins are displayed on the cell

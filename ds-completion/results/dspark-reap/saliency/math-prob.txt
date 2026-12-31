@@ -1,0 +1,21 @@
+We need answer. Need be careful. Hypergeometric. Total 12 choose 3 =220. At least 2 red = exactly 2 red + exactly 3 red. C(5,2)C(7,1)+C(5,3)C(7,0) =10*7+10=80. /220 = 4/11? 80/220=8/22=4/11. Need show reasoning. Could also sequential. Mention without replacement. Ensure no ambiguity "at least two are red" among three. Answer 4/11 ~36.36%. Need maybe explain combinations. Desired oververbosity 5. concise.</think>Total ways to draw 3 balls from \(5+7=12\):
+
+\[
+\binom{12}{3}=220.
+\]
+
+Favorable outcomes: at least 2 red means either exactly 2 red or all 3 red.
+
+- Exactly 2 red and 1 blue:
+\[
+\binom{5}{2}\binom{7}{1}=10\cdot 7=70.
+\]
+
+- Exactly 3 red:
+\[
+\binom{5}{3}\binom{7}{0}=10\cdot 1=10.
+\]
+
+So favorable outcomes:
+
+\[
