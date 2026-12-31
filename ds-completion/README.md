@@ -48,7 +48,7 @@ GPUs: 35-285 s from the page cache, 27-29 s from huge pages.
 - **Interactive sessions** (`-i`, `scripts/chat.sh`), in chat and thinking mode.
 - **A server** for the Anthropic Messages API (`scripts/serve.sh`, [docs/server.md](docs/server.md)): streaming, tools,
   reasoning effort. A request that goes on from the last one runs only its new tokens. A log line per
-  request, and `GET /metrics`. The pi coding harness runs against it ([docs/pi.md](docs/pi.md)).
+  request, and `GET /metrics`. The coding harnesses pi and FreeHand run against it ([docs/pi.md](docs/pi.md), [docs/freehand.md](docs/freehand.md)).
 - **Limits:** one machine, one sequence at a time, text only; more in [QUICKSTART.md](QUICKSTART.md), "Limits".
 
 **It depends on** llama.cpp for the tokenizer, the GGUF reader and ggml's tensor types (no ggml graph is built or
@@ -80,6 +80,7 @@ Live ones say what holds today and change with the code. The history is not brou
 | [docs/running.md](docs/running.md) | every option, which settings suit which job, the model in the page cache or on huge pages |
 | [docs/server.md](docs/server.md) | the HTTP server: what it reads of a request, streaming, the metrics, the log |
 | [docs/pi.md](docs/pi.md) | the pi coding harness on this engine: the setup, what to expect, what goes wrong |
+| [docs/freehand.md](docs/freehand.md) | the same for the FreeHand coding harness |
 
 **How it works**
 
