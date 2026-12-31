@@ -16715,3 +16715,40 @@ and the placement ("plain") and once with `scripts/fastest.sh`; `scripts/trace_p
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 401: a fault put in on purpose
+
+**The question** (issue 284). A wrong reply was seen once and has not come back. If it does, do the token record (step 392) and the session check find it, and what do they say of its
+cause? They had only been tried with altered records, never with an engine that computes wrongly.
+
+**The run** (`results/fault/`; release 1214, the fastest settings, sclk 6, one engine): `fault.patch` turns one bit of GPU memory between two steps of a reply. Per fault: request 1 of
+the session from an empty context with the fault at token 45 of its reply, so token 46 is the first that can differ; request 2 after it; request 1 again from an empty context. That is what the session check
+does after a wrong reply, and its own functions judged.
+
+| one bit of | first token with other logits | the reply | request 2 | request 1 again | the session check says |
+|---|---|---|---|---|---|
+| nothing (control) | none | right | right | right | no difference |
+| an expert's codes, layer 10, its most used (76 uses in the window) | 99 | another | wrong | wrong | weights in memory, a die, or the code |
+| the same, a seldom used one (5 uses) | 90 | another | wrong | wrong | the same |
+| an expert's scales, the most used, the lowest bit | 50 | another | wrong | wrong | the same |
+| the window KV, layer 10, -0.625 to -0.875 | 46 | another | right, 0 tokens kept | right | the fault is over, or it was in the context, which is gone |
+| the same value, its lowest bit | 60 | another | right, 0 kept | right | the same |
+| the compressed KV of layer 2 | 46 | another | right, 0 kept | right | the same |
+| the compressed KV of layer 20 | 46 | the logged one | wrong, 11,750 kept | right | the context it left was wrong, the weights are not |
+| the residual stream before layer 5, once, 0.124 to 0.093 | 46 | another | right, 0 kept | right | the fault is over, or it was in the context, which is gone |
+| the same value, its lowest bit | none | right | right | right | no difference |
+
+- **Every fault that changed a logit was found, and what was said of it is true.** The one that was not found changed nothing: all the logits of three requests are the right ones.
+- **The replies alone are not enough:** the compressed KV of layer 20 left the logged reply, with 134 tokens of other logits, and made the next request wrong.
+- **The first wrong token is not the time of the fault.** A bit in an expert waited 4, 44 and 53 tokens until it changed a logit, one in the window KV up to 14. The other faults showed at once.
+- **What the check cannot say:** a wrong context and a fault that is over look the same when the reply's text is another one, because then the next request keeps nothing. That was so for 4 of the 5
+  faults outside the weights that were found. Nor does it name the layer, the expert or the die, for any of them.
+- One fault of each kind, in one place: this shows that the tools work, not how often such a fault would be seen.
+
+**Decision.** The tools stay as they are, and the injection stays a patch: the product has no switch that makes it compute wrongly. A hash per layer in the token record is worth trying next: for a fault
+that is over nothing else can say where it was, and the first layer that differs at the first wrong token would. Its cost has to be measured first. For a fault that stays, comparing the experts on the dies
+with the model's file would name the expert; it needs the engine still running.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |

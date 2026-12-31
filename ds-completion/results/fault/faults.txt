@@ -1,0 +1,79 @@
+# results/fault/inject.py OUT: commit fc50326 with results/fault/fault.patch, release 1214, sclk 6 before and after, 2026-12-30; one engine, 16 minutes
+none   (71 s)
+    request 1: right
+    request 2, 11750 tokens kept: right
+    request 1 again: right
+    so: no difference
+expert 10 0 31   (98 s)
+    fault: expert of layer 10 expert 287, 76 uses in the window, die 1 slot 103
+    fault: position 11616, die 1: c62e7f2a -> 462e7f2a (as floats -11167.8 -> 11167.8)
+    request 1: other logits from token 99 on (24 tokens; ANOTHER REPLY)
+    request 2, 0 tokens kept: other logits from token 0 on (4 tokens; ANOTHER REPLY)
+    request 1 again: other logits from token 0 on (2 tokens; ANOTHER REPLY)
+    so: it is there on an empty context too: weights in memory, a die, or the code
+    fault: undone 1 of 1 (the others were overwritten since)
+expert 10 100 31   (93 s)
+    fault: expert of layer 10 expert 84, 5 uses in the window, die 2 slot 1226
+    fault: position 11616, die 2: 6a2408ec -> ea2408ec (as floats 4.95765e+25 -> -4.95765e+25)
+    request 1: other logits from token 90 on (33 tokens; ANOTHER REPLY)
+    request 2, 0 tokens kept: other logits from token 0 on (1 tokens; ANOTHER REPLY)
+    request 1 again: other logits from token 0 on (5 tokens; ANOTHER REPLY)
+    so: it is there on an empty context too: weights in memory, a die, or the code
+    fault: undone 1 of 1 (the others were overwritten since)
+scale 10 0 0   (95 s)
+    fault: scale of layer 10 expert 287, 76 uses in the window, die 1 slot 103
+    fault: position 11616, die 1: 78787879 -> 78787878 (as floats 2.01583e+34 -> 2.01583e+34)
+    request 1: other logits from token 50 on (73 tokens; ANOTHER REPLY)
+    request 2, 0 tokens kept: other logits from token 0 on (8 tokens; ANOTHER REPLY)
+    request 1 again: other logits from token 0 on (1 tokens; ANOTHER REPLY)
+    so: it is there on an empty context too: weights in memory, a die, or the code
+    fault: undone 1 of 1 (the others were overwritten since)
+window 10 5 22   (99 s)
+    fault: the window KV of layer 10, the token at 11615
+    fault: position 11616, die 0: bf200000 -> bf600000 (as floats -0.625 -> -0.875)
+    request 1: other logits from token 46 on (77 tokens; ANOTHER REPLY)
+    request 2, 0 tokens kept: right
+    request 1 again: right
+    so: the fault is over, or it was in the context, which is gone (no request went on from it)
+    fault: undone 0 of 1 (the others were overwritten since)
+window 10 5 0   (101 s)
+    fault: the window KV of layer 10, the token at 11615
+    fault: position 11616, die 0: bf200000 -> bf200001 (as floats -0.625 -> -0.625)
+    request 1: other logits from token 60 on (106 tokens; ANOTHER REPLY)
+    request 2, 0 tokens kept: right
+    request 1 again: right
+    so: the fault is over, or it was in the context, which is gone (no request went on from it)
+    fault: undone 0 of 1 (the others were overwritten since)
+comp 2 100 22   (101 s)
+    fault: the compressed KV of layer 2, compressed position 5707
+    fault: position 11616, die 0: 3ed80000 -> 3e980000 (as floats 0.421875 -> 0.296875)
+    request 1: other logits from token 46 on (64 tokens; ANOTHER REPLY)
+    request 2, 0 tokens kept: right
+    request 1 again: right
+    so: the fault is over, or it was in the context, which is gone (no request went on from it)
+    fault: undone 0 of 1 (the others were overwritten since)
+comp 20 100 22   (75 s)
+    fault: the compressed KV of layer 20, compressed position 11515
+    fault: position 11616, die 0: bf400000 -> bf000000 (as floats -0.75 -> -0.5)
+    request 1: other logits from token 46 on (134 tokens; the logged reply)
+    request 2, 11750 tokens kept: other logits from token 0 on (41 tokens; ANOTHER REPLY)
+    request 1 again: right
+    so: the context it left was wrong, the weights are not
+    fault: undone 0 of 1 (the others were overwritten since)
+stream 5 7 22   (101 s)
+    fault: the stream before layer 5
+    fault: position 11616, die 0: 3dfd8a53 -> 3dbd8a53 (as floats 0.123799 -> 0.092549)
+    request 1: other logits from token 46 on (77 tokens; ANOTHER REPLY)
+    request 2, 0 tokens kept: right
+    request 1 again: right
+    so: the fault is over, or it was in the context, which is gone (no request went on from it)
+    fault: undone 0 of 0 (the others were overwritten since)
+stream 5 7 0   (76 s)
+    fault: the stream before layer 5
+    fault: position 11616, die 0: 3dfd8a53 -> 3dfd8a52 (as floats 0.123799 -> 0.123799)
+    request 1: right
+    request 2, 11750 tokens kept: right
+    request 1 again: right
+    so: no difference
+    fault: undone 0 of 0 (the others were overwritten since)
+the engine's exit code 0

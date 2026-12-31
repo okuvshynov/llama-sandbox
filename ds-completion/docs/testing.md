@@ -57,7 +57,8 @@ computation shows also when it changes no token. No other check goes past
   file the check fails, so it is not part of `complete`. `tests/session_check.py --pack DIR` makes both from the log directory of a server's start.
 - *The correct run's logits* are hashes, in `<name>.tokens.tsv` beside it, as private. `--store-tokens` makes that file again, after a change meant to move the logits.
 - *After the first difference* the check names the token and the step, lets the next request go on from that context, and runs the wrong one
-  again from an empty one: that tells wrong weights, a wrong context and a fault that is over from each other, while the engine still lives. The run's files are
+  again from an empty one: that tells wrong weights from the rest, while the engine still lives. A wrong context and a fault that is over it tells apart only when the
+  wrong reply has the logged text: else the next request keeps nothing of it. Tried with faults put in on purpose (step 401). The run's files are
   kept as `data/session-check-failed-<time>/`.
 - *Then* the same on a new engine (`--last N`): a changed computation is wrong in the same way, a fault that comes and goes is not;
   `--rounds R` looks for the second kind.

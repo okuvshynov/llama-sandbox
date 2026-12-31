@@ -1,0 +1,167 @@
+diff --git a/Makefile b/Makefile
+index 55d70e4..57bd92b 100644
+--- a/Makefile
++++ b/Makefile
+@@ -35,7 +35,7 @@ CORE_OBJ = $(CORE:src/%.cpp=$(BIN)/obj/host/%.o)
+ # hipcc into objects that the g++ link picks up
+ ROCM = /opt/rocm-6.3.4
+ ifeq ($(HIP),1)
+-RT_OBJ   = $(BIN)/obj/rt.o $(BIN)/obj/rt_trace.o $(BIN)/obj/rt_attn.o $(BIN)/obj/rt_moe.o $(BIN)/obj/rt_prefill.o $(BIN)/obj/rt_prefill_load.o $(BIN)/obj/rt_setup.o $(BIN)/obj/kernels.o $(BIN)/obj/fp8_gemv.o $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o \
++RT_OBJ   = $(BIN)/obj/rt.o $(BIN)/obj/rt_trace.o $(BIN)/obj/rt_attn.o $(BIN)/obj/rt_moe.o $(BIN)/obj/rt_prefill.o $(BIN)/obj/rt_prefill_load.o $(BIN)/obj/rt_setup.o $(BIN)/obj/rt_fault.o $(BIN)/obj/kernels.o $(BIN)/obj/fp8_gemv.o $(BIN)/obj/fp4_moe.o $(BIN)/obj/expert_pool.o \
+            $(BIN)/obj/expert_loader.o $(BIN)/obj/expert_cache.o $(BIN)/obj/dspark.o $(BIN)/obj/split_head.o
+ RT_FLAGS = -D__HIP_PLATFORM_AMD__ -I$(ROCM)/include
+ RT_LIBS  = $(RT_OBJ) -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -lamdhip64
+diff --git a/src/expert_cache.h b/src/expert_cache.h
+index a81512e..5a41dc4 100644
+--- a/src/expert_cache.h
++++ b/src/expert_cache.h
+@@ -102,6 +102,7 @@ class ExpertCache {
+     std::vector<long> started_by_die;  // loads_started per die (index into pools); 0 on the fixed die
+   };
+   Stats stats() const { return st; }
++  int uses(int key) const { return count[key]; }  // (fault injection)
+ 
+  private:
+   const int n_expert, n_pairs, n_dies;
+diff --git a/src/rt.cpp b/src/rt.cpp
+index 9cd7234..f5c6c1a 100644
+--- a/src/rt.cpp
++++ b/src/rt.cpp
+@@ -80,6 +80,7 @@ std::vector<int32_t> Runtime::forward_chunk(const std::vector<int32_t>& toks, bo
+   if (M < 1 || M > kChunk || (head && M > DSpark::kMaxChunk)) throw std::runtime_error("forward_chunk: " + std::to_string(M) + " tokens");
+   head = head && has_head();
+   if (n_past_ + M > opt.max_ctx) throw std::runtime_error("runtime: chunk past --max-ctx");
++  if (verifying) fault_step();
+   auto t0 = Clock::now();
+   pos = n_past_;
+   for (auto& tc : topk_cur) tc.clear();
+@@ -384,6 +385,7 @@ void Runtime::block(int L, Taps* taps, int M) {
+ // up to the routed experts started (GPU work only: the host does not wait)
+ void Runtime::block_pre(int L, Taps* taps, int M, LayerPart part) {
+   cur_layer = L;
++  if (L == fault_layer) fault_stream(L);
+   cur_part = 0;
+   const LayerW& w = W[L];
+   const int E = hp.n_embd, HC = hp.hc_mult, MIX = (2 + HC) * HC;
+@@ -547,6 +549,7 @@ void Runtime::upload_table(int L) {
+ }
+ 
+ std::vector<float> Runtime::decode(int32_t tok, bool want_logits) {
++  if (!in_prefill) fault_step();
+   auto t0 = Clock::now();
+   begin_step(tok);
+   const int E = hp.n_embd, HC = hp.hc_mult;
+diff --git a/src/rt.h b/src/rt.h
+index dbe7b52..a2ebed6 100644
+--- a/src/rt.h
++++ b/src/rt.h
+@@ -240,6 +240,13 @@ class Runtime {
+   };
+   std::vector<LayerState> S;
+   int n_past_ = 0;
++  // fault injection (results/fault/): the file DS_FAULT names is read before every step of a reply; see rt_fault.cpp
++  void fault_step();
++  void fault_stream(int L);
++  struct Fault { int dev = -1; uint32_t* at = nullptr; uint32_t before = 0, after = 0; };
++  std::vector<Fault> faults;
++  uint32_t fault_flip(int dev, void* p, int bit, bool keep);
++  int fault_layer = -1, fault_index = 0, fault_bit = 0;
+   int n_run = 0;  // the loaded layers: 0 .. n_run - 1
+   void prefill_chunk(const std::vector<int32_t>& chunk);  // prompt tokens, no head
+   // the prompt's tokens per chunk: --prefill-chunk, held to what the buffers take
+diff --git a/src/rt_fault.cpp b/src/rt_fault.cpp
+new file mode 100644
+index 0000000..3795f5e
+--- /dev/null
++++ b/src/rt_fault.cpp
+@@ -0,0 +1,90 @@
++// Fault injection: one bit turned in the engine's GPU memory, on command (results/fault/README.txt). Not in the product: a patch.
++//   DS_FAULT=FILE; FILE is read before every step of a reply, and removed once its line is carried out:
++//     AT expert L N BIT   from position AT on: bit BIT of the 32-bit word in the middle of the codes of the gate matrix of the
++//                         N-th most used expert (from 0) of layer L that is on a die
++//     AT scale L N BIT    the same expert, a word of the scales
++//     AT window L I BIT   value I of the window KV's row of the token before
++//     AT comp L P BIT     the compressed KV of source layer L: value 0 of the compressed position P before the newest
++//     AT stream L I BIT   value I of the residual stream of the step's first token before layer L: once, in this step
++//     0 undo              every word turned before gets its old value, where it still has the turned one
++#include "rt.h"
++
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++
++#include "rt_internal.h"
++
++uint32_t Runtime::fault_flip(int dev, void* p, int bit, bool keep) {
++  CHECK(hipSetDevice(dev));
++  uint32_t v;
++  CHECK(hipMemcpy(&v, p, 4, hipMemcpyDeviceToHost));
++  const uint32_t w = v ^ (1u << bit);
++  CHECK(hipMemcpy(p, &w, 4, hipMemcpyHostToDevice));
++  use_home();
++  if (keep) faults.push_back({dev, (uint32_t*)p, v, w});
++  float a, b;
++  memcpy(&a, &v, 4), memcpy(&b, &w, 4);
++  fprintf(stderr, "# fault: position %d, die %d: %08x -> %08x (as floats %g -> %g)\n", n_past_, dev, v, w, a, b);
++  return v;
++}
++
++void Runtime::fault_stream(int L) {
++  CHECK(hipStreamSynchronize(s));
++  fault_layer = -1;
++  fprintf(stderr, "# fault: the stream before layer %d\n", L);
++  fault_flip(opt.gpu, h + fault_index, fault_bit, false);
++}
++
++void Runtime::fault_step() {
++  static const char* path = getenv("DS_FAULT");
++  if (!path) return;
++  FILE* f = fopen(path, "r");
++  if (!f) return;
++  int at = 0, L = 0, i = 0, bit = 0;
++  char kind[16] = "";
++  const int n = fscanf(f, "%d %15s %d %d %d", &at, kind, &L, &i, &bit);
++  fclose(f);
++  if (n < 2 || n_past_ < at) return;
++  remove(path);
++  const std::string k = kind;
++  if (k == "undo") {
++    int back = 0;
++    for (const Fault& x : faults) {
++      uint32_t v;
++      CHECK(hipSetDevice(x.dev));
++      CHECK(hipMemcpy(&v, x.at, 4, hipMemcpyDeviceToHost));
++      if (v != x.after) continue;
++      CHECK(hipMemcpy(x.at, &x.before, 4, hipMemcpyHostToDevice));
++      back++;
++    }
++    use_home();
++    fprintf(stderr, "# fault: undone %d of %zu (the others were overwritten since)\n", back, faults.size());
++    faults.clear();
++  } else if (k == "expert" || k == "scale") {
++    std::vector<std::pair<int, int>> on;  // (uses, expert)
++    for (int e = 0; e < hp.n_expert; e++)
++      if (h_table[pairs.key(L, e)] != kOnCpu) on.push_back({cache ? cache->uses(pairs.key(L, e)) : 0, e});
++    std::sort(on.begin(), on.end(), [](auto& a, auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
++    const auto [uses, e] = on.at(i);
++    const TableEntry t = h_table[pairs.key(L, e)];
++    const int die = entry_die(t), slot = entry_slot(t);
++    const GpuMatrix& g = dies[die].pool.view.gate;
++    uint8_t* p = k == "expert" ? g.codes + slot * g.codes_stride + (size_t)g.N / 2 * (g.K / 2) + g.K / 4
++                               : g.scales + slot * g.scales_stride + (size_t)g.N / 2 * (g.K / 32);
++    fprintf(stderr, "# fault: %s of layer %d expert %d, %d uses in the window, die %d slot %d\n", kind, L, e, uses, die, slot);
++    fault_flip(dies[die].dev, p, bit, true);
++  } else if (k == "window") {
++    fprintf(stderr, "# fault: the window KV of layer %d, the token at %d\n", L, n_past_ - 1);
++    fault_flip(opt.gpu, S[L].win + (size_t)((n_past_ - 1) % ring_n) * hp.head_dim + i, bit, true);
++  } else if (k == "comp") {
++    i = n_past_ / m.layers[L].kind.ratio - 1 - i;
++    fprintf(stderr, "# fault: the compressed KV of layer %d, compressed position %d\n", L, i);
++    fault_flip(opt.gpu, S[L].comp + (size_t)i * hp.head_dim, bit, true);
++  } else if (k == "stream") {
++    fault_layer = L, fault_index = i, fault_bit = bit;
++  } else {
++    fprintf(stderr, "# fault: not a line I know: %s\n", kind);
++  }
++}
