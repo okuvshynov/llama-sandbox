@@ -1,4 +1,4 @@
-# How the prompt is processed (2026-12-30, step 400)
+# How the prompt is processed (2026-12-31, step 404)
 
 A short description of the code as it is. The measurements and the reasons are in
 [steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-400 for the rest); what is open is
@@ -186,28 +186,28 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-Step 400's traces (`results/prefill/1230-traces/`, one run each), seconds. "Plain" is `--prefill-load` with the placement, "fastest"
+Step 404's traces (`results/prefill/1231-traces/`, one run each), seconds. "Plain" is `--prefill-load` with the placement, "fastest"
 `scripts/fastest.sh`:
 
 | | 1,989 tokens: plain | fastest | 6,106: plain | fastest | 30,504: plain | fastest |
 |---|---|---|---|---|---|---|
-| the prompt (traced) | 13.5 | 9.6 | 17.6 | 14.9 | 55.1 | 53.4 |
-| the layers running | 6.1 | 6.4 | 12.6 | 13.2 | 50.5 | 51.4 |
-| of it die 0's own work | 5.3 | 5.7 | 11.7 | 12.1 | 49.1 | 49.7 |
-| of it die 0 waiting for the other dies | 0.5 | 0.5 | 0.7 | 0.7 | 0.9 | 1.2 |
-| the host waiting for loads between layers | 6.3 | 3.0 | 3.7 | 1.4 | 3.0 | 1.2 |
-| dies 1-3 busy with experts, of the layers' time | 46-52% | 46-52% | 54-60% | 54-61% | 57-62% | 56-64% |
+| the prompt (traced) | 13.5 | 9.6 | 16.6 | 14.2 | 51.8 | 50.0 |
+| the layers running | 5.6 | 5.9 | 11.7 | 12.3 | 46.7 | 47.8 |
+| of it die 0's own work | 4.9 | 5.2 | 10.5 | 11.0 | 44.7 | 45.2 |
+| of it die 0 waiting for the other dies | 0.5 | 0.6 | 0.9 | 1.0 | 1.5 | 2.2 |
+| the host waiting for loads between layers | 6.8 | 3.4 | 3.7 | 1.5 | 3.4 | 1.4 |
+| dies 1-3 busy with experts, of the layers' time | 50-56% | 50-57% | 59-65% | 58-66% | 62-68% | 60-69% |
 
-- **At 30,504 tokens die 0's own work is 93% of the prompt** with the fastest settings, at 6,106 81%. ms per token at 30,504: the attention core 0.45,
-  the attention output 0.40, the query 0.21, the stream mixing 0.17, the router 0.10, the engram layers 0.08, the
-  indexer 0.06, the compressor 0.05, the rest 0.11. The indexer grows with the length.
-- **By layer at 30,504:** 2.1-2.3 s in most layers below 20, 3.0 in 2 and 8 (a compressor and an indexer), 2.7 in layer 1 (engram) and 4.2 in 14 (both).
-  Layer 20 takes 0.7 s and the 19 above it 3.0 together: they run only the prompt's last tokens.
-- **A unit of 256 tokens** is about 18 ms of die 0 in a layer below 20, and 9 to 16 of another die's.
+- **At 30,504 tokens die 0's own work is 90% of the prompt** with the fastest settings, at 6,106 77%. ms per token at 30,504: the attention core 0.45,
+  the attention output 0.40, the query 0.22, the stream mixing 0.09, the engram layers 0.08, the indexer 0.06, the
+  router 0.05, the compressor 0.02, the rest 0.11. The indexer grows with the length.
+- **By layer at 30,504:** 2.0-2.2 s in most layers below 20, 2.7 in 2 and 8 (a compressor and an indexer), 2.6 in layer 1 (engram) and 3.8 in 14 (both).
+  Layer 20 takes 0.6 s and the 19 above it 2.8 together: they run only the prompt's last tokens.
+- **A unit of 256 tokens** is about 16 ms of die 0 in a layer below 20, and 9 to 15 of another die's.
 - **At 1,989 tokens the loads set the pace:** with the fastest settings dies 2 and 3 load from the first moment to the last. Every
-  layer up to 38 but two waits for its loads.
+  layer up to 38 but one waits for its loads.
 - **In longer prompts the host waits** 0.3 s before layer 0, and in the upper layers, which compute in less time than their
-  loads take: from about layer 21 up with the plain settings, from 26 with the cache, whose loads are faster (1.9-3.0 ms each against
+  loads take: from about layer 22 up, 3.0 s with the plain settings and 1.0 with the cache, whose loads are faster (1.9-3.0 ms each against
   3.2-3.7: no copy by the CPU).
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
 

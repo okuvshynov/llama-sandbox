@@ -1,0 +1,83 @@
+# step 404: scripts/trace_prefill.py on a trace of: bin-hip/ds-completion -m /home/oleksandr/llms/DeepSeek-V4.1-Flash-1214/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf --rt /home/oleksandr/llms/DeepSeek-V4.1-Flash-1214/ds-1214-fp8/dense-fp8.gguf --placement placements/study30.txt --dspark /home/oleksandr/llms/DeepSeek-V4.1-Flash-1214/dspark/dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf --spec --cache-loads 800 --cache-period 8 --cache-wait --prefill-load --split-head -f results/prefill/1201/runs/p20000.txt -n 16 --trace FILE
+# commit 4fd0202
+# 2026-12-31 00:29:27 sclk 6 6 6 6  junction C 50 48 45 46 
+# 2026-12-31 00:31:46 sclk 6 6 6 6  junction C 48 46 44 45 
+# expert cache, in prompts so far: 1363 swaps started between layers (1415 wanted, summed over the layers), 1101 loads published by now
+# prompt profile: layer by layer, 24 units of up to 256, 14159 ms (cpu experts 0, waiting for the GPU 10186; expert-tokens gpu 929208 cpu 0); GPU timeline: attn.compressor 132 attn.core 3271 attn.indexer 296 attn.kv 223 attn.out 2932 attn.q 1614 engram 489 ffn.add 218 ffn.dispatch 443 ffn.router 362 ffn.shared 294 ffn.wait_for_gpu_experts 994 hc 676
+# prompt loads: 10652 experts into 768 borrowed slots (259 on GPU 1, 256 on GPU 2, 253 on GPU 3; 214.7 GB), the host waited 1540 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 1706 loaded experts kept in place by the cache
+# routed experts on GPUs: the prompt 100.0% (929433 of 929448), generation 93.9% (3381 of 3600)
+# prompt: 6106 tokens in 14.21 s = 429.83 t/s; generation: 16 tokens in 0.29 s = 55.41 t/s
+# /tmp/claude-1000/s/655414966987/scratchpad/tr404/fastest-6106.json: 40 prompt layers
+layer    tokens   wall s    t/s | host: fronts  backs | die 0: own work  wait CPU  wait dies | the dies: busy s (us per pair) ... | wait for loads
+    0        6105    0.584  10453 |        0.205  0.351 |           0.470     0.000      0.102 |  0.00 (   -)   0.37 (24.5)   0.34 (31.2)   0.32 (29.8) | 0.337
+    1        6105    0.552  11055 |        0.177  0.347 |           0.512     0.000      0.018 |  0.00 (   -)   0.26 (24.2)   0.35 (23.3)   0.28 (26.1) | 0.047
+    2        6105    0.496  12299 |        0.011  0.459 |           0.466     0.000      0.018 |  0.00 (   -)   0.30 (23.4)   0.31 (24.2)   0.28 (25.5) | 0.000
+    3        6105    0.439  13907 |        0.006  0.407 |           0.384     0.000      0.043 |  0.00 (   -)   0.21 (27.3)   0.34 (23.5)   0.34 (23.7) | 0.000
+    4        6105    0.437  13984 |        0.006  0.403 |           0.382     0.000      0.043 |  0.00 (   -)   0.36 (22.7)   0.21 (29.1)   0.32 (23.9) | 0.000
+    5        6105    0.429  14240 |        0.006  0.397 |           0.382     0.000      0.035 |  0.00 (   -)   0.27 (24.2)   0.34 (23.0)   0.27 (25.6) | 0.000
+    6        6105    0.433  14095 |        0.006  0.400 |           0.383     0.000      0.038 |  0.00 (   -)   0.31 (23.3)   0.34 (22.8)   0.23 (27.1) | 0.000
+    7        6105    0.449  13582 |        0.006  0.417 |           0.384     0.000      0.054 |  0.00 (   -)   0.38 (22.3)   0.25 (26.2)   0.26 (25.5) | 0.000
+    8        6105    0.503  12131 |        0.012  0.463 |           0.467     0.000      0.024 |  0.00 (   -)   0.32 (22.5)   0.34 (22.8)   0.21 (29.0) | 0.000
+    9        6105    0.422  14452 |        0.007  0.390 |           0.383     0.000      0.027 |  0.00 (   -)   0.32 (23.0)   0.32 (23.3)   0.24 (26.9) | 0.000
+   10        6105    0.423  14445 |        0.006  0.389 |           0.383     0.000      0.028 |  0.00 (   -)   0.30 (23.7)   0.28 (24.8)   0.31 (24.0) | 0.000
+   11        6105    0.419  14581 |        0.007  0.386 |           0.383     0.000      0.024 |  0.00 (   -)   0.30 (23.4)   0.28 (24.8)   0.31 (24.2) | 0.000
+   12        6105    0.454  13451 |        0.006  0.419 |           0.383     0.000      0.058 |  0.00 (   -)   0.38 (22.3)   0.23 (27.4)   0.28 (25.2) | 0.000
+   13        6105    0.424  14415 |        0.007  0.391 |           0.383     0.000      0.029 |  0.00 (   -)   0.31 (23.4)   0.30 (24.4)   0.28 (25.4) | 0.000
+   14        6105    0.728   8381 |        0.170  0.531 |           0.694     0.000      0.017 |  0.00 (   -)   0.38 (21.5)   0.25 (25.6)   0.25 (26.0) | 0.000
+   15        6105    0.418  14594 |        0.006  0.386 |           0.382     0.000      0.024 |  0.00 (   -)   0.30 (23.8)   0.31 (24.2)   0.28 (25.1) | 0.000
+   16        6105    0.449  13598 |        0.006  0.415 |           0.384     0.000      0.053 |  0.00 (   -)   0.38 (22.2)   0.27 (24.8)   0.24 (27.4) | 0.000
+   17        6105    0.430  14206 |        0.006  0.397 |           0.382     0.000      0.035 |  0.00 (   -)   0.32 (23.0)   0.26 (25.8)   0.31 (24.2) | 0.000
+   18        6105    0.426  14344 |        0.006  0.393 |           0.382     0.000      0.031 |  0.00 (   -)   0.32 (23.0)   0.25 (25.7)   0.31 (23.7) | 0.000
+   19        6105    0.413  14775 |        0.006  0.389 |           0.383     0.000      0.026 |  0.00 (   -)   0.32 (23.5)   0.26 (26.1)   0.32 (24.1) | 0.000
+   20   2816+3289    0.299   9417 |        0.006  0.276 |           0.284     0.000      0.011 |  0.00 (   -)   0.13 (21.2)   0.13 (22.2)   0.11 (23.0) | 0.000
+   21        2816    0.223  12648 |        0.003  0.202 |           0.205     0.000      0.013 |  0.00 (   -)   0.14 (21.0)   0.13 (22.2)   0.10 (24.4) | 0.000
+   22        2560    0.205  12501 |        0.004  0.181 |           0.186     0.000      0.014 |  0.00 (   -)   0.11 (21.8)   0.11 (22.9)   0.12 (22.0) | 0.019
+   23        2560    0.205  12518 |        0.003  0.183 |           0.186     0.000      0.014 |  0.00 (   -)   0.11 (22.2)   0.10 (23.8)   0.13 (22.1) | 0.015
+   24        2304    0.224  10272 |        0.005  0.201 |           0.205     0.000      0.013 |  0.00 (   -)   0.11 (20.9)   0.07 (26.0)   0.12 (21.4) | 0.020
+   25        2304    0.189  12222 |        0.002  0.165 |           0.168     0.000      0.015 |  0.00 (   -)   0.13 (20.6)   0.07 (25.2)   0.10 (22.3) | 0.000
+   26        2048    0.168  12201 |        0.003  0.145 |           0.149     0.000      0.015 |  0.00 (   -)   0.11 (20.6)   0.08 (23.5)   0.08 (23.0) | 0.034
+   27        2048    0.167  12267 |        0.003  0.146 |           0.149     0.000      0.013 |  0.00 (   -)   0.11 (20.8)   0.09 (22.6)   0.07 (24.5) | 0.042
+   28        1792    0.180   9961 |        0.006  0.156 |           0.160     0.000      0.014 |  0.00 (   -)   0.07 (22.3)   0.08 (22.6)   0.09 (21.7) | 0.055
+   29        1792    0.148  12086 |        0.002  0.127 |           0.130     0.000      0.014 |  0.00 (   -)   0.08 (21.6)   0.06 (26.0)   0.10 (21.1) | 0.038
+   30        1536    0.130  11858 |        0.002  0.109 |           0.112     0.000      0.013 |  0.00 (   -)   0.07 (21.8)   0.06 (24.2)   0.08 (21.5) | 0.065
+   31        1536    0.133  11557 |        0.002  0.109 |           0.112     0.000      0.017 |  0.00 (   -)   0.10 (20.7)   0.05 (25.1)   0.06 (23.3) | 0.090
+   32        1280    0.137   9361 |        0.004  0.112 |           0.114     0.000      0.015 |  0.00 (   -)   0.07 (20.5)   0.05 (23.4)   0.05 (24.2) | 0.083
+   33        1280    0.114  11264 |        0.002  0.090 |           0.093     0.000      0.016 |  0.00 (   -)   0.07 (20.8)   0.04 (26.2)   0.06 (22.4) | 0.084
+   34        1024    0.094  10900 |        0.002  0.072 |           0.074     0.000      0.016 |  0.00 (   -)   0.06 (20.9)   0.04 (23.3)   0.04 (23.8) | 0.105
+   35        1024    0.091  11279 |        0.002  0.071 |           0.074     0.000      0.013 |  0.00 (   -)   0.05 (21.8)   0.05 (22.2)   0.04 (23.3) | 0.125
+   36         768    0.089   8650 |        0.003  0.066 |           0.069     0.000      0.015 |  0.00 (   -)   0.04 (20.8)   0.03 (24.1)   0.03 (23.9) | 0.130
+   37         768    0.083   9302 |        0.004  0.060 |           0.065     0.000      0.013 |  0.00 (   -)   0.04 (21.3)   0.04 (22.3)   0.03 (24.5) | 0.128
+   38         512    0.060   8474 |        0.003  0.039 |           0.042     0.000      0.014 |  0.00 (   -)   0.02 (21.2)   0.02 (23.9)   0.02 (22.2) | 0.123
+   39         512    0.024  21741 |        0.002  0.021 |           0.021     0.000      0.000 |  0.00 (   -)   0.00 (   -)   0.00 (   -)   0.00 (   -) | 0.000
+
+all 40 layers, 6105 tokens: ms per prompt token
+  wall                                   2.01
+  CPU experts                            0.00
+  issuing fronts                         0.12
+  backs without the CPU experts          1.75
+  die 0's own work                       1.79
+  die 0 waiting for the CPU experts      0.00
+  die 0 waiting for the other dies       0.16
+  die 0 by group: attn.core 0.54  attn.out 0.48  attn.q 0.26  hc 0.11  engram 0.08  ffn.dispatch 0.07  ffn.router 0.06  attn.indexer 0.05  ffn.shared 0.05  attn.kv 0.04  ffn.add 0.04  attn.compressor 0.02
+  GPU 0 experts (second stream)          0.00  (0.1% of the wall time)
+  GPU 1 experts                          1.32  (65.5% of the wall time)
+  GPU 2 experts                          1.16  (57.7% of the wall time)
+  GPU 3 experts                          1.16  (57.8% of the wall time)
+  the layers' spans cover 12.29 s of 13.53 s from the first layer's start to the last one's end
+  the host waiting for loads between layers: 1.54 s (0.25 ms per token)
+  GPU 1 cache loads (host view)        4972 loads, 10.32 s in loads over 14.20 s (2.08 ms per load, median 1.66); idle in 0.13 s of the host's wait
+                                       3 of them over 10 times the median, the longest 108.0 ms; in layer 0
+  GPU 2 cache loads (host view)        3661 loads, 10.89 s in loads over 14.21 s (2.98 ms per load, median 2.81); idle in 0.05 s of the host's wait
+                                       2 of them over 10 times the median, the longest 143.6 ms; in layer 0
+  GPU 3 cache loads (host view)        3643 loads, 10.78 s in loads over 14.22 s (2.96 ms per load, median 2.80); idle in 0.05 s of the host's wait
+                                       3 of them over 10 times the median, the longest 97.0 ms; in layer 0
+  what a block started after: its last input, in % of the blocks (median ms each input was ready before the start)
+    load               own queue 55% (0.00)   submitted by the host 45% (0.62)
+    prompt layer       the layer before 54% (0.75)   the loads on GPU 2 23% (64.58)   the loads on GPU 1 15% (79.29)   the loads on GPU 3 8% (73.84)
+    experts            staged by die 0 95% (0.00)   own stream 5% (4.65)   issued by the host 0% (17.47)
+    rows to the host   own stream 100% (0.01)   issued by the host 0% (11.90)   host buffer free 0% (15.60)
+    rows of GPU 2      the die's rows 80% (0.02)   own stream 20% (3.38)   issued by the host 0% (11.90)   die 0's rows buffer free 0% (8.98)
+    rows of GPU 3      the die's rows 84% (0.02)   own stream 16% (3.19)   issued by the host 0% (11.99)   die 0's rows buffer free 0% (9.65)
+    rows of GPU 1      the die's rows 73% (0.02)   own stream 27% (1.67)   issued by the host 0% (14.03)   die 0's rows buffer free 0% (9.82)
+    ffn.add            own stream 59% (0.03)   the last rows 41% (0.45)   issued by the host 0% (18.04)
+  pairs on the CPU: 0 of 929208 (0.0%)

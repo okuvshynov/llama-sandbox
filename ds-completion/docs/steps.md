@@ -16849,3 +16849,40 @@ one-token kernel's, so the bits are too. It is taken above 8 tokens; a verify st
 | compressor, 512 x 5,120 | 1,380 | 543 | 2.5x |
 
 It is faster from 9 tokens on. **Expected:** 1.5 ms less in a unit's ~18 ms of die 0 in a layer, so about 7% at 30,504 tokens, less at 1,989, where the loads set the pace.
+
+**In the engine** (t/s; before: step 403's run the same night):
+
+| prompt | settings | before | now | |
+|---|---|---|---|---|
+| 30,504 tokens | `--prefill-load` | 558.3 | 593.8 | +6.4% |
+| 30,507 | fastest | 576.9 | 616.4 | +6.9% |
+| 30,507, the workstation with huge pages (issue 188, means of 3 runs) | fastest | 577.7 | 618.3 | +7.0% |
+| 6,106 | `--prefill-load` | 365.2 | 371.3 | +1.7% |
+| 6,109 | fastest | 415.1 | 435.8 | +5.0% |
+| 1,989 | `--prefill-load` | 153.5 | 149.3 | -2.7% |
+
+- As expected at 30,504 tokens. Three separate places of the trace say why (`results/prefill/1231-traces/`), in ms per token: the stream mixing 0.17 to 0.09, the router 0.10 to 0.05, the compressor 0.05 to 0.02.
+- At 1,989 tokens die 0 is 0.5 s quicker, and the prompt takes the same 9.6 s (traced): the host waits that much longer for loads. The -2.7% is inside what this prompt moves by from run to run (144 to 153 in two days).
+- Die 0's own work is still 90% of the longest prompt; it waits for the other dies 2.2 s there, 1.2 before.
+
+**The long session** (`scripts/check.py session`; before: step 396's run, so steps 397 to 403 are in the difference too), seconds:
+
+| context at the request | its prompts, before | now | | its replies, before | now | |
+|---|---|---|---|---|---|---|
+| to 60,000 tokens | 130.0 | 123.7 | -4.8% | 88.7 | 87.3 | -1.6% |
+| 60,000-130,000 | 154.5 | 146.1 | -5.4% | 70.2 | 69.1 | -1.6% |
+| 130,000-190,000 | 136.3 | 130.6 | -4.2% | 564.3 | 556.0 | -1.5% |
+| 190,000-230,000 | 86.4 | 84.6 | -2.1% | 518.5 | 510.3 | -1.6% |
+| above | 51.0 | 50.0 | -2.0% | 251.2 | 247.4 | -1.5% |
+| all | 558.2 | 535.0 | -4.2% | 1492.9 | 1470.1 | -1.5% |
+
+One run each. The prompts gain less than a first prompt of 30,504 tokens: a request there runs 98 to 16,247 new tokens. The replies' 1.5% is not this step's, whose kernel they do not run; step 403 measured +1.4% for generation. Both are under the 2% that is claimed.
+
+**Decision:** kept. The baselines of the two longer prompts are this run's (371.3 and 593.8), written by hand; the others stay.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all checks passed (513 s) |
+| `scripts/check.py speed` | all checks passed (1726 s); generation 53.1 t/s (53.4 before; its kernels are the same) |
+| `scripts/check.py session` | all checks passed (2140 s): 41 of 41 replies, their 59,326 tokens with the logits of the correct run |
