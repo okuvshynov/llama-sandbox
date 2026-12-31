@@ -240,6 +240,32 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   for (int i = 0; i < n_layer; i++) rings.push_back(dz((size_t)hp.window * HD));
   CHECK(hipMalloc(&moe_scratch, fp4_moe_canon_rows_scratch_bytes(E, F, n_used, B)));
   owned.push_back(moe_scratch);
+  // study (DS_DRAFT_KEEP): mask the router bias of non-kept experts with -1e30, so the
+  // router may choose only the listed (layer, expert) pairs. All experts stay loaded.
+  if (const char* keep_path = getenv("DS_DRAFT_KEEP")) {
+    std::vector<std::vector<bool>> kept(n_layer, std::vector<bool>(n_expert, false));
+    FILE* f = fopen(keep_path, "r");
+    if (!f) throw std::runtime_error("dspark: cannot read " + std::string(keep_path));
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+      if (line[0] == '#') continue;
+      int l, e;
+      if (sscanf(line, "%d %d", &l, &e) == 2 && l >= 0 && l < n_layer && e >= 0 && e < n_expert)
+        kept[l][e] = true;
+    }
+    fclose(f);
+    int total = 0;
+    for (int i = 0; i < n_layer; i++) {
+      std::vector<float> bias(n_expert);
+      CHECK(hipMemcpy(bias.data(), L[i].gate_bias, n_expert * 4, hipMemcpyDeviceToHost));
+      for (int e = 0; e < n_expert; e++) {
+        if (!kept[i][e]) bias[e] -= 1e30f;
+        else total++;
+      }
+      L[i].gate_bias = (const float*)upload(bias.data(), n_expert * 4);
+    }
+    fprintf(stderr, "# dspark: DS_DRAFT_KEEP: %d of %d experts kept\n", total, n_layer * n_expert);
+  }
   fprintf(stderr, "# dspark: %d layers, block %d, %d experts top-%d, targets", n_layer, block_size, n_expert, n_used);
   for (int t : target_layers) fprintf(stderr, " %d", t);
   fprintf(stderr, "; %.1f GB on GPU %d%s\n", (bytes + (size_t)n_layer * 165e6) / 1e9, rt.opt.gpu,
