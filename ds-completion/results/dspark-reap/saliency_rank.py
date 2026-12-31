@@ -2,17 +2,19 @@
 """Saliency vs frequency ranking of DSpark draft experts (REAP-style pruning study).
 
 Reads the saliency logs produced by DS_DRAFT_SALIENCY_LOG (results/dspark-reap/saliency/*.log),
-computes two rankings of the (layer, expert) pairs:
+computes rankings of the (layer, expert) pairs:
 
   frequency: how often each pair was chosen (the step 124 criterion)
-  saliency:  mean(gate_value * act_norm) over the pair's routing decisions (REAP)
+  mean_sal:  mean(gate_value * act_norm) over the pair's routing decisions (REAP)
+  sum_sal:   sum(gate_value * act_norm) — frequency-weighted saliency
 
-Compares the two rankings (overlap at top-N) and writes DS_DRAFT_KEEP files for both.
+The sum method naturally weights by usage frequency: an expert needs both high
+per-use saliency AND frequent choices to rank high. This avoids the noisy tail
+where rare experts with 1-2 observations top the mean-based ranking.
 
-  results/dspark-reap/saliency_rank.py [--n 242 192 144 96 48] [--out DIR]
+  results/dspark-reap/saliency_rank.py [--n 242 192 144 96 48] [--out DIR] [--method all|mean|sum]
 
-Output: <out>/freq-<n>.txt and <out>/sal-<n>.txt (DS_DRAFT_KEEP format),
-plus a comparison printed to stdout.
+Output: <out>/<method>-<n>.txt (DS_DRAFT_KEEP format), plus comparison to stdout.
 """
 import argparse
 import os
@@ -24,6 +26,8 @@ ap.add_argument('--out', default='results/dspark-reap/keep-sets')
 ap.add_argument('--logs', default='results/dspark-reap/saliency')
 ap.add_argument('--layers', type=int, default=3)
 ap.add_argument('--min', type=int, default=3)
+ap.add_argument('--method', choices=['all', 'mean', 'sum'], default='all')
+ap.add_argument('--min-count', type=int, default=0, help='minimum samples for inclusion')
 a = ap.parse_args()
 
 # per (layer, expert): [count, sum(gate*norm)]
@@ -43,10 +47,15 @@ n_logs = len([f for f in os.listdir(a.logs) if f.endswith('.log')])
 total_choices = sum(v[0] for v in stats.values())
 print(f'# {len(stats)} distinct (layer, expert) pairs from {n_logs} logs, {total_choices} choices')
 
-# frequency ranking: by count, ties by (layer, expert)
+# Apply minimum count filter
+if a.min_count > 0:
+    stats = defaultdict(lambda: [0, 0.0], {p: v for p, v in stats.items() if v[0] >= a.min_count})
+    print(f'# After min-count>={a.min_count} filter: {len(stats)} pairs')
+
+# Rankings
 freq_ranked = sorted(stats, key=lambda p: (-stats[p][0], p))
-# saliency ranking: by mean(gate*norm), ties by (layer, expert)
-sal_ranked = sorted(stats, key=lambda p: (-stats[p][1] / stats[p][0], p))
+mean_ranked = sorted(stats, key=lambda p: (-stats[p][1] / max(1, stats[p][0]), p))
+sum_ranked = sorted(stats, key=lambda p: (-stats[p][1], p))
 
 def keep_set(ranked, n):
     """top-N with each layer keeping at least --min of its own (same rule as draft_keep.py)"""
@@ -62,47 +71,45 @@ def keep_set(ranked, n):
 
 os.makedirs(a.out, exist_ok=True)
 
-print(f'\n{"N":>5} {"overlap":>8} {"freq%":>7} {"sal%":>7}  note')
-print(f'{"-"*5} {"-"*8} {"-"*7} {"-"*7}')
+methods = {}
+if a.method in ('all', 'mean'):
+    methods['sal'] = mean_ranked       # keep 'sal' prefix for backward compat
+    methods['mean'] = mean_ranked
+    methods['sum'] = sum_ranked
+elif a.method == 'sum':
+    methods['sum'] = sum_ranked
+
+# Always include freq for comparison
+all_methods = {'freq': freq_ranked}
+all_methods.update(methods)
+
+print(f'\n{"N":>5} {"method":>10} {"ov_freq":>8} {"cov%":>7} {"min_cnt":>8}')
+print(f'{"-"*5} {"-"*10} {"-"*8} {"-"*7} {"-"*8}')
 for n in a.n:
     fk = keep_set(freq_ranked, n)
-    sk = keep_set(sal_ranked, n)
-    overlap = len(fk & sk)
-    # coverage: what % of all choices do the kept pairs hold
-    f_cov = 100 * sum(stats[p][0] for p in fk) / total_choices
-    s_cov = 100 * sum(stats[p][0] for p in sk) / total_choices
-    # mean saliency of kept pairs (normalized by count)
-    f_sal = sum(stats[p][1] for p in fk) / max(1, sum(stats[p][0] for p in fk))
-    s_sal = sum(stats[p][1] for p in sk) / max(1, sum(stats[p][0] for p in sk))
-    print(f'{n:>5} {overlap:>8} {f_cov:>6.1f}% {s_cov:>6.1f}%  '
-          f'mean_sal: freq={f_sal:.1f} sal={s_sal:.1f}')
-
-    for name, ks, ranked in [('freq', fk, freq_ranked), ('sal', sk, sal_ranked)]:
+    for name, ranked in all_methods.items():
+        ks = keep_set(ranked, n)
+        overlap = len(fk & ks) if name != 'freq' else len(fk)
+        cov = 100 * sum(stats[p][0] for p in ks) / total_choices
+        mc = min(stats[p][0] for p in ks) if ks else 0
+        print(f'{n:>5} {name:>10} {overlap:>8} {cov:>6.1f}% {mc:>8}')
+        
+        # Write keep file
         path = os.path.join(a.out, f'{name}-{n}.txt')
         per = [sum(1 for p in ks if p[0] == L) for L in range(a.layers)]
-        cov = 100 * sum(stats[p][0] for p in ks) / total_choices
         with open(path, 'w') as f:
             f.write(f'# ds-completion draft keep v1: {len(ks)} pairs by {name} ranking from '
                     f'{n_logs} saliency logs; per layer {per}; hold {cov:.1f}% of choices\n')
             for L, e in sorted(ks):
                 f.write(f'{L} {e}\n')
+    print()
 
-# top-20 comparison: which pairs are in saliency top-20 but not frequency top-20 (and vice versa)
-print('\n# Top-20 divergence (saliency picks that frequency misses, and vice versa):')
-f20 = set(freq_ranked[:20])
-s20 = set(sal_ranked[:20])
-print(f'  saliency-only top-20: {sorted(s20 - f20)}')
-print(f'  frequency-only top-20: {sorted(f20 - s20)}')
-
-# per-layer top-10 saliency vs frequency
-print('\n# Per-layer top-10:')
+# Per-layer top-10 comparison
+print('# Per-layer top-10:')
 for L in range(a.layers):
-    fL = [p for p in freq_ranked if p[0] == L][:10]
-    sL = [p for p in sal_ranked if p[0] == L][:10]
-    f_ids = [p[1] for p in fL]
-    s_ids = [p[1] for p in sL]
-    print(f'  L{L} freq: {f_ids}')
-    print(f'  L{L} sal:  {s_ids}')
-    print(f'  L{L} overlap: {len(set(f_ids) & set(s_ids))}/10')
+    for name, ranked in all_methods.items():
+        ids = [p[1] for p in ranked if p[0] == L][:10]
+        print(f'  L{L} {name:>6}: {ids}')
+    print()
 
-print(f'\n# Keep files written to {a.out}/')
+print(f'# Keep files written to {a.out}/')
