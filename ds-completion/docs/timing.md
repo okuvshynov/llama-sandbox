@@ -43,6 +43,7 @@ followed the prompt; the same file):
   followed the prompt. Were the right experts on the dies from the first token, the 8 prompts would run 24% faster (step 325).
 - **One expert on the CPU** costs 0.2-0.3 ms of a step (step 386). Neither memory nor arithmetic alone sets it (steps 77-82).
 - **Kernel launches** are 6-9% of a token; fusing the small kernels could remove 1-4% (step 324).
+- **Cold code** is 1.5-2% of a token: most launches find their code out of the 32 KB instruction cache. About 1 us per KB of a large kernel, which a benchmark of one kernel does not show (step 402).
 - **The clock:** about a third of a token's time scales with it (step 90, a sweep of an older engine: 36.8 / 41.1 / 42.1 t/s at sclk 2 / 6 / 8).
 
 **The cache's loads:** 11-17 experts per generated token, less than half of what the links could carry (step 396). A load takes ~2 ms of a
