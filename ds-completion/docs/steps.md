@@ -16823,3 +16823,11 @@ The variants give the same ids, weights and lists, bit for bit (4,096 tokens wit
 step's path, as the CPU and the other dies wait for these lists.
 
 **Decision:** kept. One kernel for both would give 4 us a layer more by the program above; it changes what the runtime calls, so it is a change of its own (issue 286). The matrix product is now more than half of what is left.
+**Speed** (`scripts/check.py speed`, the held-out mean): 53.40 t/s, against 52.65 the same afternoon without the change: +1.4%, and all 8 prompts faster, by 0.5 to 2.3%. It is what the trace said, but under the 2% that one run
+can tell from noise. The stored baseline (52.23, step 386) is not moved: about a third of the distance to it was there before. Prompts with their replies: 415 and 577 t/s, unchanged, as expected: there the two kernels run once for 256 tokens.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all checks passed (512 s) |
+| `scripts/check.py speed` | all checks passed (1732 s) |
