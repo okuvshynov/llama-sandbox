@@ -1,0 +1,20 @@
+Full 8-prompt held-out speed test: baseline vs sum-192 (--dspark-keep).
+Fastest settings (--cache-loads 800 --cache-period 8 --cache-wait --split-head --prefill-load).
+Date: 2026-12-31, sclk 6, release 1214, commit c45cace.
+
+prompt        baseline  sum-192  diff
+tcp-udp       52.45     50.75    -3.2%
+py-lru        56.83     55.15    -3.0%
+cpp-matrix    59.52     58.63    -1.5%
+sql-report    52.19     54.34    +4.1%
+geometry      60.34     61.37    +1.7%
+zh-travel     41.69     42.89    +2.9%
+ja-email      45.46     36.52    -19.7%
+summary-json  56.43     56.62    +0.3%
+MEAN          53.11     52.03    -2.0%
+MEAN w/o ja   54.21     54.25    +0.1%
+
+Conclusion: sum-192 (frees 3.6 GB) is at parity for 7 of 8 prompts.
+ja-email (Japanese) is the outlier at -19.7% — the draft's weakest
+language, and pruning hurts it disproportionately. Excluding ja-email,
+the configs are identical (+0.1%).
