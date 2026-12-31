@@ -52,11 +52,11 @@ def kernel_lines(at, before=30, after=5):
     """the kernel's lines on the hardware from `before` minutes before the time to `after` after it; None: cannot be read"""
     t = datetime.datetime.fromisoformat(at)
     fmt = lambda m: (t + datetime.timedelta(minutes=m)).strftime('%Y-%m-%d %H:%M:%S')
-    r = subprocess.run(['journalctl', '-k', '-q', '--no-pager', '--since', fmt(-before), '--until', fmt(after)], capture_output=True, text=True)
+    r = subprocess.run(['journalctl', '_TRANSPORT=kernel', '-q', '--no-pager', '--since', fmt(-before), '--until', fmt(after)], capture_output=True, text=True)
     if r.returncode:
         return None
-    # ("Failed to map peer": at every start of the engine)
-    return [l for l in r.stdout.splitlines() if 'Failed to map peer' not in l and any(w in l.lower() for w in ('mce', 'machine check', 'hardware error', 'edac', 'amdgpu', 'pcieport'))]
+    # (not -k: that is this boot alone. The two left out come at every start of the engine)
+    return [l for l in r.stdout.splitlines() if not any(w in l for w in ('Failed to map peer', 'memclk dpm not enabled')) and any(w in l.lower() for w in ('mce', 'machine check', 'hardware error', 'edac', 'amdgpu', 'pcieport'))]
 
 
 def main():
@@ -113,7 +113,7 @@ def main():
         for name, t in zip(('logged' if pair[0] is logged[-1] else 'run 1 ', 'again ' if pair[0] is logged[-1] else 'run 2 '), pair):
             print(f'  {name}  {token_diff.show(t[i])}')
         lines = kernel_lines(rec['time'])
-        print('the kernel\'s lines on the hardware, 30 minutes before to 5 after: ' + ('cannot be read (journalctl -k)' if lines is None else 'none' if not lines else ''))
+        print('the kernel\'s lines on the hardware, 30 minutes before to 5 after: ' + ('cannot be read (journalctl)' if lines is None else 'none' if not lines else ''))
         for l in (lines or [])[-20:]:
             print('  ' + l)
     return code
