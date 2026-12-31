@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 5, "temp": 0, "top_p": 1, "seed": 0,
+           "max_ctx": 65536, "prefill_load": false, "prefill_load_min": 0, "split_head": false, "reserve_gb": 0.75,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 91, "hash": "fnv1a64:63baccd01e4f4dcf"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_API_KEY": "nokey", "DS_DRAFT_KEEP": "results/dspark-reap/keep-sets/sal-242.txt"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 1581056},
+  "spec": {"steps": 20, "plain_steps": 0, "accepted": 84, "verified": [0, 0, 0, 0, 0, 20], "draft_ms": 145.1, "verify_ms": 5584.6},
+  "experts": {"gpu_uses": 0, "cpu_uses": 50100, "dies": [], "placed": [],
+               "cache": null},
+  "output": {"tokens": 103, "hash": "fnv1a64:87d6c304bac48d95"},
+  "counters": {"load_s": 7.884, "prompt_s": 3.0940, "prompt_tps": 29.411, "gen_tokens": 103, "gen_s": 5.7392, "gen_tps": 17.947}
+}

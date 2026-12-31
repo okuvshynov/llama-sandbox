@@ -1,0 +1,29 @@
+We need answer. Need solve. Triangle 13 14 15. Semiperimeter 21. Heron area sqrt(21*8*7*6)= sqrt(7056)=84. Inradius r=K/s=84/21=4. Circumradius R=abc/(4K)=13*14*15/(336). 13*14=182*15=2730. /336 simplify? 2730/336 = divide 42? 65/8? 42*65=2730, 42*8=336 yes 65/8 = 8.125. Need maybe explain. Ensure no trap? Triangle sides 13,14,15. Area 84, inradius 4, circumradius 65/8. Could mention formulas. Desired oververbosity 5 but simple. Need maybe concise.</think>The semiperimeter is
+\[
+s=\frac{13+14+15}{2}=21.
+\]
+
+By Heron’s formula,
+\[
+A=\sqrt{s(s-13)(s-14)(s-15)}
+=\sqrt{21\cdot 8\cdot 7\cdot 6}
+=\sqrt{7056}=84.
+\]
+
+The inradius is
+\[
+r=\frac{A}{s}=\frac{84}{21}=4.
+\]
+
+The circumradius is
+\[
+R=\frac{abc}{4A}
+=\frac{13\cdot14\cdot15}{4\cdot84}
+=\frac{2730}{336}
+=\frac{65}{8}.
+\]
+
+Thus,
+\[
+\boxed{A=84,\qquad r=4,\qquad R=\frac{65}{8}=8.125.}
+\]

@@ -1,0 +1,41 @@
+# Dense Matrix Class in C++
+
+Here's a complete implementation of a dense matrix class using `std::vector`:
+
+```cpp
+#include <vector>
+#include <stdexcept>
+#include <iostream>
+#include <iomanip>
+#include <cassert>
+
+template <typename T>
+class Matrix {
+public:
+    // Constructors
+    Matrix() : rows_(0), cols_(0) {}
+
+    Matrix(size_t rows, size_t cols, const T& value = T{})
+        : rows_(rows), cols_(cols), data_(rows * cols, value) {}
+
+    // Construct from initializer list of rows
+    Matrix(std::initializer_list<std::initializer_list<T>> init) {
+        rows_ = init.size();
+        cols_ = (rows_ > 0) ? init.begin()->size() : 0;
+        data_.reserve(rows_ * cols_);
+        for (const auto& row : init) {
+            if (row.size() != cols_) {
+                throw std::invalid_argument("Inconsistent row sizes");
+            }
+            data_.insert(data_.end(), row.begin(), row.end());
+        }
+    }
+
+    // Element access
+    T& operator()(size_t r, size_t c) {
+        return data_[r * cols_ + c];
+    }
+
+    const T& operator()(size_t r, size_t c) const {
+        return data_[r * cols_ + c];
+

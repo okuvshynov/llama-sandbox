@@ -1,0 +1,35 @@
+# LRU Cache Implementation
+
+Here's a complete implementation using `OrderedDict` (which provides O(1) operations) along with unit tests.
+
+```python
+from collections import OrderedDict
+from typing import Any, Optional
+
+
+class LRUCache:
+    """Least Recently Used (LRU) cache with O(1) get and put operations."""
+
+    def __init__(self, capacity: int):
+        if capacity <= 0:
+            raise ValueError("Capacity must be a positive integer")
+        self.capacity = capacity
+        self._cache: "OrderedDict[Any, Any]" = OrderedDict()
+
+    def get(self, key: Any) -> Optional[Any]:
+        """Return the value for key if present, else None. Marks key as recently used."""
+        if key not in self._cache:
+            return None
+        self._cache.move_to_end(key)  # O(1)
+        return self._cache[key]
+
+    def put(self, key: Any, value: Any) -> None:
+        """Insert or update key with value. Evicts least recently used if over capacity."""
+        if key in self._cache:
+            self._cache.move_to_end(key)
+        self._cache[key] = value
+        if len(self._cache) > self.capacity:
+            self._cache.popitem(last=False)  # O(1) evict LRU
+
+    def __len__(self) -> int:
+        return
