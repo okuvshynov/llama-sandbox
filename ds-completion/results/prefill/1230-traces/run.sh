@@ -1,9 +1,9 @@
 #!/bin/bash
 # Step 400: where a prompt's time goes today. Three prompts (1,989, 6,106 and 30,504 tokens), each traced once with the plain
 # settings (--prefill-load, the placement) and once with the fastest (scripts/fastest.sh); a process a run, one at a time.
-# From ds-completion/: results/prefill/1230-traces/run.sh TRACE_DIR   (~9 min; the traces go to TRACE_DIR, the tables stay here)
+# From ds-completion/: results/prefill/1230-traces/run.sh TRACE_DIR [TABLES_DIR]   (~9 min; the tables go to TABLES_DIR, by default here)
 set -e
-here=results/prefill/1230-traces; T=$1
+here=${2:-results/prefill/1230-traces}; T=$1; mkdir -p $here $T
 . scripts/fastest.sh
 plain=() skip=0
 for a in "${FASTEST[@]}"; do  # the same model files and placement, without the cache, the draft and the split head
