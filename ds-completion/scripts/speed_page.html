@@ -89,6 +89,12 @@ tr.switch td { border-top: 2px dashed var(--ink-2); }
     <div class="pair" id="bars"></div>
     <p class="note" id="note3"></p>
   </section>
+  <section id="session-stacked">
+    <h2>A long session, total time by run</h2>
+    <div class="legend" id="legend-session-stacked"></div>
+    <div class="fit" id="box-session-stacked"><svg id="chart-session-stacked" role="img" aria-label="Total session time by run, stacked bars of prompt processing and generation"></svg></div>
+    <p class="note" id="note-session-stacked"></p>
+  </section>
   <section>
     <h2>Points</h2>
     <div class="tablewrap"><table id="tbl"></table></div>
@@ -253,6 +259,55 @@ function drawTable() {
     `Later requests also add fewer tokens each, and a short prompt runs at fewer tokens per second. ` +
     (two.some(r => r.options) ? `The run with <span class="mono">--profile</span> is a few percent slower for that alone, so part of the difference is the profiler's. Its prompts leave out one request that had to run its whole context again.` : "");
 })();
+// the long session as stacked bars: one bar per run, total time split into prompts and generation
+function drawSessionStacked() {
+  const R = DATA.sessions, section = document.getElementById("session-stacked");
+  if (!R.length) { section.hidden = true; return; }
+  const runs = R.map(r => { const a = r.bands.find(b => b.context === "all");
+    return {...r, prompts_s: a.prompts_s, replies_s: a.replies_s, total: a.prompts_s + a.replies_s, requests: a.requests}; });
+  const svg = document.getElementById("chart-session-stacked"); svg.innerHTML = "";
+  const W = Math.max(300, Math.floor(document.getElementById("box-session-stacked").clientWidth)), narrow = W < 560;
+  const L = 46, RM = 22, T = 30, B = 56, H = narrow ? 240 : 320;
+  const slot = (W - L - RM) / runs.length, barW = Math.min(slot * 0.55, 72);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const maxV = Math.max(...runs.map(r => r.total));
+  const step = [120, 300, 600, 900, 1200, 1800].find(s => maxV / s <= 6) || 2400, top = Math.ceil(maxV / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top), x = i => L + slot * i + slot / 2;
+  const fmt = v => v >= 3600 ? (v / 3600).toFixed(1) + "h" : v >= 60 ? Math.round(v / 60) + "m" : Math.round(v) + "s";
+  for (let v = 0; v <= top; v += step) {
+    el("line", {x1: L, x2: W - RM, y1: y(v), y2: y(v), stroke: v ? css("--grid") : css("--axis"), "stroke-width": 1}, svg);
+    el("text", {x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: css("--muted")}, svg).textContent = fmt(v);
+  }
+  el("text", {x: 2, y: 11, "font-size": 11, fill: css("--muted")}, svg).textContent = "time";
+  runs.forEach((r, i) => {
+    const cx = x(i), x0 = cx - barW / 2, plotH = H - T - B;
+    const genH = plotH * r.replies_s / top, genY = y(r.total);
+    const prH = plotH * r.prompts_s / top, prY = y(r.prompts_s);
+    el("rect", {x: x0, y: genY, width: barW, height: genH, fill: css("--s1"), rx: 2}, svg);
+    el("rect", {x: x0, y: prY, width: barW, height: prH, fill: css("--s2"), rx: 2}, svg);
+    el("text", {x: cx, y: genY - 6, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: css("--ink")}, svg).textContent = fmt(r.total);
+    el("text", {x: cx, y: y(0) + 18, "text-anchor": "middle", "font-size": 11, fill: css("--ink-2")}, svg).textContent = "step " + r.step;
+    el("text", {x: cx, y: y(0) + 32, "text-anchor": "middle", "font-size": 10, fill: css("--muted")}, svg).textContent = r.date;
+    const g = el("rect", {x: x0 - 4, y: T, width: barW + 8, height: plotH + 40, fill: "transparent"}, svg);
+    g.addEventListener("mouseenter", ev => {
+      tip.innerHTML = `<div><b>Step ${esc(r.step)}</b> <span class="mono">${esc(r.commit)}</span>, ${esc(r.date)}</div>` +
+        (r.options ? `<div>with <span class="mono">${esc(r.options)}</span></div>` : "") +
+        `<div style="margin-top:4px"><i style="background:var(--s2)"></i>prompts: <b>${fx(r.prompts_s, 0)}s</b></div>` +
+        `<div><i style="background:var(--s1)"></i>generation: <b>${fx(r.replies_s, 0)}s</b></div>` +
+        `<div style="margin-top:4px;border-top:1px solid var(--grid);padding-top:4px">total: <b>${fx(r.total, 0)}s</b> (${fmt(r.total)})</div>`;
+      tip.hidden = false; moveTip(ev);
+    });
+    g.addEventListener("mousemove", moveTip);
+    g.addEventListener("mouseleave", () => { tip.hidden = true; });
+  });
+  document.getElementById("legend-session-stacked").innerHTML =
+    `<span><i style="background:var(--s2)"></i>prompt processing</span><span><i style="background:var(--s1)"></i>generation</span>`;
+  const first = runs[0], last = runs[runs.length - 1], pct = ((first.total - last.total) / first.total * 100).toFixed(1);
+  document.getElementById("note-session-stacked").innerHTML =
+    `${runs.length} runs of one real coding session (${last.requests} requests, replayed to 257,000 tokens of context, fastest settings). ` +
+    `Total time went from <b>${fmt(first.total)}</b> at step ${esc(first.step)} to <b>${fmt(last.total)}</b> at step ${esc(last.step)} (${pct}% less). ` +
+    (runs.some(r => r.options) ? `The first run used <span class="mono">${esc(runs.find(r => r.options).options)}</span>, which costs a few percent on its own.` : "");
+}
 // the fixed prompt (issue 188): a point per pull request, the mean of its runs
 const mean = a => a.reduce((x, y) => x + y) / a.length;
 const FX = DATA.fixed.map(p => ({...p, step: p.pr}));
@@ -270,6 +325,7 @@ function drawAll() {
   drawLines("chart1", "box1", S1, "prefill", pts, "step (commit)", release);
   drawLines("chart2", "box2", S2, "heldout", pts, "step (commit)", release);
   if (FX.length) { drawLines("chart4", "box4", S4, "", FX, "pull request", reserve); drawLines("chart5", "box5", S5, "", FX, "pull request", reserve); }
+  drawSessionStacked();
 }
 drawAll(); drawTable();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
