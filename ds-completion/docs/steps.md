@@ -16794,3 +16794,32 @@ token, so not all of it would be gained.
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 403: the router's top-k and the dispatch, small and without waits
+
+**The question** (the person's, on issue 286). The router and the dispatch are 4 ms of a step by `--profile`, for very little arithmetic. Why?
+
+**What it was** (`results/router/layer.txt`, from step 402's trace). A layer of a 6-token step takes 70 us from the router's matrix product to the lists: the product 28, its sum 5, the top 6 of 384
+experts 24, the dispatch (the picks into a list per die) 13. The last two take the same for 2 tokens as for 6.
+
+- **The top-k kernel was 11 KB of straight code,** all its loops unrolled, for one wave a token that runs it once. By step 402 it starts out of the instruction cache, and one wave has
+  nothing else to do while its code comes from memory: 12.5 us when repeated, 29 with its code and data out of the caches.
+- **The dispatch counted in video memory:** for each of the six picks it read and wrote its list's count there, one after another.
+
+**The change.** The top-k's two outer loops stay loops (2.5 KB). The dispatch loads everything together and counts in a register.
+
+| us per launch, 6 tokens (`results/router/router.cpp`) | warm | code and data out of the caches |
+|---|---|---|
+| top 6, before | 12.5 | 29.3 |
+| only the pick rounds a loop | 11.9 | 21.8 |
+| **the scores a loop too** | **10.9** | **13.8** |
+| dispatch, before | 10.5 | 13.3 |
+| **loads together, counts in a register** | **3.9** | **6.4** |
+| both in one kernel (not taken) | 12.8 | 16.0 |
+
+The variants give the same ids, weights and lists, bit for bit (4,096 tokens with ties; 64 tokens' lists).
+
+**In the engine** (cpp-matrix, 96 tokens, traced; the same reply): a layer's 70 us are 53, on a 2-token step 57 are 41. That is 17 us a layer, 0.7 ms a step of 48 to 68 ms: 1.0 to 1.4%, if all of it is on the
+step's path, as the CPU and the other dies wait for these lists.
+
+**Decision:** kept. One kernel for both would give 4 us a layer more by the program above; it changes what the runtime calls, so it is a change of its own (issue 286). The matrix product is now more than half of what is left.
