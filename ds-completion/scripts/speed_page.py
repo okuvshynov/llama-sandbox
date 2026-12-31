@@ -86,7 +86,9 @@ def compact_data(pts, fx, ss):
     fixed_gen_tokens = fx[0]['gen_tokens'] if fx else 0
     sess_all = band_all(ss[-1]) if ss else {}
     sess_turns = sess_all.get('requests', 0)
-    sess_tokens = sess_all.get('new', 0) + sess_all.get('tokens', 0)
+    sess_prompt_tokens = sess_all.get('new', 0)
+    sess_gen_tokens = sess_all.get('tokens', 0)
+    sess_tokens = sess_prompt_tokens + sess_gen_tokens
     return {
         'xMin': min(all_orders), 'xMax': max(all_orders), 'releaseAt': release_at,
         'steps': [[p['order'][0], str(p['step'])] for p in pts],
@@ -103,7 +105,7 @@ def compact_data(pts, fx, ss):
              'series': [
                  {'name': 'prompt', 'color': '--s3', 'points': [[f['order'], mean(f['prompt'])] for f in fx]},
                  {'name': 'generation', 'color': '--s1', 'points': [[f['order'], mean(f['gen'])] for f in fx]}]},
-            {'id': 'session', 'title': f'Long session ({sess_turns} turns, {sess_tokens:,} tokens), seconds', 'unit': 's',
+            {'id': 'session', 'title': f'Long session ({sess_turns} turns, {sess_tokens:,} tokens = {sess_prompt_tokens:,} prompt + {sess_gen_tokens:,} gen), seconds', 'unit': 's',
              'series': [
                  {'name': 'prompts', 'color': '--s2', 'points': [[s['order'], band_all(s)['prompts_s']] for s in ss]},
                  {'name': 'generation', 'color': '--s1', 'points': [[s['order'], band_all(s)['replies_s']] for s in ss]}]},
