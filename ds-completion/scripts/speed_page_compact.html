@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speed — compact</title>
+<!-- the single-screen template of scripts/speed_page.py --compact: four line charts on one shared X axis
+     (commit order), no table, no notes. Each series shows only the commits where the measurement exists. -->
+<style>
+:root {
+  --bg: #f7f7f4; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --s1: #2a78d6; --s2: #f47230; --s3: #0e8f7e; --ring: rgba(11,11,11,0.10);
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --s1: #3987e5; --s2: #e76624; --s3: #2bb3a0; --ring: rgba(255,255,255,0.10); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --s1: #3987e5; --s2: #e76624; --s3: #2bb3a0; --ring: rgba(255,255,255,0.10); color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.4 var(--sans); }
+main { max-width: 900px; margin: 0 auto; padding: 16px; }
+.grid { display: flex; flex-direction: column; gap: 12px; }
+section { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+h2 { font-size: 0.9rem; margin: 0 0 2px; font-weight: 600; }
+.legend { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 0.75rem; color: var(--ink-2); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.fit { min-width: 0; }
+.fit svg { display: block; width: 100%; height: auto; }
+svg text { font-family: var(--sans); }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis);
+  border-radius: 6px; padding: 6px 9px; font-size: 0.78rem; max-width: 280px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.12); z-index: 10; }
+#tip b { font-variant-numeric: tabular-nums; }
+#tip i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+</style></head><body>
+<main>
+  <div class="grid" id="grid"></div>
+</main>
+<div id="tip" hidden></div>
+<script>
+const DATA = /*DATA*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fx = (v, d = 1) => v == null ? "" : v.toFixed(d);
+
+const tip = document.getElementById("tip");
+function moveTip(ev) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14; if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+
+// step label lookup: order -> step string
+const stepAt = {};
+DATA.steps.forEach(([o, s]) => { stepAt[o] = s; });
+
+function drawChart(chart, container) {
+  const section = document.createElement("section");
+  section.innerHTML = `<h2>${esc(chart.title)}</h2><div class="legend">${chart.series.map(s =>
+    `<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")}</div><div class="fit"></div>`;
+  container.appendChild(section);
+  const box = section.querySelector(".fit");
+  const svg = el("svg", {role: "img", "aria-label": chart.title}, box);
+
+  const W = Math.max(280, Math.floor(box.clientWidth || 600)), H = 220;
+  const L = 40, R = 16, T = 10, B = 12;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const plotW = W - L - R, plotH = H - T - B;
+  const xMin = DATA.xMin, xMax = DATA.xMax, xSpan = Math.max(1, xMax - xMin);
+  const x = o => L + plotW * (o - xMin) / xSpan;
+
+  // Y scale from all series in this chart
+  const allVals = chart.series.flatMap(s => s.points.map(p => p[1]));
+  const maxV = Math.max(1, ...allVals);
+  const yStep = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500].find(s => maxV / s <= 5) || 5000;
+  const top = Math.ceil(maxV / yStep) * yStep;
+  const y = v => T + plotH * (1 - v / top);
+
+  // release switch: dashed vertical line
+  if (DATA.releaseAt != null && DATA.releaseAt > xMin && DATA.releaseAt < xMax) {
+    const rx = x(DATA.releaseAt);
+    el("line", {x1: rx, x2: rx, y1: T, y2: T + plotH, stroke: css("--ink-2"), "stroke-width": 1, "stroke-dasharray": "4 3", opacity: 0.5}, svg);
+  }
+
+  // grid + Y labels
+  for (let v = 0; v <= top; v += yStep) {
+    el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v ? css("--grid") : css("--axis"), "stroke-width": 1}, svg);
+    el("text", {x: L - 5, y: y(v) + 3.5, "text-anchor": "end", "font-size": 10, fill: css("--muted")}, svg).textContent = v;
+  }
+
+  // draw each series: line through existing points + dots
+  chart.series.forEach(s => {
+    if (!s.points.length) return;
+    const sorted = [...s.points].sort((a, b) => a[0] - b[0]);
+    const d = sorted.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + "," + y(p[1]).toFixed(1)).join("");
+    el("path", {d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round"}, svg);
+    sorted.forEach(p => {
+      el("circle", {cx: x(p[0]), cy: y(p[1]), r: 3, fill: css(s.color), stroke: css("--surface"), "stroke-width": 1.5}, svg);
+    });
+    // invisible wide hit areas for tooltips
+    sorted.forEach(p => {
+      const hit = el("circle", {cx: x(p[0]), cy: y(p[1]), r: 10, fill: "transparent"}, svg);
+      hit.addEventListener("mouseenter", ev => {
+        tip.innerHTML = `<div><b>step ${esc(stepAt[p[0]] || p[0])}</b></div>` +
+          `<div><i style="background:var(${s.color})"></i>${esc(s.name)}: <b>${fx(p[1], 2)}</b> ${esc(chart.unit)}</div>`;
+        tip.hidden = false; moveTip(ev);
+      });
+      hit.addEventListener("mousemove", moveTip);
+      hit.addEventListener("mouseleave", () => { tip.hidden = true; });
+    });
+  });
+}
+
+function drawAll() {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  DATA.charts.forEach(c => drawChart(c, grid));
+}
+drawAll();
+let lastW = 0;
+new ResizeObserver(() => { const w = document.getElementById("grid").clientWidth; if (w !== lastW) { lastW = w; drawAll(); } }).observe(document.getElementById("grid"));
+new MutationObserver(drawAll).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+</script>
+</body></html>
