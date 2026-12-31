@@ -1,4 +1,4 @@
-{"sha256": "ad0449bc7c26432ce7fb38968d196e580b7b2e4e701576b07a95f1be171ca748", "requests": [
+{"sha256": "ad0449bc7c26432ce7fb38968d196e580b7b2e4e701576b07a95f1be171ca748", "tokens_sha256": "a101323ca1854827fdb45d91ff4bab20cdaa5cebd093e1cae8b60b18235b83d0", "requests": [
 {"request": 1, "n": 32768, "temp": 1.0, "top_p": 0.95, "seed": 0, "prompt_tokens": 11571, "kept": 0, "generated": 179, "reply": "576f4be61f8e28734625f0f5a9c2ba22aba0e39d9080e602bf02c4a222635f5f"},
 {"request": 2, "n": 32768, "temp": 1.0, "top_p": 0.95, "seed": 0, "prompt_tokens": 14710, "kept": 11750, "generated": 303, "reply": "649f9640a2c4815b494994839f8ab3b75d1eaca90bc7f090cb5985ba39a12723"},
 {"request": 3, "n": 32768, "temp": 1.0, "top_p": 0.95, "seed": 0, "prompt_tokens": 18284, "kept": 15013, "generated": 216, "reply": "1e65793d6780c833eb50d73bc2a5586afeb3f3417aa7bc7c44f8acd82759f486"},
