@@ -1,0 +1,12 @@
+# results/fault/inject.py OUT (faults.txt has the same in words): commit fc50326 with fault.patch, release 1214, sclk 6, 2026-12-30
+fault	one_first	one_n	one_reply	two_first	two_n	two_reply	two_kept	again_first	again_n	again_reply	says
+none	None	0	True	None	0	True	11750	None	0	True	no difference
+expert 10 0 31	99	24	False	0	4	False	0	0	2	False	it is there on an empty context too: weights in memory, a die, or the code
+expert 10 100 31	90	33	False	0	1	False	0	0	5	False	it is there on an empty context too: weights in memory, a die, or the code
+scale 10 0 0	50	73	False	0	8	False	0	0	1	False	it is there on an empty context too: weights in memory, a die, or the code
+window 10 5 22	46	77	False	None	0	True	0	None	0	True	the fault is over, or it was in the context, which is gone (no request went on from it)
+window 10 5 0	60	106	False	None	0	True	0	None	0	True	the fault is over, or it was in the context, which is gone (no request went on from it)
+comp 2 100 22	46	64	False	None	0	True	0	None	0	True	the fault is over, or it was in the context, which is gone (no request went on from it)
+comp 20 100 22	46	134	True	0	41	False	11750	None	0	True	the context it left was wrong, the weights are not
+stream 5 7 22	46	77	False	None	0	True	0	None	0	True	the fault is over, or it was in the context, which is gone (no request went on from it)
+stream 5 7 0	None	0	True	None	0	True	11750	None	0	True	no difference
