@@ -1503,6 +1503,18 @@ void k_swiglu(const float* gate, const float* up, float lim, int n, float* out, 
   swiglu_kernel<<<cdiv(n, 256), 256, 0, s>>>(gate, up, lim, n, out);
 }
 
+// ids[i] = table[ids[i]]: remap router expert ids to compacted slot indices (--dspark-keep)
+__global__ void remap_ids_kernel(int* ids, const int* table, int n) {
+  const int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i >= n) return;
+  ids[i] = table[ids[i]];
+}
+
+void k_remap_ids(int* ids, const int* table, hipStream_t s, int n) {
+  if (n < 1) return;
+  remap_ids_kernel<<<cdiv(n, 256), 256, 0, s>>>(ids, table, n);
+}
+
 // ================================================================== engram
 
 // one block per hc copy j: gate_j = sigmoid(signed sqrt(<h_j, w_j * key_j> / (rms h_j rms key_j sqrt n)))

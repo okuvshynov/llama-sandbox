@@ -123,6 +123,7 @@ script's head.
 | | |
 |---|---|
 | `--dspark FILE` | the draft model, 8.0 GB of GPU 0. Alone: its guesses are measured and not used |
+| `--dspark-keep FILE` | load only the listed draft experts (file: `layer expert_id` lines, `#` comments). Requires `--placement`. Absent: all 384 experts, as before. Frees GPU memory proportional to the pruned count (18.8 MB per expert) |
 | `--spec` | on. How many guesses a step verifies is chosen by the draft's confidence |
 | `--spec-n N` | that number fixed |
 | `--spec-log FILE` | a line per step |

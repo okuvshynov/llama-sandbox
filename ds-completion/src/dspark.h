@@ -41,7 +41,11 @@ class DSpark {
  public:
   // experts_in_pool: the routed experts are not uploaded here; the runtime then gives them
   // pool_slots() slots of the home die's pool with load_experts() (before the first draft)
-  DSpark(Runtime& rt, const std::string& gguf_path, bool experts_in_pool = false);
+  // keep_file: optional file of "layer expert_id" pairs to load; empty = all experts.
+  // With a keep file, only the listed experts get slots and a device table remaps the
+  // router's expert ids to the compacted slot indices.
+  DSpark(Runtime& rt, const std::string& gguf_path, bool experts_in_pool = false,
+         const std::string& keep_file = "");
   ~DSpark();
   int pool_slots() const;  // a slot per expert of every layer
   // the experts into slots from base on, layer after layer (current device = pool.dev)
@@ -85,6 +89,11 @@ class DSpark {
   float route_scale = 1.5f;
   bool route_norm = true;
   std::vector<LayerW> L;
+  // --dspark-keep: which experts are loaded, and the router-id -> slot remap table.
+  // Empty when no keep file: all experts loaded, no remap needed.
+  std::vector<std::vector<int>> kept_slots;   // [layer][local_slot] = expert_id (reverse map, for loading)
+  std::vector<int*> id_to_slot_dev;            // [layer] device [n_expert]: expert_id -> local_slot (-1 if not kept)
+  int total_kept = 0;                          // sum over layers of kept experts
   // experts in a pool: until load_experts, each layer's gate / up / down tensors in the mapped file
   bool in_pool = false;
   struct ExpertSrc { const void *gate, *up, *down; };

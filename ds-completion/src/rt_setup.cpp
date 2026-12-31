@@ -360,7 +360,7 @@ Runtime::Runtime(const Model& model, RtOptions options, const std::string& fp8_p
   if (!opt.dspark.empty()) {  // before the pools take the rest
     // with an expert pool on the home die the draft's routed experts go into its slots (setup_experts)
     const bool home_pool = !opt.placement.empty() && std::count(opt.moe_dies.begin(), opt.moe_dies.end(), opt.gpu) > 0;
-    dspark.reset(new DSpark(*this, opt.dspark, home_pool));
+    dspark.reset(new DSpark(*this, opt.dspark, home_pool, opt.dspark_keep));
   }
   mem_mark("draft (DSpark)");
   alloc_request_buffers();

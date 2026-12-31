@@ -76,6 +76,10 @@ struct RtOptions {
   double reserve_gb = 0.75;
   // the DSpark draft head's GGUF (dspark.h); empty = none
   std::string dspark;
+  // --dspark-keep FILE: load only the listed (layer, expert) draft experts; empty = all 384.
+  // The file lists "layer expert_id" pairs, one per line (# comments). The router still
+  // outputs expert ids; a device-side table remaps them to the compacted slots.
+  std::string dspark_keep;
   // adaptive expert cache (expert_cache.h): > 0 = load rate in experts per second, rebalancing
   // every cache_period tokens by use over the last cache_window; 0 = the static placement
   double cache_loads = 0;

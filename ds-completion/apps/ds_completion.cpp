@@ -185,6 +185,7 @@ static int parse_args(int argc, char** argv, Args& args) {
     else if (a == "-t") args.rt.n_threads = atoi(next());
     else if (a == "--gpu") args.rt.gpu = atoi(next());
     else if (a == "--dspark") args.rt.dspark = next();  // the DSpark draft GGUF (alone: shadow mode, drafts measured, not used)
+    else if (a == "--dspark-keep") args.rt.dspark_keep = next();  // load only listed draft experts (file: "layer expert_id" lines)
     else if (a == "--spec") args.spec = true;  // with --dspark: speculative decoding (the same output)
     else if (a == "--temp") args.sampler.temp = atof(next());    // 0 (default): greedy
     else if (a == "--top-p") args.sampler.top_p = atof(next());  // with --temp: the most probable tokens up to this probability
@@ -253,7 +254,7 @@ static int parse_args(int argc, char** argv, Args& args) {
             "  generation:            -n N   --temp T [--top-p P] [--seed S]   --max-ctx N   -t N\n"
             "  GPUs and experts:      --gpu D   --placement FILE [--moe-dies 0,1,2,3] [--split-head] [--reserve-gb G]\n"
             "  the expert cache:      --cache-loads R [--cache-period N] [--cache-window N] [--cache-min N] [--cache-wait]\n"
-            "  speculative decoding:  --dspark <draft.gguf> --spec [--spec-n N]\n"
+            "  speculative decoding:  --dspark <draft.gguf> --spec [--spec-n N] [--dspark-keep FILE]\n"
             "  the prompt's path:     --prefill-load [--prefill-load-min N] | --prefill-layers   --prefill-chunk N\n"
             "  looking at a run:      --profile   --trace FILE   --record FILE   --token-log FILE | --no-token-record\n"
             "what each one does, and the rest: docs/running.md, \"Options\"\n");

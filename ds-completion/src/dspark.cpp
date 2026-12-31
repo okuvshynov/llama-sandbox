@@ -53,7 +53,10 @@ DSpark::Fp8 DSpark::fp8(const void* bf16, int N, int K, const std::string& name)
   return w;
 }
 
-DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r), in_pool(experts_in_pool) {
+DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool, const std::string& keep_file)
+    : rt(r), in_pool(experts_in_pool) {
+  if (!keep_file.empty() && !experts_in_pool)
+    throw std::runtime_error("dspark: --dspark-keep requires --placement (expert pool on the home die)");
   const Hparams& hp = rt.hp;
   const int E = hp.n_embd, HC = hp.hc_mult, HD = hp.head_dim, NH = hp.n_head, F = hp.n_ff_exp;
   if (!fp8_codec_selftest()) throw std::runtime_error("dspark: e4m3 codec mismatch");
@@ -240,12 +243,13 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   for (int i = 0; i < n_layer; i++) rings.push_back(dz((size_t)hp.window * HD));
   CHECK(hipMalloc(&moe_scratch, fp4_moe_canon_rows_scratch_bytes(E, F, n_used, B)));
   owned.push_back(moe_scratch);
-  // study (DS_DRAFT_KEEP): mask the router bias of non-kept experts with -1e30, so the
-  // router may choose only the listed (layer, expert) pairs. All experts stay loaded.
-  if (const char* keep_path = getenv("DS_DRAFT_KEEP")) {
+  // --dspark-keep FILE: load only the listed (layer, expert) pairs. The router still outputs
+  // expert ids; a device-side table per layer remaps them to the compacted slot indices.
+  // Without a keep file: all experts loaded, no remap (id_to_slot_dev empty).
+  if (!keep_file.empty()) {
     std::vector<std::vector<bool>> kept(n_layer, std::vector<bool>(n_expert, false));
-    FILE* f = fopen(keep_path, "r");
-    if (!f) throw std::runtime_error("dspark: cannot read " + std::string(keep_path));
+    FILE* f = fopen(keep_file.c_str(), "r");
+    if (!f) throw std::runtime_error("dspark: cannot read " + keep_file);
     char line[256];
     while (fgets(line, sizeof(line), f)) {
       if (line[0] == '#') continue;
@@ -254,17 +258,29 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
         kept[l][e] = true;
     }
     fclose(f);
-    int total = 0;
+    // Build per-layer: kept_slots[l] = list of kept expert ids (for loading),
+    // id_to_slot_dev[l] = device table [n_expert]: expert_id -> local slot (-1 if not kept)
+    kept_slots.resize(n_layer);
+    id_to_slot_dev.resize(n_layer, nullptr);
+    for (int l = 0; l < n_layer; l++) {
+      std::vector<int> h_map(n_expert, -1);
+      for (int e = 0; e < n_expert; e++)
+        if (kept[l][e]) {
+          h_map[e] = (int)kept_slots[l].size();
+          kept_slots[l].push_back(e);
+        }
+      total_kept += (int)kept_slots[l].size();
+      id_to_slot_dev[l] = (int*)upload(h_map.data(), n_expert * sizeof(int));
+    }
+    // Mask the router bias of non-kept experts so the router never selects them
     for (int i = 0; i < n_layer; i++) {
       std::vector<float> bias(n_expert);
-      CHECK(hipMemcpy(bias.data(), L[i].gate_bias, n_expert * 4, hipMemcpyDeviceToHost));
-      for (int e = 0; e < n_expert; e++) {
+      CHECK(hipMemcpy(bias.data(), L[i].gate_bias, (size_t)n_expert * 4, hipMemcpyDeviceToHost));
+      for (int e = 0; e < n_expert; e++)
         if (!kept[i][e]) bias[e] -= 1e30f;
-        else total++;
-      }
-      L[i].gate_bias = (const float*)upload(bias.data(), n_expert * 4);
+      L[i].gate_bias = (const float*)upload(bias.data(), (size_t)n_expert * 4);
     }
-    fprintf(stderr, "# dspark: DS_DRAFT_KEEP: %d of %d experts kept\n", total, n_layer * n_expert);
+    fprintf(stderr, "# dspark: --dspark-keep: %d of %d experts kept\n", total_kept, n_layer * n_expert);
   }
   fprintf(stderr, "# dspark: %d layers, block %d, %d experts top-%d, targets", n_layer, block_size, n_expert, n_used);
   for (int t : target_layers) fprintf(stderr, " %d", t);
@@ -280,7 +296,10 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
 // The routed experts into the home die's pool: the same codes and scales as fp4_upload's (both
 // unpack ggml's blocks with fp4_unpack), in slots instead of one array per tensor; a layer's
 // GpuExperts is the pool's view moved to its first slot, so the kernels' ids stay expert ids.
-int DSpark::pool_slots() const { return in_pool ? (int)L.size() * n_expert : 0; }
+int DSpark::pool_slots() const {
+  if (!in_pool) return 0;
+  return total_kept > 0 ? total_kept : (int)L.size() * n_expert;
+}
 
 void DSpark::load_experts(ExpertPool& pool, int base) {
   if (!in_pool) throw std::runtime_error("dspark: load_experts without experts_in_pool");
@@ -290,16 +309,33 @@ void DSpark::load_experts(ExpertPool& pool, int base) {
   CHECK(hipStreamCreate(&ls));
   int first = base;
   for (size_t l = 0; l < L.size(); l++) {
-    for (int e = 0; e < n_expert; e++) {  // expert e in the layer's slot e
-      auto ex = [&](const void* t) { return (const char*)t + (size_t)e * gate_bytes; };
-      pool_load(pool, first + e, ex(ex_src[l].gate), ex(ex_src[l].up), ex(ex_src[l].down), ls);
+    if (total_kept > 0) {
+      // --dspark-keep: load only the kept experts, into consecutive slots.
+      // The layer's GpuExperts view points at its first kept slot; the remap table
+      // (id_to_slot_dev) turns router ids into offsets within this view.
+      for (int slot = 0; slot < (int)kept_slots[l].size(); slot++) {
+        const int e = kept_slots[l][slot];
+        auto ex = [&](const void* t) { return (const char*)t + (size_t)e * gate_bytes; };
+        pool_load(pool, first + slot, ex(ex_src[l].gate), ex(ex_src[l].up), ex(ex_src[l].down), ls);
+      }
+      L[l].ex = pool.view;
+      for (GpuMatrix* m : {&L[l].ex.gate, &L[l].ex.up, &L[l].ex.down}) {
+        m->codes += (size_t)first * pool.slot_bytes;
+        m->scales += (size_t)first * pool.slot_bytes;
+      }
+      first += (int)kept_slots[l].size();
+    } else {
+      for (int e = 0; e < n_expert; e++) {  // expert e in the layer's slot e
+        auto ex = [&](const void* t) { return (const char*)t + (size_t)e * gate_bytes; };
+        pool_load(pool, first + e, ex(ex_src[l].gate), ex(ex_src[l].up), ex(ex_src[l].down), ls);
+      }
+      L[l].ex = pool.view;
+      for (GpuMatrix* m : {&L[l].ex.gate, &L[l].ex.up, &L[l].ex.down}) {
+        m->codes += (size_t)first * pool.slot_bytes;
+        m->scales += (size_t)first * pool.slot_bytes;
+      }
+      first += n_expert;
     }
-    L[l].ex = pool.view;
-    for (GpuMatrix* m : {&L[l].ex.gate, &L[l].ex.up, &L[l].ex.down}) {
-      m->codes += (size_t)first * pool.slot_bytes;
-      m->scales += (size_t)first * pool.slot_bytes;
-    }
-    first += n_expert;
   }
   CHECK(hipStreamSynchronize(ls));
   CHECK(hipStreamDestroy(ls));
@@ -500,6 +536,8 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     mark("ffn.routed");
     k_gemv_f32_m(w.gate_inp, n_expert, E, xa, B, rlog, rt.partial, s);
     k_router(rlog, w.gate_bias, n_expert, n_used, route_norm, route_scale, rids, rw, s, B, 8);
+    if (total_kept > 0)  // --dspark-keep: remap router expert ids to compacted slot indices
+      k_remap_ids(rids, id_to_slot_dev[l], s, B * 8);
     // the routed experts on the home die's second stream, next to the shared expert (as the main
     // model's own experts there): they wait for the ids, the sum waits for them
     hipStream_t sx = rt.s_local ? rt.s_local : s;  // (no placement: no second stream)
