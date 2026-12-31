@@ -1350,6 +1350,8 @@ void k_compress_pool_m(const float* kv, const float* score, int ratio, int dim, 
 // K and the per-lane count are compile-time so every array stays in registers. PER: candidates
 // per lane, >= n / 64 (a larger PER only adds -inf candidates: the same picks, the same bits).
 // One wave per token (blockIdx.x), all tokens in one launch.
+// Its two outer loops stay loops: a wave runs this code once, and a launch mostly finds it out of the instruction
+// cache (step 402), so unrolled (11 KB against 2.6 for K = 6, PER = 6) it took twice as long (step 403).
 template <int K, int PER>
 __global__ void router_kernel(const float* logits, const float* bias, int n, bool norm, float route_scale, int* ids,
                               float* w, int id_stride) {
@@ -1359,15 +1361,24 @@ __global__ void router_kernel(const float* logits, const float* bias, int n, boo
   const int lane = threadIdx.x;
   float sc[PER], sel[PER];
 #pragma unroll
-  for (int i = 0; i < PER; i++) {
+  for (int i = 0; i < PER; i++) {  // the logits and biases, loaded together
     const int e = lane + 64 * i;
-    const float x = e < n ? logits[e] : 0.0f;
-    sc[i] = sqrtf(x > 20.0f ? x : log1pf(expf(x)));  // torch softplus (threshold 20)
-    sel[i] = e < n ? sc[i] + bias[e] : -INFINITY;
+    sc[i] = e < n ? logits[e] : 0.0f;
+    sel[i] = e < n ? bias[e] : -INFINITY;
+  }
+  // the scores, one a round: the first comes out, the others move up, its result goes in at the end. So every index is a
+  // constant, as registers need, and after PER rounds each is back in its place
+#pragma clang loop unroll(disable)
+  for (int i = 0; i < PER; i++) {
+    const float x = sc[0], v = sqrtf(x > 20.0f ? x : log1pf(expf(x)));  // torch softplus (threshold 20)
+    const float b = v + sel[0];
+#pragma unroll
+    for (int j = 0; j + 1 < PER; j++) sc[j] = sc[j + 1], sel[j] = sel[j + 1];
+    sc[PER - 1] = v, sel[PER - 1] = b;
   }
   float total = 0.0f, my_w = 0.0f;
   int my_id = 0;
-#pragma unroll
+#pragma clang loop unroll(disable)
   for (int r = 0; r < K; r++) {
     float best = -INFINITY, bsc = 0.0f;
     int bi = n;
@@ -1464,28 +1475,36 @@ void k_engram(float* h, const float* kv, const float* gate_w, int hc, int n, flo
 // ================================================================== misc
 
 
-// one thread per token: k is 6
-__global__ void moe_dispatch_kernel(const int* ids, const float* w, int k, const int* table, int n_dies, MoeList* lists,
-                                    int* where) {
+// one thread per token. Its loads go out together (the ids and weights, then the table's entries) and the lists' counts
+// are kept in a register, 8 bits a place: counted in the lists themselves, each pick waited for memory (step 403)
+template <int K>
+__global__ void moe_dispatch_kernel(const int* ids, const float* w, const int* table, int n_dies, MoeList* lists, int* where) {
   const int t = threadIdx.x;
   ids += t * kMoeIdStride;
   w += t * kMoeIdStride;
   lists += t * kMoeListStride;
-  for (int d = 0; d <= n_dies; d++) lists[d].count = 0;
-  for (int j = 0; j < k; j++) {
-    const int code = table ? table[ids[j]] : kOnCpu;
-    const int p = on_die(code) ? entry_die(code) : n_dies;
-    MoeList& l = lists[p];
-    l.ids[l.count] = on_die(code) ? entry_slot(code) : ids[j];
-    l.w[l.count] = w[j];
-    if (where) where[t * kMoeIdStride + j] = p << 8 | l.count;
-    l.count++;
+  int id[K], code[K];
+  float wt[K];
+#pragma unroll
+  for (int j = 0; j < K; j++) id[j] = ids[j], wt[j] = w[j];
+#pragma unroll
+  for (int j = 0; j < K; j++) code[j] = table ? table[id[j]] : kOnCpu;
+  uint64_t counts = 0;
+#pragma unroll
+  for (int j = 0; j < K; j++) {
+    const int p = on_die(code[j]) ? entry_die(code[j]) : n_dies, c = (int)(counts >> (8 * p)) & 255;
+    lists[p].ids[c] = on_die(code[j]) ? entry_slot(code[j]) : id[j];
+    lists[p].w[c] = wt[j];
+    if (where) where[t * kMoeIdStride + j] = p << 8 | c;
+    counts += (uint64_t)1 << (8 * p);
   }
+  for (int d = 0; d <= n_dies; d++) lists[d].count = (int)(counts >> (8 * d)) & 255;
 }
 
 void k_moe_dispatch(const int* ids, const float* w, int k, const int* table, int n_dies, MoeList* lists, int M, hipStream_t s,
                     int* where) {
-  moe_dispatch_kernel<<<1, M, 0, s>>>(ids, w, k, table, n_dies, lists, where);
+  if (k != kMoeMaxK) throw std::runtime_error("k_moe_dispatch: no instance for k = " + std::to_string(k));
+  moe_dispatch_kernel<kMoeMaxK><<<1, M, 0, s>>>(ids, w, table, n_dies, lists, where);
 }
 
 // grid: (elements / 256, tokens); every block finds its token's k rows

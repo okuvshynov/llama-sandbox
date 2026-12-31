@@ -1,0 +1,15 @@
+# results/router/layer.py on two kernel traces of cpp-matrix, 96 tokens, the fastest settings (results/icache/run.sh's plain run); release 1214, sclk 6, 2026-12-30
+# before: the engine of commit 93630ec
+tokens	layers	product	its sum	top 6	dispatch	all
+2	80	15.0	5.8	23.0	12.6	56.6
+3	120	19.0	5.8	23.7	13.3	62.1
+4	40	23.2	5.8	25.5	13.3	67.8
+5	240	23.7	4.8	24.3	12.8	65.6
+6	440	28.0	4.8	24.0	13.0	69.9
+# after: step 403's kernels
+tokens	layers	product	its sum	top 6	dispatch	all
+2	80	15.2	5.8	13.4	5.9	40.5
+3	120	19.2	5.8	14.1	6.6	45.8
+4	40	23.5	5.8	14.4	6.4	50.3
+5	240	23.8	4.8	13.6	5.8	48.2
+6	440	28.3	4.8	13.6	5.8	52.6
