@@ -6,7 +6,7 @@ engine as a child process. This page is for a client's author and for whoever ru
 | | |
 |---|---|
 | starting it with the fastest settings and every log | `scripts/serve.sh`; its head says what it writes and what can be set |
-| the setup for the pi coding harness, step by step | [pi.md](pi.md) |
+| the coding harnesses that use it: setup, what to expect | [pi.md](pi.md), [freehand.md](freehand.md) |
 | the server and the engine: the protocol, a cancel, what is kept between requests | [requests.md](requests.md) |
 | the engine's options | [running.md](running.md) |
 | what is left to do | [issue 291](https://github.com/okuvshynov/llama-sandbox/issues/291) |
