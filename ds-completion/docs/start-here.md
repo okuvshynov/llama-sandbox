@@ -1,15 +1,13 @@
 # ds-completion: read this first
 
-For a person who is new to the code: what the program does, the path of one token
-with the file for each stage, the model's own words, which parts are hard and which are plain, and what to read
-next. It has no numbers of today (the status in [README.md](../README.md) has them) and no
-history ([steps.md](steps.md) has that; do not start there).
+For a person who is new to the code: the path of one token with the file for each stage, the model's own words, which parts
+are hard and which are plain, and what to read next. How fast it is: the status in [README.md](../README.md).
 
 ## What it is
 
 One language model, DeepSeek-V4.1-Flash, running on one machine: a Mac Pro 2019 with 16
 cores, 755 GB of memory and four GPU chips of 32 GB each. The model's weights are 474 GiB,
-so they cannot be on the GPUs, and the CPU alone gives 3.5 tokens per second. Everything
+so they cannot be on the GPUs, and the CPU alone is more than ten times slower than what is reached here. Everything
 here follows from that: the small part every token needs is on one GPU, the large part of
 which a token needs little is spread over the four GPUs and the CPU, and the rest of the
 code is about keeping that fast without changing one bit of the output.
@@ -108,22 +106,9 @@ These are the hard parts. Each is more than its code shows, so read its explanat
    have. The kernels compute with them exactly anyway, and an expert gives
    the same bits on the CPU and on any die. [numerics.md](numerics.md) is the short account.
 
-The prompt has a path of its own (`src/rt_prefill.cpp`, [prefill.md](prefill.md)): the same
-layers, run for hundreds of tokens at once. With `--prefill-load` (as `scripts/chat.sh` and
-`scripts/serve.sh` start it) and 700 tokens or more, the layers from 20 up run
-its last tokens only (nothing else of theirs is read later, but the compressed KV that layer 20
-builds from every token). It is the fifth hard part and can wait until
-the four above are clear.
-
-Two words from it show up in a trace. A layer takes the prompt in units of 256 tokens, and
-a unit has two halves:
-
-- **front**: attention, the router and the shared expert on die 0 (in a layer that
-  runs about 4,000 of the prompt's tokens or more, the other dies run the shared expert), and the start of the other dies' experts;
-- **back**: the CPU's experts, if there are any, then all results collected and summed.
-
-The next unit's front starts before this unit's back, so die 0 works on attention while
-the other dies run experts.
+**The prompt** has a path of its own (`src/rt_prefill.cpp`): the same layers, run for hundreds of tokens at once, and for a long prompt
+layer by layer with the experts loaded just before they are needed. It is the fifth hard part and can wait until the four above are clear:
+[prefill.md](prefill.md).
 
 ## What is plain
 
@@ -140,27 +125,23 @@ Read these when you need them; they hold no surprises.
 
 Two things in the code that look like more than they are:
 
-- **`DS_...` environment variables.** In `src/` and `apps/` each switches on a check, a log, or a path that is not the
-  default. None of those is set in normal use; when reading, take the branch where it is
-  not set. (Two are settings of the scripts: `DS_RELEASE`, which release of the model, and
-  `DS_MODEL`, where its file is.) [switches.md](switches.md) lists them.
-- **"step 101" in a comment.** The work was recorded as numbered steps, and a comment names
-  the step that explains a choice. You rarely need it. When you do:
-  `grep -n '^## Step 101:' docs/steps.md` and read that section only. Most comments say
-  "README step 101", as the steps were in README.md once: it is the same section. "PLAN.md" was
-  `docs/plan.md`, now deleted: `git show 71cf318:ds-completion/docs/plan.md`.
+- **`DS_...` environment variables.** Each switches on a check, a log, or a path that is not the default. None is set in normal use: when
+  reading, take the branch where it is not set. [switches.md](switches.md) lists them.
+- **"step 101" or "README step 101" in a comment.** The work was recorded as numbered steps, and a comment names the one that explains a
+  choice. You rarely need it. When you do: `grep -n '^## Step 101:' docs/steps.md`, and read that section only. "PLAN.md" and other
+  documents that are gone: [README.md](../README.md), at the end of "The documents".
 
 ## What to read next
 
-| if you want | read | size |
-|---|---|---|
-| to build and run it | [QUICKSTART.md](../QUICKSTART.md) | 10 minutes |
-| where the experts are and how they move | [experts.md](experts.md) | 10 minutes |
-| where a token's time goes | [timing.md](timing.md) | 10 minutes |
-| how the output is held equal to the reference's | [testing.md](testing.md), section 2 | 5 minutes |
-| how a prompt is processed | [prefill.md](prefill.md) | 15 minutes |
-| what a file is for | the comment at its head (of a `.cpp` or `.hip`, often in its `.h`); [CLAUDE.md](../CLAUDE.md), "Where things are" | |
-| to change something | [CLAUDE.md](../CLAUDE.md), "How a change is made" | 5 minutes |
+| if you want | read |
+|---|---|
+| to build and run it | [QUICKSTART.md](../QUICKSTART.md) |
+| where the experts are and how they move | [experts.md](experts.md) |
+| where a token's time goes | [timing.md](timing.md) |
+| how the output is held equal to the reference's | [testing.md](testing.md), section 2 |
+| how a prompt is processed | [prefill.md](prefill.md) |
+| what a file is for | the comment at its head (of a `.cpp` or `.hip`, often in its `.h`); [CLAUDE.md](../CLAUDE.md), "Where things are" |
+| to change something | [CLAUDE.md](../CLAUDE.md), "How a change is made" |
 
 A good first hour: this page, then `run()` and `generate_plain()` in
 `apps/ds_completion.cpp`, then `Runtime::decode`, `block_pre` and `block_post` in `src/rt.cpp`
