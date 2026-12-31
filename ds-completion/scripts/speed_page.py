@@ -35,7 +35,8 @@ def sessions():
     for f in lines[1:]:
         r = dict(zip(lines[0], f + [''] * (len(lines[0]) - len(f))))
         run = runs.setdefault((r['commit'], r['date']), {'commit': r['commit'], 'date': r['date'][:10], 'options': r['options'], 'bands': []})
-        step = re.search(r'\bstep (\d+)', git('log', '-1', '--format=%s', r['commit'].rstrip('+')))
+        title = git('log', '-1', '--format=%s%n%b', r['commit'].rstrip('+')).split('\n')[:2]  # a merge's body starts with the pull request's title
+        step = re.search(r'\bstep (\d+)', title[-1] if title[0].startswith('Merge') else title[0])
         run['step'] = r['step'] or (step.group(1) if step else '')
         run['bands'].append({'context': r['context'], 'requests': int(r['requests']), 'new': int(r['new_tokens']), 'prompts_s': float(r['prompts_s']),
                              'tokens': int(r['tokens']), 'replies_s': float(r['replies_s'])})

@@ -1,7 +1,7 @@
 # One fixed prompt on the workstation with the model on huge pages, run by hand after a merge: https://github.com/okuvshynov/llama-sandbox/issues/188, a line a run.
 # "${FASTEST[@]}" -f prompts/ds-completion-readme-ddf9b43.md --chat -n 300 (scripts/fastest.sh): 30,507 tokens and a reply of 300, at sclk 6.
 # Only the default settings: not the runs at other clocks, with --reserve-gb 0.2 or with DS_LOAD_COST. reserve_gb: 0.75 was the engine's own until --reserve-gb came (pull request 250), 0.3 is what this machine runs with since.
-# commit: the merge of the pull request pr (250: by the comment's time, which names none; 325: its branch, run before the merge). date: the comment's, local time (-05:00). comment: its id. scripts/speed_page.py draws this table.
+# commit: the merge of the pull request pr (250: by the comment's time, which names none; 325: run on its branch before the merge, the same tree). date: the comment's, local time (-05:00). comment: its id. scripts/speed_page.py draws this table.
 commit	date	pr	reserve_gb	prompt_tokens	prompt_s	prefill_tps	gen_tokens	gen_s	decode_tps	comment
 5fb4139	2026-12-21	189	0.75	30507	65.77	463.85	300	6.82	44.01	7923337288
 5fb4139	2026-12-21	189	0.75	30507	65.73	464.16	300	6.82	43.97	7923337288
@@ -41,6 +41,6 @@ dd53c37	2026-12-28	264	0.3	30507	54.33	561.55	300	6.00	50.02	8172765171
 0dee629	2026-12-29	282	0.3	30507	52.80	577.81	300	5.90	50.86	8209651844
 0dee629	2026-12-29	282	0.3	30507	52.79	577.89	300	5.87	51.14	8209651844
 0dee629	2026-12-29	282	0.3	30507	52.84	577.33	300	5.95	50.39	8209651844
-4fd0202	2026-12-31	325	0.3	30507	49.30	618.79	300	5.77	52.02	8244909872
-4fd0202	2026-12-31	325	0.3	30507	49.38	617.75	300	5.82	51.59	8244909872
-4fd0202	2026-12-31	325	0.3	30507	49.33	618.43	300	5.88	51.00	8244909872
+428c333	2026-12-31	325	0.3	30507	49.30	618.79	300	5.77	52.02	8244909872
+428c333	2026-12-31	325	0.3	30507	49.38	617.75	300	5.82	51.59	8244909872
+428c333	2026-12-31	325	0.3	30507	49.33	618.43	300	5.88	51.00	8244909872
