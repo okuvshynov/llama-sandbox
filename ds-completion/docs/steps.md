@@ -16912,3 +16912,12 @@ By the steps' numbers of tokens that is 3.4 us a router product (40 a step), 16 
 | compressor | 7.9 ms | 4.2 | 51.4 us | 26.1 |
 
 That is 0.24 ms a step, as expected, about 0.4%. The router gains half of what it does without the engine and loses 1 us at 2 tokens: its code is 1.5 to 3.3 KB, 0.9 to 1.8 before, and starts cold in every layer (step 402).
+
+**Speed** (`scripts/check.py speed`, one run): the held-out mean is 52.99 t/s, 53.11 in step 404's run: -0.2%, four prompts faster and four slower, by up to 2%. A gain of 0.4% cannot be told from that, so what shows
+it is the trace of the kernels alone; that it reaches the reply's time is not shown. The prompts: 151.7 / 381.1 / 596.4 t/s (149.3 / 371.3 / 593.8 before), whose kernel is the same: noise. No baseline is moved.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all checks passed (513 s) |
+| `scripts/check.py speed` | all checks passed (1724 s) |
