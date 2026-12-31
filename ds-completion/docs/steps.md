@@ -16752,3 +16752,45 @@ with the model's file would name the expert; it needs the engine still running.
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 402: kernel launches and the instruction cache
+
+**The question** (issue 309). A token is some 500 launches on die 0, of many different kernels. Every kernel fits in the instruction cache (32 KB, shared by neighbouring compute units), all together do not. Does a launch
+start with its code out of the cache, and what does that cost a token?
+
+**1. Without the engine** (`results/icache/icache.cpp`, 15 s; sclk 6): kernels of straight code that run it 0, 1 or 3 times, so that the first pass against a later one is the cost of
+a cold start. What it costs, in us, with one wave per SIMD (64 groups of 256), and with four:
+
+| code | the same kernel again | 8 in turns, code from the L2 | 8 in turns, code from HBM | four waves: from the L2, from HBM |
+|---|---|---|---|---|
+| 8 KB | 0.0 | 3.1 | 11.1 | 0.1, 3.3 |
+| 16 KB | 0.0 | 6.3 | 21.8 | |
+| 24 KB | 0.1 | 9.6 | 32.8 | 0.2, 8.8 |
+
+(Four waves: less the -0.5 us that the same kernel again gives there.) **The cache survives a launch**, so a kernel that follows itself starts warm. Else a cold start is 0.4 us per KB from the L2 and 1.4 from HBM, much less
+when other waves have work meanwhile. 48 KB misses on every pass, as it must in 32 KB.
+
+**2. The engine's kernels** (`run.sh`; cpp-matrix, 96 tokens, the fastest settings, under `rocprofv3`). A preloaded library launches each kernel again after the engine's own launch, with the same arguments, once
+its code is still in the cache or 32 KB of other code has just run; the data are cached the same in both. The reply is the same, byte for byte.
+
+| cold start, us | |
+|---|---|
+| the fp8 GEMVs, 2.8 to 12.4 KB | 2.0 to 10.9 |
+| the experts: `canon_gate_up`, `canon_down`, 9.7 KB each | 3.9, 2.6 |
+| the small kernels (`quant_act`, `hc_*`, `rms_norm`, `split_sum_m` ...), 0.2 to 2 KB | 0 to 1.1 |
+
+- The fp8 GEMVs cost the same from the L2 as "from HBM": they read more weights than the L2 holds, so probably their code is never in it when they start.
+- `router_kernel` (11 KB, one group) cannot be read from this: its repeat may land on other compute units, whose cache does not have it. In `bench-kernels` it cost up to 12 us from HBM.
+
+**3. Per token** (`cold.py`). A model of a 32 KB cache over the order of the launches has 339 of 507 cold, the large kernels nearly always. The engine's own launches say the same without the model: an fp8 GEMV or
+an expert kernel takes 1.8 to 9.6 us longer than its repeat right after it.
+
+**The cold launches cost 0.36 ms a token, 1.5% of it** (23.4 ms, traced); with the router's at 11 us, 0.47 ms and 2%. About 70% of the 0.36 are the fp8 GEMVs and the experts' two kernels. Die 0 also waits for others in a
+token, so not all of it would be gained.
+
+**Decision.** The engine is not changed. gfx906 has no instruction to fetch code ahead, and the order of the kernels is the model's. What is left is smaller code for the large kernels: half the size would give about 0.1 ms, under
+1% (an estimate), and their unrolled loops are what makes them fast. Worth remembering: code that is unrolled further costs a launch about 1 us per KB, which a benchmark that runs one kernel again and again does not show. Issue 309 is closed.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |
