@@ -244,6 +244,11 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   for (int t : target_layers) fprintf(stderr, " %d", t);
   fprintf(stderr, "; %.1f GB on GPU %d%s\n", (bytes + (size_t)n_layer * 165e6) / 1e9, rt.opt.gpu,
           in_pool ? ", its routed experts in the expert pool" : "");
+  if (const char* path = getenv("DS_DRAFT_SALIENCY_LOG")) {
+    saliency_log = fopen(path, "w");
+    if (!saliency_log) throw std::runtime_error("dspark: cannot write " + std::string(path));
+    fprintf(saliency_log, "# dspark saliency log v1\n# layer block_pos expert_id gate_value act_norm\n");
+  }
 }
 
 // The routed experts into the home die's pool: the same codes and scales as fp4_upload's (both
@@ -281,6 +286,7 @@ DSpark::~DSpark() {
   if (ev_ffn_in) (void)hipEventDestroy(ev_ffn_in);
   if (ev_routed) (void)hipEventDestroy(ev_routed);
   if (hidden_log) fclose(hidden_log);
+  if (saliency_log) fclose(saliency_log);
   if (!in_pool)  // (in a pool: the slots are the pool's)
     for (LayerW& w : L) {
       fp4_free(w.ex.gate);
@@ -491,6 +497,21 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
       k_add_parts(ysh + (size_t)j * E, parts, n_used, y + (size_t)j * E, E, s);
     }
     keep(l, 3, y);
+    if (saliency_log) {  // study: per routing decision, (layer, block_pos, expert_id, gate_value, ||expert_out||_2)
+      std::vector<int> h_ids((size_t)B * 8);
+      std::vector<float> h_rw((size_t)B * 8), h_yr((size_t)B * n_used * E);
+      CHECK(hipMemcpyAsync(h_ids.data(), rids, h_ids.size() * 4, hipMemcpyDeviceToHost, s));
+      CHECK(hipMemcpyAsync(h_rw.data(), rw, h_rw.size() * 4, hipMemcpyDeviceToHost, s));
+      CHECK(hipMemcpyAsync(h_yr.data(), yr, h_yr.size() * 4, hipMemcpyDeviceToHost, s));
+      CHECK(hipStreamSynchronize(s));
+      for (int j = 0; j < B; j++)
+        for (int i = 0; i < n_used; i++) {
+          const float* row = h_yr.data() + ((size_t)j * n_used + i) * E;
+          float norm = 0.0f;
+          for (int k = 0; k < E; k++) norm += row[k] * row[k];
+          fprintf(saliency_log, "%d %d %d %.6f %.6f\n", (int)l, j, h_ids[j * 8 + i], h_rw[j * 8 + i], sqrtf(norm));
+        }
+    }
     k_hc_post(y, hblk, f_post, f_comb, E, h2, s, B);
     std::swap(hblk, h2);
   }

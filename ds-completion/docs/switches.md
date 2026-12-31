@@ -45,6 +45,7 @@ Each prints a count of differences on stderr at exit; 0 is expected. Not for tim
 | variable | what it does | read in |
 |---|---|---|
 | `DS_DRAFT_TOKEN_LOG` | a file to write: per verify step the drafted and the emitted token ids | `apps/ds_completion.cpp` |
+| `DS_DRAFT_SALIENCY_LOG` | a file to write: per draft routing decision, `layer block_pos expert_id gate_value act_norm` (study: REAP-style expert saliency) | `src/dspark.cpp` |
 | `DS_SESSION` | the private file of the session check, in another place | `tests/session_check.py` |
 | `DS_BIN` | another `ds-completion` for the request test's header cases | `tests/requests_test.py` |
 | `DS_ATTN_DUMP`, `DS_ATTN_PER` | a file to write: the attention core's results; the tokens per launch in it (default 8) | `tools/bench_slices.cpp` |
