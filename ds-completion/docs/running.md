@@ -142,7 +142,7 @@ script's head.
 | | |
 |---|---|
 | `--profile` | where each step's time goes; 5-6% slower |
-| `--trace FILE` | a trace for ui.perfetto.dev; 8-10% slower. `scripts/trace_critpath.py` reads a generation step from it, `scripts/trace_prefill.py` a prompt |
+| `--trace FILE` | a trace for ui.perfetto.dev, written as the run ends; generation 5-8% slower, a long prompt hardly. About 35 KB per generated token. `scripts/trace_critpath.py` reads a generation step from it, `scripts/trace_prefill.py` a prompt |
 | `--record FILE` | the run as one JSON object: options, hashes, counters, times ([record.md](record.md)). One prompt only, not with `-i`. `--record-label key=value,...` names it. `scripts/run_matrix.py` makes many, `scripts/records.py` reads them |
 | `--token-log FILE` | per token a hash of its logits and how near the choice was to another token; `tests/token_diff.py LOG LOG` finds where two runs first differ. It holds the reply's token ids: as private as the reply |
 | `--no-token-record` | without these hashes and the line `# logits: ...` after each reply |
