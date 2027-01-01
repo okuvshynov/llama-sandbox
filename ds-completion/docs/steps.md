@@ -17011,10 +17011,25 @@ All 63 pairs of `fp8.txt` are faster. At 256 tokens three runs of a product are 
 
 That is 0.70 ms a step. **Expected:** about 1% in generation. In a long prompt about 0.5 ms of a unit's 16 ms of die 0 in a layer, so about 3% at 30,504 tokens.
 
+**Speed** (t/s; `scripts/check.py speed`, one run, against step 406's; the workstation with huge pages by hand, issue 188, means of 3):
+
+| | before | now | |
+|---|---|---|---|
+| generation, the held-out mean | 53.68 | 54.26 | +1.1%, all 8 prompts faster |
+| 30,504 tokens, `--prefill-load` | 598.4 | 609.1 | +1.8% |
+| 30,507, fastest | 618.8 | 633.8 | +2.4% |
+| 30,507, fastest, the workstation | 621.6 | 637.4 | +2.5%; its three runs are within 0.1% |
+| the reply after it, 300 tokens, the workstation | 52.0 | 52.6 | +1.1%; the runs overlap |
+| 6,106 and 1,989, `--prefill-load` | 378.1, 151.3 | 375.3, 145.4 | inside what these prompts move by |
+
+The long prompt's gain on the workstation is 1.21 s, 0.50 ms a unit in each of the 20 layers that run the whole prompt: what was expected. Generation's is under the 2% one run can tell, but it is the trace's. Against the stored
+baseline generation is +3.9% (steps 403 to 407) and the prompt of 30,504 tokens +2.6%: the baselines move in a change of their own.
+
 **Decision:** kept. The same loops are left in the attention core's scores, the quantization of activations and the experts' kernels, mostly over 32 lanes; not measured.
 
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `bench-fp8 --bitwise`, `bench-kernels --bitwise` | all bit-identical |
-| `scripts/check.py default`, `speed` | running |
+| `scripts/check.py default` | all checks passed (516 s) |
+| `scripts/check.py speed` | all checks passed (1736 s) |
