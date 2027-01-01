@@ -17256,10 +17256,13 @@ The speed check's verdicts against the stored baselines:
 | prompt p20000 (6,106 tokens) | 377.27 t/s | 378.47 | -0.3%, within 2% |
 | prompt p30k (30,504 tokens) | 614.74 t/s | 609.11 | +0.9%, within 2% |
 
-**Decision.** The fp8 path is correct (every reply bit-identical) and the draft is 5.9% shorter, but the draft is a small part of a verify step — the main model's forward dominates — so the end-to-end speed is unchanged within noise. The acceptance rate does not move: at rank 256 the fp8 rounding rarely flips an argmax. Keep the switch off by default; the 33 MB a draft call saved is not worth a behavior change until a use for it appears. A next step could quantize `markov_w1` too (the gather, 512 B a position) and skip the `rt.quant` launch by gathering straight into the fp8 activation format.
+**The session** (`data/check/session-20270101-151853/`, 2,059 s). The real session of 41 requests to 257,000 tokens of context: **41 of 41 replies the logged ones**, their 59,326 tokens with the logits of the correct run. The replies take 1,398.0 s against the previous run's 1,403.4 s (42.44 t/s against 42.27): -0.4%, within noise. The longest reply (11,335 tokens at 225,867 tokens of context) is the logged one too.
+
+**Decision.** The fp8 path is correct (every reply bit-identical, also at 257,000 tokens of context) and the draft is 5.9% shorter, but the draft is a small part of a verify step — the main model's forward dominates — so the end-to-end speed is unchanged within noise. The acceptance rate does not move: at rank 256 the fp8 rounding rarely flips an argmax. Keep the switch off by default; the 33 MB a draft call saved is not worth a behavior change until a use for it appears. A next step could quantize `markov_w1` too (the gather, 512 B a position) and skip the `rt.quant` launch by gathering straight into the fp8 activation format.
 
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed |
 | `scripts/check.py default` with `DS_MARKOV_FP8=1` | all checks passed (513 s): every reply the stored one |
 | `scripts/check.py speed` with `DS_MARKOV_FP8=1` | all checks passed (1,738 s): generation +0.9%, prompts -1.4% to +0.9%, all within noise |
+| `scripts/check.py session` with `DS_MARKOV_FP8=1` | all checks passed (2,059 s): 41 of 41 replies the logged ones at 257,000 tokens; replies -0.4%, within noise |
