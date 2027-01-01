@@ -63,7 +63,7 @@ The server adds nothing measurable per token (steps 152-154).
 | of 1,228 tokens (with its experts loaded, as from 700 on) | 9.0 s |
 | of 3,114 tokens | 10.3 s: the loads set the time, not the length ([issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274)) |
 | of 30,000 tokens | about a minute |
-| a real session: 41 requests, to 257,000 tokens of context | 198,000 new prompt tokens in 535 s, 59,000 tokens of replies in 1,470 s (step 404) |
+| a real session: 41 requests, to 257,000 tokens of context | 198,000 new prompt tokens in 523 s, 59,000 tokens of replies in 1,403 s (step 409) |
 | accepting a request | 12-54 ms at 15,000-153,000 tokens of context (step 395) |
 
 A request that goes on from the last one runs only its new tokens, and a new conversation can start from a saved point

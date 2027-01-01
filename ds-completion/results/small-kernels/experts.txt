@@ -1,0 +1,33 @@
+# results/small-kernels/experts.cpp and topk.cpp, us, the best of two runs; sclk 6, 2027-01-01. before: commit a81edf2; after: step 409. Every column has the same bits
+# a die's experts. tried: the exchange of step 407 alone; the sums of the tokens present only; both (after); and a token's activations asked for with the weights; and each next token's ahead
+tokens	pairs	before	exchange	present	after	with_weights	ahead
+1	6	228.0	227.3	224.6	223.8	223.5	248.7
+1	1	68.2	67.8	67.1	67.0	66.6	77.3
+2	12	432.7	430.7	426.5	423.4	424.6	470.1
+2	3	135.1	134.0	132.6	132.2	132.0	150.5
+4	24	849.6	842.9	835.5	828.6	829.0	929.3
+4	8	308.4	306.1	302.8	301.4	301.6	338.4
+6	36	1105.2	1097.1	1088.6	1081.3	1081.8	1235.2
+6	16	516.6	513.7	509.4	505.8	506.6	579.6
+16	96	2592.3	2575.0	2562.4	2546.7	2550.9	2940.3
+16	38	1230.3	1223.5	1213.3	1203.6	1204.9	1384.5
+64	384	7976.3	7965.1	7997.7	7922.4	7939.9	8909.2
+64	125	3206.1	3182.5	3188.7	3154.5	3155.0	3648.8
+256	1536	28665.9	28583.8	28780.8	28543.4	28570.0	30837.9
+256	524	10987.4	10939.2	11023.3	10907.8	10927.3	12435.0
+# the router's top 6 (empty: a launch of an empty kernel). tried: the exchange of step 407 for best, expert and score; only the best exchanged, by __shfl; by DPP moves; and the four 16s by lane reads (after)
+tokens	case	before	exchange	best_shfl	best_dpp	after
+0	empty	1.4	1.4	1.4	1.4	1.4
+1	warm	10.9	9.7	8.5	7.7	7.2
+1	cold	14.4	13.1	10.9	10.3	10.1
+6	warm	10.8	9.6	8.4	7.6	7.2
+6	cold	13.8	12.6	10.8	9.9	9.8
+256	warm	11.2	10.1	8.8	8.0	7.6
+256	cold	14.1	12.6	11.1	10.1	10.1
+# in the engine: kernel traces of results/verify-gemm/trace.sh (cpp-matrix, 96 tokens), ms in the reply; the same reply and logits. A second trace of step 409 had 24 verify steps, not 23, and is left out
+kernel	die	launches	step_408	step_409
+router_kernel	0	989	13.6	9.7
+canon_gate_up + canon_down	0	1978	126.8	125.4
+canon_gate_up + canon_down	1	1840	198.2	199.8
+canon_gate_up + canon_down	2	1840	197.7	198.3
+canon_gate_up + canon_down	3	1840	183.3	178.3
