@@ -1,6 +1,7 @@
 #include <stdexcept>
 #include <string>
 #include "fp8_gemv.h"
+#include "lanes.h"
 
 #include <cstdlib>
 
@@ -129,8 +130,7 @@ __global__ void __launch_bounds__(256) fp8_gemv_kernel(const uint8_t* __restrict
 #pragma unroll
     for (int m = 0; m < M; m++) {
       float v = acc[i][m];
-#pragma unroll
-      for (int o = LPR / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      v = lane_sum<LPR>(v);
       if (live && l == 0) y[(size_t)m * N + row0 + i] = v;
     }
 }
@@ -210,8 +210,7 @@ __global__ void __launch_bounds__(256) fp8_gemv_lds_kernel(const uint8_t* __rest
 #pragma unroll
     for (int m = 0; m < M; m++) {
       float v = acc[i][m];
-#pragma unroll
-      for (int o = LPR / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      v = lane_sum<LPR>(v);
       if (live && l == 0) y[(size_t)m * N + row0 + i] = v;
     }
 }
@@ -295,8 +294,7 @@ __global__ void __launch_bounds__(256) fp8_gemv_virt_kernel(const uint8_t* __res
 #pragma unroll
         for (int s = 0; s < o; s++) acc[s][i][m] += acc[s + o][i][m];
       float v = acc[0][i][m];
-#pragma unroll
-      for (int o = P / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      v = lane_sum<P>(v);
       if (live && l == 0) y[(size_t)m * N + row0 + i] = v;
     }
 }
@@ -400,8 +398,7 @@ __global__ void __launch_bounds__(256, MINB) fp8_gemm_kernel(const uint8_t* __re
 #pragma unroll
     for (int m = 0; m < MT; m++) {
       float v = acc[i][m];
-#pragma unroll
-      for (int o = LPR / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      v = lane_sum<LPR>(v);
       if (live && l == 0 && m < mc) y[(size_t)(m0 + m) * N + row0 + i] = v;
     }
 }
@@ -484,8 +481,7 @@ __global__ void __launch_bounds__(256) fp8_gemm_virt_kernel(const uint8_t* __res
 #pragma unroll
         for (int s = 0; s < o; s++) acc[s][i][m] += acc[s + o][i][m];
       float v = acc[0][i][m];
-#pragma unroll
-      for (int o = P / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      v = lane_sum<P>(v);
       if (live && l == 0 && m < mc) y[(size_t)(m0 + m) * N + row0 + i] = v;
     }
 }
@@ -611,8 +607,7 @@ __global__ void __launch_bounds__(AH_NT) fp8_gemm_ahead_kernel(const uint8_t* __
 #pragma unroll
     for (int m = 0; m < MT; m++) {
       float v = acc[0][i][m] + acc[1][i][m];  // the tree's level 32 lanes apart
-#pragma unroll
-      for (int o = P / 2; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
+      v = lane_sum<P>(v);
       if (live && l == 0 && m < mc) y[(size_t)(m0 + m) * N + row0 + i] = v;
     }
 }

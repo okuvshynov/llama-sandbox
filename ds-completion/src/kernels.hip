@@ -1,6 +1,7 @@
 #include "kernels.h"
 #include "row_hash.h"
 #include "fp8_gemv.h"
+#include "lanes.h"
 
 #include <stdexcept>
 #include <string>
@@ -9,11 +10,7 @@
 
 // ================================================================== helpers
 
-__device__ inline float warp_sum(float v) {
-#pragma unroll
-  for (int o = 32; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
-  return v;
-}
+__device__ inline float warp_sum(float v) { return lane_sum<64>(v); }
 
 // sum over the block (blockDim.x a multiple of 64, <= 1024); every thread gets the result
 __device__ inline float block_sum(float v) {
@@ -145,14 +142,6 @@ __global__ void gemv_partial_kernel(const T* W, int N, int K, int ST, int chunk,
   if (lane == 0) partial[(size_t)blockIdx.y * N + row] = acc;
 }
 
-__global__ void split_sum_kernel(const float* partial, int N, int splits, float* y) {
-  const int n = blockIdx.x * blockDim.x + threadIdx.x;
-  if (n >= N) return;
-  float v = 0;
-  for (int s = 0; s < splits; s++) v += partial[(size_t)s * N + n];
-  y[n] = v;
-}
-
 // the compressor's 512 x 5120 f32 has 2048 waves (stall_split, fp8_gemv.h): up to 3 inputs its work
 // is shorter than that launch's ~48 us, so it goes out as two launches (the same rows, the same bits)
 static int gemv_split(int nx, int ny, int M) { return M <= 3 ? stall_split(nx, ny, 4) : nx; }
@@ -172,13 +161,15 @@ static KChunks k_chunks(int N, int K, int step) {
   return {cdiv(K, chunk), chunk};
 }
 
+static void split_sum(const float* partial, int N, int splits, int M, float* y, hipStream_t s);  // below
+
 template <typename T, int VEC>
 static void gemv(const T* W, int N, int K, int ST, const float* x, float* y, float* partial, hipStream_t s) {
   const auto [splits, chunk] = k_chunks(N, K, 64 * VEC);
   const int nx = cdiv(N, 4), b1 = gemv_split(nx, splits, 1);
   gemv_partial_kernel<T, VEC><<<dim3(b1, splits), 256, 0, s>>>(W, N, K, ST ? ST : K, chunk, 0, x, partial);
   if (b1 < nx) gemv_partial_kernel<T, VEC><<<dim3(nx - b1, splits), 256, 0, s>>>(W, N, K, ST ? ST : K, chunk, b1, x, partial);
-  split_sum_kernel<<<cdiv(N, 256), 256, 0, s>>>(partial, N, splits, y);
+  split_sum(partial, N, splits, 1, y, s);
 }
 
 // M inputs: the same splits and lane order as gemv_partial_kernel, one accumulator per input
@@ -214,12 +205,28 @@ __global__ void gemv_partial_m_kernel(const T* W, int N, int K, int ST, int chun
     }
 }
 
+// a row's chunks into its result, per input; B chunks are read together (one after another each waits for memory, step 407), added in their order
+template <int B>
 __global__ void split_sum_m_kernel(const float* partial, int N, int splits, float* y) {
   const int n = blockIdx.x * blockDim.x + threadIdx.x, m = blockIdx.y;
   if (n >= N) return;
+  partial += (size_t)m * splits * N + n;
   float v = 0;
-  for (int s = 0; s < splits; s++) v += partial[((size_t)m * splits + s) * N + n];
+  for (int s = 0; s < splits; s += B) {
+    float a[B];
+#pragma unroll
+    for (int b = 0; b < B; b++) a[b] = partial[(size_t)min(s + b, splits - 1) * N];
+#pragma unroll
+    for (int b = 0; b < B; b++)
+      if (s + b < splits) v += a[b];
+  }
   y[(size_t)m * N + n] = v;
+}
+
+static void split_sum(const float* partial, int N, int splits, int M, float* y, hipStream_t s) {
+  const dim3 grid(cdiv(N, 256), M);
+  if (splits > 1) split_sum_m_kernel<8><<<grid, 256, 0, s>>>(partial, N, splits, y);
+  else split_sum_m_kernel<1><<<grid, 256, 0, s>>>(partial, N, splits, y);
 }
 
 // The head (bf16, many rows, one K chunk; README step 62): the block's waves share each step's
@@ -289,7 +296,7 @@ static void gemv_m(const T* W, int N, int K, int ST, const float* x, int M, floa
       const bool ok = M == 8 ? gemv_head_launch<2, 16>((const uint16_t*)W, N, K, ST, x, M, partial, s)
                              : gemv_head_launch<2, 8>((const uint16_t*)W, N, K, ST, x, M, partial, s);
       if (ok) {
-        split_sum_m_kernel<<<dim3(cdiv(N, 256), M), 256, 0, s>>>(partial, N, 1, y);
+        split_sum(partial, N, 1, M, y, s);
         return;
       }
     }
@@ -308,7 +315,7 @@ static void gemv_m(const T* W, int N, int K, int ST, const float* x, int M, floa
       default: throw std::runtime_error("gemv_m: M = " + std::to_string(M));
     }
   }
-  split_sum_m_kernel<<<dim3(cdiv(N, 256), M), 256, 0, s>>>(partial, N, splits, y);
+  split_sum(partial, N, splits, M, y, s);
 }
 
 // f32, a matrix of many rows or more than 8 inputs (a prompt's unit in one launch, step 404; a verify step's router and compressor, step 405).
@@ -368,7 +375,7 @@ void k_gemv_f32_m(const float* W, int N, int K, const float* x, int M, float* y,
 #undef CASE
       default: gemm_f32_partial_kernel<8, 4><<<dim3(cdiv(N, GM_WAVES * 4), cdiv(M, 8), splits), 64 * GM_WAVES, 0, s>>>(W, N, K, stride ? stride : K, chunk, splits, M, x, partial);
     }
-    split_sum_m_kernel<<<dim3(cdiv(N, 256), M), 256, 0, s>>>(partial, N, splits, y);
+    split_sum(partial, N, splits, M, y, s);
     return;
   }
   for (int m0 = 0; m0 < M; m0 += 8) gemv_m<float, 4>(W, N, K, stride, x + (size_t)m0 * K, std::min(8, M - m0), y + (size_t)m0 * N, partial, s);
@@ -424,10 +431,6 @@ void k_rope_step(float* x, int M, int n_heads, int head_dim, int rope_dim, const
 // four copies with the input mix of the sublayer before (pre0). One launch for both, because both need every value of the stream h: read once, all loads of
 // a thread together (step 406). The sums are written as fmaf: left to the compiler, the first two terms can be fused either way round, with other bits.
 // The Sinkhorn runs on 16 lanes of wave 0 (lane = j * 4 + k: row j = source copy, column k = destination copy); its exchanges between lanes are DPP moves
-template <int CTRL> __device__ inline float lane_move(float v) {
-  return __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), CTRL, 0xf, 0xf, true));
-}
-constexpr int DPP_XOR1 = 0xB1, DPP_XOR2 = 0x4E, DPP_ROR4 = 0x124, DPP_ROR8 = 0x128, DPP_ROR12 = 0x12C;  // quad_perm [1,0,3,2], [2,3,0,1]; row_ror
 
 template <int PER>  // stream elements per thread and copy: n = PER * 1024
 __global__ void hc_split_pre_kernel(const float* h, int n, const float* mixes, const float* scale, const float* base, const float* pre0, const float* w,
@@ -475,8 +478,7 @@ __global__ void hc_split_pre_kernel(const float* h, int n, const float* mixes, c
   float c = mc * r * sc + bc;
   auto row_sum = [&](float u) { u += lane_move<DPP_XOR1>(u); u += lane_move<DPP_XOR2>(u); return u; };
   auto col_sum = [&](float u) {
-    const float up = lane_move<DPP_ROR12>(u), down = lane_move<DPP_ROR4>(u);  // lane ^ 4 is 4 lanes up or 4 down
-    u += t & 4 ? down : up;
+    u += lane_xor4(u);
     u += lane_move<DPP_ROR8>(u);
     return u;
   };

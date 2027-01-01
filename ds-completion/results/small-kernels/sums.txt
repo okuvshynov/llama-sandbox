@@ -1,0 +1,7 @@
+# results/small-kernels/sums.py on traces of results/verify-gemm/trace.sh: cpp-matrix, 96 tokens, 23 verify steps, release 1214, sclk 6, 2027-01-01; the same reply
+# before: step 406's engine; after: step 407's
+kernels	launches	ms	launches	ms
+the chunks' sum (split_sum)	3409	23.4	3409	18.0
+fp8 products	8050	432.4	8050	427.7
+f32 and bf16 products	3408	86.8	3408	80.9
+everything else	31771	436.0	31771	436.4
