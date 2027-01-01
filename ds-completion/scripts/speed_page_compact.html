@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Speed — compact</title>
-<!-- the single-screen template of scripts/speed_page.py --compact: four line charts on one shared X axis
-     (commit order), no table, no notes. Each series shows only the commits where the measurement exists. -->
+<!-- the single-screen template of scripts/speed_page.py --compact: four charts on one shared X axis
+     (commit order), no table, no notes. Each series shows only the commits where the measurement exists.
+     The fixed-prompt chart uses two Y axes (prompt left, generation right); the session chart is a
+     stacked area (prompts + generation = total seconds). -->
 <style>
 :root {
   --bg: #f7f7f4; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
@@ -53,6 +55,12 @@ function moveTip(ev) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = 
 const stepAt = {};
 DATA.steps.forEach(([o, s]) => { stepAt[o] = s; });
 
+function yScale(maxV) {
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500].find(s => maxV / s <= 5) || 5000;
+  const top = Math.ceil(Math.max(1, maxV) / step) * step;
+  return {step, top};
+}
+
 function drawChart(chart, container) {
   const section = document.createElement("section");
   section.innerHTML = `<h2>${esc(chart.title)}</h2><div class="legend">${chart.series.map(s =>
@@ -61,19 +69,24 @@ function drawChart(chart, container) {
   const box = section.querySelector(".fit");
   const svg = el("svg", {role: "img", "aria-label": chart.title}, box);
 
+  const hasRight = chart.series.some(s => s.axis === 'right');
   const W = Math.max(280, Math.floor(box.clientWidth || 600)), H = 220;
-  const L = 40, R = 16, T = 10, B = 12;
+  const L = 40, R = hasRight ? 44 : 16, T = 10, B = 12;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const plotW = W - L - R, plotH = H - T - B;
   const xMin = DATA.xMin, xMax = DATA.xMax, xSpan = Math.max(1, xMax - xMin);
   const x = o => L + plotW * (o - xMin) / xSpan;
 
-  // Y scale from all series in this chart
-  const allVals = chart.series.flatMap(s => s.points.map(p => p[1]));
-  const maxV = Math.max(1, ...allVals);
-  const yStep = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500].find(s => maxV / s <= 5) || 5000;
-  const top = Math.ceil(maxV / yStep) * yStep;
-  const y = v => T + plotH * (1 - v / top);
+  // Y scales: left axis for series without a 'right' axis, right axis for those with it
+  const leftSeries = chart.series.filter(s => s.axis !== 'right');
+  const rightSeries = chart.series.filter(s => s.axis === 'right');
+  const leftVals = leftSeries.flatMap(s => s.points.map(p => p[1]));
+  const rightVals = rightSeries.flatMap(s => s.points.map(p => p[1]));
+  const left = yScale(Math.max(1, ...leftVals));
+  const right = hasRight ? yScale(Math.max(1, ...rightVals)) : null;
+  const yL = v => T + plotH * (1 - v / left.top);
+  const yR = right ? v => T + plotH * (1 - v / right.top) : yL;
+  const yFor = s => s.axis === 'right' ? yR : yL;
 
   // release switch: dashed vertical line
   if (DATA.releaseAt != null && DATA.releaseAt > xMin && DATA.releaseAt < xMax) {
@@ -81,15 +94,22 @@ function drawChart(chart, container) {
     el("line", {x1: rx, x2: rx, y1: T, y2: T + plotH, stroke: css("--ink-2"), "stroke-width": 1, "stroke-dasharray": "4 3", opacity: 0.5}, svg);
   }
 
-  // grid + Y labels
-  for (let v = 0; v <= top; v += yStep) {
-    el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v ? css("--grid") : css("--axis"), "stroke-width": 1}, svg);
-    el("text", {x: L - 5, y: y(v) + 3.5, "text-anchor": "end", "font-size": 10, fill: css("--muted")}, svg).textContent = v;
+  // grid + left Y labels (grid follows the left axis)
+  for (let v = 0; v <= left.top; v += left.step) {
+    el("line", {x1: L, x2: W - R, y1: yL(v), y2: yL(v), stroke: v ? css("--grid") : css("--axis"), "stroke-width": 1}, svg);
+    el("text", {x: L - 5, y: yL(v) + 3.5, "text-anchor": "end", "font-size": 10, fill: css("--muted")}, svg).textContent = v;
+  }
+  // right Y labels
+  if (right) {
+    for (let v = 0; v <= right.top; v += right.step) {
+      el("text", {x: W - R + 5, y: yR(v) + 3.5, "text-anchor": "start", "font-size": 10, fill: css("--muted")}, svg).textContent = v;
+    }
   }
 
   // draw each series: line through existing points + dots
   chart.series.forEach(s => {
     if (!s.points.length) return;
+    const y = yFor(s);
     const sorted = [...s.points].sort((a, b) => a[0] - b[0]);
     const d = sorted.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + "," + y(p[1]).toFixed(1)).join("");
     el("path", {d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round"}, svg);
@@ -110,10 +130,79 @@ function drawChart(chart, container) {
   });
 }
 
+function drawStackedChart(chart, container) {
+  const section = document.createElement("section");
+  section.innerHTML = `<h2>${esc(chart.title)}</h2><div class="legend">${chart.series.map(s =>
+    `<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")}</div><div class="fit"></div>`;
+  container.appendChild(section);
+  const box = section.querySelector(".fit");
+  const svg = el("svg", {role: "img", "aria-label": chart.title}, box);
+
+  const W = Math.max(280, Math.floor(box.clientWidth || 600)), H = 220;
+  const L = 40, R = 16, T = 10, B = 12;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const plotW = W - L - R, plotH = H - T - B;
+  const xMin = DATA.xMin, xMax = DATA.xMax, xSpan = Math.max(1, xMax - xMin);
+  const x = o => L + plotW * (o - xMin) / xSpan;
+
+  // collect all x positions and each series' value at each (0 if absent)
+  const xSet = new Set();
+  chart.series.forEach(s => s.points.forEach(p => xSet.add(p[0])));
+  const xs = [...xSet].sort((a, b) => a - b);
+  const valAt = (s, o) => { const p = s.points.find(p => p[0] === o); return p ? p[1] : 0; };
+
+  // cumulative stacks: at each x, series[i] sits on top of series[0..i-1]
+  const totals = xs.map(o => chart.series.reduce((sum, s) => sum + valAt(s, o), 0));
+  const maxTotal = Math.max(1, ...totals);
+  const {step: yStep, top} = yScale(maxTotal);
+  const y = v => T + plotH * (1 - v / top);
+
+  // release switch
+  if (DATA.releaseAt != null && DATA.releaseAt > xMin && DATA.releaseAt < xMax) {
+    const rx = x(DATA.releaseAt);
+    el("line", {x1: rx, x2: rx, y1: T, y2: T + plotH, stroke: css("--ink-2"), "stroke-width": 1, "stroke-dasharray": "4 3", opacity: 0.5}, svg);
+  }
+
+  // grid + Y labels
+  for (let v = 0; v <= top; v += yStep) {
+    el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v ? css("--grid") : css("--axis"), "stroke-width": 1}, svg);
+    el("text", {x: L - 5, y: y(v) + 3.5, "text-anchor": "end", "font-size": 10, fill: css("--muted")}, svg).textContent = v;
+  }
+
+  // draw stacked areas: series[0] at the bottom, each next on top
+  const cumAt = xs.map(() => 0);
+  chart.series.forEach(s => {
+    const upper = xs.map((o, i) => cumAt[i] + valAt(s, o));
+    // area path: forward along the upper edge, backward along the lower edge
+    const top_ = xs.map((o, i) => (i ? "L" : "M") + x(o).toFixed(1) + "," + y(upper[i]).toFixed(1)).join("");
+    const bot = xs.map((o, i) => "L" + x(o).toFixed(1) + "," + y(cumAt[i]).toFixed(1)).reverse().join("");
+    el("path", {d: top_ + bot + "Z", fill: css(s.color), opacity: 0.35, stroke: "none"}, svg);
+    // line on the upper edge
+    el("path", {d: top_, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round"}, svg);
+    // dots + tooltips at each x where this series has a value
+    xs.forEach((o, i) => {
+      if (!s.points.some(p => p[0] === o)) return;
+      el("circle", {cx: x(o), cy: y(upper[i]), r: 3, fill: css(s.color), stroke: css("--surface"), "stroke-width": 1.5}, svg);
+      const hit = el("circle", {cx: x(o), cy: y(upper[i]), r: 10, fill: "transparent"}, svg);
+      hit.addEventListener("mouseenter", ev => {
+        const rows = chart.series.map(s2 =>
+          `<div><i style="background:var(${s2.color})"></i>${esc(s2.name)}: <b>${fx(valAt(s2, o), 1)}</b> ${esc(chart.unit)}</div>`
+        ).join("");
+        tip.innerHTML = `<div><b>step ${esc(stepAt[o] || o)}</b></div>` + rows +
+          `<div style="border-top:1px solid var(--grid);margin-top:3px;padding-top:3px">total: <b>${fx(totals[i], 1)}</b> ${esc(chart.unit)}</div>`;
+        tip.hidden = false; moveTip(ev);
+      });
+      hit.addEventListener("mousemove", moveTip);
+      hit.addEventListener("mouseleave", () => { tip.hidden = true; });
+    });
+    xs.forEach((o, i) => { cumAt[i] = upper[i]; });
+  });
+}
+
 function drawAll() {
   const grid = document.getElementById("grid");
   grid.innerHTML = "";
-  DATA.charts.forEach(c => drawChart(c, grid));
+  DATA.charts.forEach(c => (c.type === 'stacked' ? drawStackedChart : drawChart)(c, grid));
 }
 drawAll();
 let lastW = 0;
