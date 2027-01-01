@@ -17060,6 +17060,19 @@ At 16 tokens, a size that is rare, it is between -1.1% and +1.9%.
 
 **Expected:** 0.5% in generation, under what a speed run can tell. In a long prompt 0.3 to 0.4 ms a unit and layer: 1.5 to 2% at 30,504 tokens.
 
+**Speed** (t/s; `scripts/check.py speed`, one run, against step 407's; the workstation with huge pages by hand, issue 188, means of 3):
+
+| | before | now | |
+|---|---|---|---|
+| generation, the held-out mean | 54.26 | 54.54 | +0.5%, 7 of 8 prompts faster |
+| 30,504 tokens, `--prefill-load` | 609.1 | 613.0 | +0.6% |
+| 30,507, fastest | 633.8 | 636.5 | +0.4% |
+| 30,507, fastest, the workstation | 637.4 | 642.7 | +0.8%; its three runs are within 0.1% |
+| the reply after it, 300 tokens, the workstation | 52.6 | 53.2 | +1.2%; the runs do not overlap |
+
+The long prompt's gain is half or less of what was expected: 0.40 s on the workstation. The estimate took 640 keys a token in every layer; a layer with fewer keys saves less (30 us a launch at 328 keys, 94 at 640).
+Generation's gain is the trace's, and under what one run can tell. No baseline moves.
+
 **Tried, not kept:** the tiles of `attn_partial_kernel` loaded together (-2% at most, +9% at worst); its keys read straight from memory with 1 to 8 heads a thread (faster at some sizes, up to 3 times slower at others).
 
 **Left:** the prompt's pair of kernels, in smaller blocks with 16 parts of a key loaded together, would take about 258 us for 6 tokens at 640 keys where the split kernels now take 311, and about the same at 4 tokens or with few keys. It needs a second shape of both kernels and a rule for which to run.
@@ -17067,4 +17080,5 @@ At 16 tokens, a size that is rare, it is between -1.1% and +1.9%.
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
-| `scripts/check.py default`, `speed` | running |
+| `scripts/check.py default` | all checks passed (517 s) |
+| `scripts/check.py speed` | all checks passed (1732 s) |
