@@ -43,6 +43,7 @@ The stats files cover the whole process, the load included. These read a trace f
 | | |
 |---|---|
 | `scripts/kernel_trace.py prof/k_kernel_trace.csv TOKENS` | a prompt (run it with `-n 1`; TOKENS: the prompt's): per die and stream the launches and time, die 0's kernels by total. `--sizes`: by grid; `--idle`: the idle time in front of each kernel |
+| `scripts/trace_cover.py T.json prof/k_kernel_trace.csv` | a run with `--trace T.json` too: which kernels ran in which span of the trace, and which in none. For a change that moves work to another die or stream: without a span that die looks idle |
 | `results/rocprof/busy.py prof/k_kernel_trace.csv TOKENS` | a reply (TOKENS: the reply's): each die's busy share, die 0's largest kernels, its idle gaps by length and between which kernels they are |
 | `results/rocprof/gap_calls.py prof/r AFTER BEFORE` | of a `--runtime-trace`: the HIP calls during die 0's gaps between two kernels. It adds up all threads, the expert loader's too, so more than 100% is possible |
 | `results/long-profile/replay.py OUT --mode rocprof` | a long conversation under the profiler; `gpu.py` and `gaps.py` there read it |
@@ -83,6 +84,8 @@ measure with ordinary runs.
 
 - **A profiled run is not a timing.** A reply is about 10% slower, a prompt 2-8%, with `--runtime-trace` more.
 - **HIP calls look slow:** a launch takes about 8 us on the host for 2.4 without it. Count them, do not time them.
+- **A `--trace` made under the profiler** has die 0's row some 200 us late in a verify step, so a die's head seems to start before die 0
+  staged its input. Without the profiler it does not.
 - **A copy from or to host memory is not a kernel** and shows as idle time in a kernel trace.
 - **Two streams on one die delay each other** more than without it. In step 223 two idle times stood out: one was real, the copies of the
   residual stream; the other was the profiler's and is not there in an ordinary run. Repeat a finding without the profiler before acting on it.

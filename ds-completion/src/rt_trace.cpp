@@ -100,6 +100,7 @@ void Runtime::set_trace(const std::string& path) {
     CHECK(hipEventCreate(&t.base));
   }
   CHECK(hipSetDevice(opt.gpu));
+  if (split_head) trace_split_head();
 }
 
 void Runtime::trace_host(const char* name, Clock::time_point a, Clock::time_point b, int tid, const std::string& args) {
@@ -114,6 +115,83 @@ hipEvent_t Runtime::trace_ev(DieTrace& t) {
     t.pool.push_back(e);
   }
   return t.pool[t.used++];
+}
+
+hipEvent_t Runtime::trace_begin(int die) {
+  if (trace_path.empty()) return nullptr;
+  DieTrace& t = die == kGather ? gather_trace : die_trace[die];
+  hipEvent_t e = trace_ev(t);
+  CHECK(hipEventRecord(e, die == kGather ? s_gather : t.st));
+  return e;
+}
+
+void Runtime::trace_end(int die, hipEvent_t a, const std::string& name) {
+  if (!a) return;
+  const hipEvent_t b = trace_begin(die);
+  DieTrace::Span sp{-1, a, b, ""};
+  sp.kind = DieTrace::other, sp.die = die, sp.name = name;
+  (die == kGather ? gather_trace : die_trace[die]).spans.push_back(sp);
+}
+
+// the home die's own part is the main stream's group "head"
+void Runtime::trace_split_head() {
+  split_head->on_span = [this, open = std::map<std::pair<int, bool>, hipEvent_t>()](int dev, bool gathering, bool begin) mutable {
+    int die = kGather;
+    for (size_t i = 0; i < dies.size() && !gathering; i++)
+      if (dies[i].dev == dev) die = (int)i;
+    hipEvent_t& a = open[{dev, gathering}];
+    if (begin) a = trace_begin(die);
+    else trace_end(die, a, std::string(trace_drafting ? "draft.head" : "head") + (gathering ? ": rows of GPU " + std::to_string(dev) : ""));
+  };
+}
+
+// every span recorded since the last call. The home die's streams are placed by one of its events
+// whose time on the host's clock is known, the other dies' by their own (trace_step_begin)
+void Runtime::trace_spans(hipEvent_t home_ev, double home_us, std::vector<TraceBlock>* blocks) {
+  auto add = [&](DieTrace& t, hipEvent_t base, double base_us, int tid) {  // (current device = the stream's)
+    for (const DieTrace::Span& sp : t.spans) {
+      float a, d;
+      CHECK(hipEventSynchronize(sp.b));
+      CHECK(hipEventElapsedTime(&a, base, sp.a));
+      CHECK(hipEventElapsedTime(&d, sp.a, sp.b));
+      std::string name = sp.kind == DieTrace::experts    ? "experts"
+                         : sp.kind == DieTrace::rows_out ? "rows to the host"
+                         : sp.kind == DieTrace::rows_in  ? "rows of GPU " + std::to_string(dies[sp.die].dev)
+                                                         : sp.name;
+      if (sp.L >= 0) name += " L" + std::to_string(sp.L) + (sp.half < 0 ? "" : sp.half ? " B" : " A");
+      if (blocks && sp.unit >= 0) blocks->push_back({trace_evs.size(), sp.unit, sp.die, sp.kind, sp.issued_us});
+      trace_evs.push_back({name, tid, base_us + a * 1000.0, d * 1000.0, sp.args});
+    }
+    t.spans.clear();
+  };
+  for (size_t i = 0; i < die_trace.size(); i++) {
+    CHECK(hipSetDevice(dies[i].dev));
+    if (dies[i].st) add(die_trace[i], die_trace[i].base, die_trace[i].base_us, 10 + (int)i);
+    else add(die_trace[i], home_ev, home_us, 10 + (int)i);
+  }
+  CHECK(hipSetDevice(opt.gpu));
+  add(gather_trace, home_ev, home_us, kTraceGather);
+}
+
+void Runtime::trace_home(const char* name) {
+  if (trace_path.empty()) return;
+  home_marks.emplace_back(name, trace_ev(home_trace));
+  CHECK(hipEventRecord(home_marks.back().second, s));
+}
+
+void Runtime::trace_home_done() {
+  if (home_marks.empty()) return;
+  const double end = trace_us();  // the last mark's time: the host was waiting for it
+  double at = 0;
+  for (size_t i = 0; i < home_marks.size(); i++) {
+    float ms;
+    CHECK(hipEventElapsedTime(&ms, home_marks[i].second, home_marks.back().second));
+    const double t = end - ms * 1000.0;
+    if (i) trace_evs.push_back({home_marks[i - 1].first, 2, at, t - at, ""});
+    at = t;
+  }
+  home_marks.clear();
+  home_trace.used = 0;
 }
 
 // at a step's start: a reference event on every die's expert stream. The other devices' streams
@@ -163,12 +241,6 @@ void Runtime::trace_step_end() {
     CHECK(hipEventElapsedTime(&a, marks[0].second, marks[i].second));
     at[i] = t0 + a * 1000.0;
   }
-  for (size_t i = 0; i < die_trace.size(); i++)
-    if (!dies[i].st) {
-      float a;
-      CHECK(hipEventElapsedTime(&a, marks[0].second, die_trace[i].base));
-      die_trace[i].base_us = t0 + a * 1000.0;
-    }
   if (step_anchor_us < 1e299 && !in_prefill)  // generation (anchored clocks): the issue-to-start lags
     for (size_t i = 0; i + 1 < marks.size(); i++) {
       const double dur = at[i + 1] - at[i], lag = at[i + 1] - mark_host[i + 1];
@@ -196,26 +268,7 @@ void Runtime::trace_step_end() {
     trace_evs.push_back({name, 2, at[i], at[i + 1] - at[i], ""});
   }
   std::vector<TraceBlock> blocks;
-  auto add_spans = [&](const DieTrace& t, hipEvent_t base, double base_us, int tid) {  // (current device = the stream's)
-    for (const DieTrace::Span& sp : t.spans) {
-      float a, d;
-      CHECK(hipEventSynchronize(sp.b));
-      CHECK(hipEventElapsedTime(&a, base, sp.a));
-      CHECK(hipEventElapsedTime(&d, sp.a, sp.b));
-      std::string name = sp.kind == DieTrace::experts    ? "experts"
-                         : sp.kind == DieTrace::rows_out ? "rows to the host"
-                                                         : "rows of GPU " + std::to_string(dies[sp.die].dev);
-      name += " L" + std::to_string(sp.L) + (sp.half < 0 ? "" : sp.half ? " B" : " A");
-      if (sp.unit >= 0) blocks.push_back({trace_evs.size(), sp.unit, sp.die, sp.kind, sp.issued_us});
-      trace_evs.push_back({name, tid, base_us + a * 1000.0, d * 1000.0, sp.args});
-    }
-  };
-  for (size_t i = 0; i < die_trace.size(); i++) {
-    CHECK(hipSetDevice(dies[i].dev));
-    add_spans(die_trace[i], die_trace[i].base, die_trace[i].base_us, 10 + (int)i);
-  }
-  CHECK(hipSetDevice(opt.gpu));
-  add_spans(gather_trace, marks[0].second, t0, kTraceGather);
+  trace_spans(marks[0].second, t0, &blocks);
   if (!blocks.empty()) trace_deps(blocks, mark_ev);
 }
 
@@ -338,7 +391,7 @@ void Runtime::trace_write() {
   meta(2, "GPU " + std::to_string(opt.gpu) + " main stream (dense part)");
   if (!gather_trace.pool.empty()) meta(kTraceGather, "GPU " + std::to_string(opt.gpu) + " rows from the other dies (gather stream)");
   for (size_t i = 0; i < dies.size(); i++)
-    meta(10 + (int)i, "GPU " + std::to_string(dies[i].dev) + (dies[i].st ? " experts" : " experts (second stream)"));
+    meta(10 + (int)i, "GPU " + std::to_string(dies[i].dev) + (!dies[i].st ? " experts (second stream)" : split_head ? " experts, its part of the head" : " experts"));
   if (cache && cache->loader_ptr()) {  // README step 86: the cache's background loads, per die
     for (size_t i = 0; i < dies.size(); i++) meta(20 + (int)i, "GPU " + std::to_string(dies[i].dev) + " cache loads (host view)");
     trace_loads(cache->loader_ptr()->take_trace());

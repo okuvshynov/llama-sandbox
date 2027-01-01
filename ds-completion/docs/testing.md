@@ -184,6 +184,7 @@ Each has an exit code, but where it says "by hand".
 | `bin-hip/test-row-picks` (GPU) | a greedy step's rows: the first and second logit and the row's hash (step 392) | the host's sort and `row_hash` |
 | `tests/token_diff.py --self-test` | the comparison of two token records | made-up records |
 | `scripts/rerun_request.py --self-test` | its verdicts: the same, a fault that went, a fault that stays | made-up records |
+| `scripts/trace_cover.py --self-test` | its verdicts: a head with its span, one without | a made-up trace and kernel list |
 | `tests/kernel_regs_check.py` | the prompt's fp8 kernel keeps no registers in memory: with a spill it is right and 8 times slower (step 363) | the built object's own count |
 | `tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed, streams, refusals, cancels, metrics, logs | canned replies of `tests/fake_engine.py`; both releases' `encoding.py` |
 | `tests/boot_test.py` | `scripts/boot`: the fans' and the clock's scripts, and `install.sh`. Not that the units start at a boot | a tree of files that stands for `/sys` and `/` |
@@ -289,5 +290,6 @@ the reference: minutes for the short ones, ~42 min and ~500 GB of RAM for `readm
 - A context above 20,000 tokens against the reference: above it there are only our own stored outputs.
 - `-i` beyond the six stored sessions.
 - What `--profile`, `--trace`, `--log-routing` and `--spec-log` write (for a change to the code behind the first two:
-  `results/trace-profile-same/`, which compares two builds, step 283).
+  `results/trace-profile-same/`, which compares two builds, step 283). Whether a trace has a span for everything that runs is
+  `scripts/trace_cover.py` against the kernel profiler: after a change that moves work to another die or stream.
 - The metrics and logs of the real server: only those against the fake engine.

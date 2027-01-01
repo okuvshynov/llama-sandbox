@@ -190,8 +190,10 @@ class Runtime {
   // --trace FILE (README step 51): a Chrome trace (open in ui.perfetto.dev) of every step: the
   // host thread (steps, per layer the wait for the staged block and the CPU's experts), die 0's
   // main stream (the profile groups per layer), die 0's expert stream and the other dies (their
-  // experts per layer). GPU times come from events, placed on the host clock by a reference
-  // event per device recorded when the step starts (the devices are idle then).
+  // experts per layer, their part of the head), the gather stream (the other dies' rows into die 0).
+  // scripts/trace_cover.py compares it with the kernels that ran, as rocprofv3 saw them. GPU times
+  // come from events, placed on the host clock by a reference event per device recorded when the
+  // step starts (the devices are idle then).
   // A prompt chunk (README step 212): its two halves are named in every span ("attn.core L5 A",
   // "layer 5 A front" / "back", "experts L5 B", "CPU experts L5 A"), and the host's row has the
   // chunk and, per layer and half, the calls that issue its front and its back.
@@ -497,6 +499,7 @@ class Runtime {
     const void* src[kMoeMaxDies];
     size_t bytes[kMoeMaxDies];
     hipEvent_t done[kMoeMaxDies];
+    int layer = -1, die[kMoeMaxDies];  // for the trace
   };
   std::thread gather_thr;               // started with the first job
   std::mutex gather_mu;                 // guards gather_job, gather_has, gather_stop
@@ -734,8 +737,8 @@ class Runtime {
     size_t used = 0;
     // experts: a die's experts of a layer (args: how many, and pairs), on its stream.
     // rows_out: their rows copied to the host, on the same stream. rows_in: those rows copied
-    // into the home die, on the gather stream. The last two: a prompt's units with --canon
-    enum Kind { experts, rows_out, rows_in };
+    // into the home die, on the gather stream. other: has its name in `name` (trace_begin, trace_end)
+    enum Kind { experts, rows_out, rows_in, other };
     struct Span {
       int L;
       hipEvent_t a, b;
@@ -744,19 +747,36 @@ class Runtime {
       Kind kind = experts;
       int die = -1, unit = -1;  // unit: trace_unit()
       double issued_us = 0;     // when the host put it on the stream
+      std::string name = {};
     };
     std::vector<Span> spans;
   };
+  // a block of the trace as trace_deps sees it: its place in trace_evs
+  struct TraceBlock { size_t ev; int unit, die; DieTrace::Kind kind; double issued_us; };
   std::vector<DieTrace> die_trace;  // per die
   DieTrace gather_trace;            // the gather stream (rows_in); placed by the home die's marks
   hipEvent_t trace_ev(DieTrace& t);  // an event from t's pool (current device = its)
   hipEvent_t trace_ev(int die) { return trace_ev(die_trace[die]); }
+  // a span of any work on die `die`'s stream (the home die's: its second one), or with die = kGather on
+  // the gather stream: a = trace_begin(die), the work, trace_end(die, a, name). Without a trace: nothing.
+  // The current device is the stream's. Every one is in the trace at the end of its step or draft
+  static constexpr int kGather = -1;
+  hipEvent_t trace_begin(int die);
+  void trace_end(int die, hipEvent_t a, const std::string& name);
+  void trace_spans(hipEvent_t home_ev, double home_us, std::vector<TraceBlock>* blocks = nullptr);
+  void trace_split_head();         // the split head's parts as such spans
+  bool trace_drafting = false;     // the head runs for the draft: its spans are "draft.head"
+  // work on the main stream outside a step's marks (the commit, the draft's window after a prompt):
+  // trace_home(name) where each part begins, trace_home("") at the end, and trace_home_done() as
+  // soon as the host has waited for the stream
+  void trace_home(const char* name);
+  void trace_home_done();
+  std::vector<std::pair<const char*, hipEvent_t>> home_marks;
+  DieTrace home_trace;             // (only its events)
   // a prompt's units in the order of their launches, counted from the step's start: a half's
   // is the one it last launched (moe_launch); -1 outside the halves
   int trace_units = 0, trace_half_unit[2] = {-1, -1};
   int trace_unit() const { return cur_half < 0 ? -1 : trace_half_unit[cur_half]; }
-  // a block of the trace as trace_deps sees it: its place in trace_evs
-  struct TraceBlock { size_t ev; int unit, die; DieTrace::Kind kind; double issued_us; };
   // an arrow between two of trace_evs; leaves: when it leaves the first (its end, or before)
   struct TraceFlow { const char* name; size_t from, to; double leaves; };
   std::vector<TraceFlow> trace_flows;

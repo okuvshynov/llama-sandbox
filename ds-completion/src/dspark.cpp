@@ -392,6 +392,10 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     CHECK(hipEventRecord(ev[ev_i].second, s));
     ev_i++;
   };
+  rt.trace_drafting = tracing;
+  int home = -1;  // of the dies with experts: whose row in the trace is s_local's
+  for (size_t i = 0; i < rt.dies.size(); i++)
+    if (!rt.dies[i].st) home = (int)i;
   mark("embed");
   // the block's input: [anchor, noise, ...] embedded, hc copies, identity pre-mix
   {
@@ -473,7 +477,9 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
       CHECK(hipEventRecord(ev_ffn_in, s));
       CHECK(hipStreamWaitEvent(sx, ev_ffn_in, 0));
     }
+    const hipEvent_t tr_a = sx != s && home >= 0 ? rt.trace_begin(home) : nullptr;
     fp4_moe_canon_rows(w.ex, xa, ExpertSel{rids, rw, nullptr, 8}, n_used, B, w.clamp, yr, moe_scratch, sx);
+    if (tr_a) rt.trace_end(home, tr_a, "draft.experts L" + std::to_string(l));
     if (sx != s) CHECK(hipEventRecord(ev_routed, sx));
     mark("ffn.shared");
     rt.quant(xa, E, rt.A, B);
@@ -538,6 +544,8 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
       at[i] = t_end - a * 1000.0;
     }
     rt.trace_evs.push_back({"draft (GPU)", 2, at[0], at[ev_i - 1] - at[0], ""});
+    rt.trace_spans(ev[0].second, at[0]);
+    rt.trace_drafting = false;
     for (size_t i = 0; i + 1 < ev_i; i++) {
       if (ev_layer[i] >= 0 && (i == 0 || ev_layer[i - 1] != ev_layer[i])) {
         size_t j = i;

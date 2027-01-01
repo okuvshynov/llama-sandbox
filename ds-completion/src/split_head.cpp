@@ -82,6 +82,7 @@ void SplitHead::compute(const float* x, int M, float* partial) {
     const Part& p = parts[i];
     CHECK(hipSetDevice(p.dev));
     CHECK(hipStreamWaitEvent(p.st, staged, 0));
+    if (on_span) on_span(p.dev, false, true);
     CHECK(hipMemcpyAsync(p.x, h_x, (size_t)M * E * 4, hipMemcpyHostToDevice, p.st));
     k_gemv_bf16_m(p.w, p.n, E, p.x, M, p.y, p.partial, p.st);
   }
@@ -98,10 +99,13 @@ void SplitHead::logits(const float* x, int M, float* y, float* partial) {
     CHECK(hipSetDevice(p.dev));
     CHECK(hipMemcpyAsync(p.h_y, p.y, bytes, hipMemcpyDeviceToHost, p.st));
     CHECK(hipEventRecord(p.done, p.st));
+    if (on_span) on_span(p.dev, false, false);
     CHECK(hipSetDevice(home));
     CHECK(hipStreamWaitEvent(gather, p.done, 0));
+    if (on_span) on_span(p.dev, true, true);
     CHECK(hipMemcpyAsync(p.y_home, p.h_y, bytes, hipMemcpyHostToDevice, gather));
     k_place_cols(p.y_home, p.n, M, y, V, p.r0, gather);
+    if (on_span) on_span(p.dev, true, false);
   }
   CHECK(hipEventRecord(gathered, gather));
   CHECK(hipStreamWaitEvent(h.st, gathered, 0));
@@ -113,6 +117,7 @@ void SplitHead::greedy(const float* x, int M, float* partial) {
     CHECK(hipSetDevice(p.dev));
     k_pick_rows(p.y, p.n, M, p.r0, p.best, p.st);
     CHECK(hipMemcpyAsync(p.h_best, p.best, (size_t)M * sizeof(RowPick), hipMemcpyDeviceToHost, p.st));
+    if (on_span && p.dev != home) on_span(p.dev, false, false);
   }
   CHECK(hipSetDevice(home));
 }

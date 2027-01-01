@@ -4,7 +4,7 @@
     ~/venvs/ds-ref/bin/python scripts/trace_compare.py OLD.json[.gz] NEW.json[.gz]
 
 Generation starts at the first verify step; span names lose their " L<layer>" suffix and
-"layer N" spans count as "layer".
+"layer N" spans count as "layer". The other dies' parts of the head are a line of their own (their sum).
 """
 import collections
 import gzip
@@ -23,6 +23,8 @@ def spans(path):
     for e in ev:
         if e["ts"] >= t0:
             n = re.sub(r" L\d+$", "", e["name"])
+            if e["tid"] >= 10 and n.endswith("head"):
+                n += ", the other dies"
             tot["layer" if n.startswith("layer ") else n] += e["dur"]
     return len(verify), tot
 
