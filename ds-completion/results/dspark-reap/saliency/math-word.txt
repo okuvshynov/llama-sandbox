@@ -1,7 +1,0 @@
-We need answer. Need be careful maybe trick? Same track, second faster. First head start 1.5h *80=120 km. Relative speed 40 km/h. Catch after 3h from second departure = 13:30. Position from station: second travels 120*3=360 km; first 80*4.5=360. Time 13:30. Need maybe mention assuming no stops etc. Concise.</think>The first train has a 1.5-hour head start:
-
-- Distance ahead at 10:30: \(80 \times 1.5 = 120\) km
-- Relative speed: \(120 - 80 = 40\) km/h
-- Time to catch up: \(120 / 40 = 3\) hours
-
-So the second train catches the first at **13:30 (1:30 p.m.)**, **360 km from the station**.

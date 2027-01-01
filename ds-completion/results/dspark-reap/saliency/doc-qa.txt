@@ -1,9 +1,0 @@
-# Five Most Important Technical Ideas in DeepSeek-V4.1-Flash
-
-## 1. Causal Encoder-Decoder (CED) Architecture
-
-The model uses a 40-layer Transformer split into a 20-layer causal encoder and a 20-layer decoder. The key innovation is that the decoder's global KV cache is **projected from the final encoder hidden states** rather than derived from each decoder layer's own hidden states. This decoupling allows the model to activate only **8B parameters per token during prefill** and **16B during decode** — a substantial efficiency gain for input-heavy agentic workloads where prefill dominates cost. It effectively separates the "reading" phase (encoder) from the "generating" phase (decoder) at the parameter-activation level.
-
-## 2. SWA Bounded Replay
-
-Sliding-window attention (SWA) normally requires persisting KV states for the window, which becomes expensive at long contexts. SWA Bounded Replay reconstructs missing SWA KV states by **replaying only the most recent *n*_win tokens** on demand, rather than storing them to SSD. This eliminates the need to persist SWA KV entirely and reduces the persistent KV cache footprint to roughly **

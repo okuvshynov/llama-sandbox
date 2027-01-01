@@ -48,7 +48,8 @@ without a prior run.
 ## Files
 
 - `saliency/` — per-prompt saliency logs (8 held-out prompts)
-- `keep/` — per-prompt oracle keep files
+- `keep/` — per-prompt oracle keep files (NOT IN GIT: regenerate with collect-oracle.sh + build-oracle.py)
+- `saliency/` — per-prompt saliency logs (NOT IN GIT: regenerate with collect-oracle.sh)
 - `collect-oracle.sh` — data collection script
 - `build-oracle.py` — keep file generator
 - `evaluate-oracle.sh` — evaluation script

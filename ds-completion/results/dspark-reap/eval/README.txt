@@ -9,7 +9,7 @@ Keep-sets: results/dspark-reap/keep-sets/{freq,sal}-N.txt (from saliency_rank.py
 trained on the 30 routing-study prompts — no training on validation data)
 
 Configs: all (384 experts, baseline), freq-N and sal-N for N in {242, 192, 144, 96, 48}.
-Each config directory has per-prompt .json (record), .out (completion), .err (stderr).
+Per-config raw files (.json, .out, .err) are NOT IN GIT — regenerate with evaluate.sh.
 summary.txt has the aggregated results.
 
 Key finding: frequency >= saliency at every N. At N=192/144 they are equivalent;
