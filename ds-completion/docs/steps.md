@@ -17237,8 +17237,29 @@ Where a verify goes, ms per generated token (profiled, the mean over the prompts
 
 **Expected.** The draft may propose different tokens where an fp8 rounding flips a near-tie; the main model still verifies every one, so the reply is unchanged and only the acceptance rate moves. The bytes read by the projection halve: 33 MB a position against 66 MB.
 
-**Not measured yet.** The acceptance rate and the speed with the switch on; whether the fp8 GEMV at K=256 is faster than the bf16 one at this shape.
+**The run** (commit 9cf832ee, release 1214, sclk 6, `DS_MARKOV_FP8=1`; `data/check/default-20270101-142409/`, `data/check/speed-20270101-143349/`). The load log: `markov_w2 as fp8 (31,024,967 of 33,095,680 values not exact)` — 94% of the true-bf16 values round to a different e4m3 code. The default check (513 s) and the speed check (1,738 s) both pass; every reply's hash is the stored one.
+
+The draft's own numbers, the same nine held-out runs with the switch off (`data/check/cases-default-20270101-115935/`) and on (`data/check/cases-default-20270101-142526/`):
+
+| | bf16 | fp8 | |
+|---|---|---|---|
+| draft, ms a step (mean of 9) | 5.61 | 5.28 | **-5.9%** |
+| drafts accepted a step | 2.36 | 2.36 | -0.2%: the same |
+| tokens a step | 3.36 | 3.35 | -0.1%: the same |
+
+The speed check's verdicts against the stored baselines:
+
+| | fp8 | baseline | |
+|---|---|---|---|
+| generation, the held-out mean | 54.77 t/s | 54.25 | +0.9%, within 2%: no difference claimed |
+| prompt p6000 (1,989 tokens) | 147.25 t/s | 149.31 | -1.4%, within 3% |
+| prompt p20000 (6,106 tokens) | 377.27 t/s | 378.47 | -0.3%, within 2% |
+| prompt p30k (30,504 tokens) | 614.74 t/s | 609.11 | +0.9%, within 2% |
+
+**Decision.** The fp8 path is correct (every reply bit-identical) and the draft is 5.9% shorter, but the draft is a small part of a verify step — the main model's forward dominates — so the end-to-end speed is unchanged within noise. The acceptance rate does not move: at rank 256 the fp8 rounding rarely flips an argmax. Keep the switch off by default; the 33 MB a draft call saved is not worth a behavior change until a use for it appears. A next step could quantize `markov_w1` too (the gather, 512 B a position) and skip the `rt.quant` launch by gathering straight into the fp8 activation format.
 
 | check | result |
 |---|---|
-| `scripts/check.py unit` | passed; no other yet: not measured |
+| `scripts/check.py unit` | passed |
+| `scripts/check.py default` with `DS_MARKOV_FP8=1` | all checks passed (513 s): every reply the stored one |
+| `scripts/check.py speed` with `DS_MARKOV_FP8=1` | all checks passed (1,738 s): generation +0.9%, prompts -1.4% to +0.9%, all within noise |
