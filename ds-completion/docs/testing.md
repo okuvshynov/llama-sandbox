@@ -185,6 +185,7 @@ Each has an exit code, but where it says "by hand".
 | `tests/token_diff.py --self-test` | the comparison of two token records | made-up records |
 | `scripts/rerun_request.py --self-test` | its verdicts: the same, a fault that went, a fault that stays | made-up records |
 | `scripts/trace_cover.py --self-test` | its verdicts: a head with its span, one without | a made-up trace and kernel list |
+| `scripts/trace_compare.py --self-test` | which spans count as generation: one request, two, plain decoding | made-up traces |
 | `tests/kernel_regs_check.py` | the prompt's fp8 kernel keeps no registers in memory: with a spill it is right and 8 times slower (step 363) | the built object's own count |
 | `tests/test_server.py` | `server/ds_server.py`: prompts rendered, replies parsed, streams, refusals, cancels, metrics, logs | canned replies of `tests/fake_engine.py`; both releases' `encoding.py` |
 | `tests/boot_test.py` | `scripts/boot`: the fans' and the clock's scripts, and `install.sh`. Not that the units start at a boot | a tree of files that stands for `/sys` and `/` |

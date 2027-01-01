@@ -95,6 +95,6 @@ So 6,060 of the model's 15,360 experts are on the GPUs, 39.5%.
 ## Seeing it
 
 - `--profile`: a table per step; it costs 5-6% of generation's speed.
-- `--trace FILE`: a run's spans, for ui.perfetto.dev; 8-10%, so its times are a few percent long. `scripts/trace_critpath.py` says what a
+- `--trace FILE`: a run's spans, for ui.perfetto.dev; generation is 5-8% slower, so its times are a few percent long. `scripts/trace_critpath.py` says what a
   verify step waits for, `scripts/trace_compare.py` puts two traces side by side.
 - The tables above again: `results/timing/run.sh`, then `results/timing/step.py`.

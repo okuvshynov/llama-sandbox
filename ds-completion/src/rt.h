@@ -197,7 +197,7 @@ class Runtime {
   // A prompt chunk (README step 212): its two halves are named in every span ("attn.core L5 A",
   // "layer 5 A front" / "back", "experts L5 B", "CPU experts L5 A"), and the host's row has the
   // chunk and, per layer and half, the calls that issue its front and its back.
-  // A prompt's units with --canon also have their dependencies (trace_deps, rt_trace.cpp): an
+  // A prompt's units also have their dependencies (trace_deps, rt_trace.cpp): an
   // arrow from the block that made something to the block that waited for it, and on that block
   // which of its inputs was ready last.
   void set_trace(const std::string& path);

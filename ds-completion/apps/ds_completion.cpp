@@ -961,6 +961,11 @@ static int run(int argc, char** argv) {
     record = fopen(args.record_path.c_str(), "w");
     if (!record) { fprintf(stderr, "cannot write %s\n", args.record_path.c_str()); return 1; }
   }
+  if (!args.trace_path.empty()) {  // written as the run ends: can it be? (an older trace there stays until then)
+    FILE* f = fopen(args.trace_path.c_str(), "a");
+    if (!f) { fprintf(stderr, "cannot write %s\n", args.trace_path.c_str()); return 1; }
+    fclose(f);
+  }
   const std::vector<std::string> sclk = record ? gpu_sclk() : std::vector<std::string>();  // as the run starts
   // storage reads per phase (record.h): the counter at the start, after the load, the prompt, the generation
   long long rd[4] = {record ? io_read_bytes() : -1, -1, -1, -1};

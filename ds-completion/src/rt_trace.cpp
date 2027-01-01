@@ -381,7 +381,10 @@ void Runtime::trace_loads(const std::vector<ExpertLoader::LoadSpan>& loads) {
 void Runtime::trace_write() {
   if (trace_path.empty()) return;
   FILE* f = fopen(trace_path.c_str(), "w");
-  if (!f) return;
+  if (!f) {
+    fprintf(stderr, "# trace: cannot write %s\n", trace_path.c_str());
+    return;
+  }
   fprintf(f, "{\"traceEvents\":[\n");
   auto meta = [&](int tid, const std::string& name, bool first = false) {
     fprintf(f, "%s{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":1,\"tid\":%d,\"args\":{\"name\":\"%s\"}}", first ? "" : ",\n", tid, name.c_str());
@@ -423,7 +426,11 @@ void Runtime::trace_write() {
     fprintf(f, ",\n{\"name\":\"%s\",\"cat\":\"dep\",\"ph\":\"f\",\"bp\":\"e\",\"id\":%zu,\"pid\":1,\"tid\":%d,\"ts\":%.1f}", w.name, i + 1, to.tid, b);
   }
   fprintf(f, "\n]}\n");
-  fclose(f);
+  const bool bad = ferror(f);
+  if (fclose(f) || bad) {  // (a full disk)
+    fprintf(stderr, "# trace: writing %s failed: it is not whole\n", trace_path.c_str());
+    return;
+  }
   fprintf(stderr, "# trace: %zu events and %zu arrows in %s (open in ui.perfetto.dev)\n", trace_evs.size(), trace_flows.size() - left_out, trace_path.c_str());
   if (left_out) fprintf(stderr, "# trace: %zu arrows left out: they would end before their block began (the dies' clocks disagree)\n", left_out);
   if (gen_gpu_us > 0) {  // README step 65
