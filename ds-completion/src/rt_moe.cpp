@@ -271,9 +271,11 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
       more[i] = 1;
       n_gather_more++;
       use(d);
+      const hipEvent_t tr_a = trace_begin(i);
       CHECK(hipMemcpyAsync(d.h_y + (size_t)n_early * E, d.d_y + (size_t)n_early * E, (size_t)(n_rows[i] - n_early) * E * 4,
                            hipMemcpyDeviceToHost, d.st));
       CHECK(hipEventRecord(d.done_more, d.st));
+      trace_end(i, tr_a, "more rows to the host L" + std::to_string(cur_layer));
       use_home();
     }
   if (early_gather)
@@ -291,12 +293,14 @@ std::vector<char> Runtime::dies_copy_back(int M, const std::vector<int>& n_rows)
     {
       std::lock_guard<std::mutex> lk(gather_mu);
       gather_job.n = 0;
+      gather_job.layer = cur_layer;
       for (const int i : order) {
         const int k = gather_job.n++;
         gather_job.dst[k] = place_rows(i);
         gather_job.src[k] = dies[i].h_y;
         gather_job.bytes[k] = (size_t)std::min(n_rows[i], n_early) * E * 4;
         gather_job.done[k] = dies[i].done;
+        gather_job.die[k] = i;
       }
       gather_issued.store(false);
       gather_has = true;
@@ -342,7 +346,10 @@ void Runtime::gather_loop() {
     try {
       for (int k = 0; k < j.n; k++) {
         CHECK(hipStreamWaitEvent(s_gather, j.done[k], 0));
+        // (gather_trace is this thread's until gather_issued)
+        const hipEvent_t tr_a = trace_begin(kGather);
         CHECK(hipMemcpyAsync(j.dst[k], j.src[k], j.bytes[k], hipMemcpyHostToDevice, s_gather));
+        if (tr_a) trace_end(kGather, tr_a, "rows of GPU " + std::to_string(dies[j.die[k]].dev) + " L" + std::to_string(j.layer));
       }
       CHECK(hipEventRecord(ev_gathered, s_gather));
     } catch (...) {

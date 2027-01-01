@@ -114,6 +114,8 @@ UNIT = [
      'its output names the check; scripts/boot'),
     ('session trace: scripts/session_trace.py on a made-up session', [sys.executable, 'tests/session_trace_test.py'], [],
      'its output names the check; scripts/session_trace.py'),
+    ('trace: scripts/trace_cover.py on a made-up run', [sys.executable, 'scripts/trace_cover.py', '--self-test'], [],
+     'its output names the check; scripts/trace_cover.py'),
     ('status: the speeds in README.md and docs/timing.md are the stored ones', [sys.executable, 'tests/status_check.py'], [],
      'its output names the number and both values; the status in README.md is where it is changed'),
 ]
@@ -164,7 +166,7 @@ WAITS = {'default': 2, 'speed': 11, 'session': 1, 'complete': 24}  # the starts 
 LIVE = ('outputs_check.py', 'speed_check.py', 'requests_test.py', 'sessions_check.py', 'matrix_check.py', 'cases_check.py', 'session_check.py')  # long: their lines are shown as they come
 # the checks that use neither the GPUs nor many threads: started together at the beginning, beside the others (their lines come as
 # they end). Before the first check whose engine's replies are timed (cases, moves, speed), the run waits for all of them
-BESIDE = ('test-fakequant', 'test-sampler', 'kernel_regs_check.py', 'test_server.py', 'boot_test.py', 'session_trace_test.py', 'status_check.py', 'tokenize_check.py', 'token_diff.py', 'rerun_request.py')
+BESIDE = ('test-fakequant', 'test-sampler', 'kernel_regs_check.py', 'test_server.py', 'boot_test.py', 'session_trace_test.py', 'status_check.py', 'tokenize_check.py', 'token_diff.py', 'rerun_request.py', 'trace_cover.py')
 TIMED = ('cases_check.py', 'moves_check.py', 'speed_check.py', 'session_check.py')
 STORING = ('speed_check.py', 'cases_check.py')  # the checks that keep their own expectation and take --store
 

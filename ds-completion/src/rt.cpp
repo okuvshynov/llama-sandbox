@@ -248,6 +248,7 @@ void Runtime::commit(int n_keep) {
   const auto t_c0 = Clock::now();  // README step 86: commit's parts on the steps track
   const int HD = hp.head_dim, M = verify_m;
   if (n_keep < 1 || n_keep > M || n_past_ != verify_p0 + M) throw std::runtime_error("commit without a matching verify");
+  trace_home("commit.compressor");
   // compressor partial groups: each slot from the last kept position writing it, else as before
   for (auto& [L, rows] : cmp_rows) {
     const int r = m.layers[L].kind.ratio;
@@ -264,14 +265,17 @@ void Runtime::commit(int n_keep) {
   n_past_ = verify_p0 + n_keep;
   tokens_.resize(n_past_);
   const auto t_c1 = Clock::now();
+  trace_home("commit.draft_seed");
   if (dspark) {
     const size_t nh = dspark->target_layers.size() * hp.n_embd;
     dspark->seed_m(verify_p0, dspark->hid_chunk, n_keep);
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(n_keep - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
   }
+  trace_home("");
   const auto t_c2 = Clock::now();
   CHECK(hipStreamSynchronize(s));
   const auto t_c3 = Clock::now();
+  trace_home_done();
   if (!trace_path.empty()) {
     trace_host(("commit " + std::to_string(n_keep) + " of " + std::to_string(M)).c_str(), t_c0, t_c3, 3);
     trace_host("commit: compressor rows (issue)", t_c0, t_c1, 3);

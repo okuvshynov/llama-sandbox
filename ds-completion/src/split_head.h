@@ -10,6 +10,7 @@
 #include <hip/hip_runtime.h>
 
 #include <cstdint>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,10 @@ class SplitHead {
   // logits coming home: greedy issues the work, greedy_picks waits for every die and returns the whole rows' ones
   void greedy(const float* x, int M, float* partial);
   std::vector<RowPick> greedy_picks(int M);
+
+  // for a trace; called where a part's work begins and ends on its stream, whose device is current.
+  // dev: the die whose rows they are, never the home die; gathering: their way into y, on `gather`
+  std::function<void(int dev, bool gathering, bool begin)> on_span;
 
  private:
   struct Part {

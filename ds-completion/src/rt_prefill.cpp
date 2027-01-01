@@ -71,8 +71,14 @@ void Runtime::prefill_chunk(const std::vector<int32_t>& chunk) {
     trace_host(("prompt chunk: " + std::to_string(n) + " tokens at " + std::to_string(p0)).c_str(), t_c0, Clock::now(), 3);
   if (dspark) {  // every position of the chunk into the draft's rings, as decode() does per token
     const size_t nh = dspark->target_layers.size() * hp.n_embd;
+    trace_home("draft seed");
     for (size_t j = 0; j < n; j++) dspark->seed(p0 + (int)j, dspark->hid_chunk + j * nh);
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (n - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
+    if (!trace_path.empty()) {  // (the next step's start waits for the stream then too)
+      trace_home("");
+      CHECK(hipStreamSynchronize(s));
+      trace_home_done();
+    }
   }
 }
 
@@ -530,13 +536,16 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   if (dspark) {  // the draft's rings from the last chunk's positions (a chunk is at least the window), as prefill_chunk
     // (step 352) the last window of them: a ring has a slot per position of the window, and
     // with the loads the upper layers did not run the ones before (prompt_margin)
+    trace_home("draft seed");
     const int seed_from = dspark->hidden_log ? 0 : T - hp.window;
     for (int k = last_chunk_unit; k < U; k++)
       for (int j = 0; j < units[k].n; j++)
         if (units[k].t0 + j >= seed_from) dspark->seed(n_past_ + units[k].t0 + j, dspark->hid_chunk + (size_t)(units[k].base() + j) * nh);
     const Unit& ul = units[U - 1];
     CHECK(hipMemcpyAsync(dspark->main_hidden, dspark->hid_chunk + (size_t)(ul.base() + ul.n - 1) * nh, nh * 4, hipMemcpyDeviceToDevice, s));
+    trace_home("");
     CHECK(hipStreamSynchronize(s));
+    trace_home_done();
   }
   if (load && cache) {
     const ExpertCache::Stats cs = cache->stats();
