@@ -7,3 +7,11 @@ bin-asan/
 .*.sw?
 # the gate's cut golden sets (ref/trim_golden.py): a few MB each, and the point of them is to be in git
 !tests/data/e2e/*/data.bin
+# dspark-reap study: raw data not in git (regenerable via scripts in results/dspark-reap/)
+results/dspark-reap/saliency/*.err
+results/dspark-reap/saliency/*.txt
+results/dspark-reap/eval/*/
+results/dspark-reap/oracle/keep/
+results/dspark-reap/oracle/saliency/
+results/dspark-reap/speed/test-*.err
+results/dspark-reap/speed/test-*.out
