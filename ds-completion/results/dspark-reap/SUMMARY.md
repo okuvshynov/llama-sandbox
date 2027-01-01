@@ -108,5 +108,9 @@ ever evolves to make home-die memory scarce.
 - `keep-sets/` — generated DS_DRAFT_KEEP files
 - `eval/` — 128 evaluation runs (JSON records + summary)
 - `speed/` — speed test scripts and results
+- `oracle/` — per-prompt oracle keep sets (+2.3% speed at parity)
+- `session-drift/` — cross-turn drift study (step 406): can past turns
+  predict the next turn's expert needs? Cumulative adaptation beats static
+  by 8-10%; at N=192, 98.9% decision coverage (near-oracle)
 - `collect-saliency.sh` — data collection script
 - `evaluate.sh` — evaluation sweep script

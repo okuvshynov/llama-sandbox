@@ -1,0 +1,425 @@
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 526.8 MiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: the output head's rows split over 4 dies
+# runtime: 5992 experts (39.0% of the loaded layers' pairs) on GPUs (0: 763, 1: 1743, 2: 1743, 3: 1743), loaded in 6.1 s
+# expert loader: 288.8 GB of expert tensors registered in 105.0 s (direct loads from now)
+# GPU memory free after the registration, GB, by the kernel's count (by the driver's): GPU 0: 0.15 (0.75), GPU 1: 0.16 (0.75), GPU 2: 0.16 (0.75), GPU 3: 0.16 (0.75). The difference is mostly the registration's page tables
+# expert cache: up to 800 loads/s, rebalance every 8 tokens over the last 256
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             0.59   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             1.00   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   1.76   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.79   0.00   0.00   0.00
+#   for requests: the marks' copies, verify's backups, the prompt's stages   0.34   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.09   0.41   0.41   0.41
+#   output head, split over the dies                                 0.34   0.34   0.34   0.34
+#   expert slots                                                    21.57  32.78  32.78  32.78
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.75   0.75   0.75   0.75
+#   total                                                           34.34  34.34  34.34  34.34
+#   free by the kernel's count (less: the page tables, step 201)     0.15   0.16   0.16   0.16
+# loaded in 118.2 s; prompt 0 tokens; fake-quant on; 16 threads
+# ready for requests on stdin (docs/requests.md)
+# context: empty; the prompt has 11571 tokens: it starts on the empty context
+# expert cache, in prompts so far: 1342 swaps started between layers (1374 wanted, summed over the layers), 1037 loads published by now
+# prompt loads: 10649 experts into 768 borrowed slots (255 on GPU 1, 255 on GPU 2, 258 on GPU 3; 214.6 GB), the host waited 1485 ms for them; the borrowed slots' loads left to the cache in 2 ms (767 of the slots with other experts than before: the prompt's most used); 2210 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 41 (of the 0s, 0 plain steps without a draft); verify cost fit 86.0 + 2.5 n ms
+# speculative: 41 verify steps, 3.39 drafts accepted per step, 4.37 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (1585169 of 1585248), generation 85.8% (50638 of 59040)
+# logits: 180 tokens' hashes, together 3a1557352abc80bf; the nearest choice: token 4 (position 11575), id 4735 by 0.00549 of the probability before id 107748
+# prompt: 11571 tokens in 51.86 s = 223.13 t/s; generation: 179 tokens in 4.49 s = 39.90 t/s
+# context: held 11750 tokens, the prompt (14710 tokens) starts with all 11750 of them: it goes on from the context (11750 kept)
+# expert cache, in prompts so far: 1584 swaps started between layers (1618 wanted, summed over the layers), 2906 loads published by now
+# prompt loads: 10648 experts into 768 borrowed slots (250 on GPU 1, 257 on GPU 2, 261 on GPU 3; 214.6 GB), the host waited 1802 ms for them; the borrowed slots' loads left to the cache in 2 ms (768 of the slots with other experts than before: the prompt's most used); 590 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 86 (of the 0s, 0 plain steps without a draft); verify cost fit 88.8 + 0.4 n ms
+# speculative: 86 verify steps, 2.53 drafts accepted per step, 3.52 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 100.0% (2137594 of 2137698), generation 87.5% (160061 of 182880)
+# logits: 304 tokens' hashes, together a650324c77bf8770; the nearest choice: token 125 (position 14835), id 7956 by 0.000442 of the probability before id 70765
+# prompt: 11750 of its 14710 tokens were in the context
+# prompt: 2960 tokens in 14.59 s = 202.84 t/s; generation: 303 tokens in 8.87 s = 34.17 t/s
+# context: held 15013 tokens, the prompt (18284 tokens) starts with all 15013 of them: it goes on from the context (15013 kept)
+# expert cache, in prompts so far: 1806 swaps started between layers (1851 wanted, summed over the layers), 7568 loads published by now
+# prompt loads: 10658 experts into 768 borrowed slots (262 on GPU 1, 238 on GPU 2, 268 on GPU 3; 214.8 GB), the host waited 1519 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 767 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 52 (of the 0s, 0 plain steps without a draft); verify cost fit 89.9 + -0.4 n ms
+# speculative: 52 verify steps, 3.17 drafts accepted per step, 4.15 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 100.0% (2726800 of 2726946), generation 88.2% (227237 of 257760)
+# logits: 217 tokens' hashes, together ce60d0e475172aba; the nearest choice: token 17 (position 18301), id 6531 by 0.00158 of the probability before id 40006
+# prompt: 15013 of its 18284 tokens were in the context
+# prompt: 3271 tokens in 12.98 s = 252.03 t/s; generation: 216 tokens in 5.04 s = 42.87 t/s
+# context: held 18500 tokens, the prompt (26032 tokens) starts with all 18500 of them: it goes on from the context (18500 kept)
+# expert cache, in prompts so far: 2173 swaps started between layers (2224 wanted, summed over the layers), 10207 loads published by now
+# prompt loads: 10658 experts into 768 borrowed slots (268 on GPU 1, 254 on GPU 2, 246 on GPU 3; 214.8 GB), the host waited 1439 ms for them; the borrowed slots' loads left to the cache in 2 ms (768 of the slots with other experts than before: the prompt's most used); 852 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 64 (of the 0s, 0 plain steps without a draft); verify cost fit 88.3 + 0.8 n ms
+# speculative: 64 verify steps, 2.86 drafts accepted per step, 3.84 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 100.0% (3827339 of 3827514), generation 88.1% (308250 of 349920)
+# logits: 247 tokens' hashes, together 4fdb82600b16f9db; the nearest choice: token 67 (position 26099), id 78607 by 0.000827 of the probability before id 3586
+# prompt: 18500 of its 26032 tokens were in the context
+# prompt: 7532 tokens in 31.55 s = 238.72 t/s; generation: 246 tokens in 6.55 s = 37.54 t/s
+# context: held 26278 tokens, the prompt (42525 tokens) starts with all 26278 of them: it goes on from the context (26278 kept)
+# expert cache, in prompts so far: 2553 swaps started between layers (2613 wanted, summed over the layers), 13664 loads published by now
+# prompt loads: 10651 experts into 768 borrowed slots (261 on GPU 1, 246 on GPU 2, 261 on GPU 3; 214.7 GB), the host waited 1456 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 997 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 83 (of the 0s, 0 plain steps without a draft); verify cost fit 88.1 + 0.9 n ms
+# speculative: 83 verify steps, 2.18 drafts accepted per step, 3.17 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 100.0% (5973651 of 5973882), generation 88.2% (414204 of 469440)
+# logits: 264 tokens' hashes, together f355253e196b5698; the nearest choice: token 59 (position 42584), id 538 by 4.27e-06 of the probability before id 1309
+# prompt: 26278 of its 42525 tokens were in the context
+# prompt: 16247 tokens in 59.72 s = 272.05 t/s; generation: 263 tokens in 8.52 s = 30.88 t/s
+# context: held 42788 tokens, the prompt (45797 tokens) starts with all 42788 of them: it goes on from the context (42788 kept)
+# expert cache, in prompts so far: 2936 swaps started between layers (3001 wanted, summed over the layers), 18263 loads published by now
+# prompt loads: 10650 experts into 768 borrowed slots (242 on GPU 1, 270 on GPU 2, 256 on GPU 3; 214.7 GB), the host waited 1731 ms for them; the borrowed slots' loads left to the cache in 3 ms (768 of the slots with other experts than before: the prompt's most used); 998 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 107 (of the 0s, 0 plain steps without a draft); verify cost fit 89.3 + 0.0 n ms
+# speculative: 107 verify steps, 2.45 drafts accepted per step, 3.44 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (6532375 of 6532650), generation 88.2% (549900 of 623520)
+# logits: 369 tokens' hashes, together 5656d13c22e3b73c; the nearest choice: token 59 (position 45856), id 11499 by 0.000233 of the probability before id 3530
+# prompt: 42788 of its 45797 tokens were in the context
+# prompt: 3009 tokens in 13.81 s = 217.83 t/s; generation: 368 tokens in 11.07 s = 33.25 t/s
+# context: held 46165 tokens, the prompt (50948 tokens) starts with all 46165 of them: it goes on from the context (46165 kept)
+# expert cache, in prompts so far: 3261 swaps started between layers (3335 wanted, summed over the layers), 24031 loads published by now
+# prompt loads: 10645 experts into 768 borrowed slots (251 on GPU 1, 278 on GPU 2, 239 on GPU 3; 214.6 GB), the host waited 1484 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 994 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 81 (of the 0s, 0 plain steps without a draft); verify cost fit 89.5 + -0.1 n ms
+# speculative: 81 verify steps, 2.46 drafts accepted per step, 3.44 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (7303016 of 7303338), generation 88.3% (653276 of 740160)
+# logits: 280 tokens' hashes, together 7de1d0972e0cd644; the nearest choice: token 45 (position 50993), id 6531 by 0.000663 of the probability before id 1116
+# prompt: 46165 of its 50948 tokens were in the context
+# prompt: 4783 tokens in 19.82 s = 241.38 t/s; generation: 279 tokens in 8.14 s = 34.27 t/s
+# context: held 51227 tokens, the prompt (55166 tokens) starts with all 51227 of them: it goes on from the context (51227 kept)
+# expert cache, in prompts so far: 3493 swaps started between layers (3576 wanted, summed over the layers), 28269 loads published by now
+# prompt loads: 10654 experts into 768 borrowed slots (245 on GPU 1, 282 on GPU 2, 241 on GPU 3; 214.7 GB), the host waited 1573 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 752 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 504 (of the 0s, 0 plain steps without a draft); verify cost fit 8.4 + 16.1 n ms
+# speculative: 504 verify steps, 1.81 drafts accepted per step, 2.81 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (7972390 of 7972746), generation 89.9% (1317202 of 1465920)
+# logits: 1418 tokens' hashes, together 445036640f8a8907; the nearest choice: token 1386 (position 56552), id 50015 by 2.23e-06 of the probability before id 26359
+# prompt: 51227 of its 55166 tokens were in the context
+# prompt: 3939 tokens in 16.61 s = 237.10 t/s; generation: 1417 tokens in 47.80 s = 29.64 t/s
+# context: held 56583 tokens, the prompt (56723 tokens) starts with all 56583 of them: it goes on from the context (56583 kept)
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 93 (of the 0s, 0 plain steps without a draft); verify cost fit 90.2 + -0.7 n ms
+# speculative: 93 verify steps, 2.41 drafts accepted per step, 3.40 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.9% (7995356 of 8005512), generation 89.9% (1438892 of 1599840)
+# logits: 317 tokens' hashes, together 13c5a909da6164d5; the nearest choice: token 6 (position 56729), id 47502 by 0.00132 of the probability before id 25454
+# prompt: 56583 of its 56723 tokens were in the context
+# prompt: 140 tokens in 1.84 s = 76.05 t/s; generation: 316 tokens in 8.98 s = 35.20 t/s
+# context: held 57039 tokens, the prompt (72370 tokens) starts with all 57039 of them: it goes on from the context (57039 kept)
+# expert cache, in prompts so far: 3853 swaps started between layers (3949 wanted, summed over the layers), 52858 loads published by now
+# prompt loads: 10654 experts into 768 borrowed slots (257 on GPU 1, 260 on GPU 2, 251 on GPU 3; 214.7 GB), the host waited 1446 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 1076 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 93 (of the 0s, 0 plain steps without a draft); verify cost fit 87.7 + 1.2 n ms
+# speculative: 93 verify steps, 2.75 drafts accepted per step, 3.74 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.9% (10031724 of 10041960), generation 89.7% (1555864 of 1733760)
+# logits: 349 tokens' hashes, together bae2e96e6d5ae424; the nearest choice: token 65 (position 72435), id 25454 by 0.000292 of the probability before id 6531
+# prompt: 57039 of its 72370 tokens were in the context
+# prompt: 15331 tokens in 55.76 s = 274.97 t/s; generation: 348 tokens in 9.74 s = 35.72 t/s
+# context: held 72718 tokens, the prompt (86917 tokens) starts with all 72718 of them: it goes on from the context (72718 kept)
+# expert cache, in prompts so far: 4253 swaps started between layers (4362 wanted, summed over the layers), 58278 loads published by now
+# prompt loads: 10653 experts into 768 borrowed slots (284 on GPU 1, 244 on GPU 2, 240 on GPU 3; 214.7 GB), the host waited 1377 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 813 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 93 (of the 0s, 0 plain steps without a draft); verify cost fit 90.3 + -0.7 n ms
+# speculative: 93 verify steps, 2.74 drafts accepted per step, 3.73 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.9% (11932260 of 11942568), generation 89.7% (1674701 of 1867680)
+# logits: 348 tokens' hashes, together 6858f40cfba14b70; the nearest choice: token 54 (position 86971), id 19073 by 0.000856 of the probability before id 3132
+# prompt: 72718 of its 86917 tokens were in the context
+# prompt: 14199 tokens in 44.30 s = 320.51 t/s; generation: 347 tokens in 9.41 s = 36.87 t/s
+# context: held 87264 tokens, the prompt (98451 tokens) starts with all 87264 of them: it goes on from the context (87264 kept)
+# expert cache, in prompts so far: 4525 swaps started between layers (4636 wanted, summed over the layers), 63069 loads published by now
+# prompt loads: 10648 experts into 768 borrowed slots (255 on GPU 1, 257 on GPU 2, 256 on GPU 3; 214.6 GB), the host waited 1405 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 749 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 97 (of the 0s, 0 plain steps without a draft); verify cost fit 89.4 + -0.1 n ms
+# speculative: 97 verify steps, 2.34 drafts accepted per step, 3.33 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.9% (13471365 of 13481736), generation 89.7% (1800678 of 2007360)
+# logits: 324 tokens' hashes, together 6ef1b64ea719c588; the nearest choice: token 261 (position 98712), id 109678 by 6.36e-05 of the probability before id 68921
+# prompt: 87264 of its 98451 tokens were in the context
+# prompt: 11187 tokens in 27.09 s = 413.01 t/s; generation: 323 tokens in 9.50 s = 33.99 t/s
+# context: held 98774 tokens, the prompt (109176 tokens) starts with all 98774 of them: it goes on from the context (98774 kept)
+# expert cache, in prompts so far: 4777 swaps started between layers (4906 wanted, summed over the layers), 67335 loads published by now
+# prompt loads: 10663 experts into 768 borrowed slots (247 on GPU 1, 256 on GPU 2, 265 on GPU 3; 214.9 GB), the host waited 1469 ms for them; the borrowed slots' loads left to the cache in 1 ms (767 of the slots with other experts than before: the prompt's most used); 911 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 122 (of the 0s, 0 plain steps without a draft); verify cost fit 90.7 + -1.0 n ms
+# speculative: 122 verify steps, 2.48 drafts accepted per step, 3.48 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.9% (14916263 of 14926704), generation 89.7% (1958262 of 2183040)
+# logits: 425 tokens' hashes, together 97b495c9e08484eb; the nearest choice: token 60 (position 109236), id 5594 by 2.58e-05 of the probability before id 6464
+# prompt: 98774 of its 109176 tokens were in the context
+# prompt: 10402 tokens in 33.57 s = 309.86 t/s; generation: 424 tokens in 12.10 s = 35.03 t/s
+# context: held 109600 tokens, the prompt (111645 tokens) starts with all 109600 of them: it goes on from the context (109600 kept)
+# expert cache, in prompts so far: 5018 swaps started between layers (5158 wanted, summed over the layers), 73118 loads published by now
+# prompt loads: 10666 experts into 768 borrowed slots (262 on GPU 1, 242 on GPU 2, 264 on GPU 3; 215.0 GB), the host waited 2492 ms for them; the borrowed slots' loads left to the cache in 3 ms (768 of the slots with other experts than before: the prompt's most used); 786 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 102 (of the 0s, 0 plain steps without a draft); verify cost fit 89.9 + -0.4 n ms
+# speculative: 102 verify steps, 2.55 drafts accepted per step, 3.54 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.9% (15341203 of 15351708), generation 89.7% (2089218 of 2329920)
+# logits: 362 tokens' hashes, together a81b0c291b55d506; the nearest choice: token 312 (position 111957), id 6078 by 0.000464 of the probability before id 21237
+# prompt: 109600 of its 111645 tokens were in the context
+# prompt: 2045 tokens in 11.44 s = 178.77 t/s; generation: 361 tokens in 10.17 s = 35.48 t/s
+# context: held 112006 tokens, the prompt (116084 tokens) starts with all 112006 of them: it goes on from the context (112006 kept)
+# expert cache, in prompts so far: 5299 swaps started between layers (5447 wanted, summed over the layers), 78202 loads published by now
+# prompt loads: 10664 experts into 768 borrowed slots (263 on GPU 1, 267 on GPU 2, 238 on GPU 3; 214.9 GB), the host waited 1368 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 774 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 71 (of the 0s, 0 plain steps without a draft); verify cost fit 90.4 + -0.8 n ms
+# speculative: 71 verify steps, 3.20 drafts accepted per step, 4.18 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.9% (16027234 of 16037796), generation 89.7% (2181164 of 2432160)
+# logits: 298 tokens' hashes, together bf546ec91aac578f; the nearest choice: token 30 (position 116114), id 304 by 0.00093 of the probability before id 14
+# prompt: 112006 of its 116084 tokens were in the context
+# prompt: 4078 tokens in 16.41 s = 248.46 t/s; generation: 297 tokens in 6.95 s = 42.72 t/s
+# context: held 116381 tokens, the prompt (126564 tokens) starts with all 116381 of them: it goes on from the context (116381 kept)
+# expert cache, in prompts so far: 5645 swaps started between layers (5811 wanted, summed over the layers), 81666 loads published by now
+# prompt loads: 10664 experts into 768 borrowed slots (290 on GPU 1, 240 on GPU 2, 238 on GPU 3; 214.9 GB), the host waited 1364 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 887 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 271 (of the 0s, 0 plain steps without a draft); verify cost fit 87.1 + 0.1 n ms
+# speculative: 271 verify steps, 1.83 drafts accepted per step, 2.83 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.9% (17445858 of 17456484), generation 90.0% (2538938 of 2822400)
+# logits: 767 tokens' hashes, together 6dd1045b74f1d984; the nearest choice: token 303 (position 126867), id 19930 by 0.000112 of the probability before id 339
+# prompt: 116381 of its 126564 tokens were in the context
+# prompt: 10183 tokens in 36.84 s = 276.42 t/s; generation: 766 tokens in 25.75 s = 29.75 t/s
+# context: held 127330 tokens, the prompt (131837 tokens) starts with all 127330 of them: it goes on from the context (127330 kept)
+# expert cache, in prompts so far: 5794 swaps started between layers (5964 wanted, summed over the layers), 91471 loads published by now
+# prompt loads: 10639 experts into 768 borrowed slots (263 on GPU 1, 245 on GPU 2, 260 on GPU 3; 214.5 GB), the host waited 1380 ms for them; the borrowed slots' loads left to the cache in 2 ms (768 of the slots with other experts than before: the prompt's most used); 884 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 210 (of the 0s, 0 plain steps without a draft); verify cost fit 89.3 + -0.0 n ms
+# speculative: 210 verify steps, 1.86 drafts accepted per step, 2.86 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.9% (18183376 of 18194052), generation 90.0% (2813817 of 3124800)
+# logits: 601 tokens' hashes, together c6f52f3039224a37; the nearest choice: token 215 (position 132052), id 916 by 5.22e-05 of the probability before id 25324
+# prompt: 127330 of its 131837 tokens were in the context
+# prompt: 4507 tokens in 18.73 s = 240.66 t/s; generation: 600 tokens in 20.45 s = 29.34 t/s
+# context: held 132437 tokens, the prompt (138119 tokens) starts with all 132437 of them: it goes on from the context (132437 kept)
+# expert cache, in prompts so far: 6092 swaps started between layers (6275 wanted, summed over the layers), 100198 loads published by now
+# prompt loads: 10653 experts into 768 borrowed slots (248 on GPU 1, 275 on GPU 2, 245 on GPU 3; 214.7 GB), the host waited 1374 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 840 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 148 (of the 0s, 0 plain steps without a draft); verify cost fit 89.1 + 0.2 n ms
+# speculative: 148 verify steps, 2.13 drafts accepted per step, 3.12 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.9% (19061885 of 19072620), generation 90.1% (3006704 of 3337920)
+# logits: 463 tokens' hashes, together 3f3c31bc7a9c7d99; the nearest choice: token 95 (position 138214), id 22343 by 0.000294 of the probability before id 35312
+# prompt: 132437 of its 138119 tokens were in the context
+# prompt: 5682 tokens in 20.67 s = 274.90 t/s; generation: 462 tokens in 14.50 s = 31.87 t/s
+# context: held 138581 tokens, the prompt (143897 tokens) starts with all 138581 of them: it goes on from the context (138581 kept)
+# expert cache, in prompts so far: 6405 swaps started between layers (6592 wanted, summed over the layers), 106838 loads published by now
+# prompt loads: 10655 experts into 768 borrowed slots (256 on GPU 1, 259 on GPU 2, 253 on GPU 3; 214.8 GB), the host waited 1368 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 921 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 216 (of the 0s, 0 plain steps without a draft); verify cost fit 88.5 + 0.6 n ms
+# speculative: 216 verify steps, 1.88 drafts accepted per step, 2.88 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.9% (19896481 of 19907268), generation 90.2% (3291520 of 3648960)
+# logits: 622 tokens' hashes, together 7d69fd7ac91280d3; the nearest choice: token 396 (position 144293), id 70765 by 0.000217 of the probability before id 8049
+# prompt: 138581 of its 143897 tokens were in the context
+# prompt: 5316 tokens in 20.77 s = 255.95 t/s; generation: 621 tokens in 20.80 s = 29.85 t/s
+# context: held 144518 tokens, the prompt (153289 tokens) starts with all 144518 of them: it goes on from the context (144518 kept)
+# expert cache, in prompts so far: 6797 swaps started between layers (6995 wanted, summed over the layers), 115148 loads published by now
+# prompt loads: 10643 experts into 768 borrowed slots (271 on GPU 1, 245 on GPU 2, 252 on GPU 3; 214.5 GB), the host waited 1363 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 843 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 272 (of the 0s, 0 plain steps without a draft); verify cost fit 84.4 + 1.3 n ms
+# speculative: 272 verify steps, 1.52 drafts accepted per step, 2.52 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.9% (21145677 of 21156516), generation 90.4% (3653370 of 4040640)
+# logits: 686 tokens' hashes, together 085465c13bfd178f; the nearest choice: token 354 (position 153643), id 5908 by 0.000224 of the probability before id 42346
+# prompt: 144518 of its 153289 tokens were in the context
+# prompt: 8771 tokens in 27.26 s = 321.73 t/s; generation: 685 tokens in 25.63 s = 26.73 t/s
+# context: held 153974 tokens, the prompt (159779 tokens) starts with all 153974 of them: it goes on from the context (153974 kept)
+# expert cache, in prompts so far: 7124 swaps started between layers (7331 wanted, summed over the layers), 124489 loads published by now
+# prompt loads: 10652 experts into 768 borrowed slots (242 on GPU 1, 270 on GPU 2, 256 on GPU 3; 214.7 GB), the host waited 1353 ms for them; the borrowed slots' loads left to the cache in 4 ms (768 of the slots with other experts than before: the prompt's most used); 828 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 2617 (of the 0s, 0 plain steps without a draft); verify cost fit -262.7 + 70.9 n ms
+# speculative: 2617 verify steps, 1.87 drafts accepted per step, 2.87 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (22038947 of 22049844), generation 91.9% (7178170 of 7809120)
+# logits: 7501 tokens' hashes, together 9e93343baa2c11c7; the nearest choice: token 5160 (position 164939), id 35 by 0.000116 of the probability before id 671
+# prompt: 153974 of its 159779 tokens were in the context
+# prompt: 5805 tokens in 19.86 s = 292.24 t/s; generation: 7500 tokens in 239.38 s = 31.33 t/s
+# context: held 167279 tokens, the prompt (173086 tokens) starts with all 167279 of them: it goes on from the context (167279 kept)
+# expert cache, in prompts so far: 7346 swaps started between layers (7560 wanted, summed over the layers), 202132 loads published by now
+# prompt loads: 10658 experts into 768 borrowed slots (259 on GPU 1, 253 on GPU 2, 256 on GPU 3; 214.8 GB), the host waited 1322 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 829 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 603 (of the 0s, 0 plain steps without a draft); verify cost fit 66.0 + 5.9 n ms
+# speculative: 603 verify steps, 1.65 drafts accepted per step, 2.65 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (22932470 of 22943412), generation 92.0% (7986062 of 8677440)
+# logits: 1599 tokens' hashes, together 69131dff8510cd01; the nearest choice: token 161 (position 173247), id 7895 by 0.000116 of the probability before id 8007
+# prompt: 167279 of its 173086 tokens were in the context
+# prompt: 5807 tokens in 22.48 s = 258.34 t/s; generation: 1598 tokens in 55.67 s = 28.70 t/s
+# context: held 174684 tokens, the prompt (177695 tokens) starts with all 174684 of them: it goes on from the context (174684 kept)
+# expert cache, in prompts so far: 7689 swaps started between layers (7914 wanted, summed over the layers), 220896 loads published by now
+# prompt loads: 10655 experts into 768 borrowed slots (264 on GPU 1, 248 on GPU 2, 256 on GPU 3; 214.8 GB), the host waited 1461 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 858 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 673 (of the 0s, 0 plain steps without a draft); verify cost fit 146.9 + -10.7 n ms
+# speculative: 673 verify steps, 1.88 drafts accepted per step, 2.88 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (23491430 of 23502438), generation 92.1% (8884954 of 9646560)
+# logits: 1941 tokens' hashes, together 2b19b18c53b405f4; the nearest choice: token 363 (position 178058), id 294 by 0.000134 of the probability before id 14
+# prompt: 174684 of its 177695 tokens were in the context
+# prompt: 3011 tokens in 15.16 s = 198.64 t/s; generation: 1940 tokens in 62.26 s = 31.16 t/s
+# context: held 179635 tokens, the prompt (183312 tokens) starts with all 179635 of them: it goes on from the context (179635 kept)
+# expert cache, in prompts so far: 7935 swaps started between layers (8165 wanted, summed over the layers), 243727 loads published by now
+# prompt loads: 10644 experts into 768 borrowed slots (238 on GPU 1, 255 on GPU 2, 275 on GPU 3; 214.6 GB), the host waited 1359 ms for them; the borrowed slots' loads left to the cache in 4 ms (767 of the slots with other experts than before: the prompt's most used); 949 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 97 (of the 0s, 0 plain steps without a draft); verify cost fit 88.8 + 0.4 n ms
+# speculative: 97 verify steps, 2.63 drafts accepted per step, 3.62 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 100.0% (24129339 of 24140406), generation 92.0% (9006162 of 9786240)
+# logits: 352 tokens' hashes, together 9c602180bd6fbf83; the nearest choice: token 58 (position 183370), id 1192 by 0.000469 of the probability before id 40006
+# prompt: 179635 of its 183312 tokens were in the context
+# prompt: 3677 tokens in 16.89 s = 217.74 t/s; generation: 351 tokens in 10.48 s = 33.49 t/s
+# context: held 183663 tokens, the prompt (186923 tokens) starts with all 183663 of them: it goes on from the context (183663 kept)
+# expert cache, in prompts so far: 8213 swaps started between layers (8452 wanted, summed over the layers), 249149 loads published by now
+# prompt loads: 10640 experts into 768 borrowed slots (264 on GPU 1, 258 on GPU 2, 246 on GPU 3; 214.5 GB), the host waited 1357 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 881 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 2904 (of the 0s, 0 plain steps without a draft); verify cost fit -155.3 + 48.5 n ms
+# speculative: 2904 verify steps, 1.74 drafts accepted per step, 2.74 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (24717216 of 24728334), generation 92.4% (12905156 of 13968000)
+# logits: 7955 tokens' hashes, together 0f72212473682605; the nearest choice: token 5560 (position 192483), id 223 by 5.65e-06 of the probability before id 12275
+# prompt: 183663 of its 186923 tokens were in the context
+# prompt: 3260 tokens in 15.52 s = 210.04 t/s; generation: 7954 tokens in 266.10 s = 29.89 t/s
+# context: held 194877 tokens, the prompt (197787 tokens) starts with all 194877 of them: it goes on from the context (194877 kept)
+# expert cache, in prompts so far: 8557 swaps started between layers (8805 wanted, summed over the layers), 339382 loads published by now
+# prompt loads: 10653 experts into 768 borrowed slots (259 on GPU 1, 245 on GPU 2, 264 on GPU 3; 214.7 GB), the host waited 1443 ms for them; the borrowed slots' loads left to the cache in 4 ms (768 of the slots with other experts than before: the prompt's most used); 1045 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 239 (of the 0s, 0 plain steps without a draft); verify cost fit 91.0 + -1.2 n ms
+# speculative: 239 verify steps, 2.21 drafts accepted per step, 3.20 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 100.0% (25263169 of 25274334), generation 92.4% (13221618 of 14312160)
+# logits: 766 tokens' hashes, together 932c33566e4ba6b3; the nearest choice: token 378 (position 198165), id 2632 by 0.000337 of the probability before id 4085
+# prompt: 194877 of its 197787 tokens were in the context
+# prompt: 2910 tokens in 13.61 s = 213.87 t/s; generation: 765 tokens in 22.75 s = 33.62 t/s
+# context: held 198552 tokens, the prompt (206829 tokens) starts with all 198552 of them: it goes on from the context (198552 kept)
+# expert cache, in prompts so far: 8755 swaps started between layers (9011 wanted, summed over the layers), 348435 loads published by now
+# prompt loads: 10650 experts into 768 borrowed slots (264 on GPU 1, 252 on GPU 2, 252 on GPU 3; 214.7 GB), the host waited 1329 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 893 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 215 (of the 0s, 0 plain steps without a draft); verify cost fit 85.7 + 2.7 n ms
+# speculative: 215 verify steps, 2.45 drafts accepted per step, 3.44 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 100.0% (26453090 of 26464302), generation 92.3% (13500074 of 14621760)
+# logits: 741 tokens' hashes, together c05151a4d290b84b; the nearest choice: token 217 (position 207046), id 23809 by 0.000122 of the probability before id 1895
+# prompt: 198552 of its 206829 tokens were in the context
+# prompt: 8277 tokens in 26.17 s = 316.30 t/s; generation: 740 tokens in 21.63 s = 34.21 t/s
+# context: held 207569 tokens, the prompt (210920 tokens) starts with all 207569 of them: it goes on from the context (207569 kept)
+# expert cache, in prompts so far: 9040 swaps started between layers (9304 wanted, summed over the layers), 358275 loads published by now
+# prompt loads: 10666 experts into 768 borrowed slots (267 on GPU 1, 261 on GPU 2, 240 on GPU 3; 215.0 GB), the host waited 1293 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 931 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 107 (of the 0s, 0 plain steps without a draft); verify cost fit 87.0 + 1.8 n ms
+# speculative: 107 verify steps, 3.24 drafts accepted per step, 4.23 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 100.0% (27051884 of 27063150), generation 92.3% (13634662 of 14775840)
+# logits: 454 tokens' hashes, together 9a68969b8491f6bc; the nearest choice: token 42 (position 210962), id 223 by 0.00113 of the probability before id 1952
+# prompt: 207569 of its 210920 tokens were in the context
+# prompt: 3351 tokens in 16.23 s = 206.43 t/s; generation: 453 tokens in 11.52 s = 39.32 t/s
+# context: held 211373 tokens, the prompt (211521 tokens) starts with all 211373 of them: it goes on from the context (211373 kept)
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 289 (of the 0s, 0 plain steps without a draft); verify cost fit 81.2 + 3.3 n ms
+# speculative: 289 verify steps, 2.38 drafts accepted per step, 3.38 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.9% (27080027 of 27097788), generation 92.2% (14008692 of 15192000)
+# logits: 977 tokens' hashes, together bb28a2ffd7c64976; the nearest choice: token 27 (position 211548), id 396 by 0.000339 of the probability before id 832
+# prompt: 211373 of its 211521 tokens were in the context
+# prompt: 148 tokens in 1.34 s = 110.13 t/s; generation: 976 tokens in 28.64 s = 34.08 t/s
+# context: held 212497 tokens, the prompt (213823 tokens) starts with all 212497 of them: it goes on from the context (212497 kept)
+# expert cache, in prompts so far: 9362 swaps started between layers (9637 wanted, summed over the layers), 378447 loads published by now
+# prompt loads: 10644 experts into 768 borrowed slots (268 on GPU 1, 243 on GPU 2, 257 on GPU 3; 214.6 GB), the host waited 3643 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 961 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 449 (of the 0s, 0 plain steps without a draft); verify cost fit 34.9 + 11.8 n ms
+# speculative: 449 verify steps, 2.33 drafts accepted per step, 3.33 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.9% (27374184 of 27392004), generation 92.2% (14597284 of 15838560)
+# logits: 1497 tokens' hashes, together e8643b0f26ffa9c2; the nearest choice: token 441 (position 214264), id 261 by 0.000723 of the probability before id 3384
+# prompt: 212497 of its 213823 tokens were in the context
+# prompt: 1326 tokens in 10.79 s = 122.88 t/s; generation: 1496 tokens in 44.23 s = 33.82 t/s
+# context: held 215319 tokens, the prompt (215835 tokens) starts with all 215319 of them: it goes on from the context (215319 kept)
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 843 (of the 0s, 0 plain steps without a draft); verify cost fit 61.7 + 6.1 n ms
+# speculative: 843 verify steps, 2.20 drafts accepted per step, 3.20 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.8% (27470861 of 27512754), generation 92.2% (15729735 of 17052480)
+# logits: 2695 tokens' hashes, together b2bcc3242f49c365; the nearest choice: token 171 (position 216006), id 22556 by 4.88e-05 of the probability before id 9285
+# prompt: 215319 of its 215835 tokens were in the context
+# prompt: 516 tokens in 4.51 s = 114.43 t/s; generation: 2694 tokens in 77.97 s = 34.55 t/s
+# context: held 218529 tokens, the prompt (218907 tokens) starts with all 218529 of them: it goes on from the context (218529 kept)
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 634 (of the 0s, 0 plain steps without a draft); verify cost fit 16.4 + 14.8 n ms
+# speculative: 634 verify steps, 1.94 drafts accepted per step, 2.94 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.8% (27540624 of 27601212), generation 92.3% (16577417 of 17965440)
+# logits: 1864 tokens' hashes, together 2db7c6358f8c2358; the nearest choice: token 265 (position 219172), id 940 by 0.000483 of the probability before id 6883
+# prompt: 218529 of its 218907 tokens were in the context
+# prompt: 378 tokens in 3.17 s = 119.24 t/s; generation: 1863 tokens in 58.79 s = 31.69 t/s
+# context: held 220770 tokens, the prompt (223164 tokens) starts with all 220770 of them: it goes on from the context (220770 kept)
+# expert cache, in prompts so far: 9576 swaps started between layers (9854 wanted, summed over the layers), 445032 loads published by now
+# prompt loads: 10655 experts into 768 borrowed slots (265 on GPU 1, 233 on GPU 2, 270 on GPU 3; 214.8 GB), the host waited 1777 ms for them; the borrowed slots' loads left to the cache in 3 ms (768 of the slots with other experts than before: the prompt's most used); 785 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 124 (of the 0s, 0 plain steps without a draft); verify cost fit 89.8 + -0.3 n ms
+# speculative: 124 verify steps, 2.54 drafts accepted per step, 3.53 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.8% (28017540 of 28078176), generation 92.2% (16736809 of 18144000)
+# logits: 439 tokens' hashes, together e2f8504bb3350cc2; the nearest choice: token 44 (position 223208), id 14 by 0.000238 of the probability before id 343
+# prompt: 220770 of its 223164 tokens were in the context
+# prompt: 2394 tokens in 12.04 s = 198.81 t/s; generation: 438 tokens in 12.51 s = 35.01 t/s
+# context: held 223602 tokens, the prompt (225867 tokens) starts with all 223602 of them: it goes on from the context (223602 kept)
+# expert cache, in prompts so far: 9847 swaps started between layers (10125 wanted, summed over the layers), 451389 loads published by now
+# prompt loads: 10652 experts into 768 borrowed slots (261 on GPU 1, 256 on GPU 2, 251 on GPU 3; 214.7 GB), the host waited 1967 ms for them; the borrowed slots' loads left to the cache in 2 ms (768 of the slots with other experts than before: the prompt's most used); 891 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 3892 (of the 0s, 0 plain steps without a draft); verify cost fit -206.1 + 60.5 n ms
+# speculative: 3892 verify steps, 1.91 drafts accepted per step, 2.91 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.8% (28475360 of 28536048), generation 92.4% (21938636 of 23748480)
+# logits: 11336 tokens' hashes, together 3d7e91c8558e6275; the nearest choice: token 9511 (position 235378), id 582 by 8.01e-05 of the probability before id 716
+# prompt: 223602 of its 225867 tokens were in the context
+# prompt: 2265 tokens in 11.99 s = 188.98 t/s; generation: 11335 tokens in 359.47 s = 31.53 t/s
+# context: held 237202 tokens, the prompt (238266 tokens) starts with all 237202 of them: it goes on from the context (237202 kept)
+# expert cache, in prompts so far: 10177 swaps started between layers (10468 wanted, summed over the layers), 582208 loads published by now
+# prompt loads: 10652 experts into 768 borrowed slots (279 on GPU 1, 235 on GPU 2, 254 on GPU 3; 214.7 GB), the host waited 4118 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 827 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 676 (of the 0s, 0 plain steps without a draft); verify cost fit -5.1 + 19.0 n ms
+# speculative: 676 verify steps, 1.85 drafts accepted per step, 2.84 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.8% (28716975 of 28777716), generation 92.4% (22834727 of 24721920)
+# logits: 1924 tokens' hashes, together 73ded0581ea4a08c; the nearest choice: token 238 (position 238504), id 588 by 3.84e-05 of the probability before id 294
+# prompt: 237202 of its 238266 tokens were in the context
+# prompt: 1064 tokens in 10.12 s = 105.11 t/s; generation: 1923 tokens in 63.70 s = 30.19 t/s
+# context: held 240189 tokens, the prompt (245985 tokens) starts with all 240189 of them: it goes on from the context (240189 kept)
+# expert cache, in prompts so far: 10425 swaps started between layers (10718 wanted, summed over the layers), 607823 loads published by now
+# prompt loads: 10663 experts into 768 borrowed slots (257 on GPU 1, 242 on GPU 2, 269 on GPU 3; 214.9 GB), the host waited 1280 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 838 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 1426 (of the 0s, 0 plain steps without a draft); verify cost fit -246.6 + 68.3 n ms
+# speculative: 1426 verify steps, 2.12 drafts accepted per step, 3.12 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.8% (29609176 of 29669964), generation 92.3% (24716708 of 26775360)
+# logits: 4449 tokens' hashes, together 47dabc4c0cd73319; the nearest choice: token 2291 (position 248276), id 29034 by 8.75e-05 of the probability before id 3841
+# prompt: 240189 of its 245985 tokens were in the context
+# prompt: 5796 tokens in 19.52 s = 296.86 t/s; generation: 4448 tokens in 135.99 s = 32.71 t/s
+# context: held 250433 tokens, the prompt (250506 tokens) starts with all 250433 of them: it goes on from the context (250433 kept)
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 43 (of the 0s, 0 plain steps without a draft); verify cost fit 84.9 + 3.4 n ms
+# speculative: 43 verify steps, 3.47 drafts accepted per step, 4.44 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.8% (29620894 of 29687052), generation 92.3% (24770572 of 26837280)
+# logits: 192 tokens' hashes, together 62934ce13f26a616; the nearest choice: token 153 (position 250659), id 1059 by 0.00862 of the probability before id 397
+# prompt: 250433 of its 250506 tokens were in the context
+# prompt: 73 tokens in 1.01 s = 72.44 t/s; generation: 191 tokens in 4.72 s = 40.46 t/s
+# context: held 250697 tokens, the prompt (251435 tokens) starts with all 250697 of them: it goes on from the context (250697 kept)
+# expert cache, in prompts so far: 10746 swaps started between layers (11044 wanted, summed over the layers), 668654 loads published by now
+# prompt loads: 10659 experts into 768 borrowed slots (272 on GPU 1, 262 on GPU 2, 234 on GPU 3; 214.8 GB), the host waited 4989 ms for them; the borrowed slots' loads left to the cache in 1 ms (768 of the slots with other experts than before: the prompt's most used); 821 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 41 (of the 0s, 0 plain steps without a draft); verify cost fit 85.0 + 3.2 n ms
+# speculative: 41 verify steps, 2.83 drafts accepted per step, 3.80 tokens per step; draft 6.9 ms per step
+# routed experts on GPUs: the prompt 99.8% (29792221 of 29858400), generation 92.3% (24821565 of 26896320)
+# logits: 157 tokens' hashes, together 8f3856be1e467bb6; the nearest choice: token 13 (position 251448), id 343 by 0.0202 of the probability before id 14
+# prompt: 250697 of its 251435 tokens were in the context
+# prompt: 738 tokens in 9.88 s = 74.73 t/s; generation: 156 tokens in 4.53 s = 34.46 t/s
+# context: held 251591 tokens, the prompt (253709 tokens) starts with all 251591 of them: it goes on from the context (251591 kept)
+# expert cache, in prompts so far: 10949 swaps started between layers (11247 wanted, summed over the layers), 670616 loads published by now
+# prompt loads: 10644 experts into 768 borrowed slots (246 on GPU 1, 261 on GPU 2, 261 on GPU 3; 214.6 GB), the host waited 2222 ms for them; the borrowed slots' loads left to the cache in 1 ms (767 of the slots with other experts than before: the prompt's most used); 545 loaded experts kept in place by the cache
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 138 (of the 0s, 0 plain steps without a draft); verify cost fit 86.0 + 2.5 n ms
+# speculative: 138 verify steps, 1.91 drafts accepted per step, 2.90 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.8% (30227124 of 30293340), generation 92.3% (24998413 of 27095040)
+# logits: 401 tokens' hashes, together 200740e673ce28d7; the nearest choice: token 72 (position 253781), id 45705 by 0.00231 of the probability before id 322
+# prompt: 251591 of its 253709 tokens were in the context
+# prompt: 2118 tokens in 13.41 s = 157.93 t/s; generation: 400 tokens in 14.37 s = 27.83 t/s
+# context: held 254109 tokens, the prompt (254351 tokens) starts with all 254109 of them: it goes on from the context (254109 kept)
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 757 (of the 0s, 0 plain steps without a draft); verify cost fit 88.5 + 3.3 n ms
+# speculative: 757 verify steps, 2.90 drafts accepted per step, 3.90 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.7% (30271662 of 30349974), generation 92.2% (25974296 of 28185120)
+# logits: 2955 tokens' hashes, together adf63633eb499f66; the nearest choice: token 1283 (position 255634), id 5772 by 0.00023 of the probability before id 2008
+# prompt: 254109 of its 254351 tokens were in the context
+# prompt: 242 tokens in 2.43 s = 99.56 t/s; generation: 2954 tokens in 75.62 s = 39.06 t/s
+# context: held 257305 tokens, the prompt (257403 tokens) starts with all 257305 of them: it goes on from the context (257305 kept)
+
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 0 5: 86 (of the 0s, 0 plain steps without a draft); verify cost fit 87.2 + 1.6 n ms
+# speculative: 86 verify steps, 2.85 drafts accepted per step, 3.84 tokens per step; draft 7.0 ms per step
+# routed experts on GPUs: the prompt 99.7% (30290007 of 30372912), generation 92.1% (26083553 of 28308960)
+# logits: 331 tokens' hashes, together 7c1c09316f7073c8; the nearest choice: token 309 (position 257712), id 1747 by 0.000329 of the probability before id 2800
+# prompt: 257305 of its 257403 tokens were in the context
+# prompt: 98 tokens in 0.95 s = 102.94 t/s; generation: 330 tokens in 9.08 s = 36.33 t/s
+# short forwards: 42966 of 2364000 (die, layer) results needed a second copy (3 rows per token in the first)
+# expert cache: 9860 rebalances, 791499 swaps planned, 719199 loads started, 719039 published
+# expert loader: 4308 pieces unregistered in 0.0 s

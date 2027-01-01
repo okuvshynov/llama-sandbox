@@ -16921,3 +16921,68 @@ it is the trace of the kernels alone; that it reaches the reply's time is not sh
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `scripts/check.py default` | all checks passed (513 s) |
 | `scripts/check.py speed` | all checks passed (1724 s) |
+
+## Step 406: cross-turn drift of draft expert usage in a long session
+
+**The question.** The dspark-reap oracle study (results/dspark-reap/oracle/) showed that per-prompt
+keep sets of the draft's unique experts actually chosen (102-171 pairs of 384) give +2.3% mean speed
+at parity acceptance, contradicting step 125's -0.7% for a generic keep set. The oracle uses prior
+knowledge (a previous run). Can a keep set built from *past turns* of a long session approximate the
+oracle for the *next* turn? How much do draft expert usage patterns drift across turns?
+
+**The data.** `DS_DRAFT_SALIENCY_LOG` v2 (introduced in commit bbb87ab, format extended with the
+global context position `pos` in commit 1a143ac) run on the 41-request private session
+(20261227-freehand, context to 257K tokens, fastest settings, --spec-n 5): 884,655 routing decisions
+in `results/dspark-reap/session-drift/saliency.log` (not in git: 29 MB; regenerate with
+`collect-session.py`). Turn boundaries are gaps in `pos` when a new user
+message extends the context (gap threshold 32; within-turn gaps are 1-6 from speculative steps).
+
+**Cross-turn overlap.** Jaccard similarity of unique (layer, expert) pairs between consecutive turns:
+0.63-0.90, mean ~0.80, stable across the whole session with no degradation trend. The lowest overlaps
+(0.63-0.75) are at topic shifts (turns 28, 37-38). Per-turn unique pairs: 166-259 (mean ~205).
+
+**Adaptation strategies** (offline simulation, `results/dspark-reap/session-drift/analyze-drift.py`):
+for each turn N+1, build a keep set from turns 1..N and measure what fraction of turn N+1's routing
+*decisions* (not just unique pairs) it covers. Strategies: static (turn 1 only), cumulative (all past
+turns, equal weight), window-K (last K turns), decay-α (exponential recency), oracle (turn N+1's own
+top-N by frequency, the upper bound).
+
+| N | freed | oracle | cumulative | static | window-1 | window-5 |
+|---|---|---|---|---|---|---|
+| 48 | 6.3 GB | 0.763 | **0.693** | 0.590 | 0.682 | 0.686 |
+| 96 | 5.4 GB | 0.925 | **0.870** | 0.783 | 0.862 | 0.860 |
+| 144 | 4.5 GB | 0.982 | **0.951** | 0.869 | 0.941 | 0.949 |
+| 192 | 3.6 GB | 0.999 | **0.989** | 0.913 | 0.980 | 0.989 |
+| 242 | 2.7 GB | 1.000 | **0.997** | 0.913 | 0.985 | 0.997 |
+
+(mean decision coverage over turns 2-41; full per-turn data in `drift-analysis.json`)
+
+**Findings.**
+
+1. **Cumulative is the best strategy.** Window and decay variants do not beat plain cumulative
+   (all past turns, equal weight) at any N. Window-1 (only the last turn) is too noisy at low N.
+   The simplest strategy wins; recency weighting adds nothing.
+
+2. **Adaptation beats static by 8-10% at every N.** A keep set from turn 1 alone degrades as the
+   session progresses (static min coverage 0.42 at N=48); cumulative stays stable (min 0.42 but
+   mean 0.69 vs static's 0.59).
+
+3. **The oracle-cumulative gap is the drift cost**: 7.0% at N=48, 5.5% at N=96, 3.1% at N=144,
+   1.0% at N=192. It shrinks as N grows because a larger keep set absorbs more drift.
+
+4. **At N=192 (frees 3.6 GB), cumulative achieves 98.9% decision coverage** — near-oracle. This is
+   significantly better than what the generic frequency-based keep sets from the 30-prompt study
+   achieve on this session's data, suggesting session-adapted keep sets could outperform generic
+   ones at the same memory cost.
+
+**What this means for the engine.** The offline study says: adapting `--dspark-keep` between turns
+using cumulative frequency from past turns is viable and clearly better than a static keep set.
+The open questions for a live implementation: (a) how decision coverage translates to acceptance
+rate (needs engine runs with `--dspark-keep`), (b) the die-0 constraint — main model experts are
+not refreshed dynamically, so freed draft memory does not immediately become main-model GPU
+capacity, (c) the cold-start problem — turn 1 has no past data and needs a generic keep set.
+
+**Files.** `results/dspark-reap/session-drift/`: `collect-session.py` (data collection),
+`analyze-drift.py` (analysis), `drift-analysis.json` (full results), `replay.jsonl` (per-request
+timing), `engine.txt`, `README.txt`. The raw `saliency.log` (29 MB) is not in git; regenerate with
+`collect-session.py`.
