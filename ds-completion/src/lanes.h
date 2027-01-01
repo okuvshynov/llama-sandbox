@@ -1,5 +1,5 @@
 #pragma once
-// Exchanges between the lanes of a wave (step 406, 407). __shfl goes through the shared memory's unit; a DPP move is an instruction of the lane's own.
+// Exchanges between the lanes of a wave (steps 406, 407, 409). __shfl goes through the shared memory's unit; a DPP move is an instruction of the lane's own.
 #include <hip/hip_runtime.h>
 
 // A value from another lane of the same 16, as a DPP move. Every lane of the 16 must be active
@@ -23,4 +23,17 @@ template <int P> __device__ inline float lane_sum(float v) {
   if constexpr (P >= 4) v += lane_move<DPP_XOR2>(v);
   v += lane_move<DPP_XOR1>(v);
   return v;
+}
+
+// the value of one lane of the wave, which every lane gets; the lane is the same for all
+__device__ inline int lane_read(int v, int lane) { return __builtin_amdgcn_readlane(v, lane); }
+__device__ inline float lane_read(float v, int lane) { return __int_as_float(__builtin_amdgcn_readlane(__float_as_int(v), lane)); }
+
+// the largest value of the wave's 64 lanes, which every lane gets
+__device__ inline float wave_max(float v) {
+  v = fmaxf(v, lane_move<DPP_ROR8>(v));
+  v = fmaxf(v, lane_xor4(v));
+  v = fmaxf(v, lane_move<DPP_XOR2>(v));
+  v = fmaxf(v, lane_move<DPP_XOR1>(v));
+  return fmaxf(fmaxf(lane_read(v, 0), lane_read(v, 16)), fmaxf(lane_read(v, 32), lane_read(v, 48)));
 }

@@ -17082,3 +17082,33 @@ Generation's gain is the trace's, and under what one run can tell. No baseline m
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `scripts/check.py default` | all checks passed (517 s) |
 | `scripts/check.py speed` | all checks passed (1732 s) |
+
+## Step 409: the experts' products and the router's top 6
+
+**The question.** The slow exchange between lanes (step 407) is left in the experts' products, the largest kernels of dies 1 to 3, and in the router's top 6. What is it worth there, and do these kernels wait for anything?
+
+**The experts' products do not wait.** Their time grows with the (token, expert) pairs. `canon_rows` with a token's activations asked for together with the weights is as fast as without; with the next token's asked for ahead it is 8 to 14% slower (more registers,
+fewer waves at once). Two things were left: it summed over the lanes for 8 tokens also when a block had one, and by the slow exchange. Now only the tokens present, by DPP moves.
+
+**The router.** Each of 6 rounds passed the best value, its expert and its score through 6 exchanges: 18 a round. Now only the best travels, by DPP moves and lane reads (`wave_max`), and the expert and the score are read from the lane that has it; of equals the lower index, as before.
+
+**Without the engine** (`results/small-kernels/experts.txt`; the same bits; the router's also on scores with many ties), us:
+
+| | before | now | |
+|---|---|---|---|
+| a die's experts, 6 tokens, 16 pairs | 516.6 | 505.8 | -2.1% |
+| the same, 256 tokens, 524 pairs | 10,987 | 10,908 | -0.7% |
+| the router, warm | 10.8 | 7.2 | -34% |
+| the router, caches emptied before it, as the engine finds them | 13.8 | 9.8 | -29% |
+
+**In the engine** (cpp-matrix, 96 tokens, traced, 23 verify steps; the same reply and logits): the router 13.6 to 9.7 ms in 989 launches, 0.17 ms a verify step. The experts' products 706 to 702 ms over the four dies, two of them slower and two faster: their 2% is not seen here.
+
+**Expected:** 0.3% in generation, which a speed run cannot tell; nothing in a long prompt, where the router is one launch for 256 tokens.
+
+**Decision:** kept, both are small. The slow exchange is now left only where it was measured to be worth under 1% (the attention's softmax), in kernels that take about the smallest launch's time (the quantization of activations), in `kv_finish`, and in the
+indexer, which this reply's trace does not show.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh`, `bench-expert-tokens` | passed; 0 findings; the same bits |
+| `scripts/check.py default`, `speed` | running |

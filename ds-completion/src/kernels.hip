@@ -1515,12 +1515,15 @@ __global__ void router_kernel(const float* logits, const float* bias, int n, boo
 #pragma unroll
     for (int i = 0; i < PER; i++)
       if (sel[i] > best) { best = sel[i]; bi = lane + 64 * i; bsc = sc[i]; }
-#pragma unroll
-    for (int o = 32; o > 0; o >>= 1) {
-      const float ob = __shfl_xor(best, o, 64), os = __shfl_xor(bsc, o, 64);
-      const int oi = __shfl_xor(bi, o, 64);
-      if (ob > best || (ob == best && oi < bi)) { best = ob; bi = oi; bsc = os; }
+    // only the best travels between the lanes; its expert and score are read from the lane that has it (step 409)
+    uint64_t own = __builtin_amdgcn_fcmpf(best, wave_max(best), 1);  // the lanes whose best equals the wave's: almost always one
+    int l = __builtin_ctzll(own);
+    for (own &= own - 1; own; own &= own - 1) {  // of equals the lower index
+      const int o = __builtin_ctzll(own);
+      if (lane_read(bi, o) < lane_read(bi, l)) l = o;
     }
+    bi = lane_read(bi, l);
+    bsc = lane_read(bsc, l);
 #pragma unroll
     for (int i = 0; i < PER; i++)
       if (lane + 64 * i == bi) sel[i] = -INFINITY;  // the owner retires it

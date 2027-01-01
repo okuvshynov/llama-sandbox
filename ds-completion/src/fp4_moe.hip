@@ -1,6 +1,7 @@
 #include "fp4_moe.h"
 
 #include "canon_math.h"
+#include "lanes.h"
 #include "mxfp4.h"
 
 #include <hip/hip_fp16.h>
@@ -188,9 +189,17 @@ __device__ inline int canon_dot(const CanonW& w, const CanonX& x) {
 
 struct CanonActDev { int8_t *d0, *d1, *d2; float* c; };
 
+// the specification's sum over the 16 lanes of a row: 8 lanes apart first, 1 last
+__device__ inline float canon_lane_sum(float v) {
+  v = __fadd_rn(v, lane_move<DPP_ROR8>(v));
+  v = __fadd_rn(v, lane_xor4(v));
+  v = __fadd_rn(v, lane_move<DPP_XOR2>(v));
+  return __fadd_rn(v, lane_move<DPP_XOR1>(v));
+}
+
 // R consecutive rows (codes stride K/2, scales stride nb) against n <= TB activation vectors
 // (vector u at element offset off[u] of a), lane l (of 16 per row): blocks l, l + 16, ...; then
-// the xor tree. A weight block is read and decoded once for the n vectors (step 358), and the R
+// the xor tree; out has the n vectors' sums. A weight block is read and decoded once for the n vectors (step 358), and the R
 // rows share each activation load; per (row, vector) the arithmetic is the one-row specification.
 template <int R, int TB>
 __device__ inline void canon_rows(const uint8_t* __restrict__ wc, const uint8_t* __restrict__ ws, int nb, CanonActDev a,
@@ -221,13 +230,10 @@ __device__ inline void canon_rows(const uint8_t* __restrict__ wc, const uint8_t*
     }
   }
 #pragma unroll
-  for (int i = 0; i < R; i++)
+  for (int u = 0; u < TB; u++)
+    if (u < n)
 #pragma unroll
-    for (int u = 0; u < TB; u++) {
-#pragma unroll
-      for (int o = 8; o > 0; o >>= 1) acc[i][u] = __fadd_rn(acc[i][u], __shfl_xor(acc[i][u], o, 16));
-      out[i][u] = acc[i][u];
-    }
+      for (int i = 0; i < R; i++) out[i][u] = canon_lane_sum(acc[i][u]);
 }
 constexpr int kCanonR = 2;   // rows per lane group
 constexpr int kCanonTB = 8;  // pairs of one expert per block (bench-expert-tokens: 19 us a pair for a unit, 21 with 4)
