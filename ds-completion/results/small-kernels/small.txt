@@ -1,0 +1,97 @@
+# results/small-kernels/small.cpp, kernels of commit 1222a0c ("now"), sclk 6, 2027-01-01. Bits over 512 tokens (the products 64), then us per launch
+an empty kernel            e091f581d3af4383
+hc_split now               a25245fdc425fa9b
+ loads together            the same bits (0, 0 of them zeros)
+ and DPP                   the same bits (0, 0 of them zeros)
+ and the short division    the same bits (0, 0 of them zeros)
+ and the early end         the same bits (0, 0 of them zeros)
+ the same, 1 round         8aaf733269531b4c
+ 20 rounds, a tenth read   913707cbad4e43ae
+ 1 round, a tenth read     54751f500e3201b2
+ now, 1 round              8aaf733269531b4c
+hc_pre now                 24df22ed2680bd96
+ loads together            the same bits (0, 0 of them zeros)
+split, then pre, now       90e981c729a0447e
+ one kernel                the same bits (0, 0 of them zeros)
+ its inputs read first     the same bits (0, 0 of them zeros)
+product 24 x 20480         2564b47763f643d0
+product 384 x 5120         b53fd39f4083d871
+product 512 x 5120         7284381105ed064b
+split_sum_m 24 now         d2b17d5cf39de114
+ 4 together                the same bits (0, 0 of them zeros)
+ 8 together                the same bits (0, 0 of them zeros)
+rms_norm 1024 now          4953b3c4d8639a35
+ 4 together                the same bits (0, 0 of them zeros)
+rms_norm 5120 now          694ab9dd1e4545b6
+ 4 together                the same bits (0, 0 of them zeros)
+ 10 together               the same bits (0, 0 of them zeros)
+tokens	warm_us	cold_us	kernel
+2	1.5	1.5	an empty kernel
+2	15.4	21.2	hc_split now
+2	13.5	15.2	 loads together
+2	10.7	12.9	 and DPP
+2	10.4	12.7	 and the short division
+2	10.5	12.6	 and the early end
+2	8.4	10.5	 the same, 1 round
+2	10.3	16.0	 now, 1 round
+2	8.1	10.1	hc_pre now
+2	6.4	7.6	 loads together
+2	23.4	30.3	split, then pre, now
+2	10.2	13.1	 one kernel
+2	10.0	13.0	 its inputs read first
+2	12.8	14.3	product 24 x 20480
+2	22.1	21.9	product 384 x 5120
+2	27.7	27.1	product 512 x 5120
+2	7.4	12.7	split_sum_m 24 now
+2	4.5	6.7	 4 together
+2	4.1	6.1	 8 together
+2	5.2	7.7	rms_norm 1024 now
+2	4.6	6.9	 4 together
+2	13.2	20.7	rms_norm 5120 now
+2	10.4	15.3	 4 together
+6	1.5	1.7	an empty kernel
+6	15.3	20.6	hc_split now
+6	13.7	15.4	 loads together
+6	10.8	12.9	 and DPP
+6	10.6	12.7	 and the short division
+6	10.5	12.6	 and the early end
+6	8.6	10.5	 the same, 1 round
+6	10.2	15.5	 now, 1 round
+6	8.1	10.2	hc_pre now
+6	6.5	8.0	 loads together
+6	23.4	30.2	split, then pre, now
+6	10.4	13.5	 one kernel
+6	10.0	13.3	 its inputs read first
+6	17.1	20.7	product 24 x 20480
+6	27.7	30.2	product 384 x 5120
+6	29.7	31.1	product 512 x 5120
+6	7.4	12.5	split_sum_m 24 now
+6	4.6	6.4	 4 together
+6	4.0	5.6	 8 together
+6	5.1	7.8	rms_norm 1024 now
+6	4.6	6.9	 4 together
+6	13.1	20.8	rms_norm 5120 now
+6	10.3	15.4	 4 together
+256	2.2	2.6	an empty kernel
+256	74.2	75.1	hc_split now
+256	42.3	42.4	 loads together
+256	40.8	41.3	 and DPP
+256	40.0	39.6	 and the short division
+256	40.3	40.1	 and the early end
+256	36.9	36.2	 the same, 1 round
+256	68.8	69.7	 now, 1 round
+256	48.6	49.3	hc_pre now
+256	52.2	46.3	 loads together
+256	122.0	124.4	split, then pre, now
+256	72.2	57.1	 one kernel
+256	72.0	61.4	 its inputs read first
+256	203.7	210.6	product 24 x 20480
+256	602.6	606.5	product 384 x 5120
+256	647.1	652.0	product 512 x 5120
+256	7.3	12.2	split_sum_m 24 now
+256	4.7	6.4	 4 together
+256	4.3	6.0	 8 together
+256	7.7	11.2	rms_norm 1024 now
+256	6.5	10.8	 4 together
+256	33.9	33.0	rms_norm 5120 now
+256	28.1	29.9	 4 together

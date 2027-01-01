@@ -51,10 +51,12 @@ void k_rope_step(float* x, int M, int n_heads, int head_dim, int rope_dim, const
 // computation; per token: h [hc][n] (n_flat = hc * n), mixes [(2 + hc) * hc], pre and post
 // [hc], comb [hc][hc], x [n].
 //
-// mixes[24] = hc_fn . h_flat (from k_gemv_f32, *not* yet scaled by the RMS statistic); this
-// computes rsqrt(mean(h_flat^2) + eps) from h, then pre [hc], post [hc], comb [hc][hc] (src, dst).
-void k_hc_split(const float* h, int n_flat, const float* mixes, const float* scale, const float* base, float norm_eps,
-                float hc_eps, int iters, float* pre, float* post, float* comb, hipStream_t s, int M = 1);
+// The start of a sublayer, two results of one reading of h (step 406):
+// - mixes[24] = hc_fn . h_flat (from k_gemv_f32, *not* yet scaled by the RMS statistic); this
+//   computes rsqrt(mean(h_flat^2) + norm_eps) from h, then pre [hc], post [hc], comb [hc][hc] (src, dst);
+// - x = rms(sum_j pre0[j] h[j]) * w, as k_hc_pre_norm: the sublayer's input, by the pre of the sublayer before.
+void k_hc_split_pre(const float* h, int n, const float* mixes, const float* scale, const float* base, const float* pre0, const float* w, float norm_eps,
+                    float hc_eps, int iters, float* pre, float* post, float* comb, float* x, hipStream_t s, int M = 1);
 // x = rms(sum_j pre[j] h[j]) * w   (h: [hc][n])
 void k_hc_pre_norm(const float* h, const float* pre, const float* w, int n, float eps, float* x, hipStream_t s, int M = 1);
 // x = sum_j pre[j] h[j] without the norm (the final head collapse uses k_rms_norm after);

@@ -8,7 +8,7 @@ The window is from the first to the last canon expert kernel on any die (so: a -
 Per die (Agent_Id; 1 is the home die) and stream (Queue_Id): launches, device time, and for the
 home die (-all: every die) each kernel's launches, average and total. --sizes: the home die's
 largest kernels by launch grid. docs/rocprof.md has the profiler's options.
---idle (README step 223): the home die's main stream (queue 1) from the first hc_pre to the last
+--idle (README step 223): the home die's main stream (queue 1) from the first hc_split_pre to the last
 moe_combine kernel: per kernel and block count its device time and the stream's idle time in front
 of its launches, with how many of those gaps are over 200 us (a wait or a copy on the stream, not
 a launch). A copy from or to host memory is not a kernel: it shows as idle time.
@@ -57,7 +57,7 @@ if '--idle' in sys.argv:
         if r['Agent_Id'] == '1' and r['Queue_Id'] == '1':
             q.append((int(r['Start_Timestamp']), int(r['End_Timestamp']), re.sub(r'\(.*', '', r['Kernel_Name'])[-38:], int(r['Grid_Size_X']) // int(r['Workgroup_Size_X'])))
     q.sort()
-    q = q[next(i for i, r in enumerate(q) if 'hc_pre' in r[2]):]
+    q = q[next(i for i, r in enumerate(q) if 'hc_split_pre' in r[2]):]
     q = q[:max(i for i, r in enumerate(q) if 'moe_combine' in r[2]) + 1]
     by = defaultdict(lambda: [0, 0, 0, 0, 0])
     end = q[0][0]

@@ -427,8 +427,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     mark("hc");
     // attention: mixes, then q and K/V for every block position (it attends to itself both ways)
     k_gemv_f32_m(w.hc_attn_fn, MIX, E * HC, hblk, B, mixes, rt.partial, s);
-    k_hc_split(hblk, E * HC, mixes, w.hc_attn_scale, w.hc_attn_base, eps, hp.hc_eps, hp.hc_iters, a_pre, a_post, a_comb, s, B);
-    k_hc_pre_norm(hblk, pre, w.attn_norm, E, eps, xa, s, B);
+    k_hc_split_pre(hblk, E, mixes, w.hc_attn_scale, w.hc_attn_base, pre, w.attn_norm, eps, hp.hc_eps, hp.hc_iters, a_pre, a_post, a_comb, xa, s, B);
     keep(l, 0, xa);
     mark("attn.proj");
     rt.quant(xa, E, rt.A, B);
@@ -462,8 +461,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     mark("hc");
     k_gemv_f32_m(w.hc_ffn_fn, MIX, E * HC, hblk, B, mixes, rt.partial, s);
     // pre <- ffn_pre: the next layer's attention mix
-    k_hc_split(hblk, E * HC, mixes, w.hc_ffn_scale, w.hc_ffn_base, eps, hp.hc_eps, hp.hc_iters, pre, f_post, f_comb, s, B);
-    k_hc_pre_norm(hblk, a_pre, w.ffn_norm, E, eps, xa, s, B);
+    k_hc_split_pre(hblk, E, mixes, w.hc_ffn_scale, w.hc_ffn_base, a_pre, w.ffn_norm, eps, hp.hc_eps, hp.hc_iters, pre, f_post, f_comb, xa, s, B);
     keep(l, 2, xa);
     mark("ffn.routed");
     k_gemv_f32_m(w.gate_inp, n_expert, E, xa, B, rlog, rt.partial, s);

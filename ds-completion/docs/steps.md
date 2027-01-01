@@ -16921,3 +16921,53 @@ it is the trace of the kernels alone; that it reaches the reply's time is not sh
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `scripts/check.py default` | all checks passed (513 s) |
 | `scripts/check.py speed` | all checks passed (1724 s) |
+
+## Step 406: a sublayer's start in one kernel
+
+**The question** (the person's, on issue 286). The router's top-k was slow for the little it computes (step 403). Are there others like it, the hyper-connections' kernels perhaps?
+
+**Where to look** (`results/small-kernels/rank.txt`: die 0's kernels in a traced reply, 24 verify steps). The sign at the router was a time that is the same for 2 tokens as for 6. The smallest launches show 4.8 us here; above
+that, and the same for every number of tokens:
+
+| | launches a step | us each | ms a step |
+|---|---|---|---|
+| `hc_split` (the 4x4 mix of the stream's copies, 20 Sinkhorn rounds) | 86 | 17.0 | 1.50 |
+| `split_sum_m` (the last sum of a matrix product) | 142 | 7.5 | 0.97 |
+| `hc_pre` (the mixed and normalized input of a sublayer) | 103 | 9.0 | 0.94 |
+| `kv_finish` | 67 | 8.5 | 0.58 |
+| `rms_norm` | 57 | 7.4 | 0.44 |
+
+**What `hc_split` waits for** (`results/small-kernels/small.cpp`, `small.txt`; 6 tokens, us warm, and with code and data out of the caches; all with the same bits):
+
+| | warm | cold |
+|---|---|---|
+| before | 15.3 | 20.6 |
+| a thread's 20 loads issued 10 at a time, not one after another | 13.7 | 15.4 |
+| and the exchanges between lanes as DPP moves, not through the shared memory's unit | 10.8 | 12.9 |
+| and a shorter division; and an end of the rounds when one changes nothing | 10.5 | 12.6 |
+| the last, with 1 round, with a tenth of the stream to read | 7.0 | 8.6 |
+
+The last two ideas give almost nothing and are not taken. The last row, of an earlier run of the program, says that most of what is left is the launch of a group of 1,024 threads and its barriers, so the next thing to save is a launch.
+
+**The change.** `hc_split` and the `hc_pre` right after it read the same 80 KB a token, each thread the same elements. `hc_split_pre_kernel` reads them once and gives both results:
+
+| us | warm | cold | 256 tokens, warm | cold |
+|---|---|---|---|---|
+| the two, before | 23.4 | 30.2 | 122.0 | 124.4 |
+| **one kernel** | **10.0** | **13.3** | **72.0** | **61.4** |
+
+The model and the draft use it; `hc_pre` stays where there is no split. The sums of squares are written as `fmaf`: with a sum that is known to start at 0 the compiler may fuse the first two terms the other way round, and did, with other bits.
+
+**In the engine** (`results/small-kernels/hc.txt`: cpp-matrix, 96 tokens, traced; the same reply, the same hash over its logits): from the split's start to the input's end 25.9 us at 6 tokens before, 11.4 now; 2.33 ms a step
+before, 1.05 now. That is **1.3 ms of a step** of 48 to 68 ms, so about 2% is expected, if all of it is on the step's path.
+
+**A trap of the probe:** in one run three variants had other bits, and the same program then agreed with itself four times. `hipMemset` may return before it is done, and a kernel on another stream then has its output zeroed: 26 of
+720 comparisons, every wrong value a zero; with a wait after it 0 of 720. The engine clears with `hipMemset` only at its setup, and in a stream with `hipMemsetAsync`.
+
+**Decision:** kept. Next, each measured in `small.txt` with the same bits: `split_sum_m` with 8 loads together (7.4 to 4.0 us, 142 a step), and DPP moves in `warp_sum`, which every product ends with (not stored: 2 to 3 us
+of a router's product at 6 tokens, 11 to 16% of the router's and the mixing's at 256).
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default`, `speed` | running |
