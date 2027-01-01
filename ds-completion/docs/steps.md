@@ -17228,3 +17228,17 @@ Where a verify goes, ms per generated token (profiled, the mean over the prompts
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 412: the draft's Markov head in fp8, behind `DS_MARKOV_FP8`
+
+**The question** (the person's). The Markov tables (`markov_w1`, `markov_w2`, each [129,280][256] bf16, 66 MB) are true bf16 (step 19), not an exact fp8 expansion like the dense linears. `markov_w2` is read whole — 66 MB — for every position of every draft block (5 per call): 331 MB a draft. Can it be quantized to fp8 at load, halving the bytes read, and what does it cost in acceptance?
+
+**The change.** `DS_MARKOV_FP8` (set: on at any value, `src/env.h`): at load, `fp8_repack_bf16` rounds `markov_w2` to e4m3 codes with a power-of-two scale per 32x32 block — the same re-blocking as the dense linears, but lossy: the mismatch count is expected non-zero and ignored (logged to stderr). In `draft()`, the gathered embedding is quantized with `rt.quant` (the reference's `act_quant`: e4m3 codes, one f32 scale per 32 along K) and the projection runs through `rt.gemv8`, the same exact-fp8 GEMV as the dense linears, instead of `k_gemv_bf16`. `markov_w1` (the gather table, 512 B a position) stays bf16. Without the switch, nothing changes: `markov_w2` is uploaded as bf16 and `k_gemv_bf16` runs as before.
+
+**Expected.** The draft may propose different tokens where an fp8 rounding flips a near-tie; the main model still verifies every one, so the reply is unchanged and only the acceptance rate moves. The bytes read by the projection halve: 33 MB a position against 66 MB.
+
+**Not measured yet.** The acceptance rate and the speed with the switch on; whether the fp8 GEMV at K=256 is faster than the bf16 one at this shape.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other yet: not measured |
