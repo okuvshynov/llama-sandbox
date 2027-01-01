@@ -12,7 +12,7 @@ many users at once.
 New to the code: [docs/start-here.md](docs/start-here.md). How to build and run it:
 [QUICKSTART.md](QUICKSTART.md).
 
-## Status (2027-01-01, step 407)
+## Status (2027-01-01, step 409)
 
 The one place for today's numbers: the other documents link here. `scripts/check.py unit`
 compares the first two rows with the speed check's baselines (`tests/status_check.py`).
@@ -24,7 +24,7 @@ Speed in tokens per second, on the 1214 release at sclk 6 (the GPU clock level):
 | **generation**, the fastest settings | **54.3** mean (44-62) | the 8 held-out prompts; speculative decoding, the adaptive expert cache, the output head split over the dies |
 | **a long prompt**, `--prefill-load` | **144** at 1,989 tokens, **371** at 6,106, **609** at 30,504 | the first moves by 2.5% either way (step 371) |
 | the same with the fastest settings | 204 at 1,989 tokens, 442 at 6,109, 634 at 30,507 | the draft and the cache on; the reply after 30,507 tokens runs at 52 (steps 372, 407) |
-| a long conversation, the same settings | 40.4 for its replies | a logged session of 41 requests, sampled, to 257,000 tokens of context (step 404) |
+| a long conversation, the same settings | 42.3 for its replies | a logged session of 41 requests, sampled, to 257,000 tokens of context (step 409) |
 | a prompt in chunks of 512 | 75 at 513 tokens, 69 at 1,988; with the draft 69 and 64 | the engine's default, and what a prompt of fewer than 700 tokens gets with `--prefill-load` too (step 397) |
 | generation without the cache | 33.1 mean (24-40) | speculative decoding, the head split, experts where the placement put them (step 397) |
 | plain generation | 23.7 mean (20-26) | no speculative decoding, no cache; 22 after a prompt of 1,988 tokens (step 397) |

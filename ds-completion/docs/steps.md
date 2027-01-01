@@ -17105,10 +17105,36 @@ fewer waves at once). Two things were left: it summed over the lanes for 8 token
 
 **Expected:** 0.3% in generation, which a speed run cannot tell; nothing in a long prompt, where the router is one launch for 256 tokens.
 
+**Speed** (t/s; `scripts/check.py speed`, one run, against step 408's):
+
+| | before | now | |
+|---|---|---|---|
+| generation, the held-out mean | 54.54 | 55.06 | +1.0%, 7 of 8 prompts faster |
+| 30,504 tokens, `--prefill-load` | 613.0 | 618.9 | +1.0% |
+| 30,507, fastest | 636.5 | 638.7 | +0.3% |
+| 6,106 and 1,989, `--prefill-load` | 378.2, 146.0 | 386.8, 152.2 | nothing here explains it: these prompts move by as much without a change |
+
+All under the 2% one run can tell, or not explained by the change; generation's is more than the trace's 0.3%. No baseline is moved.
+
+**The long session** (`scripts/check.py session`, `results/speed/session.tsv`), one run each, step 404 and now: what steps 405 to 409 are worth there, not this step alone:
+
+| context | prompts, s | now | | replies, s | now | |
+|---|---|---|---|---|---|---|
+| to 60,000 | 123.7 | 120.5 | -2.6% | 87.3 | 83.5 | -4.4% |
+| 60,000 to 130,000 | 146.1 | 142.4 | -2.5% | 69.1 | 66.2 | -4.2% |
+| 130,000 to 190,000 | 130.6 | 127.7 | -2.2% | 556.0 | 529.6 | -4.7% |
+| 190,000 to 230,000 | 84.6 | 82.7 | -2.2% | 510.3 | 487.5 | -4.5% |
+| past 230,000 | 50.0 | 49.5 | -1.0% | 247.4 | 236.6 | -4.4% |
+| all | 535.0 | 522.8 | -2.3% | 1,470.1 | 1,403.4 | -4.5% |
+
+The replies' gain does not shrink with the context: 42.3 t/s, 40.4 before.
+
 **Decision:** kept, both are small. The slow exchange is now left only where it was measured to be worth under 1% (the attention's softmax), in kernels that take about the smallest launch's time (the quantization of activations), in `kv_finish`, and in the
 indexer, which this reply's trace does not show.
 
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh`, `bench-expert-tokens` | passed; 0 findings; the same bits |
-| `scripts/check.py default`, `speed` | running |
+| `scripts/check.py default` | all checks passed (513 s) |
+| `scripts/check.py speed` | all checks passed (1730 s) |
+| `scripts/check.py session` | all checks passed (2064 s): 41 of 41 replies, every token's logits the correct run's |
