@@ -110,7 +110,7 @@ so it doubles as a check of the build and the model files.
     scripts/check.py unit      # only the part without the model, 10 s
     scripts/check.py speed     # 16-30 min: tokens per second against the stored baselines (generation on the held-out
                                # prompts, the prompt on three long ones to 30,504 tokens); adds the run to results/speed/history.tsv
-    scripts/check.py session   # ~45 min: a real session to 257,000 tokens of context; needs a private file (docs/testing.md)
+    scripts/check.py session   # ~35 min: a real session to 257,000 tokens of context; needs a private file (docs/testing.md)
     scripts/check.py complete  # 1-2.5 h: default, long context, sessions, sampling, the request test, speed
 
 The checks are of the default release, 1214: the stored outputs they compare with are its own
@@ -158,7 +158,7 @@ loop on long reasoning ("Limits"); the server samples with these two values by d
 
 `--chat` in place of `--think` for an answer without reasoning; `-p "text"` for a prompt on the
 command line. The cache makes the start about 37 s longer (minutes, if the model was not read into memory first), which pays
-off from a reply of about 3,000 tokens; for a single short run leave out `--cache-loads 800 --cache-period 8 --cache-wait`. The other options, what each costs, and keeping
+off from a reply of about 4,000 tokens; for a single short run leave out `--cache-loads 800 --cache-period 8 --cache-wait`. The other options, what each costs, and keeping
 the model in memory (the page cache, or huge pages): [docs/running.md](docs/running.md).
 
 ## A server
@@ -211,7 +211,7 @@ cache.
 - `-i` sessions: one line per turn, no system prompt, no tool calls.
 - Context: 65,536 tokens by default (prompt + generation), up to the model's
   1,048,576 with `--max-ctx N` (~6.4 KB of GPU 0 memory per position). A 30k-token prompt takes
-  about a minute with `--prefill-load` (its speed: the status in README.md) and 5-7.5 min in chunks.
+  about 50 s with `--prefill-load` (its speed: the status in README.md) and about 7.5 min in chunks.
 - The dense part runs on one GPU (die 0), but for the output head (`--split-head`) and a long prompt's shared expert
   (`--prefill-load`), which all four share. The others hold experts, with `--placement`.
 - At exit the process sometimes aborts (signal 6, exit code 134) inside the GPU runtime's

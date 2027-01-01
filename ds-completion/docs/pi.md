@@ -75,7 +75,7 @@ In the directory pi should work in (it reads and writes files there and runs she
 - **The first two conversations wait about 10 s** for pi's system prompt and tools (~1,500 tokens; more with an `AGENTS.md`). From the third on they are kept
   and the reply starts at once, as long as the directory, the `AGENTS.md` and `--thinking` stay the same. Why: [requests.md](requests.md), "A kept context".
 - **Later requests of a conversation run only what is new.** The engine keeps one context: a second pi session in between, or a restart, makes
-  the whole conversation run again, a minute at 30,000 tokens.
+  the whole conversation run again, about 50 s at 30,000 tokens.
 - **A tool call appears when it is complete.** While the model writes a long file nothing arrives, and pi shows its working indicator.
 - **Esc cancels** the request: a reply within a second, a prompt within ~10 s.
 - **The same conversation gives the same replies**: they are sampled with one fixed seed (`scripts/serve.sh --seed N` for another).

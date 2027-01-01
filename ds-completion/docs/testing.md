@@ -14,7 +14,7 @@ inside a run; which run a change needs: `../CLAUDE.md`, "How a change is made".
 | unit | `scripts/check.py unit` | after every change, documents too | 10 s, and up to a minute of building |
 | default | `scripts/check.py default` | after every change of what the engine runs | 6-9 min; with `DS_PREFILL_LOAD=1` 9-11 |
 | speed | `scripts/check.py speed` | a change about speed | 16-30 min |
-| session | `scripts/check.py session` | when the person asks for it: after a change of the attention, the experts' moves or the context kept between requests, or for a fault that comes and goes | ~45 min; needs a private file, below |
+| session | `scripts/check.py session` | when the person asks for it: after a change of the attention, the experts' moves or the context kept between requests, or for a fault that comes and goes | ~35 min; needs a private file, below |
 | complete | `scripts/check.py complete` | when the person asks for it, before a release for example | 1-2.5 h |
 
 The times are ranges because a start with the expert cache waits until the expert tensors are registered
@@ -239,7 +239,7 @@ the reference: minutes for the short ones, ~42 min and ~500 GB of RAM for `readm
 | `tests/outputs_check.py` | one session in a fresh process; the prompt's tokens for a user's text that spells special tokens (step 340) | the stored session; the official code's token counts | 1 min | default, complete |
 | `tests/sessions_check.py` | six interactive sessions: chat and thinking over three turns, rewinds, the context kept between turns | `results/1214/ref/chat/*.out` | ~20 min | complete |
 | `tests/record_check.py HASH COMMAND...`, three runs | the command line's `--temp`, `--top-p`, `--seed`, `-p` in both loops; a prompt from a file | a stored `output.hash` | ~2 min each | complete |
-| `tests/session_check.py` | a real session to 257,000 tokens of context | the logged replies' sha256 (`tests/data/session/`), a correct run's logits by their hashes | ~45 min | session |
+| `tests/session_check.py` | a real session to 257,000 tokens of context | the logged replies' sha256 (`tests/data/session/`), a correct run's logits by their hashes | ~35 min | session |
 | `tests/speed_check.py` | the outputs of the held-out and the long prompts, beside their speeds | `results/1214/ref/heldout/`, `results/1214/ref/prefill/` | 16-30 min | speed, complete |
 
 ### 4.4 The request protocol and the server

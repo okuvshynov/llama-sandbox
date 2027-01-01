@@ -1,7 +1,7 @@
-# How the prompt is processed (2026-12-31, step 404)
+# How the prompt is processed (2027-01-01, step 410)
 
 A short description of the code as it is. The measurements and the reasons are in
-[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-400 for the rest); what is open is
+[steps.md](steps.md) (steps 37-45 for the chunk path, 211-233 and 346-410 for the rest); what is open is
 in [issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274) (the loads), [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288) and [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249) (die 0's work).
 
 ## The task
@@ -166,8 +166,8 @@ Per prompt about 10,600 loads (none for the last layer) and 768 on the way back,
 How long the host waits for them: "Where the time goes now". The way back takes 0.9 s; with the cache the host does not wait
 for it (step 354: the pairs enter the table as their loads finish, in the reply's first tokens).
 
-A short prompt waits for the bus: the loads are a floor of about 9 s with the fastest settings (step 398), where 422 tokens chunk by
-chunk take 2.9. So with `--prefill-load` a prompt of fewer than
+A short prompt waits for the bus: the loads are a floor of about 9 s with the fastest settings (step 410), where 422 tokens chunk by
+chunk take 2.8. So with `--prefill-load` a prompt of fewer than
 700 tokens runs chunk by chunk (`--prefill-load-min N`; 0: every prompt loads;
 `DS_PREFILL_LOAD=1` has no least length). The count is of the tokens the prompt runs: on
 the server, the new ones after what the context keeps.
@@ -186,29 +186,29 @@ With the adaptive cache (`--cache-loads`, steps 230-231):
 
 ## Where the time goes now
 
-Step 404's traces (`results/prefill/1231-traces/`, one run each), seconds. "Plain" is `--prefill-load` with the placement, "fastest"
+Step 410's traces (`results/prefill/0101-traces/`, one run each), seconds. "Plain" is `--prefill-load` with the placement, "fastest"
 `scripts/fastest.sh`:
 
 | | 1,989 tokens: plain | fastest | 6,106: plain | fastest | 30,504: plain | fastest |
 |---|---|---|---|---|---|---|
-| the prompt (traced) | 13.5 | 9.6 | 16.6 | 14.2 | 51.8 | 50.0 |
-| the layers running | 5.6 | 5.9 | 11.7 | 12.3 | 46.7 | 47.8 |
-| of it die 0's own work | 4.9 | 5.2 | 10.5 | 11.0 | 44.7 | 45.2 |
-| of it die 0 waiting for the other dies | 0.5 | 0.6 | 0.9 | 1.0 | 1.5 | 2.2 |
-| the host waiting for loads between layers | 6.8 | 3.4 | 3.7 | 1.5 | 3.4 | 1.4 |
-| dies 1-3 busy with experts, of the layers' time | 50-56% | 50-57% | 59-65% | 58-66% | 62-68% | 60-69% |
+| the prompt (traced) | 13.0 | 9.6 | 15.9 | 13.9 | 49.6 | 48.1 |
+| the layers running | 5.3 | 5.6 | 11.2 | 11.8 | 44.7 | 45.8 |
+| of it die 0's own work | 4.6 | 4.9 | 9.8 | 10.3 | 41.9 | 42.2 |
+| of it die 0 waiting for the other dies | 0.6 | 0.6 | 1.1 | 1.2 | 2.4 | 3.1 |
+| the host waiting for loads between layers | 6.6 | 3.7 | 3.5 | 1.7 | 3.3 | 1.5 |
+| dies 1-3 busy with experts, of the layers' time | 52-60% | 52-60% | 61-68% | 60-68% | 64-71% | 62-72% |
 
-- **At 30,504 tokens die 0's own work is 90% of the prompt** with the fastest settings, at 6,106 77%. ms per token at 30,504: the attention core 0.45,
-  the attention output 0.40, the query 0.22, the stream mixing 0.09, the engram layers 0.08, the indexer 0.06, the
-  router 0.05, the compressor 0.02, the rest 0.11. The indexer grows with the length.
-- **By layer at 30,504:** 2.0-2.2 s in most layers below 20, 2.7 in 2 and 8 (a compressor and an indexer), 2.6 in layer 1 (engram) and 3.8 in 14 (both).
-  Layer 20 takes 0.6 s and the 19 above it 2.8 together: they run only the prompt's last tokens.
-- **A unit of 256 tokens** is about 16 ms of die 0 in a layer below 20, and 9 to 15 of another die's.
+- **At 30,504 tokens die 0's own work is 88% of the prompt** with the fastest settings, at 6,106 74%. ms per token at 30,504: the attention core 0.43,
+  the attention output 0.37, the query 0.20, the stream mixing 0.07, the engram layers 0.07, the indexer 0.06, the
+  router 0.04, the compressor 0.02, the rest 0.12. The indexer grows with the length.
+- **By layer at 30,504:** 1.9-2.2 s in most layers below 20, 2.5 in 2 and 8 (a compressor and an indexer), 2.4 in layer 1 (engram) and 3.6 in 14 (both).
+  Layer 20 takes 0.6 s and the 19 above it 2.7 together: they run only the prompt's last tokens.
+- **A unit of 256 tokens** is about 15 ms of die 0 in a layer below 20, and 9 to 15 of another die's.
 - **At 1,989 tokens the loads set the pace:** with the fastest settings dies 2 and 3 load from the first moment to the last. Every
   layer up to 38 but one waits for its loads.
 - **In longer prompts the host waits** 0.3 s before layer 0, and in the upper layers, which compute in less time than their
-  loads take: from about layer 22 up, 3.0 s with the plain settings and 1.0 with the cache, whose loads are faster (1.9-3.0 ms each against
-  3.2-3.7: no copy by the CPU).
+  loads take: from about layer 22 up, 2.9 s with the plain settings and 1.1 with the cache, whose loads are faster (1.9-3.0 ms each against
+  3.0-3.6: no copy by the CPU).
 - The size of a unit hardly matters: 32 tokens instead of 256 is 5% slower (step 220).
 
 On the chunk path the CPU's experts set the pace: 13.8 ms of CPU work per token beside 7.6 ms of die 0's, which overlap (step 211, 1,989 tokens, plain loop).
@@ -252,7 +252,7 @@ On the chunk path the CPU's experts set the pace: 13.8 ms of CPU work per token 
 
 ## What holds it back
 
-- **Die 0's own work** in a long prompt. The other dies have 2 to 9 ms of a unit's 18 left, so moving more of it to them gains little: the
+- **Die 0's own work** in a long prompt. The other dies have 2 to 8 ms of a unit's 16 left, so moving more of it to them gains little: the
   attention's output shared out was 5.6% less per unit in a benchmark (step 378). [issue 288](https://github.com/okuvshynov/llama-sandbox/issues/288), [issue 249](https://github.com/okuvshynov/llama-sandbox/issues/249).
 - **The loads**, of a prompt of 700 to 4,000 tokens above all: whole layers are loaded, whatever the prompt uses of them.
   They run one layer ahead, because 768 slots hold two layers, and whatever shortens the upper layers' compute turns into a wait for

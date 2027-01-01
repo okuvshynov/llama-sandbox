@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tests/session_check.py: a real coding session of 41 requests again, every reply against the logged one, to 257,000 tokens of context.
 
-  tests/session_check.py [--last N] [--rounds R] [--no-record] [--store-tokens] [--out DIR] [-- MORE ENGINE OPTIONS]      ~45 min
+  tests/session_check.py [--last N] [--rounds R] [--no-record] [--store-tokens] [--out DIR] [-- MORE ENGINE OPTIONS]      ~35 min
   tests/session_check.py --pack DIR        makes the session's file and what is expected from a start's directory of scripts/serve.sh
 
 What no other check has: a context that grows through every length to 257,000 tokens on one engine, follow-up prompts of 73 to 16,000

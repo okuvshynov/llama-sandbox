@@ -1,0 +1,4 @@
+# scripts/run_matrix.py results/status/short.matrix; commit a4b167d; sclk 6,6,6,6; 2027-01-01 09:50; release 1214
+# scripts/records.py data/status-short/*.json --by prompt,config --show counters.prompt_tps,counters.prompt_s,counters.gen_tps
+prompt  config   runs  counters.prompt_tps  spread  counters.prompt_s  spread  counters.gen_tps  spread
+p6000   fastest     2                208.2    0.7%              9.554    0.7%             41.73    0.6%
