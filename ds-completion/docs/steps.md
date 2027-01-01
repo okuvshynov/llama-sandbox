@@ -17070,7 +17070,7 @@ At 16 tokens, a size that is rare, it is between -1.1% and +1.9%.
 | 30,507, fastest, the workstation | 637.4 | 642.7 | +0.8%; its three runs are within 0.1% |
 | the reply after it, 300 tokens, the workstation | 52.6 | 53.2 | +1.2%; the runs do not overlap |
 
-The long prompt's gain is half or less of what was expected: 0.40 s on the workstation. The estimate took 640 keys a token in every layer; a layer with fewer keys saves less (30 us a launch at 328 keys, 94 at 640).
+The long prompt's gain is half or less of what was expected: 0.40 s on the workstation. The estimate took 640 keys a token in every layer; a layer with fewer keys saves less (30 us a launch of 64 tokens at 224 keys, 46 at 328, 94 at 640).
 Generation's gain is the trace's, and under what one run can tell. No baseline moves.
 
 **Tried, not kept:** the tiles of `attn_partial_kernel` loaded together (-2% at most, +9% at worst); its keys read straight from memory with 1 to 8 heads a thread (faster at some sizes, up to 3 times slower at others).
