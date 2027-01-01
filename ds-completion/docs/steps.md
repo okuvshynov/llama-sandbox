@@ -16977,3 +16977,59 @@ of a router's product at 6 tokens, 11 to 16% of the router's and the mixing's at
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `scripts/check.py default` | all checks passed (514 s) |
 | `scripts/check.py speed` | all checks passed (1737 s) |
+
+## Step 407: the sums at a product's end
+
+**The question.** Step 406 left two kernels measured and not changed. Every matrix product ends with two sums: a wave's 64 lanes into one value (`warp_sum`), and the chunks of a row (`split_sum_m`). What do they cost in the engine,
+and where else is the slow exchange between lanes?
+
+**The change.**
+- `split_sum_m` reads eight chunks together, not one after another: 7.5 to 4.8 us in the engine, which is what the smallest launch shows. One chunk (the output head) has an instance of its own.
+- `lane_sum` (`src/lanes.h`) adds the lanes of a wave with DPP moves from 8 lanes apart down; only 32 and 16 apart still go through the shared memory's unit. The pairs and their order are the same, so the bits are.
+- **The fp8 products had the same loop in all six kernels**, and they are die 0's largest. They use `lane_sum` too.
+
+**Without the engine** (`results/small-kernels/fp8.txt`; us a product):
+
+| | 6 tokens, before | now | | 256 tokens, before | now | |
+|---|---|---|---|---|---|---|
+| attention output, b | 105.5 | 103.0 | -2.4% | 2,442 | 2,337 | -4.3% |
+| attention output, a | 79.5 | 78.1 | -1.8% | 2,241 | 2,067 | -7.8% |
+| query, b | 78.3 | 75.9 | -3.1% | 2,208 | 2,113 | -4.3% |
+| query, a | 28.3 | 27.5 | -2.8% | 416 | 385 | -7.4% |
+| window KV | 16.1 | 14.7 | -8.7% | 168 | 155 | -7.4% |
+
+All 63 pairs of `fp8.txt` are faster. At 256 tokens three runs of a product are within 0.3%.
+
+**In the engine** (`results/small-kernels/sums.txt`: cpp-matrix, 96 tokens, traced, 23 verify steps with the same launches in both runs; the same reply, the same hash over its logits), ms in the reply:
+
+| | launches | before | now |
+|---|---|---|---|
+| the chunks' sum | 3,409 | 23.4 | 18.0 |
+| fp8 products | 8,050 | 432.4 | 427.7 |
+| f32 and bf16 products | 3,408 | 86.8 | 80.9 |
+| everything else | 31,771 | 436.0 | 436.4 |
+
+That is 0.70 ms a step. **Expected:** about 1% in generation. In a long prompt about 0.5 ms of a unit's 16 ms of die 0 in a layer, so about 3% at 30,504 tokens.
+
+**Speed** (t/s; `scripts/check.py speed`, one run, against step 406's; the workstation with huge pages by hand, issue 188, means of 3):
+
+| | before | now | |
+|---|---|---|---|
+| generation, the held-out mean | 53.68 | 54.26 | +1.1%, all 8 prompts faster |
+| 30,504 tokens, `--prefill-load` | 598.4 | 609.1 | +1.8% |
+| 30,507, fastest | 618.8 | 633.8 | +2.4% |
+| 30,507, fastest, the workstation | 621.6 | 637.4 | +2.5%; its three runs are within 0.1% |
+| the reply after it, 300 tokens, the workstation | 52.0 | 52.6 | +1.1%; the runs overlap |
+| 6,106 and 1,989, `--prefill-load` | 378.1, 151.3 | 375.3, 145.4 | inside what these prompts move by |
+
+The long prompt's gain on the workstation is 1.21 s, 0.50 ms a unit in each of the 20 layers that run the whole prompt: what was expected. Generation's is under the 2% one run can tell, but it is the trace's. Against the stored
+baseline generation is +3.9% (steps 403 to 407) and the prompt of 30,504 tokens +2.6%: the baselines move in a change of their own.
+
+**Decision:** kept. The same loops are left in the attention core's scores, the quantization of activations and the experts' kernels, mostly over 32 lanes; not measured.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `bench-fp8 --bitwise`, `bench-kernels --bitwise` | all bit-identical |
+| `scripts/check.py default` | all checks passed (516 s) |
+| `scripts/check.py speed` | all checks passed (1736 s) |
