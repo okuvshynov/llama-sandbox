@@ -17176,3 +17176,55 @@ The other two stay: the held-out mean 54.3 (the last three runs 54.3, 54.5, 55.1
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 411: the right experts from the first token, again: 36%, not 24%
+
+**The question** (the person's). `docs/timing.md` said that the CPU runs 8% of the (token, expert) pairs in the second half of a reply and 20% in its first fifth, and that with the right experts on the dies from the first token the 8 held-out prompts would run 24% faster. The last two are step 325's: the 1017 weights, an engine at 45.4 t/s. Do they hold?
+
+**Expected.** 24 to 30%: die 0's own work has become faster since, the CPU's experts hardly, so a larger part of a step is the wait for them.
+
+**The run** (`results/own-oracle-1214/`, commit 0b3056d, release 1214, sclk 6, 65 min). As in step 325: each prompt's routing, of its prompt and its reply, makes its own ranking; then study30 and the own ranking, each without and with the cache, all else the fastest settings, a fresh engine per run, one run each. The default and the own ranking again with `--profile`. All 56 outputs are the stored ones.
+
+| generation, t/s | study30 | study30 + cache (the default) | own ranking | own ranking + cache | own / default | step 325 |
+|---|---|---|---|---|---|---|
+| tcp-udp | 38.5 | 54.3 | 61.6 | 60.0 | 1.13 | 1.19 |
+| py-lru | 37.0 | 58.4 | 83.7 | 81.0 | 1.43 | 1.27 |
+| cpp-matrix | 37.1 | 59.7 | 84.0 | 80.4 | 1.41 | 1.43 |
+| sql-report | 35.5 | 54.2 | 79.9 | 70.7 | 1.48 | 1.34 |
+| geometry (350 tokens) | 40.2 | 63.2 | 82.3 | 80.5 | 1.30 | 1.23 |
+| zh-travel | 25.3 | 44.6 | 53.2 | 52.5 | 1.19 | 1.08 |
+| ja-email (206 tokens) | 25.7 | 47.6 | 56.6 | 55.5 | 1.19 | 1.03 |
+| summary-json (103 tokens) | 42.4 | 58.5 | 96.4 | 93.2 | 1.65 | 1.27 |
+| **mean** | 35.2 | **55.0** | **74.7** | 71.7 | **1.36** | 1.24 |
+
+(300 tokens where not said. The profiled runs, a second sample: 51.6 and 70.1, 1.36 too.)
+
+The pairs the CPU ran, % of those of the verify steps, the mean over the prompts:
+
+| fifths of the reply's steps | 1st | 2nd | 3rd | 4th | 5th | the second half |
+|---|---|---|---|---|---|---|
+| the default | 22.2 | 13.7 | 10.4 | 8.7 | 6.7 | 7.9 |
+| own ranking | 1.9 | 1.8 | 2.1 | 1.9 | 2.6 | 2.2 |
+
+Where a verify goes, ms per generated token (profiled, the mean over the prompts):
+
+| | die 0 waits for the CPU | for the other dies | die 0's own work | verify |
+|---|---|---|---|---|
+| the default | 5.9 | 0.8 | 10.7 | 17.4 |
+| own ranking | 0.7 | 1.2 | 11.0 | 13.0 |
+
+- **The 8% holds (7.9), the 20% is 22, the 24% is 36.**
+- **The gain is the wait for the CPU:** 5.2 ms a token less of it, of which 0.7 come back as more wait for the dies and more work of die 0.
+- **Why more than in step 325:** the right start saves about as many ms a token as it did (4.8 now, 4.3 then, by the mean speeds), of a token of 18.2 ms now and 22.0 then. The old saving on today's token would be 31%. The rest is not explained: the weights and so the replies are others.
+- **Chinese and Japanese gain 19% now** (3 to 8% then).
+- **The cache on top of the right start loses 4%** (1 to 12%; 3% in step 325): it swaps out experts that the prompt needs again. sql-report loses most, and has most loads (1,864; the others 27 to 752).
+
+**What limits it.** The own ranking has seen the reply it is measured on: a bound, not a start that a request can have. The replies are short, and the default is still getting better at their end, so on a longer reply the gain is smaller. One run a cell.
+
+**Not measured.** A start a request could have: a ranking from its prompt, or from others of its kind; longer replies.
+
+**Decision.** The engine is not changed. `docs/timing.md` has the new numbers.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |

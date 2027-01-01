@@ -1,0 +1,56 @@
+12:16:18 route tcp-udp rc 0 same-output
+12:16:44 route py-lru rc 0 same-output
+12:17:10 route cpp-matrix rc 0 same-output
+12:17:38 route sql-report rc 0 same-output
+12:18:06 route geometry rc 0 same-output
+12:18:34 route zh-travel rc 0 same-output
+12:18:58 route ja-email rc 0 same-output
+12:19:17 route summary-json rc 0 same-output
+12:19:43 plain s30 tcp-udp rc 0 generation: 300 tokens in 7.78 s = 38.54 t/s same-output
+12:20:09 plain s30 py-lru rc 0 generation: 300 tokens in 8.11 s = 37.01 t/s same-output
+12:20:35 plain s30 cpp-matrix rc 0 generation: 300 tokens in 8.08 s = 37.11 t/s same-output
+12:21:01 plain s30 sql-report rc 0 generation: 300 tokens in 8.45 s = 35.49 t/s same-output
+12:21:28 plain s30 geometry rc 0 generation: 350 tokens in 8.70 s = 40.24 t/s same-output
+12:21:58 plain s30 zh-travel rc 0 generation: 300 tokens in 11.84 s = 25.34 t/s same-output
+12:22:24 plain s30 ja-email rc 0 generation: 206 tokens in 8.03 s = 25.66 t/s same-output
+12:22:45 plain s30 summary-json rc 0 generation: 103 tokens in 2.43 s = 42.42 t/s same-output
+12:23:07 plain own tcp-udp rc 0 generation: 300 tokens in 4.87 s = 61.59 t/s same-output
+12:23:28 plain own py-lru rc 0 generation: 300 tokens in 3.58 s = 83.72 t/s same-output
+12:23:49 plain own cpp-matrix rc 0 generation: 300 tokens in 3.57 s = 83.98 t/s same-output
+12:24:11 plain own sql-report rc 0 generation: 300 tokens in 3.75 s = 79.94 t/s same-output
+12:24:32 plain own geometry rc 0 generation: 350 tokens in 4.25 s = 82.34 t/s same-output
+12:24:55 plain own zh-travel rc 0 generation: 300 tokens in 5.64 s = 53.17 t/s same-output
+12:25:16 plain own ja-email rc 0 generation: 206 tokens in 3.64 s = 56.64 t/s same-output
+12:25:35 plain own summary-json rc 0 generation: 103 tokens in 1.07 s = 96.42 t/s same-output
+12:26:20 profile own tcp-udp rc 0 generation: 300 tokens in 5.04 s = 59.54 t/s same-output
+12:26:41 profile own py-lru rc 0 generation: 300 tokens in 3.86 s = 77.71 t/s same-output
+12:27:03 profile own cpp-matrix rc 0 generation: 300 tokens in 3.83 s = 78.33 t/s same-output
+12:27:24 profile own sql-report rc 0 generation: 300 tokens in 4.04 s = 74.20 t/s same-output
+12:27:46 profile own geometry rc 0 generation: 350 tokens in 4.54 s = 77.12 t/s same-output
+12:28:10 profile own zh-travel rc 0 generation: 300 tokens in 6.15 s = 48.81 t/s same-output
+12:28:31 profile own ja-email rc 0 generation: 206 tokens in 3.82 s = 53.91 t/s same-output
+12:28:49 profile own summary-json rc 0 generation: 103 tokens in 1.13 s = 90.78 t/s same-output
+12:31:01 plain s30c tcp-udp rc 0 generation: 300 tokens in 5.52 s = 54.31 t/s same-output
+12:33:13 plain s30c py-lru rc 0 generation: 300 tokens in 5.14 s = 58.37 t/s same-output
+12:35:25 plain s30c cpp-matrix rc 0 generation: 300 tokens in 5.03 s = 59.65 t/s same-output
+12:37:37 plain s30c sql-report rc 0 generation: 300 tokens in 5.54 s = 54.16 t/s same-output
+12:39:51 plain s30c geometry rc 0 generation: 350 tokens in 5.54 s = 63.23 t/s same-output
+12:42:05 plain s30c zh-travel rc 0 generation: 300 tokens in 6.73 s = 44.55 t/s same-output
+12:44:17 plain s30c ja-email rc 0 generation: 206 tokens in 4.33 s = 47.57 t/s same-output
+12:46:26 plain s30c summary-json rc 0 generation: 103 tokens in 1.76 s = 58.54 t/s same-output
+12:48:39 profile s30c tcp-udp rc 0 generation: 300 tokens in 6.06 s = 49.47 t/s same-output
+12:50:51 profile s30c py-lru rc 0 generation: 300 tokens in 5.43 s = 55.26 t/s same-output
+12:53:03 profile s30c cpp-matrix rc 0 generation: 300 tokens in 5.27 s = 56.91 t/s same-output
+12:55:16 profile s30c sql-report rc 0 generation: 300 tokens in 5.75 s = 52.16 t/s same-output
+12:57:29 profile s30c geometry rc 0 generation: 350 tokens in 5.90 s = 59.30 t/s same-output
+12:59:43 profile s30c zh-travel rc 0 generation: 300 tokens in 7.30 s = 41.08 t/s same-output
+13:01:54 profile s30c ja-email rc 0 generation: 206 tokens in 4.66 s = 44.17 t/s same-output
+13:04:03 profile s30c summary-json rc 0 generation: 103 tokens in 1.90 s = 54.20 t/s same-output
+13:06:14 plain ownc tcp-udp rc 0 generation: 300 tokens in 5.00 s = 60.03 t/s same-output
+13:08:24 plain ownc py-lru rc 0 generation: 300 tokens in 3.70 s = 81.00 t/s same-output
+13:10:34 plain ownc cpp-matrix rc 0 generation: 300 tokens in 3.73 s = 80.40 t/s same-output
+13:12:45 plain ownc sql-report rc 0 generation: 300 tokens in 4.24 s = 70.71 t/s same-output
+13:14:56 plain ownc geometry rc 0 generation: 350 tokens in 4.35 s = 80.48 t/s same-output
+13:17:08 plain ownc zh-travel rc 0 generation: 300 tokens in 5.72 s = 52.45 t/s same-output
+13:19:18 plain ownc ja-email rc 0 generation: 206 tokens in 3.71 s = 55.46 t/s same-output
+13:21:26 plain ownc summary-json rc 0 generation: 103 tokens in 1.11 s = 93.15 t/s same-output

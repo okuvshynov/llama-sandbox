@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "data/own-oracle-1214/route/oracle-zh-travel.txt", "cache_loads": 0, "cache_period": 16, "cache_window": 256, "cache_min": 2,
+           "cache_wait": false, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "max_ctx": 65536, "prefill_load": true, "prefill_load_min": 700, "split_head": true, "reserve_gb": 0.75,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 17, "hash": "fnv1a64:5b47625f5035c82d"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_API_KEY": "nokey"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 142, "plain_steps": 16, "accepted": 157, "verified": [21, 30, 52, 20, 17, 2], "draft_ms": 703.6, "verify_ms": 4893.8},
+  "experts": {"gpu_uses": 102368, "cpu_uses": 976, "dies": [0, 1, 2, 3], "placed": [831, 1743, 1743, 1743],
+               "cache": null},
+  "output": {"tokens": 300, "hash": "fnv1a64:9888b34afafd5d70"},
+  "counters": {"load_s": 12.830, "prompt_s": 0.2049, "prompt_tps": 82.959, "gen_tokens": 300, "gen_s": 5.6423, "gen_tps": 53.170}
+}

@@ -39,8 +39,9 @@ followed the prompt; the same file):
 | die 0 waiting for the other dies' experts | 4.3 ms | 6% | 2.1 ms | 4% |
 | **verify** | **66.3 ms** | | **47.4 ms** | |
 
-- **The CPU's experts** are 8% of the (token, expert) pairs here, but 20% in the first fifth of a reply, before the cache has
-  followed the prompt. Were the right experts on the dies from the first token, the 8 prompts would run 24% faster (step 325).
+- **The CPU's experts** are 8% of the (token, expert) pairs here, but 22% in the first fifth of a reply, before the cache has
+  followed the prompt (step 411). Were the right experts on the dies from the first token, the 8 prompts would run 36% faster: die 0 would
+  wait 0.7 ms a token for the CPU, not 5.9. That is a bound, from rankings that have seen the reply, and for replies of 100 to 350 tokens.
 - **One expert on the CPU** costs 0.2-0.3 ms of a step (step 386). Neither memory nor arithmetic alone sets it (steps 77-82).
 - **Kernel launches** are 6-9% of a token; fusing the small kernels could remove 1-4% (step 324).
 - **Cold code** is 1.5-2% of a token: most launches find their code out of the 32 KB instruction cache. About 1 us per KB of a large kernel, which a benchmark of one kernel does not show (step 402).
