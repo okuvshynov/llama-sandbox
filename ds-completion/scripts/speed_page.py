@@ -12,8 +12,10 @@ order, with the commit's subject as what changed. Of several runs of a commit an
 last one counts. The file is what is published as the artifact (docs/testing.md, "The speed
 table and its page"); this script only writes it.
 
---compact writes a single-screen version: four line charts on one shared X axis (commit order),
+--compact writes a single-screen version: four charts on one shared X axis (commit order),
 no table, no notes. Each chart shows only the commits where that measurement exists.
+The fixed-prompt chart has two Y axes (prompt left, generation right); the session chart is
+a stacked area (prompts + generation = total seconds).
 """
 import json
 import os
@@ -68,8 +70,10 @@ def order_of(commit):
 
 
 def compact_data(pts, fx, ss):
-    """the single-screen version: four line charts on one shared X axis (commit order).
-    Each series is a list of [order, value] pairs, only where the measurement exists."""
+    """the single-screen version: four charts on one shared X axis (commit order).
+    Each series is a list of [order, value] pairs, only where the measurement exists.
+    The fixed-prompt chart marks each series with 'axis': 'left' or 'right' for dual Y axes;
+    the session chart has 'type': 'stacked' for a stacked area chart."""
     all_orders = [p['order'][0] for p in pts]
     for f in fx:
         f['order'] = order_of(f['commit'])
@@ -103,9 +107,9 @@ def compact_data(pts, fx, ss):
                          'points': [[p['order'][0], p['mean']] for p in pts if p['mean'] is not None]}]},
             {'id': 'fixed', 'title': f'Fixed prompt ({fixed_tokens:,} tokens), huge pages, t/s', 'unit': 't/s',
              'series': [
-                 {'name': 'prompt', 'color': '--s3', 'points': [[f['order'], mean(f['prompt'])] for f in fx]},
-                 {'name': 'generation', 'color': '--s1', 'points': [[f['order'], mean(f['gen'])] for f in fx]}]},
-            {'id': 'session', 'title': f'Long session ({sess_turns} turns, {sess_tokens:,} tokens = {sess_prompt_tokens:,} prompt + {sess_gen_tokens:,} gen), seconds', 'unit': 's',
+                 {'name': 'prompt (left)', 'color': '--s3', 'axis': 'left', 'points': [[f['order'], mean(f['prompt'])] for f in fx]},
+                 {'name': 'generation (right)', 'color': '--s1', 'axis': 'right', 'points': [[f['order'], mean(f['gen'])] for f in fx]}]},
+            {'id': 'session', 'type': 'stacked', 'title': f'Long session ({sess_turns} turns, {sess_tokens:,} tokens = {sess_prompt_tokens:,} prompt + {sess_gen_tokens:,} gen), seconds', 'unit': 's',
              'series': [
                  {'name': 'prompts', 'color': '--s2', 'points': [[s['order'], band_all(s)['prompts_s']] for s in ss]},
                  {'name': 'generation', 'color': '--s1', 'points': [[s['order'], band_all(s)['replies_s']] for s in ss]}]},
