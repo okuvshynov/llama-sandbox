@@ -1,0 +1,59 @@
+# mapped 289 GB of CPU experts in 1.1 s
+# runtime: 6.41 GiB of fp8 weights on GPU 0 (80 matrices with padded rows)
+# runtime: 526.8 MiB of small weights on GPU 0
+# dspark: 3 layers, block 5, 128 experts top-3, targets 37 38 39; 0.5 GB on GPU 0, its routed experts in the expert pool
+# runtime: the output head's rows split over 4 dies
+# runtime: 6060 experts (39.5% of the loaded layers' pairs) on GPUs (0: 831, 1: 1743, 2: 1743, 3: 1743), loaded in 6.0 s
+# GPU memory (GB; the driver's used memory after each startup phase; expert slot = 18.8 MB):
+#   phase                                                           GPU 0  GPU 1  GPU 2  GPU 3
+#   context, other processes                                         0.22   0.07   0.07   0.07
+#   dense fp8 weights                                                6.88   0.00   0.00   0.00
+#   small weights (rotary, embeddings, head, norms, ...)             0.59   0.00   0.00   0.00
+#   activations and scratch (sized for 512-token chunks)             0.99   0.00   0.00   0.00
+#   sequence state: window, compressed KV, indexer keys (--max-ctx)   0.50   0.00   0.00   0.00
+#   draft (DSpark)                                                   0.79   0.00   0.00   0.00
+#   for requests: the marks' copies, verify's backups, the prompt's stages   0.34   0.00   0.00   0.00
+#   expert path buffers (per die: scratch, staging)                  0.09   0.41   0.41   0.41
+#   output head, split over the dies                                 0.34   0.34   0.34   0.34
+#   expert slots                                                    22.85  32.78  32.78  32.78
+#   cache and loader staging, the rest                               0.00   0.00   0.00   0.00
+#   free                                                             0.75   0.75   0.75   0.75
+#   total                                                           34.34  34.34  34.34  34.34
+#   free by the kernel's count (less: the page tables, step 201)     0.71   0.73   0.73   0.73
+# loaded in 12.7 s; prompt 91 tokens; fake-quant on; 16 threads
+# prompt profile: 1 chunks of up to 512, 388 ms (cpu experts 69, waiting for the GPU 207; expert-tokens gpu 20741 cpu 319); GPU timeline: attn.compressor 3 attn.core 35 attn.kv 9 attn.out 79 attn.q 87 engram 13 ffn.add 7 ffn.cpu_rows_copy 1 ffn.dispatch 8 ffn.router 9 ffn.shared 73 ffn.wait_for_cpu_experts 3 ffn.wait_for_gpu_experts 10 hc 26
+
+# verify 6 tokens: 54.4 ms (cpu experts 8.6; experts gpu 1414 cpu 26); GPU timeline: attn.compressor 0.7 attn.core 5.2 attn.kv 1.7 attn.out 8.3 attn.q 5.5 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.2 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.2 ffn.wait_for_cpu_experts 6.0 ffn.wait_for_gpu_experts 6.3 hc 3.5 head 0.7
+# verify 5 tokens: 45.9 ms (cpu experts 2.7; experts gpu 1193 cpu 7); GPU timeline: attn.compressor 0.7 attn.core 4.6 attn.kv 1.4 attn.out 7.5 attn.q 5.2 engram 1.0 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.6 ffn.shared 10.1 ffn.wait_for_cpu_experts 1.5 ffn.wait_for_gpu_experts 5.4 hc 3.3 head 0.6
+# verify 6 tokens: 50.3 ms (cpu experts 2.6; experts gpu 1434 cpu 6); GPU timeline: attn.compressor 0.7 attn.core 5.2 attn.kv 1.7 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.4 ffn.wait_for_cpu_experts 1.3 ffn.wait_for_gpu_experts 7.3 hc 3.5 head 0.6
+# verify 6 tokens: 53.1 ms (cpu experts 8.9; experts gpu 1415 cpu 25); GPU timeline: attn.compressor 0.7 attn.core 5.3 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.2 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.0 ffn.wait_for_cpu_experts 6.1 ffn.wait_for_gpu_experts 5.5 hc 3.5 head 0.7
+# verify 6 tokens: 51.4 ms (cpu experts 5.7; experts gpu 1425 cpu 15); GPU timeline: attn.compressor 0.7 attn.core 5.3 attn.kv 1.7 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.8 ffn.wait_for_cpu_experts 3.4 ffn.wait_for_gpu_experts 5.8 hc 3.5 head 0.6
+# verify 6 tokens: 50.1 ms (cpu experts 5.0; experts gpu 1420 cpu 20); GPU timeline: attn.compressor 0.7 attn.core 5.4 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.2 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.6 ffn.wait_for_cpu_experts 2.0 ffn.wait_for_gpu_experts 6.0 hc 3.5 head 0.6
+# verify 6 tokens: 51.3 ms (cpu experts 7.9; experts gpu 1414 cpu 26); GPU timeline: attn.compressor 0.5 attn.core 5.8 attn.kv 1.7 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.3 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.4 ffn.wait_for_cpu_experts 3.8 ffn.wait_for_gpu_experts 5.3 hc 3.5 head 0.7
+# verify 6 tokens: 50.5 ms (cpu experts 6.1; experts gpu 1416 cpu 24); GPU timeline: attn.compressor 0.7 attn.core 5.8 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.3 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.6 ffn.wait_for_cpu_experts 1.9 ffn.wait_for_gpu_experts 6.0 hc 3.5 head 0.7
+# verify 6 tokens: 51.8 ms (cpu experts 6.8; experts gpu 1418 cpu 22); GPU timeline: attn.compressor 0.5 attn.core 5.9 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.2 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.3 ffn.wait_for_cpu_experts 4.1 ffn.wait_for_gpu_experts 5.6 hc 3.5 head 0.7
+# verify 6 tokens: 50.8 ms (cpu experts 4.0; experts gpu 1429 cpu 11); GPU timeline: attn.compressor 0.5 attn.core 5.9 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.3 ffn.wait_for_cpu_experts 1.9 ffn.wait_for_gpu_experts 6.8 hc 3.5 head 0.7
+# verify 6 tokens: 50.7 ms (cpu experts 3.5; experts gpu 1431 cpu 9); GPU timeline: attn.compressor 0.5 attn.core 5.9 attn.kv 1.7 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.7 ffn.wait_for_cpu_experts 2.0 ffn.wait_for_gpu_experts 6.2 hc 3.5 head 0.7
+# verify 6 tokens: 53.7 ms (cpu experts 7.8; experts gpu 1417 cpu 23); GPU timeline: attn.compressor 0.5 attn.core 5.9 attn.kv 1.7 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.2 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.6 ffn.wait_for_cpu_experts 5.0 ffn.wait_for_gpu_experts 6.1 hc 3.5 head 0.6
+# verify 6 tokens: 51.8 ms (cpu experts 4.8; experts gpu 1426 cpu 14); GPU timeline: attn.compressor 0.5 attn.core 6.1 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.4 ffn.wait_for_cpu_experts 2.9 ffn.wait_for_gpu_experts 6.5 hc 3.5 head 0.6
+# verify 6 tokens: 51.5 ms (cpu experts 3.7; experts gpu 1430 cpu 10); GPU timeline: attn.compressor 0.5 attn.core 6.1 attn.kv 1.7 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.3 ffn.wait_for_cpu_experts 2.3 ffn.wait_for_gpu_experts 7.0 hc 3.5 head 0.6
+# verify 6 tokens: 52.2 ms (cpu experts 4.7; experts gpu 1428 cpu 12); GPU timeline: attn.compressor 0.5 attn.core 6.1 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.4 ffn.wait_for_cpu_experts 3.1 ffn.wait_for_gpu_experts 6.6 hc 3.5 head 0.7
+# verify 6 tokens: 52.1 ms (cpu experts 8.3; experts gpu 1406 cpu 34); GPU timeline: attn.compressor 0.5 attn.core 6.1 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.3 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.0 ffn.wait_for_cpu_experts 3.2 ffn.wait_for_gpu_experts 6.6 hc 3.5 head 0.7
+# verify 6 tokens: 54.5 ms (cpu experts 7.4; experts gpu 1413 cpu 27); GPU timeline: attn.compressor 0.7 attn.core 6.2 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 0.2 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 9.7 ffn.wait_for_cpu_experts 5.2 ffn.wait_for_gpu_experts 7.2 hc 3.5 head 0.6
+# verify 6 tokens: 52.5 ms (cpu experts 4.9; experts gpu 1425 cpu 15); GPU timeline: attn.compressor 0.7 attn.core 6.2 attn.kv 1.6 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.9 ffn.cpu_rows_copy 0.1 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 10.7 ffn.wait_for_cpu_experts 2.9 ffn.wait_for_gpu_experts 6.5 hc 3.5 head 0.6
+# verify 6 tokens: 89.6 ms (cpu experts 54.5; experts gpu 1158 cpu 282); GPU timeline: attn.compressor 0.7 attn.core 6.4 attn.kv 1.7 attn.out 8.3 attn.q 5.4 engram 1.1 ffn.add 0.8 ffn.cpu_rows_copy 1.0 ffn.dispatch 1.5 ffn.router 1.7 ffn.shared 8.8 ffn.wait_for_cpu_experts 47.0 ffn.wait_for_gpu_experts 0.3 hc 3.5 head 0.6
+# drafts verified per step: 0: 0 1: 0 2: 0 3: 0 4: 1 5: 18 (of the 0s, 0 plain steps without a draft); verify cost fit 88.7 + -6.7 n ms
+# speculative: 19 verify steps, 4.47 drafts accepted per step, 5.42 tokens per step; draft 5.6 ms per step
+# routed experts on GPUs: the prompt 98.4% (20967 of 21300), generation 97.8% (26512 of 27120)
+# logits: 104 tokens' hashes, together 462c23cd271bc730; the nearest choice: token 70 (position 161), id 14595 by 0.53 of a logit before id 10166
+# prompt: 91 tokens in 0.47 s = 195.25 t/s; generation: 103 tokens in 1.13 s = 90.78 t/s
+# short forwards: 9 of 2400 (die, layer) results needed a second copy (3 rows per token in the first)
+# CPU experts per layer (generation): tokens in the forward, distinct CPU experts: layers, mean pairs, CPU ms, the GPU's wait ms (mean per layer)
+#   4-6 tokens,   0 experts:    530 layers (69.7%),  0.00 pairs, CPU  0.000 ms, GPU waits  0.000 ms
+#   4-6 tokens,   1 experts:    101 layers (13.3%),  1.00 pairs, CPU  0.375 ms, GPU waits  0.136 ms
+#   4-6 tokens,   2 experts:     54 layers ( 7.1%),  2.00 pairs, CPU  0.625 ms, GPU waits  0.386 ms
+#   4-6 tokens,   3 experts:     32 layers ( 4.2%),  3.03 pairs, CPU  0.830 ms, GPU waits  0.595 ms
+#   4-6 tokens,   4 experts:     10 layers ( 1.3%),  4.20 pairs, CPU  0.982 ms, GPU waits  0.772 ms
+#   4-6 tokens, 5-7 experts:     18 layers ( 2.4%),  6.39 pairs, CPU  1.279 ms, GPU waits  1.085 ms
+#   4-6 tokens,  8+ experts:     15 layers ( 2.0%),  9.67 pairs, CPU  1.836 ms, GPU waits  1.648 ms
+# CPU experts, batched: 256 calls, 927 pairs over 903 experts (by tokens: 1 880, 2-3 23, 4-7 0, 8-15 0, 16+ 0); ms: prep 0 inputs 11 gate_up 140 act 2 down 71 (0.243 ms per pair)

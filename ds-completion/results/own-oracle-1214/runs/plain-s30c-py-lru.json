@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "label": {},
+  "args": {"mode": "chat", "effort": 75, "n": 300, "threads": 16, "runtime": true, "canon": true, "spec": true,
+           "placement": "placements/study30.txt", "cache_loads": 800, "cache_period": 8, "cache_window": 256, "cache_min": 2,
+           "cache_wait": true, "spec_n": 0, "temp": 0, "top_p": 1, "seed": 0,
+           "max_ctx": 65536, "prefill_load": true, "prefill_load_min": 700, "split_head": true, "reserve_gb": 0.75,
+           "profile": false, "trace": false, "spec_log": false, "log_routing": false},
+  "prompt": {"tokens": 27, "hash": "fnv1a64:9e5d1da757a7a870"},
+  "env": {"gpu_sclk": [6, 6, 6, 6], "ds": {"DS_API_KEY": "nokey"}},
+  "read_bytes": {"load": 0, "prompt": 0, "gen": 0},
+  "spec": {"steps": 80, "plain_steps": 5, "accepted": 223, "verified": [9, 7, 15, 8, 6, 35], "draft_ms": 442.6, "verify_ms": 4663.7},
+  "experts": {"gpu_uses": 74915, "cpu_uses": 13009, "dies": [0, 1, 2, 3], "placed": [831, 1743, 1743, 1743],
+               "cache": {"rebalances": 33, "swaps_planned": 4077, "loads_started": 3907, "loads_published": 3907,
+                         "loads_started_by_die": [0, 1283, 1294, 1330]}},
+  "output": {"tokens": 300, "hash": "fnv1a64:de1f46b9984a6355"},
+  "counters": {"load_s": 117.852, "prompt_s": 0.6167, "prompt_tps": 43.784, "gen_tokens": 300, "gen_s": 5.1394, "gen_tps": 58.372}
+}

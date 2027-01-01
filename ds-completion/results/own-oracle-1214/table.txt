@@ -1,0 +1,43 @@
+s30: placements/study30.txt; s30c: with the adaptive cache (the default); own: the prompt's own ranking; ownc: with the cache
+
+generation, t/s, unprofiled
+                    s30     s30c      own     ownc  own/s30c ownc/own  tokens
+tcp-udp           38.54    54.31    61.59    60.03     1.134    0.975     300
+py-lru            37.01    58.37    83.72    81.00     1.434    0.968     300
+cpp-matrix        37.11    59.65    83.98    80.40     1.408    0.957     300
+sql-report        35.49    54.16    79.94    70.71     1.476    0.884     300
+geometry          40.23    63.23    82.34    80.48     1.302    0.977     350
+zh-travel         25.34    44.55    53.17    52.45     1.194    0.986     300
+ja-email          25.66    47.57    56.65    55.46     1.191    0.979     206
+summary-json      42.42    58.54    96.42    93.15     1.647    0.966     103
+mean              35.22    55.05    74.73    71.71     1.357    0.960
+the profiled runs, a second sample: s30c 51.57, own 70.05, 1.358
+
+experts that ran on the CPU, % of the verify steps' (token, expert) pairs, profiled runs, by fifths of the steps; 2nd half
+s30c tcp-udp          20.8   14.3    6.4    8.1    6.9   |   7.1    102 steps, ms per verify  53.4, of it waiting for the CPU  15.5
+s30c py-lru           16.1   17.6   16.8    9.2    7.2   |   8.6     77 steps, ms per verify  64.2, of it waiting for the CPU  24.5
+s30c cpp-matrix       19.5   17.2   10.8   10.0    5.9   |   8.2     71 steps, ms per verify  67.8, of it waiting for the CPU  26.7
+s30c sql-report       26.4   16.3   13.6   12.7    6.7   |  10.7     74 steps, ms per verify  71.2, of it waiting for the CPU  30.4
+s30c geometry         23.3    8.3    8.0    7.6    5.0   |   6.3     87 steps, ms per verify  61.4, of it waiting for the CPU  18.3
+s30c zh-travel        22.7   11.2    7.5    5.8    3.8   |   5.1    137 steps, ms per verify  47.4, of it waiting for the CPU  11.8
+s30c ja-email         20.8   10.8    8.6    7.7    7.0   |   7.4     89 steps, ms per verify  46.5, of it waiting for the CPU  12.4
+s30c summary-json     27.7   13.7   11.5    8.8   10.8   |  10.0     28 steps, ms per verify  61.8, of it waiting for the CPU  24.0
+s30c mean             22.2   13.7   10.4    8.7    6.7   |   7.9
+own  tcp-udp           2.5    2.1    1.7    2.2    2.4   |   2.1    109 steps, ms per verify  40.9, of it waiting for the CPU   2.1
+own  py-lru            3.2    2.2    2.6    2.4    3.0   |   2.6     75 steps, ms per verify  45.9, of it waiting for the CPU   3.1
+own  cpp-matrix        2.3    1.9    2.2    2.6    1.8   |   2.3     72 steps, ms per verify  47.4, of it waiting for the CPU   2.8
+own  sql-report        3.8    3.8    4.2    3.0    3.5   |   3.4     78 steps, ms per verify  46.2, of it waiting for the CPU   4.2
+own  geometry          1.8    1.5    3.3    2.1    1.6   |   2.1     86 steps, ms per verify  46.9, of it waiting for the CPU   2.6
+own  zh-travel         0.8    1.0    1.1    0.9    0.9   |   0.9    141 steps, ms per verify  38.2, of it waiting for the CPU   1.3
+own  ja-email          0.0    0.4    0.5    0.7    1.3   |   1.0     93 steps, ms per verify  35.9, of it waiting for the CPU   0.8
+own  summary-json      1.0    1.5    1.1    1.0    6.2   |   3.0     19 steps, ms per verify  53.6, of it waiting for the CPU   5.6
+own  mean              1.9    1.8    2.1    1.9    2.6   |   2.2
+
+where a verify goes, ms per generated token, the mean over the prompts, profiled runs
+       wait CPU  wait dies   die 0     sum
+s30c       5.90       0.80   10.72   17.43
+own        0.74       1.23   11.00   12.97
+
+the cache's loads published in the run
+s30c tcp-udp 3226, py-lru 3907, cpp-matrix 3713, sql-report 4412, geometry 4013, zh-travel 3273, ja-email 2460, summary-json 1589
+ownc tcp-udp 593, py-lru 629, cpp-matrix 580, sql-report 1864, geometry 752, zh-travel 247, ja-email 39, summary-json 27
