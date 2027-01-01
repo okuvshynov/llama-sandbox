@@ -289,7 +289,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool, const 
   if (const char* path = getenv("DS_DRAFT_SALIENCY_LOG")) {
     saliency_log = fopen(path, "w");
     if (!saliency_log) throw std::runtime_error("dspark: cannot write " + std::string(path));
-    fprintf(saliency_log, "# dspark saliency log v1\n# layer block_pos expert_id gate_value act_norm\n");
+    fprintf(saliency_log, "# dspark saliency log v2\n# layer pos block_pos expert_id gate_value act_norm\n");
   }
 }
 
@@ -561,7 +561,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
       k_add_parts(ysh + (size_t)j * E, parts, n_used, y + (size_t)j * E, E, s);
     }
     keep(l, 3, y);
-    if (saliency_log) {  // study: per routing decision, (layer, block_pos, expert_id, gate_value, ||expert_out||_2)
+    if (saliency_log) {  // study: per routing decision, (layer, pos, block_pos, expert_id, gate_value, ||expert_out||_2)
       std::vector<int> h_ids((size_t)B * 8);
       std::vector<float> h_rw((size_t)B * 8), h_yr((size_t)B * n_used * E);
       CHECK(hipMemcpyAsync(h_ids.data(), rids, h_ids.size() * 4, hipMemcpyDeviceToHost, s));
@@ -573,7 +573,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
           const float* row = h_yr.data() + ((size_t)j * n_used + i) * E;
           float norm = 0.0f;
           for (int k = 0; k < E; k++) norm += row[k] * row[k];
-          fprintf(saliency_log, "%d %d %d %.6f %.6f\n", (int)l, j, h_ids[j * 8 + i], h_rw[j * 8 + i], sqrtf(norm));
+          fprintf(saliency_log, "%d %d %d %d %.6f %.6f\n", (int)l, pos, j, h_ids[j * 8 + i], h_rw[j * 8 + i], sqrtf(norm));
         }
     }
     k_hc_post(y, hblk, f_post, f_comb, E, h2, s, B);

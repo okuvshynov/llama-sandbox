@@ -69,7 +69,7 @@ class DSpark {
   std::vector<int32_t> in_ids;
   FILE* hidden_log = nullptr;  // debugging: every seeded position's main_hidden, f32 [n_targets][n_embd]
   FILE* debug_log = nullptr;   // debugging: the next draft's per-layer attn/ffn in/out [layer][4][block][n_embd], then closed
-  FILE* saliency_log = nullptr;  // study (DS_DRAFT_SALIENCY_LOG): per routing decision, layer block_pos expert_id gate_value act_norm
+  FILE* saliency_log = nullptr;  // study (DS_DRAFT_SALIENCY_LOG): per routing decision, layer pos block_pos expert_id gate_value act_norm
   DraftResult draft(int32_t anchor, int pos, bool keep_logits);
   // Runtime::mark / rewind: the window rings saved, or put back
   void mark_rings(bool restore, int slot);
