@@ -420,32 +420,72 @@ void k_rope_step(float* x, int M, int n_heads, int head_dim, int rope_dim, const
 
 // ================================================================== hyper-connections
 
-// The 4x4 Sinkhorn runs on 16 lanes of wave 0 (lane = j * 4 + k: row j = source copy, column
-// k = destination copy); row sums are shuffles over lanes j*4 .. j*4+3, column sums over k, k+4, ..
-__global__ void hc_split_kernel(const float* h, int n_flat, const float* mixes, const float* scale, const float* base,
-                                float norm_eps, float hc_eps, int iters, float* pre, float* post, float* comb) {
+// What a sublayer starts with: the raw mixes into its input, output and 4x4 mix (pre, post, comb), and its normalized input x, mixed from the stream's
+// four copies with the input mix of the sublayer before (pre0). One launch for both, because both need every value of the stream h: read once, all loads of
+// a thread together (step 406). The sums are written as fmaf: left to the compiler, the first two terms can be fused either way round, with other bits.
+// The Sinkhorn runs on 16 lanes of wave 0 (lane = j * 4 + k: row j = source copy, column k = destination copy); its exchanges between lanes are DPP moves
+template <int CTRL> __device__ inline float lane_move(float v) {
+  return __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), CTRL, 0xf, 0xf, true));
+}
+constexpr int DPP_XOR1 = 0xB1, DPP_XOR2 = 0x4E, DPP_ROR4 = 0x124, DPP_ROR8 = 0x128, DPP_ROR12 = 0x12C;  // quad_perm [1,0,3,2], [2,3,0,1]; row_ror
+
+template <int PER>  // stream elements per thread and copy: n = PER * 1024
+__global__ void hc_split_pre_kernel(const float* h, int n, const float* mixes, const float* scale, const float* base, const float* pre0, const float* w,
+                                    float norm_eps, float hc_eps, int iters, float* pre, float* post, float* comb, float* x) {
   constexpr int HC = 4;
-  h += (size_t)blockIdx.x * n_flat;  // token blockIdx.x
-  mixes += blockIdx.x * (2 + HC) * HC;
-  pre += blockIdx.x * HC;
-  post += blockIdx.x * HC;
-  comb += blockIdx.x * HC * HC;
-  float ss = 0;
-  for (int i = threadIdx.x; i < n_flat; i += blockDim.x) ss += h[i] * h[i];
-  const float r = rsqrtf(block_sum(ss) / n_flat + norm_eps);
-  const int t = threadIdx.x;
+  const int t = threadIdx.x, e = t & 15, b = blockIdx.x;  // token b
+  h += (size_t)b * HC * n;
+  x += (size_t)b * n;
+  mixes += b * (2 + HC) * HC;
+  pre0 += b * HC;
+  pre += b * HC;
+  post += b * HC;
+  comb += b * HC * HC;
+  float a[HC][PER], g[PER], p[HC], v[PER];
+#pragma unroll
+  for (int j = 0; j < HC; j++)
+#pragma unroll
+    for (int i = 0; i < PER; i++) a[j][i] = h[(size_t)j * n + i * 1024 + t];
+#pragma unroll
+  for (int i = 0; i < PER; i++) g[i] = w[i * 1024 + t];
+#pragma unroll
+  for (int j = 0; j < HC; j++) p[j] = pre0[j];
+  // the split's own inputs: lanes 0-3 pre, 4-7 post; 16 lanes per matrix entry, of which lanes 16-63 compute copies and do not store
+  float mp = 0, bp = 0, sp = 0, mc = 0, bc = 0, sc = 0;
+  if (t < 64) mp = mixes[t & 7], bp = base[t & 7], sp = scale[(t >> 2) & 1], mc = mixes[2 * HC + e], bc = base[2 * HC + e], sc = scale[2];
+  float sh = 0, sx = 0;
+#pragma unroll
+  for (int j = 0; j < HC; j++)
+#pragma unroll
+    for (int i = 0; i < PER; i++) sh = fmaf(a[j][i], a[j][i], sh);
+#pragma unroll
+  for (int i = 0; i < PER; i++) {
+    v[i] = 0;
+#pragma unroll
+    for (int j = 0; j < HC; j++) v[i] += p[j] * a[j][i];
+    sx = fmaf(v[i], v[i], sx);
+  }
+  const float r = rsqrtf(block_sum(sh) / (HC * n) + norm_eps), rx = rsqrtf(block_sum(sx) / n + norm_eps);
+#pragma unroll
+  for (int i = 0; i < PER; i++) x[i * 1024 + t] = v[i] * rx * g[i];
   if (t >= 64) return;
-  if (t < HC) pre[t] = sigmoidf(mixes[t] * r * scale[0] + base[t]) + hc_eps;
-  else if (t < 2 * HC) post[t - HC] = 2.0f * sigmoidf(mixes[t] * r * scale[1] + base[t]);
-  const int e = t & 15;  // 16 lanes per matrix entry; lanes 16-63 compute copies and do not store
-  float c = mixes[2 * HC + e] * r * scale[2] + base[2 * HC + e];
-  auto row_sum = [&](float v) { v += __shfl_xor(v, 1, 64); v += __shfl_xor(v, 2, 64); return v; };
-  auto col_sum = [&](float v) { v += __shfl_xor(v, 4, 64); v += __shfl_xor(v, 8, 64); return v; };
-  float mx = fmaxf(c, __shfl_xor(c, 1, 64));
-  mx = fmaxf(mx, __shfl_xor(mx, 2, 64));
+  const float gate = sigmoidf(mp * r * sp + bp);
+  if (t < HC) pre[t] = gate + hc_eps;
+  else if (t < 2 * HC) post[t - HC] = 2.0f * gate;
+  float c = mc * r * sc + bc;
+  auto row_sum = [&](float u) { u += lane_move<DPP_XOR1>(u); u += lane_move<DPP_XOR2>(u); return u; };
+  auto col_sum = [&](float u) {
+    const float up = lane_move<DPP_ROR12>(u), down = lane_move<DPP_ROR4>(u);  // lane ^ 4 is 4 lanes up or 4 down
+    u += t & 4 ? down : up;
+    u += lane_move<DPP_ROR8>(u);
+    return u;
+  };
+  float mx = fmaxf(c, lane_move<DPP_XOR1>(c));
+  mx = fmaxf(mx, lane_move<DPP_XOR2>(mx));
   c = expf(c - mx);
   c = c / row_sum(c) + hc_eps;     // softmax over the destination, + eps
   c = c / (col_sum(c) + hc_eps);   // then normalize over the source
+#pragma clang loop unroll(disable)
   for (int it = 1; it < iters; it++) {
     c = c / (row_sum(c) + hc_eps);
     c = c / (col_sum(c) + hc_eps);
@@ -453,9 +493,10 @@ __global__ void hc_split_kernel(const float* h, int n_flat, const float* mixes, 
   if (t < 16) comb[e] = c;
 }
 
-void k_hc_split(const float* h, int n_flat, const float* mixes, const float* scale, const float* base, float norm_eps,
-                float hc_eps, int iters, float* pre, float* post, float* comb, hipStream_t s, int M) {
-  hc_split_kernel<<<M, 1024, 0, s>>>(h, n_flat, mixes, scale, base, norm_eps, hc_eps, iters, pre, post, comb);
+void k_hc_split_pre(const float* h, int n, const float* mixes, const float* scale, const float* base, const float* pre0, const float* w, float norm_eps,
+                    float hc_eps, int iters, float* pre, float* post, float* comb, float* x, hipStream_t s, int M) {
+  if (n != 5 * 1024) throw std::runtime_error("k_hc_split_pre: no instance for n = " + std::to_string(n));
+  hc_split_pre_kernel<5><<<M, 1024, 0, s>>>(h, n, mixes, scale, base, pre0, w, norm_eps, hc_eps, iters, pre, post, comb, x);
 }
 
 __global__ void hc_pre_kernel(const float* h, const float* pre, int pre_stride, const float* w, int n, float eps, float* x,

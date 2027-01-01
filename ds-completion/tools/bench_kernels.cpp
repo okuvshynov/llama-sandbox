@@ -220,7 +220,7 @@ int main(int argc, char** argv) {
   time("rope 64 heads", R, [&] { k_rope(y, 64, 512, 64, freqs, 100, Rope::Apply, s); });
   time("kv_finish 512", R, [&] { k_kv_finish(x, small, 512, 64, freqs, 100, 1e-20f, ring, s); });
   time("gemv_f32 hc_fn 24 x 20480", R, [&] { k_gemv_f32(hcfn, 24, 4 * E, h, small, part, s); });
-  time("hc_split", R, [&] { k_hc_split(h, 4 * E, small, small, small, 1e-20f, 1e-6f, 20, small, small + 4, small + 8, s); });
+  time("hc_split_pre 5120", R, [&] { k_hc_split_pre(h, E, small, small, small, small, wf, 1e-20f, 1e-6f, 20, small, small + 4, small + 8, x, s); });
   time("hc_pre_norm 5120", R, [&] { k_hc_pre_norm(h, small, small, E, 1e-20f, x, s); });
   time("hc_post 5120", R, [&] { k_hc_post(x, h, small, small, E, h2, s); });
   time("gemv_f32 router 384 x 5120", R, [&] { k_gemv_f32(wf, 384, E, x, small, part, s); });
@@ -266,9 +266,8 @@ int main(int argc, char** argv) {
   };
   chain_vs_graph("chain: empty kernel", 2000, [&] { empty_kernel<<<1, 64, 0, s>>>(); });
   chain_vs_graph("chain: hc_pre_norm 5120", 500, [&] { k_hc_pre_norm(h, small, small, E, 1e-20f, x, s); });
-  chain_vs_graph("chain: hc split+pre_norm+post (3 kernels)", 300, [&] {
-    k_hc_split(h, 4 * E, small, small, small, 1e-20f, 1e-6f, 20, small, small + 4, small + 8, s);
-    k_hc_pre_norm(h, small, small, E, 1e-20f, x, s);
+  chain_vs_graph("chain: hc split_pre+post (2 kernels)", 300, [&] {
+    k_hc_split_pre(h, E, small, small, small, small, wf, 1e-20f, 1e-6f, 20, small, small + 4, small + 8, x, s);
     k_hc_post(x, h, small, small, E, h2, s);
   });
   chain_vs_graph("chain: fp8_quant_act 5120 + rms_norm 1280", 500, [&] {

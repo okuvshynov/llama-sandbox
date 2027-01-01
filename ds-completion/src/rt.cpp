@@ -408,8 +408,7 @@ void Runtime::block_pre(int L, Taps* taps, int M, LayerPart part) {
   }
   // each sublayer's mixes give the next sublayer's input mix (as the reference's Block)
   k_gemv_f32_m(w.hc_attn_fn, MIX, E * HC, h, M, mixes, partial, s);
-  k_hc_split(h, E * HC, mixes, w.hc_attn_scale, w.hc_attn_base, eps, hp.hc_eps, hp.hc_iters, a_pre, a_post, a_comb, s, M);
-  k_hc_pre_norm(h, pre, w.attn_norm, E, eps, x, s, M);
+  k_hc_split_pre(h, E, mixes, w.hc_attn_scale, w.hc_attn_base, pre, w.attn_norm, eps, hp.hc_eps, hp.hc_iters, a_pre, a_post, a_comb, x, s, M);
   tap(taps, "attn_in", x, {E, 1});
   attention(L, x, y, M);
   tap(taps, "attn_out", y, {E, 1});
@@ -417,8 +416,7 @@ void Runtime::block_pre(int L, Taps* taps, int M, LayerPart part) {
   k_hc_post(y, h, a_post, a_comb, E, h2, s, M);
   std::swap(h, h2);
   k_gemv_f32_m(w.hc_ffn_fn, MIX, E * HC, h, M, mixes, partial, s);
-  k_hc_split(h, E * HC, mixes, w.hc_ffn_scale, w.hc_ffn_base, eps, hp.hc_eps, hp.hc_iters, f_pre, f_post, f_comb, s, M);
-  k_hc_pre_norm(h, a_pre, w.ffn_norm, E, eps, d_moe.x, s, M);
+  k_hc_split_pre(h, E, mixes, w.hc_ffn_scale, w.hc_ffn_base, a_pre, w.ffn_norm, eps, hp.hc_eps, hp.hc_iters, f_pre, f_post, f_comb, d_moe.x, s, M);
   tap(taps, "ffn_in", d_moe.x, {E, 1});
   moe_launch(L, M, part == LayerPart::router);
 }

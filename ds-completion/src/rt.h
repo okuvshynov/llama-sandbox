@@ -528,7 +528,7 @@ class Runtime {
   //   h, h2     [HC][E]   the stream, and where a sublayer writes the next one; the two then change
   //                       places (twice a layer), so h is always the current stream
   //   pre       [HC]      how the copies mix into the attention's input: the layer before made it
-  //   mixes     [2+HC][HC] raw mixes of a sublayer, which k_hc_split turns into the three below
+  //   mixes     [2+HC][HC] raw mixes of a sublayer, which k_hc_split_pre turns into the three below
   //   a_pre     [HC]      from the attention's mixes: how the copies mix into the FFN's input
   //   a_post, a_comb      [HC], [HC][HC]: how the attention's output, and the copies, make the next stream
   //   f_pre, f_post, f_comb  the same from the FFN's mixes; f_pre becomes the next layer's pre
