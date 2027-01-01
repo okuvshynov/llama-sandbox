@@ -64,7 +64,7 @@ In the directory it should work in. It has no sandbox: it runs shell commands wi
 - **Every new session runs its first prompt**, 4-10 s for ~800 tokens. The system prompt has the session's own path near its start, so two
   sessions share too little for the engine to keep ([requests.md](requests.md), "A kept context").
 - **Later requests of a session run only what is new**, with `-c` too. The engine keeps one context: another session in between, a
-  restart, or another `--effort` makes the whole conversation run again, a minute at 30,000 tokens.
+  restart, or another `--effort` makes the whole conversation run again, about 50 s at 30,000 tokens.
 - **So does the model's own editing.** FreeHand tells the model where its transcript is and that it may shorten it. It saves tokens where they cost money;
   here the edited conversation no longer goes on from the engine's context.
 - **A tool call appears when it is complete.** While the model writes a long command nothing arrives.

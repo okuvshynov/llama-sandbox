@@ -17138,3 +17138,41 @@ indexer, which this reply's trace does not show.
 | `scripts/check.py default` | all checks passed (513 s) |
 | `scripts/check.py speed` | all checks passed (1730 s) |
 | `scripts/check.py session` | all checks passed (2064 s): 41 of 41 replies, every token's logits the correct run's |
+
+## Step 410: the documents' numbers after steps 403 to 409
+
+**The question** (the person's): do the documents quote today's numbers? All the live ones were read against their sources. What `scripts/check.py unit` compares was right; what no check measures was from before the kernels of steps 403 to 409.
+
+**Measured again** (commit a4b167d, release 1214, sclk 6, 22 minutes; `results/status/0101/`, `results/prefill/0101-traces/`; the scripts of steps 397, 398 and 400, and `results/status/short.matrix`), one run each but the 1,989 tokens with the fastest settings, which are two:
+
+| | the documents said | now | |
+|---|---|---|---|
+| generation without the cache, the held-out mean | 33.1 t/s (step 397) | 35.4 (25.3-43.4) | +7% |
+| plain generation, the same prompts | 23.7 | 25.7 (21.7-28.2) | +8% |
+| plain, after 1,988 tokens | 21.8 | 24.0 | +10% |
+| a prompt in chunks, 513 and 1,988 tokens | 75.2, 69.3 | 75.9, 70.0 | +1%: the CPU's experts set the pace |
+| the same with the draft | 69.3, 63.9 | 71.6, 65.7 | +3% |
+| 1,989 tokens, fastest settings | 204 (step 372) | 208 | |
+| sampled; greedy on the same engine | 50.2; 53.3 (step 398) | 53.7; 56.8 | +7%; sampling still costs 5.5% |
+| a request's prompt of 422, 1,228, 3,114 tokens | 2.9, 9.0, 10.3 s | 2.8, 9.0, 10.0 | |
+| 30,504 tokens traced, plain and fastest settings | 51.8, 50.0 s (step 404) | 49.6, 48.1 | die 0's own work 44.7, 45.2 s -> 41.9, 42.2 |
+
+- **In a long prompt a third of die 0's gain is lost to waiting:** with the fastest settings its own work is 2.9 s less than in step 404 and the prompt 1.9, as die 0 waits 1.0 s longer for the other dies (2.2 -> 3.1).
+- **The cache pays off later:** it saves 9.8 ms a token against 11, so 37 s of registration come back after about 3,800 tokens, not 3,300.
+
+**Two baselines of the prompt were low.** Every speed check since step 404 was at or above them, mostly by less than one run can claim and never with a change that explained it, so none moved them. The mean of those six runs (steps 404 to 409) says it better than one run:
+
+| | the baseline | the six runs | their mean, the new baseline |
+|---|---|---|---|
+| 1,989 tokens | 144.0 | 145.4-152.2 | 149.3 |
+| 6,106 tokens | 371.3 | 371.3-386.8 | 378.5 |
+
+The other two stay: the held-out mean 54.3 (the last three runs 54.3, 54.5, 55.1) and 30,504 tokens 609 (609, 613, 619) are within 2% of every run since step 407.
+
+**Found wrong without a measurement:** a 30,000-token prompt takes about 50 s, not a minute; in chunks about 7.5 min (from 66 to 70 t/s), not 5 to 7.5, whose lower end was the arithmetic removed in step 366; `check.py session` takes about 35 min (2,140 and 2,064 s), not 45.
+
+**Decision:** the documents have these numbers. The engine is not changed.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |

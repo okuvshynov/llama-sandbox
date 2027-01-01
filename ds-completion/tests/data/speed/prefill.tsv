@@ -1,6 +1,6 @@
 # the prompt speed (t/s) per long prompt, --canon --prefill-load (tests/speed_check.py; --store keeps a prompt within 2% of its baseline, p6000 within 3%);
-# p20000: step 404's speed check, commit 4fd0202, 2026-12-31; p30k: step 407's, df0ef91, 2027-01-01 (written by hand from those runs). p6000: the mean of 18 runs of 2026-12-23 and 24, stored by hand (results/prefill/1224-claim-order/runs.txt; the end of step 372)
+# p20000 and p6000: the means of the six speed checks of steps 404 to 409 (results/speed/history.tsv, 4fd0202 to aad53ca; step 410); p30k: step 407's, df0ef91, 2027-01-01. Written by hand
 # sclk [6, 6, 6, 6]
-p20000 371.320
+p20000 378.470
 p30k 609.110
-p6000 144.000
+p6000 149.310

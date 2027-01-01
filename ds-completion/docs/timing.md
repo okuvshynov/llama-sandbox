@@ -9,7 +9,7 @@ The numbers are at sclk 6 (the GPU clock level) with the fastest settings (`scri
 A step drafts up to 5 tokens, then verifies the last token and n of the drafts in one forward. It yields the
 accepted drafts and one token of its own.
 
-    step  ~=  draft (~6 ms)  +  verify (~38 ms for one token, ~6 ms for each one more)      (step 398)
+    step  ~=  draft (~6 ms)  +  verify (~36 ms for one token, ~6 ms for each one more)      (step 410)
 
 **A step, prompt by prompt** (step 407's runs without a profile, `results/timing/step.txt`; ms per step):
 
@@ -51,7 +51,7 @@ GPU's copy engine, in the background. Loads are not free, they share the bus and
 them cost 0.7% (step 59). 800 loads a second and a period of 8 tokens are still right (step 383).
 
 **Sampling** (`--temp`): the host draws each token from the logits, ~0.5 ms a draw, 2.4 ms per step. The held-out mean is
-50.2 t/s against 53.3 greedy (step 398; other texts, so a comparison of two workloads).
+53.7 t/s against 56.8 greedy on the same engine (step 410; other texts, so a comparison of two workloads).
 
 ## A request through the server
 
@@ -59,10 +59,10 @@ The server adds nothing measurable per token (steps 152-154).
 
 | | |
 |---|---|
-| a prompt of 422 tokens (in chunks) | 2.9 s (step 398) |
+| a prompt of 422 tokens (in chunks) | 2.8 s (step 410) |
 | of 1,228 tokens (with its experts loaded, as from 700 on) | 9.0 s |
-| of 3,114 tokens | 10.3 s: the loads set the time, not the length ([issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274)) |
-| of 30,000 tokens | about a minute |
+| of 3,114 tokens | 10.0 s: the loads set the time, not the length ([issue 274](https://github.com/okuvshynov/llama-sandbox/issues/274)) |
+| of 30,000 tokens | about 50 s |
 | a real session: 41 requests, to 257,000 tokens of context | 198,000 new prompt tokens in 523 s, 59,000 tokens of replies in 1,403 s (step 409) |
 | accepting a request | 12-54 ms at 15,000-153,000 tokens of context (step 395) |
 

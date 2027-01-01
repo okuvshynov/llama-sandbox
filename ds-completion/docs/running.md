@@ -17,7 +17,7 @@ bin-hip/ds-completion -m $M --rt $F8 --placement placements/study30.txt --dspark
 | job | settings |
 |---|---|
 | a server, a session, a long reply | all of them |
-| one reply of fewer than about 3,000 tokens | without `--cache-loads 800 --cache-period 8 --cache-wait`: the cache's registration makes the start half a minute longer, up to five minutes when the page cache was filled badly (below) |
+| one reply of fewer than about 4,000 tokens | without `--cache-loads 800 --cache-period 8 --cache-wait`: the cache's registration makes the start half a minute longer, up to five minutes when the page cache was filled badly (below) |
 | the reply should start before the registration is done | without `--cache-wait`: until then generation runs at the static placement's speed, and a long prompt loads its experts more slowly |
 
 Without `--placement` every routed expert runs on the CPU: a faster start and the slowest generation.
