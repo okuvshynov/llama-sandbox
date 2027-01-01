@@ -1,10 +1,10 @@
-# tests/speed_check.py --store: generation speed (t/s) per held-out prompt; commit 5123916; 2026-12-28
+# tests/speed_check.py --store: generation speed (t/s) per held-out prompt; commit df0ef91 (step 407's speed check, written by hand from that run); 2027-01-01
 # sclk [6, 6, 6, 6]
-cpp-matrix 57.217
-geometry 59.722
-ja-email 44.925
-py-lru 55.370
-sql-report 52.795
-summary-json 55.531
-tcp-udp 50.778
-zh-travel 41.463
+cpp-matrix 59.520
+geometry 61.870
+ja-email 46.810
+py-lru 57.140
+sql-report 53.170
+summary-json 58.190
+tcp-udp 53.400
+zh-travel 43.940

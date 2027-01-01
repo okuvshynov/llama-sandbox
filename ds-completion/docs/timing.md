@@ -11,20 +11,20 @@ accepted drafts and one token of its own.
 
     step  ~=  draft (~6 ms)  +  verify (~38 ms for one token, ~6 ms for each one more)      (step 398)
 
-**A step, prompt by prompt** (step 386's runs without a profile, `results/timing/step.txt`; ms per step):
+**A step, prompt by prompt** (step 407's runs without a profile, `results/timing/step.txt`; ms per step):
 
 | | tokens per step | draft | verify | step | t/s |
 |---|---|---|---|---|---|
-| code (cpp-matrix) | 4.35 | 6.2 | 67.9 | 74.5 | 58.4 |
-| SQL (sql-report) | 4.00 | 6.2 | 68.9 | 75.6 | 52.9 |
-| math (geometry) | 3.98 | 6.1 | 60.5 | 67.0 | 59.3 |
-| JSON (summary-json) | 3.96 | 6.1 | 64.4 | 70.9 | 55.9 |
-| code (py-lru) | 3.85 | 5.9 | 62.7 | 69.0 | 55.8 |
-| chat (tcp-udp) | 2.94 | 5.9 | 50.8 | 57.1 | 51.5 |
-| Chinese (zh-travel) | 2.16 | 5.8 | 46.1 | 52.2 | 41.4 |
-| Japanese (ja-email) | 2.29 | 5.8 | 45.1 | 51.2 | 44.7 |
+| code (cpp-matrix) | 4.29 | 5.9 | 64.9 | 71.2 | 60.2 |
+| SQL (sql-report) | 3.70 | 5.8 | 63.1 | 69.3 | 53.4 |
+| math (geometry) | 3.98 | 5.9 | 58.1 | 64.5 | 61.7 |
+| JSON (summary-json) | 3.81 | 5.7 | 59.6 | 65.7 | 58.1 |
+| code (py-lru) | 3.75 | 5.6 | 59.7 | 65.7 | 57.1 |
+| chat (tcp-udp) | 2.88 | 5.6 | 48.1 | 54.1 | 53.3 |
+| Chinese (zh-travel) | 2.19 | 5.6 | 44.0 | 49.9 | 43.8 |
+| Japanese (ja-email) | 2.29 | 5.5 | 42.6 | 48.5 | 47.2 |
 
-- **A millisecond less per step** is 1.3% on the code prompt and 1.8% on chat. A draft of 1 ms, not 6, would give 7% and 9%.
+- **A millisecond less per step** is 1.4% on the code prompt and 1.8% on chat. A draft of 1 ms, not 6, would give 7% and 9%.
 - **The steps vary between runs, the output does not:** how many drafts to verify is chosen by the times the run measures. The mean
   over the prompts moved by 0.15% between two runs (step 333).
 
@@ -33,11 +33,11 @@ followed the prompt; the same file):
 
 | | code, 6 tokens | | chat, 3 tokens | |
 |---|---|---|---|---|
-| attention | 24.0 ms | 35% | 18.5 ms | 38% |
-| the rest of die 0's dense work (shared expert, hyper-connections, router, ...) | 20.3 ms | 30% | 18.1 ms | 38% |
-| die 0 waiting for the CPU's experts | 18.4 ms | 27% | 8.6 ms | 18% |
-| die 0 waiting for the other dies' experts | 4.1 ms | 6% | 2.5 ms | 5% |
-| **verify** | **68.5 ms** | | **48.2 ms** | |
+| attention | 23.8 ms | 36% | 18.1 ms | 38% |
+| the rest of die 0's dense work (shared expert, hyper-connections, router, ...) | 18.1 ms | 27% | 15.8 ms | 33% |
+| die 0 waiting for the CPU's experts | 19.6 ms | 30% | 8.4 ms | 18% |
+| die 0 waiting for the other dies' experts | 4.3 ms | 6% | 2.1 ms | 4% |
+| **verify** | **66.3 ms** | | **47.4 ms** | |
 
 - **The CPU's experts** are 8% of the (token, expert) pairs here, but 20% in the first fifth of a reply, before the cache has
   followed the prompt. Were the right experts on the dies from the first token, the 8 prompts would run 24% faster (step 325).
