@@ -17105,5 +17105,5 @@ files + RESULTS.md), `SUMMARY.md`. Code: `src/dspark.cpp`, `src/dspark.h`, `src/
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
-| `scripts/check.py default` | pending (started after PR creation) |
-| `scripts/check.py speed` | pending (started after PR creation) |
+| `scripts/check.py default` | all checks passed (587 s) |
+| `scripts/check.py speed` | all checks passed (1745 s); generation +1.2% vs 2% noise band, no baseline moved |
