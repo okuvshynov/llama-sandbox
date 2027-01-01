@@ -16961,6 +16961,11 @@ The model and the draft use it; `hc_pre` stays where there is no split. The sums
 **In the engine** (`results/small-kernels/hc.txt`: cpp-matrix, 96 tokens, traced; the same reply, the same hash over its logits): from the split's start to the input's end 25.9 us at 6 tokens before, 11.4 now; 2.33 ms a step
 before, 1.05 now. That is **1.3 ms of a step** of 48 to 68 ms, so about 2% is expected, if all of it is on the step's path.
 
+**Speed** (`scripts/check.py speed`, one run): the held-out mean is 53.68 t/s, 52.99 in step 405's run: +1.3%, all 8 prompts faster, by 0.4 to 2.8%. It goes the way the trace said, but is under the 2% that one run can
+tell from noise. Against the stored baseline (52.23, step 386) it is +2.8%, steps 403 to 405 included; the baseline is not moved yet, as the next change is of the same kind.
+**A long prompt:** 30,507 tokens on the workstation with huge pages (issue 188, means of 3 runs) 618.3 to 621.6 t/s, +0.5%, and no run of one set reaches the other: 0.26 s, where 50 us a unit and sublayer in the 20 layers that
+run the whole prompt give 0.24. Here 614.8 to 618.8, one run each.
+
 **A trap of the probe:** in one run three variants had other bits, and the same program then agreed with itself four times. `hipMemset` may return before it is done, and a kernel on another stream then has its output zeroed: 26 of
 720 comparisons, every wrong value a zero; with a wait after it 0 of 720. The engine clears with `hipMemset` only at its setup, and in a stream with `hipMemsetAsync`.
 
@@ -16970,4 +16975,5 @@ of a router's product at 6 tokens, 11 to 16% of the router's and the mixing's at
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
-| `scripts/check.py default`, `speed` | running |
+| `scripts/check.py default` | all checks passed (514 s) |
+| `scripts/check.py speed` | all checks passed (1737 s) |
