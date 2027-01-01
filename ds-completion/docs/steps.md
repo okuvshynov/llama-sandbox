@@ -16986,3 +16986,124 @@ capacity, (c) the cold-start problem — turn 1 has no past data and needs a gen
 `analyze-drift.py` (analysis), `drift-analysis.json` (full results), `replay.jsonl` (per-request
 timing), `engine.txt`, `README.txt`. The raw `saliency.log` (29 MB) is not in git; regenerate with
 `collect-session.py`.
+
+## Step 407: REAP-style saliency vs frequency pruning of draft experts (dspark-reap)
+
+**The question.** Cerebras REAP (Router-weighted Expert Activation Pruning) prunes MoE experts by
+saliency = router gate value × activation norm, claiming it identifies high-contribution experts that
+frequency-based pruning misses. Steps 124-125 tested frequency-based pruning of the DSpark draft's
+384 routed experts (3 layers × 128, 7.2 GB on GPU 0): keeping fewer experts costs acceptance rate.
+Does saliency-based pruning outperform frequency-based for this draft?
+
+**The data.** `DS_DRAFT_SALIENCY_LOG` (commit bbb87ab) logs per draft routing decision: layer,
+block_pos, expert_id, gate_value, act_norm. Collected on the 30 routing-study prompts (same set as
+the study30 placement), 256 tokens each, --spec-n 5: 120,375 routing decisions, 281 distinct
+(layer, expert) pairs observed of 384 possible. Raw logs in `results/dspark-reap/saliency/`.
+
+**Ranking comparison** (`results/dspark-reap/saliency_rank.py`). Three criteria computed from the
+logs: frequency (count of times chosen), mean saliency (mean(gate×norm) — REAP's formula), sum
+saliency (sum(gate×norm) — frequency-weighted). Key finding: saliency and frequency rankings are
+nearly **orthogonal** — per-layer top-10 overlap is 1/10, 1/10, 3/10. At N=48 they share only 13 of
+48 pairs. Saliency picks higher-contribution experts (mean sal 167 vs 78 at N=48) but covers fewer
+choices (24% vs 71%).
+
+**The noisy tail** (`results/dspark-reap/diagnostics.py`). Split-half reliability: saliency ρ=0.645
+vs frequency ρ=0.788. Root cause: mean saliency top-N includes experts chosen as few as 1-2 times
+(min count 1 at N=192, vs 55 for frequency). Mean(gate×norm) doesn't account for sample size — a
+rare expert with one high observation ranks above frequently-chosen ones. Sum saliency fixes this
+naturally: at N=48, 79% overlap with frequency (vs 27% for mean), 66% coverage (vs 24%), min 214
+samples (vs 10).
+
+**Phase 4 evaluation** (`results/dspark-reap/eval/`). 88 runs: 11 configs (all, freq-N, sal-N,
+sum-N at N=48/96/144/192/242) × 8 held-out prompts, router bias masking via DS_DRAFT_KEEP
+(commit b3b1bbb). Mean accepted/step across 8 prompts (baseline all = 3.042):
+
+| N | freq | mean_sal | sum_sal |
+|---|------|----------|---------|
+| 242 | 3.047 | 2.943 | 3.047 |
+| 192 | 2.855 | 2.859 | 2.881 |
+| 144 | 2.690 | 2.686 | 2.620 |
+| 96 | 2.375 | 2.316 | 2.386 |
+| 48 | 2.004 | 1.716 | 1.954 |
+
+Mean saliency is worst at every N (at N=48: -43.6% vs baseline, vs frequency's -34.1%). Sum
+saliency is competitive with frequency (differences within ±3%, alternating sign) but never
+clearly better.
+
+**Decision.** REAP-style saliency pruning does not outperform frequency-based pruning for the
+DSpark draft. The sum formulation fixes the noisy tail but provides no advantage over plain
+frequency — the saliency signal adds little beyond frequency for this draft. Frequency-based
+ranking remains the criterion for any draft expert pruning. The saliency logging
+infrastructure (`DS_DRAFT_SALIENCY_LOG`) is kept for future studies.
+
+**Files.** `results/dspark-reap/`: `saliency/` (raw logs), `saliency_rank.py`, `diagnostics.py`,
+`keep-sets/` (generated keep files), `eval/` (128 runs + summary), `SUMMARY.md`.
+
+## Step 408: --dspark-keep: loading a subset of draft experts + oracle allocation
+
+**The question.** Step 125 found that freeing draft expert memory gave -0.7% mean end-to-end (no
+gain). Can we build a clean mechanism to load only a subset of draft experts, and does freeing
+the memory help speed when the right experts are kept?
+
+**The feature** (commit 446dfc7). `--dspark-keep FILE` loads only the listed (layer, expert_id)
+pairs into the expert pool on die 0. Requires `--placement`. Mechanics:
+- `pool_slots()` returns the kept count, not 384
+- `load_experts()` loads only kept experts into consecutive pool slots
+- Router bias of pruned experts masked with -1e30 (never selected)
+- `k_remap_ids` kernel (commit c45cace) maps router expert IDs to compacted slot indices via a
+  per-layer device lookup table
+- Each pruned expert frees 18.8 MB on GPU 0
+- Absent: all 384 load as before, bit-identical (verified)
+
+**Bug found and fixed** (commit c45cace). The first `k_remap_ids` remapped all B*8 entries per
+row, but the router writes only the first n_used entries — the rest of the stride is garbage
+from prior runs. Reading `table[garbage]` out of bounds caused a GPU memory fault. Fixed by
+remapping only the valid entries per row. Verified: keep-all (384) bit-identical to baseline;
+pruned sets run clean.
+
+**Speed tests** (`results/dspark-reap/speed/`). Fastest settings, 8 held-out prompts:
+- sum-192 (frees 3.6 GB): 52.03 t/s vs baseline 53.11 (-2.0%); excluding ja-email (Japanese,
+  -19.7% outlier — the draft's weakest language): +0.1% (identical)
+- freq-48 (frees 6.3 GB): -15.5% (acceptance loss dominates)
+- Draft time/step unchanged (5.5-6.0 ms) — dense layers and attention dominate, not routed
+  experts. **Confirms step 125**: home die slots are not the bottleneck for generic keep sets.
+
+**Oracle allocation** (`results/dspark-reap/oracle/`, commit 8b8081f). Per-prompt oracle keep
+sets: run each held-out prompt once with saliency logging, extract unique (layer, expert) pairs
+actually chosen (102-171 pairs, mean ~141 of 384), build per-prompt keep file, run again with
+`--dspark-keep`. Results:
+
+| Prompt | Unique pairs | Speed diff | Acceptance diff |
+|--------|-------------|------------|-----------------|
+| tcp-udp | 157 | +1.4% | -0.06 |
+| py-lru | 171 | +4.6% | +0.09 |
+| cpp-matrix | 145 | +2.0% | -0.06 |
+| sql-report | 170 | +4.1% | +0.05 |
+| geometry | 148 | +1.2% | 0.00 |
+| zh-travel | 123 | +0.6% | 0.00 |
+| ja-email | 110 | +1.3% | +0.03 |
+| summary-json | 102 | +2.6% | +0.15 |
+| **Mean** | **~141** | **+2.3%** | **+0.8% (noise)** |
+
+Every prompt is faster (+0.6% to +4.6%) with acceptance unchanged. **This contradicts step
+125's -0.7%**: the main model benefits from freed slots when the draft keeps exactly the right
+experts for each prompt, while step 125 used a generic keep set from other prompts. The oracle
+uses prior knowledge (a previous run); approximating it without a prior run is the open
+question — addressed by step 406 (cross-turn drift).
+
+**Decision.** The `--dspark-keep` feature is kept: it provides a clean, configurable
+memory/acceptance tradeoff (sum-192 frees 3.6 GB at parity for 7 of 8 prompts). The freed memory
+is option value — available if the engine ever evolves to make home-die memory scarce. The
+oracle result (+2.3%) opens the question of how to approximate per-prompt optimal keep sets
+without a prior run; step 406 shows that cumulative frequency from past turns of a session
+achieves 98.9% decision coverage at N=192.
+
+**Files.** `results/dspark-reap/`: `speed/` (test scripts + results), `oracle/` (per-prompt keep
+files + RESULTS.md), `SUMMARY.md`. Code: `src/dspark.cpp`, `src/dspark.h`, `src/kernels.hip`,
+`src/kernels.h`, `src/rt.h`, `src/rt_setup.cpp`, `apps/ds_completion.cpp`.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | pending (started after PR creation) |
+| `scripts/check.py speed` | pending (started after PR creation) |
