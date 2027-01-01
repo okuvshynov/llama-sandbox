@@ -846,7 +846,7 @@ __global__ void __launch_bounds__(CB * 256) attn_scores_kernel(const float* q, c
 template <int PH>
 __global__ void __launch_bounds__(256) attn_pv_kernel(const float* ring, int window, int ring_n, int pos0, const float* comp,
                                                       AttnToks tk, const float* sinks, const float* scg, const float* mlg, float* o) {
-  constexpr int D = 512, NH = 64, PD = 4, NTD = D / PD, HB = 2 * PH, VB = 8;
+  constexpr int D = 512, NH = 64, PD = 4, NTD = D / PD, HB = 2 * PH, VB = 4;
   const int z = blockIdx.y, pos = pos0 + z, nk = window + tk.K[z], h0 = blockIdx.x * HB;
   const int n_chunks = (nk + ATT_CHUNK - 1) / ATT_CHUNK;
   const int* topk = tk.topk[z];
@@ -889,12 +889,15 @@ __global__ void __launch_bounds__(256) attn_pv_kernel(const float* ring, int win
       float4 kv[VB];
 #pragma unroll
       for (int u = 0; u < VB; u++) kv[u] = ((const float4*)kp[j0 + min(jb + u, n - 1)])[dd];
+      float4 ps[PH];  // VB scores a head, asked for with the keys: one wait for both (step 408)
+#pragma unroll
+      for (int h = 0; h < PH; h++) ps[h] = *(const float4*)(sc + (size_t)h * ATT_MAXK + j0 + jb);
 #pragma unroll
       for (int u = 0; u < VB; u++) {
         if (jb + u < n) {
 #pragma unroll
           for (int h = 0; h < PH; h++) {
-            const float p = sc[(size_t)h * ATT_MAXK + j0 + jb + u];
+            const float p = u == 0 ? ps[h].x : u == 1 ? ps[h].y : u == 2 ? ps[h].z : ps[h].w;
             acc[h][0] = fmaf(p, kv[u].x, acc[h][0]);
             acc[h][1] = fmaf(p, kv[u].y, acc[h][1]);
             acc[h][2] = fmaf(p, kv[u].z, acc[h][2]);
@@ -914,24 +917,45 @@ __global__ void __launch_bounds__(256) attn_pv_kernel(const float* ring, int win
                                                               total[h][2] / den_s[g * PH + h], total[h][3] / den_s[g * PH + h]);
 }
 
-__global__ void attn_combine_kernel(const float* part_o, const float* part_ml, int window, AttnToks tk, int max_chunks,
-                                    int n_head, int head_dim, const float* sinks, float* o) {
-  const int h = blockIdx.x, z = blockIdx.y;
+// The chunks merged: a block takes a head of a token, a thread 2 of its 512 dims. A chunk's max and sum go through shared memory, and VB chunks'
+// partial outputs are asked for together (step 408: one after another they were most of this kernel's time)
+constexpr int ATT_SPLIT_MAXC = 32;  // chunks a token
+__global__ void __launch_bounds__(256) attn_combine_kernel(const float* part_o, const float* part_ml, int window, AttnToks tk, int max_chunks,
+                                                           int n_head, int head_dim, const float* sinks, float* o) {
+  constexpr int VB = 4;
+  const int h = blockIdx.x, z = blockIdx.y, tid = threadIdx.x;
   const int n_chunks = (window + tk.K[z] + ATT_CHUNK - 1) / ATT_CHUNK;  // this token's, as a one-token launch
-  part_o += (size_t)z * max_chunks * n_head * head_dim;
-  part_ml += (size_t)z * max_chunks * n_head * 2;
-  o += (size_t)z * n_head * head_dim;
+  part_o += ((size_t)z * max_chunks * n_head + h) * head_dim;
+  part_ml += ((size_t)z * max_chunks * n_head + h) * 2;
+  o += ((size_t)z * n_head + h) * head_dim;
+  __shared__ float2 ml[ATT_SPLIT_MAXC];
+  __shared__ float fac[ATT_SPLIT_MAXC];
+  __shared__ float den_s;
+  if (tid < n_chunks) ml[tid] = *(const float2*)(part_ml + (size_t)tid * n_head * 2);
+  __syncthreads();
   float M = -1e30f;  // the reference kernel's finite floor
-  for (int c = 0; c < n_chunks; c++) M = fmaxf(M, part_ml[((size_t)c * n_head + h) * 2]);
-  float den = expf(sinks[h] - M);
-  for (int c = 0; c < n_chunks; c++)
-    den += part_ml[((size_t)c * n_head + h) * 2 + 1] * expf(part_ml[((size_t)c * n_head + h) * 2] - M);
-  for (int d = threadIdx.x; d < head_dim; d += blockDim.x) {
-    float acc = 0;
-    for (int c = 0; c < n_chunks; c++)
-      acc += part_o[((size_t)c * n_head + h) * head_dim + d] * expf(part_ml[((size_t)c * n_head + h) * 2] - M);
-    o[(size_t)h * head_dim + d] = acc / den;
+  for (int c = 0; c < n_chunks; c++) M = fmaxf(M, ml[c].x);
+  if (tid < n_chunks) fac[tid] = expf(ml[tid].x - M);
+  __syncthreads();
+  if (tid == 0) {
+    float den = expf(sinks[h] - M);
+    for (int c = 0; c < n_chunks; c++) den = fmaf(ml[c].y, fac[c], den);
+    den_s = den;
   }
+  float2 acc = make_float2(0.0f, 0.0f);
+  for (int cb = 0; cb < n_chunks; cb += VB) {
+    float2 v[VB];
+#pragma unroll
+    for (int u = 0; u < VB; u++) v[u] = ((const float2*)(part_o + (size_t)min(cb + u, n_chunks - 1) * n_head * head_dim))[tid];
+#pragma unroll
+    for (int u = 0; u < VB; u++)
+      if (cb + u < n_chunks) {
+        acc.x = fmaf(v[u].x, fac[cb + u], acc.x);
+        acc.y = fmaf(v[u].y, fac[cb + u], acc.y);
+      }
+  }
+  __syncthreads();
+  ((float2*)o)[tid] = make_float2(acc.x / den_s, acc.y / den_s);
 }
 
 void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const float* ring, int window, int pos0,
@@ -948,6 +972,7 @@ void k_attn_decode_m(const float* q, int M, int n_head, int head_dim, const floa
     max_k = std::max(max_k, tk.K[z]);
   }
   const int max_chunks = cdiv(window + max_k, ATT_CHUNK);
+  if (max_chunks > ATT_SPLIT_MAXC) abort();
   float* part_o = scratch;                                                // [M][max_chunks][n_head][head_dim]
   float* part_ml = scratch + (size_t)M * max_chunks * n_head * head_dim;  // [M][max_chunks][n_head][2]
   // From 16 tokens per launch, a prompt's (step 360): the scores of all chunks, then P @ V with the merge; no partial

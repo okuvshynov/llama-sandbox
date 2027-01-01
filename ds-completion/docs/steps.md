@@ -17033,3 +17033,38 @@ baseline generation is +3.9% (steps 403 to 407) and the prompt of 30,504 tokens 
 | `bench-fp8 --bitwise`, `bench-kernels --bitwise` | all bit-identical |
 | `scripts/check.py default` | all checks passed (516 s) |
 | `scripts/check.py speed` | all checks passed (1736 s) |
+
+## Step 408: the attention core's waits
+
+**The question.** Step 407 left the slow exchange between lanes in the attention core's softmax. What does it cost there, and does the core wait for anything else?
+
+**The exchange is not it.** With DPP moves the core is 0.6% faster at 1 to 8 tokens, 1% at 64: not kept. A first run showed 3% and other bits: the compiler had fused 16 more of the multiply-adds of `attn_partial_kernel`'s dot product, whose loop is plain C.
+
+**The loads are.** In the assembly two kernels ask memory for one thing after another:
+- `attn_pv_kernel` (a prompt's weighted sum) loaded 8 keys, then the 8 heads' scores of one key at a time: 9 waits for 8 keys. Now 4 keys and their scores are asked for together, one wait.
+- `attn_combine_kernel` (the merge of the chunks, every layer of a reply) read each chunk's max and sum alone, in three loops, and the partial outputs one chunk at a time. Now the maxima and sums go through shared memory, and 4 chunks' outputs are asked for together.
+
+**Without the engine** (`results/small-kernels/attn.txt`; us a launch at 128 + 512 keys; the same bits at all 32 pairs of keys and tokens):
+
+| | before | now | |
+|---|---|---|---|
+| the merge, 6 tokens | 51.2 | 25.9 | -49% |
+| the weighted sum, 64 tokens | 657 | 569 | -13% |
+| the whole core, 1 token | 96.3 | 85.2 | -12% |
+| the whole core, 6 tokens | 336.9 | 310.5 | -8% |
+| the whole core, 64 tokens | 1,473 | 1,379 | -6% |
+
+At 16 tokens, a size that is rare, it is between -1.1% and +1.9%.
+
+**In the engine** (cpp-matrix, 96 tokens, traced; the same reply and logits): the merge 19.2 to 12.5 ms in 1,265 launches, 0.29 ms a verify step.
+
+**Expected:** 0.5% in generation, under what a speed run can tell. In a long prompt 0.3 to 0.4 ms a unit and layer: 1.5 to 2% at 30,504 tokens.
+
+**Tried, not kept:** the tiles of `attn_partial_kernel` loaded together (-2% at most, +9% at worst); its keys read straight from memory with 1 to 8 heads a thread (faster at some sizes, up to 3 times slower at others).
+
+**Left:** the prompt's pair of kernels, in smaller blocks with 16 parts of a key loaded together, would take about 258 us for 6 tokens at 640 keys where the split kernels now take 311, and about the same at 4 tokens or with few keys. It needs a second shape of both kernels and a rule for which to run.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default`, `speed` | running |
