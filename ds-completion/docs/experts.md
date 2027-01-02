@@ -21,7 +21,7 @@ draft.
 | the **table** | per pair: the die and slot that hold it, or "on the CPU". The dispatch kernel reads the device copy and splits each token's 6 experts by it | `h_table`, `d_table`, `upload_table` |
 | the **placement** | a file that ranks the pairs by their use (`study30.txt`: over 30 study prompts); it decides what the dies hold at startup | `placements/study30.txt`, `place_experts` |
 | a **loader** | one thread and one stream per die: copies a pair's three matrices from host memory to the die and unpacks them into a slot | `ExpertLoader`, `src/expert_loader.*` |
-| the **cache** | counts each pair's use over the last 256 tokens and swaps pairs between the CPU and dies 1-3 | `ExpertCache`, `src/expert_cache.*` |
+| the **cache** | counts each pair's use over the last 256 tokens (after a long prompt in a conversation: of its replies, "A conversation's next prompt" below) and swaps pairs between the CPU and dies 1-3 | `ExpertCache`, `src/expert_cache.*` |
 | the **prompt's loads** | for a long prompt: every pair of the layer in work on dies 1-3, in borrowed slots | `src/rt_prefill_load.cpp` |
 
 Die 0 (the home die) does every layer's dense work, so its pool is smaller, and it also holds
@@ -125,6 +125,20 @@ the prompt's last token needs the head, and it runs alone afterwards, as a gener
 
 So a pair that becomes hot is on the CPU for a few tokens, then on a die; a pair that goes
 cold stays on its die until something hotter needs the slot.
+
+### 4. A conversation's next prompt
+
+What the last replies used tells more about the next reply than the prompt between does (steps 418, 420). So the cache
+keeps the pairs that the last 1,024 generated tokens used, and when a prompt of 700 tokens or more begins and at least 64 of them are
+there (`keep_replies`), its window becomes 256 tokens picked evenly of those (`window_from_replies`). The prompt itself is then not
+counted. So everything in "2. The prompt" that goes by use goes by the replies: which pairs lend their slots,
+which of a layer's loaded pairs stay, the swaps, and what the borrowed slots get at the end.
+
+- The reply starts with the last replies' pairs on the dies. As it comes its own tokens push the 256 out, as always.
+- Only what is still in the context counts: when a request goes back to an earlier point, or starts on an empty context, the
+  tokens generated from there on are dropped. The first prompt of a conversation is counted as in 2.
+- A shorter prompt runs chunk by chunk and is counted as any forward.
+- `DS_CACHE_PROMPT` switches this off ([switches.md](switches.md)).
 
 ## Who may write a slot
 

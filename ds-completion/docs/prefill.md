@@ -177,7 +177,8 @@ loads to it (step 219; the reason is not known).
 
 With the adaptive cache (`--cache-loads`, steps 230-231):
 - The cache's 768 least used experts lend the slots; at the end the slots get the experts
-  the prompt's last 256 tokens used most, and the cache counts those tokens only.
+  the prompt's last 256 tokens used most, and the cache counts those tokens only. In a conversation it goes by the replies before
+  and counts no token of the prompt ([experts.md](experts.md), "A conversation's next prompt").
 - Between two layers the cache keeps the experts of the last layer that it wants where the prompt
   loaded them and gives slots of its own for them (step 373); then it starts its swaps among the
   layers done (they are not read again in the prompt), at up to `--cache-loads` per second.

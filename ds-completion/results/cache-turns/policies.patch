@@ -1,0 +1,175 @@
+# step 420: the engine of the A/B (on b44078aa): DS_CACHE_REPLIES=1 the window at a prompt's end, 2 at its start. What was kept is policy 2
+diff --git a/ds-completion/src/expert_cache.cpp b/ds-completion/src/expert_cache.cpp
+index 30e37ba9..5e97d538 100644
+--- a/ds-completion/src/expert_cache.cpp
++++ b/ds-completion/src/expert_cache.cpp
+@@ -251,7 +251,42 @@ void ExpertCache::tokens_in(int M) {
+   }
+ }
+ 
+-void ExpertCache::step(int M) {
++bool ExpertCache::keep_replies(int n_past) {
++  while (!replies.empty() && replies.back().pos >= n_past) {
++    replies_tokens -= replies.back().tokens;
++    replies.pop_back();
++  }
++  return replies_tokens >= kRepliesMin;
++}
++
++void ExpertCache::window_from_replies() {
++  cur.clear();
++  counted.clear();
++  hist.clear();
++  hist_tokens = 0;
++  std::fill(count.begin(), count.end(), 0);
++  const int want = std::min(opt.window, replies_tokens);
++  int seen = 0;
++  for (const Generated& g : replies) {  // a forward is taken when the taken ones lag behind their share of those seen
++    if ((int64_t)hist_tokens * replies_tokens <= (int64_t)seen * want) {
++      for (int k : g.keys) count[k]++;
++      hist.emplace_back(g.tokens, g.keys);
++      hist_tokens += g.tokens;
++    }
++    seen += g.tokens;
++  }
++  next_rebalance = tokens;
++}
++
++void ExpertCache::step(int M, int pos) {
++  if (pos >= 0) {
++    replies.push_back({pos, M, cur});
++    replies_tokens += M;
++    while (replies_tokens - replies.front().tokens >= kReplyTokens) {
++      replies_tokens -= replies.front().tokens;
++      replies.pop_front();
++    }
++  }
+   tokens_in(M);
+   // 1. publish finished loads
+   publish();
+diff --git a/ds-completion/src/expert_cache.h b/ds-completion/src/expert_cache.h
+index a81512e7..4fa2bbe7 100644
+--- a/ds-completion/src/expert_cache.h
++++ b/ds-completion/src/expert_cache.h
+@@ -54,7 +54,16 @@ class ExpertCache {
+   void observe(int L, const MoeList* lists, int M, int n_dies);
+   // a step boundary: the current forward's M tokens enter the window; publish finished loads,
+   // rebalance when due, start loads within the rate
+-  void step(int M);
++  // pos: where the forward's first token stands in the context when it was generated; -1: a prompt's
++  void step(int M, int pos = -1);
++
++  // A conversation's replies (steps 418, 420): what the last kReplyTokens generated tokens used. They tell more about
++  // the next reply than the prompt between does, whose end alone would fill the window.
++  // keep_replies: a prompt begins at n_past; what was generated from there on is not in the context any more, and
++  // not this conversation's. -> enough is left for a window
++  bool keep_replies(int n_past);
++  // the window becomes 256 (Options::window) tokens picked evenly of those, and the next step() plans by it
++  void window_from_replies();
+ 
+   // README step 230. A prompt borrows slots for its layers' experts (Runtime::load_begin): the n
+   // least used experts on the dies that adapt (not loading) leave the table and their slots have
+@@ -122,6 +131,10 @@ class ExpertCache {
+   std::vector<int> counted;                  // step_layer: keys of the current forward that are in count already
+   Clock::time_point layer_tick;  // lend() or the last step_layer()
+   int hist_tokens = 0;
++  static constexpr int kReplyTokens = 1024, kRepliesMin = 64;  // (384 to 1,024 are the same in a replay, step 420)
++  struct Generated { int pos, tokens; std::vector<int> keys; };
++  std::deque<Generated> replies;  // a forward each, the last kReplyTokens tokens
++  int replies_tokens = 0;
+   int64_t tokens = 0, next_rebalance = 0;
+   struct Swap { int pair, victim; };
+   std::deque<Swap> plan;                     // planned by the last rebalance, not yet started
+diff --git a/ds-completion/src/rt.cpp b/ds-completion/src/rt.cpp
+index 2f4012c7..9f35268e 100644
+--- a/ds-completion/src/rt.cpp
++++ b/ds-completion/src/rt.cpp
+@@ -172,7 +172,7 @@ std::vector<int32_t> Runtime::forward_chunk(const std::vector<int32_t>& toks, bo
+   if (route_log) write_route_records(toks.data(), M);
+   const auto t_c0 = Clock::now();
+   if (g_expert_log) g_expert_log->mark("forward", M, n_past_);
+-  if (cache) cache->step(M);  // a step boundary: the forward's GPU work has finished
++  if (cache) cache->step(M, in_prefill ? -1 : n_past_);  // a step boundary: the forward's GPU work has finished
+   if (cache) trace_host("tail: cache step", t_c0, Clock::now(), 3);
+   n_past_ += M;
+   const auto t_b0 = Clock::now();
+@@ -526,7 +526,7 @@ void Runtime::end_step() {
+   CHECK(hipStreamSynchronize(s));
+   if (route_log) write_route_records(&token, 1);
+   if (g_expert_log) g_expert_log->mark("forward", 1, n_past_);
+-  if (cache) cache->step(1);  // a step boundary: no GPU work reads a pool now
++  if (cache) cache->step(1, in_prefill ? -1 : n_past_);  // a step boundary: no GPU work reads a pool now
+   n_past_++;
+   tokens_.push_back(token);
+ }
+diff --git a/ds-completion/src/rt.h b/ds-completion/src/rt.h
+index 803be45d..e781591c 100644
+--- a/ds-completion/src/rt.h
++++ b/ds-completion/src/rt.h
+@@ -293,6 +293,7 @@ class Runtime {
+     const std::vector<int32_t>& toks;
+     std::vector<PromptUnit> units;
+     bool load;       // each layer's experts are loaded first (--prefill-load)
++    bool replies = false;  // the cache goes by the conversation's replies, and the prompt is not counted (step 420)
+     int last_chunk;  // the tokens of the prompt's last chunk (the draft's rings are seeded from them)
+     int L;           // the layer in work
+     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
+diff --git a/ds-completion/src/rt_prefill.cpp b/ds-completion/src/rt_prefill.cpp
+index 31f21ce6..8f5cc986 100644
+--- a/ds-completion/src/rt_prefill.cpp
++++ b/ds-completion/src/rt_prefill.cpp
+@@ -13,11 +13,13 @@
+ #include <stdexcept>
+ #include <string>
+ 
++#include "env.h"
+ #include "rt_internal.h"
+ 
+ std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
+   if (tokens.empty()) return {};
+   in_prefill = true;
++  if (cache) cache->keep_replies(n_past_);
+   // chunks through forward_chunk: the dense projections are bit-identical per token at any M
+   // (README step 20), the attention part runs token by token, so the window ring and the
+   // compressor state end up exactly as after decode() per token
+@@ -284,7 +286,7 @@ void Runtime::unit_front(PromptPass& p, int k) {
+ // step 230: with loads the cache counts the prompt's last tokens only (its window), as it
+ // would have at the end of a prompt it followed chunk by chunk
+ bool Runtime::unit_counted(const PromptPass& p, const PromptUnit& u) const {
+-  return !p.load || u.t0 + u.n > (int)p.toks.size() - opt.cache_window;
++  return !p.load || (!p.replies && u.t0 + u.n > (int)p.toks.size() - opt.cache_window);
+ }
+ 
+ // step 393 (LayerPart, rt.h). The routing log wants every layer's experts, so with it the layer runs whole
+@@ -443,7 +445,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+   const auto t_all = Clock::now();
+   using Unit = PromptUnit;
+   int last_chunk_unit = 0;  // the first unit of the last chunk
+-  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, 0, 0, {}};
++  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, false, 0, 0, {}};
+   const std::vector<Unit>& units = p.units;
+   const int U = (int)units.size();
+   p.last_chunk = T - units[last_chunk_unit].t0;
+@@ -462,8 +464,12 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+   if (prefill_stop) mark(kStopMark);
+   // step 216: a layer's missing experts are on the dies before it runs; the next layer's are
+   // loaded while it runs
++  const int policy = env_int("DS_CACHE_REPLIES", 0);  // the A/B of step 420: 1: the window at the prompt's end, 2: at its start
++  const bool replies = policy && cache && opt.prefill_load && cache->keep_replies(n_past_);
++  if (replies && policy == 2) cache->window_from_replies();
+   const bool load = opt.prefill_load && load_begin();
+   p.load = load;
++  p.replies = replies && policy == 2;
+   if (load) load_submit(0);
+   if (shared_away(p, 0)) shared_load(0);
+   long ev_before = -1;  // --trace: the layer before, a block of trace_evs
+@@ -528,7 +534,8 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
+       loads_out_of_table(n_run - 1);
+       cache->step_layer(n_run - 1);
+     }
+-    if (cache) cache->tokens_in(std::min(T, opt.cache_window));
++    if (replies && policy == 1) cache->window_from_replies();
++    if (cache && !replies) cache->tokens_in(std::min(T, opt.cache_window));
+     if (g_expert_log) g_expert_log->mark("prompt-end", T);
+     load_end(n_run - 1);
+     if (g_expert_log) g_expert_log->mark("back-done", T);

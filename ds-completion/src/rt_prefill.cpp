@@ -13,11 +13,13 @@
 #include <stdexcept>
 #include <string>
 
+#include "env.h"
 #include "rt_internal.h"
 
 std::vector<float> Runtime::prefill(const std::vector<int32_t>& tokens) {
   if (tokens.empty()) return {};
   in_prefill = true;
+  if (cache) cache->keep_replies(n_past_);
   // chunks through forward_chunk: the dense projections are bit-identical per token at any M
   // (README step 20), the attention part runs token by token, so the window ring and the
   // compressor state end up exactly as after decode() per token
@@ -282,9 +284,9 @@ void Runtime::unit_front(PromptPass& p, int k) {
 }
 
 // step 230: with loads the cache counts the prompt's last tokens only (its window), as it
-// would have at the end of a prompt it followed chunk by chunk
+// would have at the end of a prompt it followed chunk by chunk; none when it goes by the replies before (step 420)
 bool Runtime::unit_counted(const PromptPass& p, const PromptUnit& u) const {
-  return !p.load || u.t0 + u.n > (int)p.toks.size() - opt.cache_window;
+  return !p.load || (!p.replies && u.t0 + u.n > (int)p.toks.size() - opt.cache_window);
 }
 
 // step 393 (LayerPart, rt.h). The routing log wants every layer's experts, so with it the layer runs whole
@@ -443,7 +445,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   const auto t_all = Clock::now();
   using Unit = PromptUnit;
   int last_chunk_unit = 0;  // the first unit of the last chunk
-  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, 0, 0, {}};
+  PromptPass p{toks, prompt_units(T, &last_chunk_unit), false, false, 0, 0, {}};
   const std::vector<Unit>& units = p.units;
   const int U = (int)units.size();
   p.last_chunk = T - units[last_chunk_unit].t0;
@@ -462,8 +464,12 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
   if (prefill_stop) mark(kStopMark);
   // step 216: a layer's missing experts are on the dies before it runs; the next layer's are
   // loaded while it runs
+  // step 420: in a conversation the cache goes by its replies, from before the slots are lent to the next reply
+  const bool replies = cache && opt.prefill_load && !env_has("DS_CACHE_PROMPT") && cache->keep_replies(n_past_);
+  if (replies) cache->window_from_replies();
   const bool load = opt.prefill_load && load_begin();
   p.load = load;
+  p.replies = replies;
   if (load) load_submit(0);
   if (shared_away(p, 0)) shared_load(0);
   long ev_before = -1;  // --trace: the layer before, a block of trace_evs
@@ -528,7 +534,7 @@ bool Runtime::prefill_layers(const std::vector<int32_t>& toks) {
       loads_out_of_table(n_run - 1);
       cache->step_layer(n_run - 1);
     }
-    if (cache) cache->tokens_in(std::min(T, opt.cache_window));
+    if (cache && !replies) cache->tokens_in(std::min(T, opt.cache_window));
     if (g_expert_log) g_expert_log->mark("prompt-end", T);
     load_end(n_run - 1);
     if (g_expert_log) g_expert_log->mark("back-done", T);

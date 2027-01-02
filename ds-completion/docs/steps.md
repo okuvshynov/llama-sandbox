@@ -17517,3 +17517,34 @@ run's temperatures are not known (dies 0 and 1 fell to 1000 MHz two requests lat
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; the engine is not changed, so no other check |
+
+## Step 420: in a conversation the cache goes by the replies, not by the prompt
+
+[Issue 220](https://github.com/okuvshynov/llama-sandbox/issues/220). **The question:** step 418's replay gave the next reply +7% when the cache keeps the last reply's use over a long prompt. Does the engine?
+
+**The form.** The replay's best scaled the counts of a whole reply to 256 tokens; the engine counts whole uses in a window. So first the replay again (`sim_pick.py`): a window of 256 tokens picked evenly
+of the last N generated ones gives +5.8 to +6.3% for N = 384 to 1,024, a reply more or less the same. N = 1,024, oldest leave first. Two ways to use it: **at the prompt's end** in place of the prompt's
+tokens, as replayed (policy 1), or **from the prompt's start**, the prompt not counted at all (policy 2): then the slots lent, the loaded pairs kept and the swaps between the layers go by the replies too.
+
+Not in the replay: whose replies they are. What was generated after the point where a request goes on is not in its context, and may be another conversation's. Each forward is kept with its position, and those from that point on are dropped.
+
+**The run.** `results/cache-turns/ab.py`: requests 1 to 12 of the logged session, an engine a run, the policies 0 2 1 1 2 0. All 72 replies have the correct run's logits at every token. **Run 1 (policy 0) was disturbed:**
+from request 7 on its prompts took up to twice as long as in the other five runs, its loads not; cause not found. So the comparison is with run 6, whose prompts took what the others' did.
+
+| the replies of requests 2-12, against run 6 | mean of the eleven | their time together |
+|---|---|---|
+| policy 1 | +5.8 +- 1.3%, +5.8 +- 1.2% | +3.8%, +3.9% |
+| **policy 2** | **+6.6 +- 1.4%, +6.5 +- 1.3%** | **+4.4%, +4.2%** |
+
+- Requests 8 and 9 gain nothing (-1.8 to -0.6%): 8 is a reply of 1,417 tokens, where the start matters little; 9 is a prompt of 140 tokens, which the change does not touch. The other nine gain 3 to 12%.
+- The same policy's two runs differ by at most 1.3% in a reply. Policy 0 has one good run: its own spread there is not known, in requests 2-6 it is 0.7 to 2.2%.
+- The prompts take the same time (+-0.6%).
+- About what the replay said (+6.1% for its seven requests, policy 1), on the same session: another one was not tried.
+
+**Decision:** policy 2, on by default; `DS_CACHE_PROMPT` is the old way. A single prompt, as in every other speed number here, has no replies before it and runs as before.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | passed (574 s), every reply the stored one |
+| `scripts/check.py speed` | passed (1,708 s), 13 of 13 outputs the stored bytes; the long prompts +0.2 to +1.3%; generation 55.68 t/s against 54.25, +2.6%: not this change's, as these prompts have no reply before them, and not looked into; the baseline stays |
