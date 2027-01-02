@@ -17552,3 +17552,32 @@ from request 7 on its prompts took up to twice as long as in the other five runs
 
 **The whole session, one run against the two at d119b3ce** (step 412): the prompts 521.7 s (522.6, 523.2), the replies 1,372.0 s (1,403.3, 1,396.0): **2.0% less time than their mean**, the two before 0.5% apart. By the context's length:
 the replies run 6.0% faster up to 60k and 7.2% up to 130k, where the replies are short; 1.4 to 1.6% above that, where most of the tokens are in a few long replies and the start matters little. Every stretch of the context gains. 43.2 t/s over all replies.
+
+## Step 421: why all dies fall to 1000 MHz at sclk 8, and what a faster clock would give
+
+**The question.** The person ran the fixed prompt (30,507 tokens, a reply of 300) on the second machine at sclk 8, as an upper bound for the clock. All four dies fell to level 1 (1000 MHz) and stayed there, and they were not hot. Why, and what is the bound?
+
+**The tools.** `scripts/temps_log.sh` names the limits the GPUs' firmware holds a clock to; `scripts/smc_power.py` reads the keys of the Mac's own controller (SMC). `results/clock-drop/` has the logs and the runs.
+
+**What happened,** in both runs at level 8:
+
+- All four dies, on two modules, were at exactly 1000 MHz from one sample (0.24 s) to the next, 1.5 to 3 s after the reply's first load on the CPU. They were at 46 to 56 C, and no limit was named. The clock was still down when the logs ended, 12 and 16 s later and idle; then the person rebooted, so whether it comes back by itself is not known.
+- In the second run no limit was near: the whole machine 663 W just before (1,038 at most; the controller's limit reads 1,228), a module 461 W at most (530), the CPU 195 W at most (450), a junction 72 C at most (100).
+- The controller's key `SPH0` went from 1 to 2. Before the first run it was not read; it keeps its value over a reboot, so the 1 may be that run's. The CPU's own record (`prochot.py`) says that its alarm line, PROCHOT#, was pulled from outside since the boot; its own heat and power limits were not reached. After a reboot, and on the first machine, that record is empty.
+
+**What it is, as far as known.** Something on the board raises an alarm, the CPU is told, and the GPUs go to 1000 MHz. That is the cards' `DcModeMaxFreq` for the core clock, their highest clock on DC power, and the driver has nothing that would choose level 1: likely the firmware is told it is on DC power. **Not known:** who raises the alarm (the CPU's voltage regulator and the power supply are candidates). The names of the controller's keys are not documented; what they mean is read from their values.
+
+It is not the fall of steps 378, 388 and 395, where dies 0 and 1, one module, fell after heat: on the first machine, where those were, `SPH0` is 0.
+
+**Levels 6 and 7:** one run each, no fall, no alarm. So the edge is between 7 and 8 on that machine, by one run a level. Level 8 was not run again on the first one.
+
+| | sclk 6 (1608 MHz) | sclk 7 (1674) | | of the time at level 6, follows the clock | sclk 8 (1730) if it held, computed |
+|---|---|---|---|---|---|
+| the prompt, t/s | 643.46 | 661.73 | +2.8% | ~70% | ~677, +5% |
+| the reply, t/s | 53.59 | 54.00 | +0.8% | ~19% | ~54.3, +1.4% |
+
+- A time a + b / clock through the two levels. Three runs at level 6 the day before were within 0.03% for the prompt and 0.25% for the reply: the prompt's gain is sure, the reply's share is rough.
+- The dies also meet their 200 W limit in a long prompt, at level 8 more often (die 0 down to 1608 to 1674 MHz), so a real run would give less.
+- **For the prompt the clock counts again.** Step 233 found almost nothing above level 6 (203 to 205 t/s at 6,106 tokens, +1%, the first machine). The waits that hid the clock are mostly gone. The reply still waits for other things for about four fifths of its time.
+
+**Decision:** sclk 6 stays. Level 8 is not to be used for long runs. Level 7 would give a prompt 3%; it is one level below the edge, and a long session at it was not tried.
