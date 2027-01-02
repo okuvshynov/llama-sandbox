@@ -1,0 +1,164 @@
+diff --git a/ds-completion/src/dspark.cpp b/ds-completion/src/dspark.cpp
+index cb8ceb0f..186f361f 100644
+--- a/ds-completion/src/dspark.cpp
++++ b/ds-completion/src/dspark.cpp
+@@ -54,6 +54,7 @@ DSpark::Fp8 DSpark::fp8(const void* bf16, int N, int K, const std::string& name)
+   return w;
+ }
+ 
++static std::vector<uint16_t> round_fp4(const void* bf16, int N, int K, bool best, double* err);
+ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r), in_pool(experts_in_pool) {
+   const Hparams& hp = rt.hp;
+   const int E = hp.n_embd, HC = hp.hc_mult, HD = hp.head_dim, NH = hp.n_head, F = hp.n_ff_exp;
+@@ -131,6 +132,21 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
+     w.kv = f8("attn_kv", HD, E);
+     w.out_a = f8("attn_output_a", hp.o_groups * hp.o_lora, NH * HD / hp.o_groups);
+     w.out_b = f8("attn_output_b", E, hp.o_groups * hp.o_lora);
++    if (getenv("DS_DRAFT_STUDY")) {
++      study_w[0].push_back({w.q_a, w.q_b, w.kv, w.out_a, w.out_b});
++      const char* nm[kStudyMats] = {"attn_q_a", "attn_q_b", "attn_kv", "attn_output_a", "attn_output_b"};
++      for (int set = 1; set < 3; set++) {
++        std::vector<Fp8> ms;
++        for (int k = 0; k < kStudyMats; k++) {
++          const Fp8& o = study_w[0][i][k];
++          double err;
++          const std::vector<uint16_t> r4 = round_fp4(T(p + nm[k] + ".weight", GGML_TYPE_BF16, {o.K, o.N}), o.N, o.K, set == 2, &err);
++          ms.push_back(fp8(r4.data(), o.N, o.K, p + nm[k] + " in fp4"));  // (throws if fp8 does not hold it exactly)
++          fprintf(stderr, "# study: layer %d %-14s set %d: relative error %.4f\n", i, nm[k], set, err);
++        }
++        study_w[set].push_back(ms);
++      }
++    }
+     w.gate_sh = f8("ffn_gate_shexp", F, E);
+     w.up_sh = f8("ffn_up_shexp", F, E);
+     w.down_sh = f8("ffn_down_shexp", E, F);
+@@ -281,6 +297,14 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
+     iota5 = (int*)upload(v.data(), (size_t)B * 4);
+   }
+   for (int i = 0; i < n_layer; i++) rings.push_back(dz((size_t)hp.window * HD));
++  if (getenv("DS_DRAFT_STUDY")) {
++    study = {{0, 0}, {1, 1}, {1, 2}, {1, 4}, {1, 8}, {1, 16}, {1, 31}, {2, 31}, {2, 27}};
++    for (size_t v = 0; v < study.size(); v++) {
++      std::vector<float*> rs;
++      for (int i = 0; i < n_layer; i++) rs.push_back(v ? dz((size_t)hp.window * HD) : rings[i]);
++      study_rings.push_back(rs);
++    }
++  }
+   CHECK(hipMalloc(&moe_scratch, fp4_moe_canon_rows_scratch_bytes(E, F, n_used, B)));
+   owned.push_back(moe_scratch);
+   fprintf(stderr, "# dspark: %d layers, block %d, %d experts top-%d, targets", n_layer, block_size, n_expert, n_used);
+@@ -341,7 +365,65 @@ int DSpark::target_index(int Lm) const {
+ }
+ 
+ // main_x from this main position's target hiddens, then each draft layer's window K/V for it
++// fp4 as mxfp4 has it: e2m1 values and a power of two per 32 values of a row, back in bf16 (exact there).
++// best: of the scale that holds the largest value and its half and quarter, the one of least squared error
++static std::vector<uint16_t> round_fp4(const void* bf16, int N, int K, bool best, double* err) {
++  const ggml_bf16_t* w = (const ggml_bf16_t*)bf16;
++  std::vector<uint16_t> out((size_t)N * K);
++  double e2 = 0, s2 = 0;
++#pragma omp parallel for reduction(+ : e2, s2)
++  for (int64_t b = 0; b < (int64_t)N * K / 32; b++) {
++    float x[32], amax = 0;
++    for (int i = 0; i < 32; i++) { x[i] = ggml_bf16_to_fp32(w[b * 32 + i]); amax = std::max(amax, fabsf(x[i])); }
++    const float top = amax > 0 ? fq_pow2_ceil(amax / 6.0f) : 1.0f;
++    float y[32], least = INFINITY;
++    for (int t = 0; t < (best ? 3 : 1); t++) {
++      const float s = top / (float)(1 << t);
++      float z[32], e = 0;
++      for (int i = 0; i < 32; i++) { z[i] = fq_e2m1_round(x[i] / s) * s; e += (z[i] - x[i]) * (z[i] - x[i]); }
++      if (e < least) { least = e; memcpy(y, z, sizeof(y)); }
++    }
++    for (int i = 0; i < 32; i++) { out[b * 32 + i] = ggml_fp32_to_bf16(y[i]).bits; s2 += (double)x[i] * x[i]; }
++    e2 += least;
++  }
++  *err = sqrt(e2 / s2);
++  return out;
++}
++
++void DSpark::study_use(size_t v) {
++  for (size_t l = 0; l < L.size(); l++) {
++    Fp8* m[kStudyMats] = {&L[l].q_a, &L[l].q_b, &L[l].kv, &L[l].out_a, &L[l].out_b};
++    for (int k = 0; k < kStudyMats; k++) *m[k] = study_w[study[v].mask >> k & 1 ? study[v].set : 0][l][k];
++  }
++  rings = study_rings[v];
++}
++
+ void DSpark::seed(int pos, const float* hidden) {
++  if (study.empty()) return seed_one(pos, hidden);
++  for (size_t v = study.size(); v-- > 0;) { study_use(v); seed_one(pos, hidden); }
++}
++void DSpark::seed_m(int pos0, const float* hidden, int n) {
++  if (study.empty()) return seed_m_one(pos0, hidden, n);
++  for (size_t v = study.size(); v-- > 0;) { study_use(v); seed_m_one(pos0, hidden, n); }
++}
++// every variant drafts; a record: pos, variant, the anchor and the drafts, the confidences. Variant 0 (the engine's) is returned
++DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
++  if (study.empty()) return draft_one(anchor, pos, keep_logits);
++  static FILE* f = fopen(getenv("DS_DRAFT_STUDY"), "wb");
++  DraftResult r;
++  for (size_t v = study.size(); v-- > 0;) {
++    study_use(v);
++    r = draft_one(anchor, pos, keep_logits);
++    const int32_t h[2] = {pos, (int32_t)v};
++    fwrite(h, 4, 2, f);
++    fwrite(r.ids.data(), 4, block_size + 1, f);
++    fwrite(r.conf.data(), 4, block_size, f);
++  }
++  fflush(f);
++  return r;
++}
++
++void DSpark::seed_one(int pos, const float* hidden) {
+   if (!hidden) hidden = main_hidden;
+   const Hparams& hp = rt.hp;
+   const int E = hp.n_embd, HD = hp.head_dim, RD = hp.rope_dim;
+@@ -363,9 +445,9 @@ void DSpark::seed(int pos, const float* hidden) {
+   }
+ }
+ 
+-void DSpark::seed_m(int pos0, const float* hidden, int n) {
++void DSpark::seed_m_one(int pos0, const float* hidden, int n) {
+   if (hidden_log || n == 1) {  // (the log writes position by position)
+-    for (int i = 0; i < n; i++) seed(pos0 + i, hidden + (size_t)i * target_layers.size() * rt.hp.n_embd);
++    for (int i = 0; i < n; i++) seed_one(pos0 + i, hidden + (size_t)i * target_layers.size() * rt.hp.n_embd);
+     return;
+   }
+   if (n > kMaxChunk) throw std::runtime_error("dspark: seed_m of " + std::to_string(n));
+@@ -405,7 +487,7 @@ void DSpark::mark_rings(bool restore, int slot) {
+ // single-row form, so the drafts are the same as one position at a time). Attention per
+ // position, after every position's K/V is written. The Markov step runs on the GPU (row gather,
+ // bias GEMV, argmax), left to right; one host sync at the end.
+-DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
++DraftResult DSpark::draft_one(int32_t anchor, int pos, bool keep_logits) {
+   const auto t_call0 = Clock::now();
+   const Hparams& hp = rt.hp;
+   const int E = hp.n_embd, HC = hp.hc_mult, HD = hp.head_dim, NH = hp.n_head, RD = hp.rope_dim, F = hp.n_ff_exp;
+diff --git a/ds-completion/src/dspark.h b/ds-completion/src/dspark.h
+index ae788d78..919d83eb 100644
+--- a/ds-completion/src/dspark.h
++++ b/ds-completion/src/dspark.h
+@@ -66,6 +66,10 @@ class DSpark {
+   FILE* hidden_log = nullptr;  // debugging: every seeded position's main_hidden, f32 [n_targets][n_embd]
+   FILE* debug_log = nullptr;   // debugging: the next draft's per-layer attn/ffn in/out [layer][4][block][n_embd], then closed
+   DraftResult draft(int32_t anchor, int pos, bool keep_logits);
++  // the study of step 416: a variant takes some of the attention's matrices from another rounding
++  static constexpr int kStudyMats = 5;  // q_a q_b kv out_a out_b
++  struct Variant { int set; unsigned mask; };  // set 1: fp4, 2: fp4 with the scale of least error
++  std::vector<Variant> study;
+   // Runtime::mark / rewind: the window rings saved, or put back
+   void mark_rings(bool restore, int slot);
+   void alloc_marks();
+@@ -115,6 +119,12 @@ class DSpark {
+   std::vector<float*> rings_mark[3];  // their copies at Runtime::mark, per slot (Runtime::kMarks)
+   void* moe_scratch = nullptr;
+ 
++  std::vector<std::vector<Fp8>> study_w[3];        // [set][layer][matrix]
++  std::vector<std::vector<float*>> study_rings;    // [variant][layer]
++  void study_use(size_t v);
++  void seed_one(int pos, const float* hidden);
++  void seed_m_one(int pos0, const float* hidden, int n);
++  DraftResult draft_one(int32_t anchor, int pos, bool keep_logits);
+   void* upload(const void* src, size_t n);
+   Fp8 fp8(const void* bf16, int N, int K, const std::string& name);
+ };

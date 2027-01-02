@@ -17380,3 +17380,32 @@ No draft at all: 27.8.
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 416: the draft's attention matrices in fp4: almost no draft is lost, and little would be won
+
+**The question** (the person's, from issue 342). The draft's attention reads 0.38 GB of fp8 weights in 1.24 ms of a draft's 5.8 (step 413). In fp4 that is half the bytes. How many accepted drafts would it cost?
+
+**Expected:** some loss, as the main model was trained with fp8 there; the most to gain is 0.62 ms, 0.9% of generation.
+
+**The run.** No fp4 kernel was written: the matrices are rounded to fp4 at load (mxfp4's values, a power of two per 32 values of a row) and run on the fp8 kernel, which holds them exactly. An engine with `results/draft-attn-fp4/attn-fp4.patch` (not kept) makes every draft nine times, each variant with attention windows of its own, at every token of the 8 held-out replies: 2,119 drafts a variant on the same contexts, 4.4 minutes. "Best scale": of the scale that holds a block's largest value, its half and its quarter, the one with the least squared error.
+
+| in fp4 | accepted of 5 (fp8: 3.051) | t/s in the model, the draft's time unchanged |
+|---|---|---|
+| `q_a`; `q_b`; `kv` | -0.002; +0.003; -0.007 (+- 0.02) | -0.1; 0.0; -0.1% (+- 0.5) |
+| `out_a`; `out_b` | -0.017; +0.002 (+- 0.03) | -0.3; 0.0% (+- 0.6) |
+| all five | -0.045 +- 0.035 | -0.9 +- 0.8% |
+| all five, best scale | -0.025 +- 0.034 | -0.3 +- 0.8% |
+
+With the draft shorter by 0.53 ms (the 43% that the Markov head's half gave, step 413): all five at the best scale **+0.5 +- 0.8%**; if nothing were lost, +0.8%.
+
+- **The draft bears fp4 well:** the weights are off by 12%, a third of the drafts have another token somewhere, and as many are accepted, within the error.
+- **The scale matters a little:** the best one is the better of the two for all five together; it costs nothing at run time.
+- **The gain is too small to see:** under 1% at best, below what `check.py speed` can tell (2%), for a new kernel for dense matrices. The memory is 0.19 GB, 10 expert slots.
+
+**Step 415's model, corrected.** Its t/s walks through each reply, and every variant takes another path: here `q_b` accepts as many drafts as fp8 and has 58.8 against 60.1. So differences of 1-2% in that column mean nothing (fp4's Markov table, 59.0). The comparison above begins a step at every token instead and has an error. Step 415's conclusions are from larger differences or from the accepted drafts, and stand.
+
+**Decision.** Not built. If a kernel for fp4 dense matrices comes for another reason, these matrices and `markov_w2` can use it: the quality allows it, with the best scale. `results/draft-attn-fp4/`: `study.txt`, `study.py`.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |
