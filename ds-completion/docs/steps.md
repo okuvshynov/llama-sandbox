@@ -17270,5 +17270,6 @@ The speed check's verdicts against the stored baselines:
 |---|---|
 | `scripts/check.py unit` | passed |
 | `scripts/check.py default` with fp8 | all checks passed (513 s): every reply the stored one |
+| `scripts/check.py default` at aedbcd4e, fp8 as the default | all checks passed (528 s): every reply the stored one |
 | `scripts/check.py speed` with fp8 | all checks passed (1,738 s): generation +0.9%, prompts -1.4% to +0.9%, all within noise |
 | `scripts/check.py session` with fp8 (2 runs) | all checks passed (~2,050 s each): 41 of 41 replies the logged ones at 257,000 tokens; replies -0.45% mean, within noise |
