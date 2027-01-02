@@ -17336,3 +17336,47 @@ Beside the draft: `fc` (79 MB) and the window's K/V, the seed after a verify, 0.
 | `scripts/check.py default` | all checks passed (365 s): every reply the stored one |
 | `DS_MARKOV_BF16=1 tests/cases_check.py default --only full/greedy/tcp-udp` | the stored reply |
 | `scripts/check.py speed` | all checks passed (928 s): no difference claimed |
+
+## Step 415: what the draft's Markov head and confidence head are worth
+
+**The question** (the person's). Is the Markov head more than an adjustment, could it have half the columns, and is the confidence head good?
+
+**Expected:** some accepted drafts less without the Markov head; the first 128 columns no better than any others, as nothing in a product of two matrices orders them; the confidence head calibrated, as on 1017 (steps 25, 48).
+
+**The run.** An engine with `results/draft-quality/draft-dump.patch` (not kept) drafts at every token of the 8 held-out replies without using the drafts, and writes the head's logits before the Markov bias (`dump.py`). `quality.py` drafts again from those, offline, so every variant has the same 2,119 drafts. Control: with the engine's fp8 tables all 2,119 come out the same. Full output: `results/draft-quality/quality.txt`. "t/s" is a model (a draft 5.3 ms, verifying n drafts 36 + 6 n ms, the engine's rule), to compare variants; the same draft time for all.
+
+| the Markov head | accepted of 5 | right at position 1 ... 5, if all before were | t/s, model |
+|---|---|---|---|
+| fp8, the engine's | 3.05 | 86 84 82 81 80% | 60.1 |
+| bf16 | 3.04 | the same | 59.9 |
+| the table in fp4 | 3.04 (-0.01 +- 0.02) | 86 84 82 82 80% | 59.0 |
+| bias halved; x 1.5 | 2.83; 2.93 | | 56.0; 57.7 |
+| the first 192 directions, ordered by SVD | 2.84 | | 56.6 |
+| the first 128, ordered | 2.77 | 84 81 78 77 77% | 54.5 |
+| the first 128 columns as stored | 2.63 | 81 79 77 77 75% | 53.2 |
+| **none** | **1.46** | 68 58 55 52 53% | **37.0** |
+
+No draft at all: 27.8.
+
+- **The Markov head is half of the draft.** It changes the head's choice at 28% of first positions and 62% of fifth ones; over all positions 2,556 wrong tokens became right and 123 right ones wrong. The 3 layers compute the 5 positions at once, so none knows which token the one before it chose; this is where they learn it. It costs 0.5 ms of a draft's 5.8 (step 413).
+- **All 256 columns are used.** As stored, the first 128 hold 48% of the weight: no order. Ordered by SVD half of them still lose 0.29 accepted drafts, 9% of t/s in the model, to save ~0.2 ms, 0.3%.
+- **The table in fp4 loses nothing that can be seen here,** and would save the same ~0.2 ms, but needs a kernel for its shape.
+
+| the confidence head, over the 7,767 drafted tokens reached | AUC | log loss | t/s, model |
+|---|---|---|---|
+| the confidence head | 0.886 | 0.295 | 60.1 |
+| the chosen token's probability | 0.915 | 0.312 | 59.7 |
+| the geometric mean of the two | 0.913 | 0.268 | 60.3 |
+| a constant per position | 0.545 | 0.450 | 56.7 |
+
+- **It is good:** calibrated within 0.06 in every bin (0.32 said, 0.32 right; 0.995 said, 0.998 right). Choosing the number of drafts by it gives 6% over the best fixed number (always 5: 56.7).
+- **Nothing simple is better:** the token's probability orders the drafts a little better but is too sure of itself (0.90 said, 0.83 right); the two together give 0.3%, inside what this model can tell.
+- **Hindsight** (the number that will be accepted, known before) gives 66.9: 11% that no rule reaches.
+
+**What it does not say:** greedy replies only, 8 prompts, 300 tokens each; sampled replies accept fewer. The draft's layers were not taken apart.
+
+**Decision.** Both heads stay as they are; no smaller rank. For a part in fewer bits this is the way to test it: round at load, dump, compare accepted drafts on the same tokens (+- 0.02-0.05 with 2,119 drafts), 3 minutes, before any kernel is written.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |

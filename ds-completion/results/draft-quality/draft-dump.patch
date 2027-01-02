@@ -1,0 +1,33 @@
+diff --git a/ds-completion/src/dspark.cpp b/ds-completion/src/dspark.cpp
+index cb8ceb0f..c267a96a 100644
+--- a/ds-completion/src/dspark.cpp
++++ b/ds-completion/src/dspark.cpp
+@@ -554,6 +554,13 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
+   rt.head_logits(xn, B, logits);
+   // Markov head, left to right on the GPU: bias from the previous token's rank-256 embedding,
+   // then greedy
++  static FILE* study = getenv("DS_DRAFT_DUMP") ? fopen(getenv("DS_DRAFT_DUMP"), "wb") : nullptr;
++  std::vector<float> raw;  // the head's logits before the Markov bias
++  if (study) {
++    raw.resize((size_t)B * V);
++    CHECK(hipMemcpyAsync(raw.data(), logits, raw.size() * 4, hipMemcpyDeviceToHost, s));
++    CHECK(hipStreamSynchronize(s));
++  }
+   mark("markov");
+   for (int i = 0; i < B; i++) {
+     float* lg = logits + (size_t)i * V;
+@@ -616,5 +623,14 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
+     for (int k = 0; k < rank; k++) c += conf_proj[E + k] * ggml_bf16_to_fp32(ggml_bf16_t{emb[k]});
+     r.conf[i] = c;
+   }
++  if (study) {  // a record: pos, the anchor and the drafts, the confidences, xfin [B][E], the logits [B][V]
++    const int32_t at = pos;
++    fwrite(&at, 4, 1, study);
++    fwrite(r.ids.data(), 4, B + 1, study);
++    fwrite(r.conf.data(), 4, B, study);
++    fwrite(xf.data(), 4, xf.size(), study);
++    fwrite(raw.data(), 4, raw.size(), study);
++    fflush(study);
++  }
+   return r;
+ }
