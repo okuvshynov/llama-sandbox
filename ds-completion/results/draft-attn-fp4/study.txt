@@ -1,0 +1,27 @@
+# results/draft-attn-fp4/study.py (step 416, 2027-01-01): 2119 drafts a variant, the 8 held-out prompts, release 1214, sclk 6
+# relative error of the rounding (root mean square over that of the weights), layers 0 1 2:
+#   attn_q_a       largest value fits   0.1210 0.1202 0.1202
+#   attn_q_b       largest value fits   0.1205 0.1212 0.1209
+#   attn_kv        largest value fits   0.1210 0.1207 0.1212
+#   attn_output_a  largest value fits   0.1219 0.1219 0.1219
+#   attn_output_b  largest value fits   0.1208 0.1203 0.1203
+#   attn_q_a       best scale           0.1170 0.1172 0.1174
+#   attn_q_b       best scale           0.1176 0.1174 0.1173
+#   attn_kv        best scale           0.1178 0.1174 0.1171
+#   attn_output_a  best scale           0.1175 0.1176 0.1176
+#   attn_output_b  best scale           0.1170 0.1173 0.1172
+in fp4                     accepted        against fp8  same drafts     right at position, if all before were   walk     t/s against fp8
+as it is (fp8)                3.051    +0.000 +-0.000       100.0%             0.863 0.840 0.822 0.808 0.800   60.1         +0.0% +-0.0
+q_a                           3.049    -0.002 +-0.019        84.0%             0.865 0.837 0.819 0.811 0.802   59.2         -0.1% +-0.3
+q_b                           3.054    +0.003 +-0.022        82.5%             0.863 0.840 0.820 0.812 0.801   58.8         +0.0% +-0.5
+kv                            3.044    -0.007 +-0.024        78.9%             0.865 0.834 0.817 0.816 0.805   59.5         -0.1% +-0.5
+out_a                         3.034    -0.017 +-0.030        73.3%             0.864 0.834 0.820 0.808 0.798   59.3         -0.3% +-0.6
+out_b                         3.053    +0.002 +-0.023        81.5%             0.860 0.839 0.823 0.819 0.809   59.4         -0.0% +-0.4
+all five                      3.006    -0.045 +-0.035        67.8%             0.856 0.836 0.818 0.811 0.789   58.5         -0.9% +-0.8
+all five, best scale          3.026    -0.025 +-0.034        67.7%             0.864 0.832 0.820 0.806 0.795   59.8         -0.3% +-0.8
+all but kv, best scale        3.024    -0.027 +-0.035        69.0%             0.864 0.830 0.823 0.806 0.798   58.9         -0.4% +-0.9
+accepted per prompt, fp8 -> all five -> all five, best scale: tcp-udp 2.45 -> 2.43 -> 2.45, py-lru 3.77 -> 3.63 -> 3.66, cpp-matrix 3.79 -> 3.74 -> 3.76, sql-report 3.26 -> 3.26 -> 3.31, geometry 3.66 -> 3.55 -> 3.62, zh-travel 1.73 -> 1.73 -> 1.69, ja-email 1.85 -> 1.82 -> 1.86, summary-json 4.12 -> 4.21 -> 4.12
+with the draft shorter, t/s against fp8 at 5.3 ms:
+  by 0.3 ms: as it is (fp8) +0.5% +-0.0, all five -0.4% +-0.9, all five, best scale +0.2% +-0.8, all but kv, best scale +0.1% +-0.9
+  by 0.53 ms: as it is (fp8) +0.8% +-0.1, all five -0.0% +-0.9, all five, best scale +0.5% +-0.8, all but kv, best scale +0.5% +-0.9
+  by 0.62 ms: as it is (fp8) +0.9% +-0.1, all five +0.1% +-0.9, all five, best scale +0.7% +-0.8, all but kv, best scale +0.6% +-0.9
