@@ -17546,3 +17546,5 @@ from request 7 on its prompts took up to twice as long as in the other five runs
 | check | result |
 |---|---|
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | passed (574 s), every reply the stored one |
+| `scripts/check.py speed` | passed (1,708 s), 13 of 13 outputs the stored bytes; the long prompts +0.2 to +1.3%; generation 55.68 t/s against 54.25, +2.6%: not this change's, as these prompts have no reply before them, and not looked into; the baseline stays |
