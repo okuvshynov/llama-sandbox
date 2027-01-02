@@ -251,7 +251,42 @@ void ExpertCache::tokens_in(int M) {
   }
 }
 
-void ExpertCache::step(int M) {
+bool ExpertCache::keep_replies(int n_past) {
+  while (!replies.empty() && replies.back().pos >= n_past) {
+    replies_tokens -= replies.back().tokens;
+    replies.pop_back();
+  }
+  return replies_tokens >= kRepliesMin;
+}
+
+void ExpertCache::window_from_replies() {
+  cur.clear();
+  counted.clear();
+  hist.clear();
+  hist_tokens = 0;
+  std::fill(count.begin(), count.end(), 0);
+  const int want = std::min(opt.window, replies_tokens);
+  int seen = 0;
+  for (const Generated& g : replies) {  // a forward is taken when the taken ones lag behind their share of those seen
+    if ((int64_t)hist_tokens * replies_tokens <= (int64_t)seen * want) {
+      for (int k : g.keys) count[k]++;
+      hist.emplace_back(g.tokens, g.keys);
+      hist_tokens += g.tokens;
+    }
+    seen += g.tokens;
+  }
+  next_rebalance = tokens;  // the next step() plans by it
+}
+
+void ExpertCache::step(int M, int pos) {
+  if (pos >= 0) {
+    replies.push_back({pos, M, cur});
+    replies_tokens += M;
+    while (replies_tokens - replies.front().tokens >= kReplyTokens) {
+      replies_tokens -= replies.front().tokens;
+      replies.pop_front();
+    }
+  }
   tokens_in(M);
   // 1. publish finished loads
   publish();

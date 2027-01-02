@@ -172,7 +172,7 @@ std::vector<int32_t> Runtime::forward_chunk(const std::vector<int32_t>& toks, bo
   if (route_log) write_route_records(toks.data(), M);
   const auto t_c0 = Clock::now();
   if (g_expert_log) g_expert_log->mark("forward", M, n_past_);
-  if (cache) cache->step(M);  // a step boundary: the forward's GPU work has finished
+  if (cache) cache->step(M, in_prefill ? -1 : n_past_);  // a step boundary: the forward's GPU work has finished
   if (cache) trace_host("tail: cache step", t_c0, Clock::now(), 3);
   n_past_ += M;
   const auto t_b0 = Clock::now();
@@ -526,7 +526,7 @@ void Runtime::end_step() {
   CHECK(hipStreamSynchronize(s));
   if (route_log) write_route_records(&token, 1);
   if (g_expert_log) g_expert_log->mark("forward", 1, n_past_);
-  if (cache) cache->step(1);  // a step boundary: no GPU work reads a pool now
+  if (cache) cache->step(1, in_prefill ? -1 : n_past_);  // a step boundary: no GPU work reads a pool now
   n_past_++;
   tokens_.push_back(token);
 }

@@ -54,7 +54,16 @@ class ExpertCache {
   void observe(int L, const MoeList* lists, int M, int n_dies);
   // a step boundary: the current forward's M tokens enter the window; publish finished loads,
   // rebalance when due, start loads within the rate
-  void step(int M);
+  // pos: where the forward's first token stands in the context when it was generated; -1: a prompt's
+  void step(int M, int pos = -1);
+
+  // A conversation's replies (steps 418, 420): what the last kReplyTokens generated tokens used. They tell more about
+  // the next reply than the prompt between does, whose end alone would fill the window.
+  // keep_replies: a prompt begins at n_past; what was generated from there on is not in the context any more, and
+  // not this conversation's. -> enough is left for a window
+  bool keep_replies(int n_past);
+  // the window becomes 256 (Options::window) tokens picked evenly of those, and the next step() plans by it
+  void window_from_replies();
 
   // README step 230. A prompt borrows slots for its layers' experts (Runtime::load_begin): the n
   // least used experts on the dies that adapt (not loading) leave the table and their slots have
@@ -122,6 +131,10 @@ class ExpertCache {
   std::vector<int> counted;                  // step_layer: keys of the current forward that are in count already
   Clock::time_point layer_tick;  // lend() or the last step_layer()
   int hist_tokens = 0;
+  static constexpr int kReplyTokens = 1024, kRepliesMin = 64;  // (384 to 1,024 are the same in a replay, step 420)
+  struct Generated { int pos, tokens; std::vector<int> keys; };
+  std::deque<Generated> replies;  // a forward each, the last kReplyTokens tokens
+  int replies_tokens = 0;
   int64_t tokens = 0, next_rebalance = 0;
   struct Swap { int pair, victim; };
   std::deque<Swap> plan;                     // planned by the last rebalance, not yet started

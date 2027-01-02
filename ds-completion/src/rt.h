@@ -293,6 +293,7 @@ class Runtime {
     const std::vector<int32_t>& toks;
     std::vector<PromptUnit> units;
     bool load;       // each layer's experts are loaded first (--prefill-load)
+    bool replies = false;  // the cache goes by the conversation's replies, and the prompt is not counted (step 420)
     int last_chunk;  // the tokens of the prompt's last chunk (the draft's rings are seeded from them)
     int L;           // the layer in work
     std::vector<int32_t> hs;  // an engram layer: the history up to the last token whose rows are read
