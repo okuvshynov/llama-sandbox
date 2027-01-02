@@ -95,7 +95,7 @@ class DSpark {
   const uint16_t* markov_w2 = nullptr;      // device [n_vocab][rank] bf16 (when DS_MARKOV_BF16 is set)
   Fp8 markov_w2_fp8;                         // device [n_vocab][rank] fp8 (default; DS_MARKOV_BF16 opts out)
   bool markov_fp8 = true;                    // fp8 by default; DS_MARKOV_BF16: keep the true bf16 tables
-  std::vector<uint16_t> markov_w1;          // host [n_vocab][rank] bf16 (the embedding)
+  std::vector<uint16_t> markov_w1;          // host [n_vocab][rank] bf16 (the embedding; the confidence head reads it)
   std::vector<float> conf_proj;             // host [n_embd + rank]
   int rank = 256;
   std::vector<void*> owned;
@@ -104,9 +104,13 @@ class DSpark {
   hipEvent_t ev_ffn_in = nullptr, ev_routed = nullptr;  // the routed experts on the second stream (draft)
   float *main_x, *hblk, *h2, *pre, *a_pre, *a_post, *a_comb, *f_post, *f_comb, *mixes;
   float *xa, *t1, *qr, *qblk, *kvv, *kvblk, *o, *oa, *y, *ysh, *yr, *gate, *up, *act, *rlog, *rw, *xfin, *xn;
-  float *logits, *mbias, *memb;
+  float *logits, *mbias, *memb = nullptr;
   int *rids, *iota5, *d_ids;  // d_ids: the block's ids on the device [block + 1]
-  const uint16_t* markov_w1_dev = nullptr;  // device copy of the Markov embedding
+  // the Markov embedding on the device: each row as fp8_quant_act makes it, codes [n_vocab][rank] and
+  // scales [n_vocab][rank / 32] (step 414), or bf16 when DS_MARKOV_BF16 is set
+  uint8_t* markov_w1_q = nullptr;
+  float* markov_w1_s = nullptr;
+  const uint16_t* markov_w1_dev = nullptr;
   std::vector<float*> rings;  // [layer] window ring [window][head_dim]
   std::vector<float*> rings_mark[3];  // their copies at Runtime::mark, per slot (Runtime::kMarks)
   void* moe_scratch = nullptr;

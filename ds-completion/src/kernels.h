@@ -215,6 +215,8 @@ void k_pick_rows(const float* x, int n, int rows, int c0, RowPick* out, hipStrea
 void k_place_cols(const float* part, int n, int M, float* y, int stride, int c0, hipStream_t s);
 // y[k] = bf16 table[*row][k] as f32, k < dim (a row picked by a device-side index)
 void k_gather_bf16_row(const uint16_t* table, const int* row, int dim, float* y, hipStream_t s);
+// the same from a table in the activations' fp8 format (fp8_quant_act's codes, a scale per 32): row *row -> q, sc
+void k_gather_fp8_row(const uint8_t* tq, const float* ts, const int* row, int dim, uint8_t* q, float* sc, hipStream_t s);
 
 // ---- small copies without the copy engine (README step 84) ----
 // dst <- src, bytes a multiple of 16; either side may be pinned host memory the device can address

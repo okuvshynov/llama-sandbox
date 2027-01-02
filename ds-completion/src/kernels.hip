@@ -1768,6 +1768,17 @@ void k_gather_bf16_row(const uint16_t* table, const int* row, int dim, float* y,
   gather_bf16_row_kernel<<<cdiv(dim, 256), 256, 0, s>>>(table, row, dim, y);
 }
 
+__global__ void gather_fp8_row_kernel(const uint8_t* tq, const float* ts, const int* row, int dim, uint8_t* q, float* s) {
+  const int k = blockIdx.x * blockDim.x + threadIdx.x;
+  const size_t r = *row;
+  if (k < dim) q[k] = tq[r * dim + k];
+  if (k < dim / 32) s[k] = ts[r * (dim / 32) + k];
+}
+
+void k_gather_fp8_row(const uint8_t* tq, const float* ts, const int* row, int dim, uint8_t* q, float* sc, hipStream_t s) {
+  gather_fp8_row_kernel<<<cdiv(dim, 256), 256, 0, s>>>(tq, ts, row, dim, q, sc);
+}
+
 // ---------------------------------------------------------------- copies by the GPU's loads (step 84)
 
 // the stores are made visible system-wide before the kernel ends (a host destination is read by

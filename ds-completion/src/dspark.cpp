@@ -256,10 +256,25 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   xn = dz((size_t)B * E);
   logits = dz((size_t)B * V);
   mbias = dz(V);
-  memb = dz((size_t)B * rank);
   rids = (int*)dz((size_t)B * 8);
   d_ids = (int*)dz(B + 1);
-  markov_w1_dev = (const uint16_t*)upload(markov_w1.data(), markov_w1.size() * 2);
+  if (markov_fp8) {
+    // every row of markov_w1 quantized once, here: the codes draft() would make of the row it gathers (step 414)
+    std::vector<float> w1f(markov_w1.size());
+    for (size_t i = 0; i < w1f.size(); i++) w1f[i] = ggml_bf16_to_fp32(ggml_bf16_t{markov_w1[i]});
+    float* tmp;
+    CHECK(hipMalloc(&tmp, w1f.size() * 4));
+    CHECK(hipMemcpy(tmp, w1f.data(), w1f.size() * 4, hipMemcpyHostToDevice));
+    markov_w1_q = (uint8_t*)upload(nullptr, w1f.size());
+    markov_w1_s = (float*)upload(nullptr, w1f.size() / 32 * 4);
+    CHECK(hipDeviceSynchronize());  // the buffers' zero fill is on no stream
+    fp8_quant_act(tmp, markov_w1_q, markov_w1_s, (int)V, rank, rt.s);
+    CHECK(hipStreamSynchronize(rt.s));
+    CHECK(hipFree(tmp));
+  } else {
+    markov_w1_dev = (const uint16_t*)upload(markov_w1.data(), markov_w1.size() * 2);
+    memb = dz(rank);
+  }
   {
     std::vector<int> v(B);
     for (int i = 0; i < B; i++) v[i] = i;
@@ -542,16 +557,16 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   mark("markov");
   for (int i = 0; i < B; i++) {
     float* lg = logits + (size_t)i * V;
-    k_gather_bf16_row(markov_w1_dev, d_ids + i, rank, memb + (size_t)i * rank, s);
     if (markov_fp8) {
-      // fp8 path (default): quantize the gathered embedding, then the same exact-fp8 GEMV as the
-      // dense linears. markov_w2 was rounded to fp8 at load (lossy); the activation is quantized
-      // per 32 along K as the reference's act_quant does.
-      rt.quant(memb + (size_t)i * rank, rank, rt.A, 1, s);
+      // fp8 path (default): the embedding's row, quantized at load per 32 along K as the reference's
+      // act_quant does, then the same exact-fp8 GEMV as the dense linears (markov_w2 was rounded to
+      // fp8 at load, lossy).
+      k_gather_fp8_row(markov_w1_q, markov_w1_s, d_ids + i, rank, rt.A.q, rt.A.s, s);
       rt.gemv8(Runtime::Fp8W{markov_w2_fp8.q, markov_w2_fp8.s, markov_w2_fp8.N, markov_w2_fp8.K, markov_w2_fp8.stride},
                rt.A, mbias, 0, 1, s);
     } else {
-      k_gemv_bf16(markov_w2, (int)V, rank, memb + (size_t)i * rank, mbias, rt.partial, s);
+      k_gather_bf16_row(markov_w1_dev, d_ids + i, rank, memb, s);
+      k_gemv_bf16(markov_w2, (int)V, rank, memb, mbias, rt.partial, s);
     }
     const float* parts[1] = {mbias};
     k_add_parts(lg, parts, 1, lg, (int)V, s);
@@ -561,10 +576,9 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   const auto t_issued = Clock::now();  // every kernel issued (the copies below block)
   DraftResult r;
   r.ids.resize(B + 1);
-  std::vector<float> xf((size_t)B * E), emb((size_t)B * rank);
+  std::vector<float> xf((size_t)B * E);
   CHECK(hipMemcpyAsync(r.ids.data(), d_ids, (size_t)(B + 1) * 4, hipMemcpyDeviceToHost, s));
   CHECK(hipMemcpyAsync(xf.data(), xfin, xf.size() * 4, hipMemcpyDeviceToHost, s));
-  CHECK(hipMemcpyAsync(emb.data(), memb, emb.size() * 4, hipMemcpyDeviceToHost, s));
   if (keep_logits) {
     r.logits.resize((size_t)B * V);
     CHECK(hipMemcpyAsync(r.logits.data(), logits, r.logits.size() * 4, hipMemcpyDeviceToHost, s));
@@ -598,7 +612,8 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   for (int i = 0; i < B; i++) {
     float c = 0.0f;
     for (int k = 0; k < E; k++) c += conf_proj[k] * xf[(size_t)i * E + k];
-    for (int k = 0; k < rank; k++) c += conf_proj[E + k] * emb[(size_t)i * rank + k];
+    const uint16_t* emb = markov_w1.data() + (size_t)r.ids[i] * rank;  // the previous token's row, as the Markov head's
+    for (int k = 0; k < rank; k++) c += conf_proj[E + k] * ggml_bf16_to_fp32(ggml_bf16_t{emb[k]});
     r.conf[i] = c;
   }
   return r;
