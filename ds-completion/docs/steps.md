@@ -17228,3 +17228,48 @@ Where a verify goes, ms per generated token (profiled, the mean over the prompts
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 412: the draft's Markov head in fp8, the default; `DS_MARKOV_BF16` opts out
+
+**The question** (the person's). The Markov tables (`markov_w1`, `markov_w2`, each [129,280][256] bf16, 66 MB) are true bf16 (step 19), not an exact fp8 expansion like the dense linears. `markov_w2` is read whole — 66 MB — for every position of every draft block (5 per call): 331 MB a draft. Can it be quantized to fp8 at load, halving the bytes read, and what does it cost in acceptance?
+
+**The change.** At load, `fp8_repack_bf16` rounds `markov_w2` to e4m3 codes with a power-of-two scale per 32x32 block — the same re-blocking as the dense linears, but lossy: the mismatch count is expected non-zero and ignored (logged to stderr). In `draft()`, the gathered embedding is quantized with `rt.quant` (the reference's `act_quant`: e4m3 codes, one f32 scale per 32 along K) and the projection runs through `rt.gemv8`, the same exact-fp8 GEMV as the dense linears, instead of `k_gemv_bf16`. `markov_w1` (the gather table, 512 B a position) stays bf16. `DS_MARKOV_BF16` (set: on at any value, `src/env.h`) opts out: `markov_w2` is uploaded as bf16 and `k_gemv_bf16` runs as before.
+
+**The run** (commit 9cf832ee, release 1214, sclk 6; `data/check/default-20270101-142409/`, `data/check/speed-20270101-143349/`). The load log: `markov_w2 as fp8 (31,024,967 of 33,095,680 values not exact)` — 94% of the true-bf16 values round to a different e4m3 code. The default check (513 s) and the speed check (1,738 s) both pass; every reply's hash is the stored one.
+
+The draft's own numbers, the same nine held-out runs with bf16 (`data/check/cases-default-20270101-115935/`) and fp8 (`data/check/cases-default-20270101-142526/`):
+
+| | bf16 | fp8 | |
+|---|---|---|---|
+| draft, ms a step (mean of 9) | 5.61 | 5.28 | **-5.9%** |
+| drafts accepted a step | 2.36 | 2.36 | -0.2%: the same |
+| tokens a step | 3.36 | 3.35 | -0.1%: the same |
+
+The speed check's verdicts against the stored baselines:
+
+| | fp8 | baseline | |
+|---|---|---|---|
+| generation, the held-out mean | 54.77 t/s | 54.25 | +0.9%, within 2%: no difference claimed |
+| prompt p6000 (1,989 tokens) | 147.25 t/s | 149.31 | -1.4%, within 3% |
+| prompt p20000 (6,106 tokens) | 377.27 t/s | 378.47 | -0.3%, within 2% |
+| prompt p30k (30,504 tokens) | 614.74 t/s | 609.11 | +0.9%, within 2% |
+
+**The session** (two runs with fp8, `data/check/session-20270101-151853/` and `-190827/`; two with bf16, step 409's and `-182222/`). The real session of 41 requests to 257,000 tokens of context: **41 of 41 replies the logged ones** in every run, their 59,326 tokens with the logits of the correct run. The replies, seconds:
+
+| bf16 | fp8 | |
+|---|---|---|
+| 1,403.4 (step 409) | 1,398.0 | |
+| 1,403.3 | 1,396.0 | |
+| **mean 1,403.3** | **mean 1,397.0** | **-0.45%**, within noise |
+
+**The fixed prompt** (the huge-pages workstation, issue 188, comment 8290024214; `results/speed/fixed-prompt.tsv`). Three runs with fp8 against three without, same engine: prompt 643.8-644.1 t/s with fp8 against 644.0-644.4 without (the Markov head does not touch the prompt); generation 53.38-53.51 t/s with fp8 against 52.77-53.13 without: **+1.0%** on the mean.
+
+**Decision.** The fp8 path is correct (every reply bit-identical, also at 257,000 tokens of context) and the draft is 5.9% shorter; the fixed-prompt generation is +1.0%. The acceptance rate does not move: at rank 256 the fp8 rounding rarely flips an argmax. **fp8 is the default**; `DS_MARKOV_BF16` opts out. The end-to-end session difference is within noise, but there is no downside: same outputs, less memory (33 MB against 66 MB for `markov_w2`), half the bytes read, and every other draft weight is already fp8. A next step could quantize `markov_w1` too (the gather, 512 B a position) and skip the `rt.quant` launch by gathering straight into the fp8 activation format.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed |
+| `scripts/check.py default` with fp8 | all checks passed (513 s): every reply the stored one |
+| `scripts/check.py default` at aedbcd4e, fp8 as the default | all checks passed (528 s): every reply the stored one |
+| `scripts/check.py speed` with fp8 | all checks passed (1,738 s): generation +0.9%, prompts -1.4% to +0.9%, all within noise |
+| `scripts/check.py session` with fp8 (2 runs) | all checks passed (~2,050 s each): 41 of 41 replies the logged ones at 257,000 tokens; replies -0.45% mean, within noise |

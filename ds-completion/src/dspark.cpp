@@ -2,6 +2,7 @@
 
 #include "fp8_gemv.h"
 
+#include "env.h"
 #include "fakequant.h"
 #include "kernels.h"
 #include "mxfp4.h"
@@ -173,7 +174,34 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   const int64_t V = hp.n_vocab;
   const uint16_t* w1 = (const uint16_t*)T("markov_w1.weight", GGML_TYPE_BF16, {rank, V});
   markov_w1.assign(w1, w1 + (size_t)V * rank);
-  markov_w2 = (const uint16_t*)upload(T("markov_w2.weight", GGML_TYPE_BF16, {rank, V}), (size_t)V * rank * 2);
+  markov_fp8 = !env_has("DS_MARKOV_BF16");  // fp8 by default (step 412); DS_MARKOV_BF16 opts out
+  {
+    const uint16_t* w2 = (const uint16_t*)T("markov_w2.weight", GGML_TYPE_BF16, {rank, V});
+    if (markov_fp8) {
+      // Lossy fp8: the Markov tables are true bf16 (step 19), not an exact fp8 expansion like the
+      // dense linears. fp8_repack_bf16 still rounds each 32x32 block to nearest e4m3 with a
+      // power-of-two scale; the mismatch count is expected non-zero and ignored. Measured (step
+      // 412): every reply bit-identical, the draft 5.9% shorter, acceptance unchanged.
+      std::vector<uint8_t> q((size_t)V * rank), sc((size_t)(V / 32) * (rank / 32));
+      const int64_t bad = fp8_repack_bf16(w2, V, rank, q.data(), sc.data());
+      markov_w2_fp8.N = (int)V;
+      markov_w2_fp8.K = rank;
+      markov_w2_fp8.stride = fp8_row_stride(rank);
+      if (markov_w2_fp8.stride != rank) {
+        std::vector<uint8_t> qp((size_t)V * markov_w2_fp8.stride + 64, 0);
+        for (int64_t r = 0; r < V; r++)
+          memcpy(qp.data() + (size_t)r * markov_w2_fp8.stride, q.data() + (size_t)r * rank, rank);
+        q.swap(qp);
+      }
+      markov_w2_fp8.q = (uint8_t*)upload(q.data(), q.size());
+      markov_w2_fp8.s = (uint8_t*)upload(sc.data(), sc.size());
+      fprintf(stderr, "# dspark: markov_w2 as fp8 (%lld of %lld values not exact, expected for true bf16)\n",
+              (long long)bad, (long long)V * rank);
+    } else {
+      markov_w2 = (const uint16_t*)upload(w2, (size_t)V * rank * 2);
+      fprintf(stderr, "# dspark: markov_w2 as bf16 (DS_MARKOV_BF16)\n");
+    }
+  }
   const float* cp = (const float*)T("conf_proj.weight", GGML_TYPE_F32, {E + rank, 1});
   conf_proj.assign(cp, cp + E + rank);
   if (in_pool) {  // the experts are still to be read from the file: unmapped by load_experts
@@ -515,7 +543,16 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
   for (int i = 0; i < B; i++) {
     float* lg = logits + (size_t)i * V;
     k_gather_bf16_row(markov_w1_dev, d_ids + i, rank, memb + (size_t)i * rank, s);
-    k_gemv_bf16(markov_w2, (int)V, rank, memb + (size_t)i * rank, mbias, rt.partial, s);
+    if (markov_fp8) {
+      // fp8 path (default): quantize the gathered embedding, then the same exact-fp8 GEMV as the
+      // dense linears. markov_w2 was rounded to fp8 at load (lossy); the activation is quantized
+      // per 32 along K as the reference's act_quant does.
+      rt.quant(memb + (size_t)i * rank, rank, rt.A, 1, s);
+      rt.gemv8(Runtime::Fp8W{markov_w2_fp8.q, markov_w2_fp8.s, markov_w2_fp8.N, markov_w2_fp8.K, markov_w2_fp8.stride},
+               rt.A, mbias, 0, 1, s);
+    } else {
+      k_gemv_bf16(markov_w2, (int)V, rank, memb + (size_t)i * rank, mbias, rt.partial, s);
+    }
     const float* parts[1] = {mbias};
     k_add_parts(lg, parts, 1, lg, (int)V, s);
     k_argmax(lg, (int)V, d_ids + i + 1, s);
