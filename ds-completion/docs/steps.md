@@ -17254,7 +17254,7 @@ The speed check's verdicts against the stored baselines:
 | prompt p20000 (6,106 tokens) | 377.27 t/s | 378.47 | -0.3%, within 2% |
 | prompt p30k (30,504 tokens) | 614.74 t/s | 609.11 | +0.9%, within 2% |
 
-**The session** (three runs with fp8, two with bf16; `data/check/session-20270101-151853/` and the person's runs). The real session of 41 requests to 257,000 tokens of context: **41 of 41 replies the logged ones** in every run, their 59,326 tokens with the logits of the correct run. The replies, seconds:
+**The session** (two runs with fp8, `data/check/session-20270101-151853/` and `-190827/`; two with bf16, step 409's and `-182222/`). The real session of 41 requests to 257,000 tokens of context: **41 of 41 replies the logged ones** in every run, their 59,326 tokens with the logits of the correct run. The replies, seconds:
 
 | bf16 | fp8 | |
 |---|---|---|
@@ -17262,13 +17262,13 @@ The speed check's verdicts against the stored baselines:
 | 1,403.3 | 1,396.0 | |
 | **mean 1,403.3** | **mean 1,397.0** | **-0.45%**, within noise |
 
-**The fixed prompt** (the huge-pages workstation, issue 188, comment 8290024214; `results/speed/fixed-prompt.tsv`). Three runs with fp8 against three without, same engine: prompt 643.9-644.1 t/s either way (the Markov head does not touch the prompt); generation 53.38-53.51 t/s with fp8 against 52.77-53.13 without: **+1.1%**.
+**The fixed prompt** (the huge-pages workstation, issue 188, comment 8290024214; `results/speed/fixed-prompt.tsv`). Three runs with fp8 against three without, same engine: prompt 643.8-644.1 t/s with fp8 against 644.0-644.4 without (the Markov head does not touch the prompt); generation 53.38-53.51 t/s with fp8 against 52.77-53.13 without: **+1.0%** on the mean.
 
-**Decision.** The fp8 path is correct (every reply bit-identical, also at 257,000 tokens of context) and the draft is 5.9% shorter; the fixed-prompt generation is +1.1%. The acceptance rate does not move: at rank 256 the fp8 rounding rarely flips an argmax. **fp8 is the default**; `DS_MARKOV_BF16` opts out. The end-to-end session difference is within noise, but there is no downside: same outputs, less memory (33 MB against 66 MB for `markov_w2`), half the bytes read, and every other draft weight is already fp8. A next step could quantize `markov_w1` too (the gather, 512 B a position) and skip the `rt.quant` launch by gathering straight into the fp8 activation format.
+**Decision.** The fp8 path is correct (every reply bit-identical, also at 257,000 tokens of context) and the draft is 5.9% shorter; the fixed-prompt generation is +1.0%. The acceptance rate does not move: at rank 256 the fp8 rounding rarely flips an argmax. **fp8 is the default**; `DS_MARKOV_BF16` opts out. The end-to-end session difference is within noise, but there is no downside: same outputs, less memory (33 MB against 66 MB for `markov_w2`), half the bytes read, and every other draft weight is already fp8. A next step could quantize `markov_w1` too (the gather, 512 B a position) and skip the `rt.quant` launch by gathering straight into the fp8 activation format.
 
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed |
 | `scripts/check.py default` with fp8 | all checks passed (513 s): every reply the stored one |
 | `scripts/check.py speed` with fp8 | all checks passed (1,738 s): generation +0.9%, prompts -1.4% to +0.9%, all within noise |
-| `scripts/check.py session` with fp8 (3 runs) | all checks passed (~2,050 s each): 41 of 41 replies the logged ones at 257,000 tokens; replies -0.45% mean, within noise |
+| `scripts/check.py session` with fp8 (2 runs) | all checks passed (~2,050 s each): 41 of 41 replies the logged ones at 257,000 tokens; replies -0.45% mean, within noise |

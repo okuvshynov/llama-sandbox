@@ -29,6 +29,7 @@ In front of a command, most often `scripts/check.py` ([testing.md](testing.md), 
 | `DS_PREFILL_ALL_LAYERS` | set | every layer runs every prompt token whole; without it the layers from the last kv source up leave out what nothing reads. Read by `ds-test` too | 347, 362, 393 |
 | `DS_EARLY_ROWS` | a number, default 3 | the rows per token that a die copies back early. `1` forces the second copy, a path that is otherwise rare | 97 |
 | `DS_LOAD_COST` | a decimal number | the time of a prompt's load on a die that shares its card's bus link, against 1 on one that does not. Default: 1.5 for direct loads, 1.15 for the others | 361 |
+| `DS_MARKOV_BF16` | set | the draft's Markov head `markov_w2` in bf16, as the draft's file has it; without it the head is rounded to fp8 at load. The replies are the same either way | 412 |
 
 ## Checks: the same work twice, compared
 
@@ -45,7 +46,6 @@ Each prints a count of differences on stderr at exit; 0 is expected. Not for tim
 | variable | what it does | read in |
 |---|---|---|
 | `DS_DRAFT_TOKEN_LOG` | a file to write: per verify step the drafted and the emitted token ids | `apps/ds_completion.cpp` |
-| `DS_MARKOV_BF16` | set | keep the draft's Markov head `markov_w2` in true bf16 instead of the default fp8 (quantized at load, lossy; the tables are true bf16, step 19). Measured (step 412): fp8 gives bit-identical replies, a 5.9% shorter draft, unchanged acceptance | `src/dspark.cpp` |
 | `DS_SESSION` | the private file of the session check, in another place | `tests/session_check.py` |
 | `DS_BIN` | another `ds-completion` for the request test's header cases | `tests/requests_test.py` |
 | `DS_ATTN_DUMP`, `DS_ATTN_PER` | a file to write: the attention core's results; the tokens per launch in it (default 8) | `tools/bench_slices.cpp` |
