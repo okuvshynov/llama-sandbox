@@ -17409,3 +17409,38 @@ With the draft shorter by 0.53 ms (the 43% that the Markov head's half gave, ste
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 417: the draft's routed experts in 3 and 2 bits: the accepted drafts alone
+
+**The question** (the person's, from issue 342). The draft's 384 routed experts are 7.2 GB on die 0 and 1.34 ms of a draft (step 413). Fewer bits have three effects: fewer accepted drafts, less memory to read, more slots for the main model's experts. They are measured one by one; this is the first.
+
+**Expected:** a loss larger than the attention's in fp4 (step 416); what the other two effects can give is 0.67 ms, 1.0% of generation, and ~180 slots, in 2 bits.
+
+**The run.** No kernel was written: the fewer levels are themselves mxfp4 values, so the kernel, its traffic and the slots are the same and only the weights differ. 2 bits: the sign and two magnitudes about 1 : 3; 3 bits: the sign and four magnitudes; each block of 32 takes the set of levels and the power of two with the least squared error. An engine with `results/draft-experts-bits/experts-bits.patch` (not kept) has the three sets in die 0's pool and makes every draft ten times, at every token of the 8 held-out replies (2,119 drafts a variant, 4.1 minutes).
+
+| the routed experts | error of the weights | accepted of 5 | t/s in the model, the draft's time unchanged |
+|---|---|---|---|
+| 4 bits, as they are | | 3.051 | |
+| 3 bits | 18% | -0.038 +- 0.032 | -0.7 +- 0.7% |
+| 2 bits | 36-38% | -0.101 +- 0.043 | -1.7 +- 1.1% |
+| 2 bits: `gate` only; `up` only; `down` only | | -0.032; -0.024; -0.049 (+- 0.03) | -0.7; -0.4; -0.9% (+- 0.8) |
+| 2 bits: layer 0; 1; 2 only | | -0.038; -0.042; -0.043 (+- 0.03) | -0.5; -0.6; -1.1% (+- 0.9) |
+| no routed experts at all | | -1.660 +- 0.079 | -34.7 +- 2.3% |
+
+The same with the time that the smaller reads could save at most (the bytes' share of 1.34 ms; a block's scale stays a byte):
+
+| | bits a value, with the scale | the draft shorter by | t/s in the model | slots freed on die 0 |
+|---|---|---|---|---|
+| 3 bits | 3.25 (of 4.25) | 0.3 ms | -0.2 +- 0.7% | 90 |
+| 2 bits | 2.25 | 0.63 ms | about -0.7 +- 1.1% | 181 |
+
+- **The draft needs these experts, but not their precision:** without them half of the accepted drafts are gone; with a third of each weight wrong, 3%.
+- **The traffic does not pay for the drafts lost,** in 2 bits nor in 3: at the most it could save, the sum is zero or a little under.
+- **No part is cheaper than another:** the loss is spread over the layers and over `gate`, `up` and `down`.
+- The levels are near the best there are for blocks of 32 (for normally distributed weights 35% and 19%). What is not tried: rounding that minds the activations, which usually loses less at 2 bits.
+
+**Decision.** No 2-bit or 3-bit kernel for the traffic's sake. What could still pay is the memory: the 180 slots would have to give more than ~1%. Step 125 had nothing from 142, on an older engine, with the drafts' loss mixed in. That is the next thing to measure, and it needs no kernel: the draft as it is, with and without 180 of die 0's slots. `results/draft-experts-bits/`: `study.txt`, `study.py`.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |
