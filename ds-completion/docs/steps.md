@@ -17444,3 +17444,50 @@ The same with the time that the smaller reads could save at most (the bytes' sha
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 418: a conversation's next reply from the last reply's experts, not the prompt's, simulated
+
+[Issue 220](https://github.com/okuvshynov/llama-sandbox/issues/220). **The question** (the person's): which experts are on the dies when a reply starts after a follow-up prompt? By the code: a prompt with loads
+counts its last 256 tokens, which is the cache's whole window, so **at its end the last reply's counts are gone** (`tokens_in`). The 768 borrowed slots get what those
+256 tokens used most, and what the last reply left on the dies has no uses and goes first. In a coding session these 256 tokens are mostly a tool's result. Does the last reply tell more about the next one?
+
+**The run.** Requests 1 to 12 of the logged session (`tests/session_check.py --last 12`) twice: every move of an expert logged, then every token's routing.
+`results/cache-turns/sim.py` is step 382's replay: each reply starts from the dies as the log has them at the prompt's end, and only the counts differ. Seven follow-ups of 2,960 to 16,247 tokens are used (2-5, 10-12).
+Request 6 had a wrong reply in the first run (issue 284), which disturbed 7 and 8; 9 is too short for loads. The share of the uses on the CPU is 0.4 to 1.5 points
+below the engine's on every reply; the time without misses is fitted to each.
+
+What a set for dies 1-3 would serve of the reply's uses, if nothing moved (means):
+
+| the set | the whole reply | its first 75 tokens |
+|---|---|---|
+| today's, its loads done | 86.2% | 81.2% |
+| the best by the prompt's last 256 tokens | 76.2 | 74.3 |
+| the best by the last reply's last 256 | 89.1 | 84.0 |
+| the best by all of the last reply | 90.8 | 91.3 |
+| the reply's own best | 96.7 | 96.7 |
+
+The reply with other counts at its start, loads' time included, against today (mean of the seven +- its standard error):
+
+| the counts | the whole reply | its first 75 tokens | uses on the CPU |
+|---|---|---|---|
+| the prompt's last 256 (today) | | | 11.6% |
+| and the last reply's last 256 | +3.5 +- 1.3% | +2.8 +- 1.4% | 10.0 |
+| the last reply's last 256 only | +4.7 +- 1.4 | +3.2 +- 1.8 | 9.6 |
+| the prompt's and all of the last reply, as 256 tokens | +5.6 +- 0.8 | +9.3 +- 0.8 | 9.1 |
+| **all of the last reply only, as 256 tokens** | **+7.3 +- 0.8** | **+10.9 +- 0.9** | 8.4 |
+| all replies before only, as 256 tokens | +7.4 +- 1.1 | +10.7 +- 0.8 | 8.4 |
+
+- **The last reply tells more than the prompt's end, in all seven** (+5.2 to +10.4%), and the prompt's counts beside it only take away.
+- **All of the reply, not its last 256 tokens.** Likely its end is a tool call, and the next reply starts with reasoning as it did; not looked at. The two rows also differ in how the counts leave: evenly, or the oldest first.
+- More replies than the last add nothing here.
+- **It is the swaps, not the refill:** the counts changed for the 768 slots alone give -0.4 +- 0.3%. What counts is that the last reply's experts, on the dies already, are not evicted.
+- Step 382 found nothing to gain after a long prompt; it had single prompts and no reply before them.
+
+**Limits.** A replay, one coding session, seven replies. Dies 0 and 1 were at 1000 MHz for requests 10-12. What the cache does between the prompt's layers is as it was in every row; it too could
+keep the reply's experts. A conversation that changes its subject may lose by this.
+
+**Decision:** none yet. To build: at a prompt's end the window gets the last reply's uses back in place of the prompt's (the first prompt, without a reply before it, as today). The output cannot change; `check.py session` and the same turns in the engine would measure it. Issue 284 comes first.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; the engine is not changed, so no other check |
