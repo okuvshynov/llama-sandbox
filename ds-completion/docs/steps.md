@@ -17439,7 +17439,7 @@ The same with the time that the smaller reads could save at most (the bytes' sha
 - **No part is cheaper than another:** the loss is spread over the layers and over `gate`, `up` and `down`.
 - The levels are near the best there are for blocks of 32 (for normally distributed weights 35% and 19%). What is not tried: rounding that minds the activations, which usually loses less at 2 bits.
 
-**Decision.** No 2-bit or 3-bit kernel for the traffic's sake. What could still pay is the memory: the 180 slots would have to give more than ~1%. Step 125 had nothing from 142, on an older engine, with the drafts' loss mixed in. That is the next thing to measure, and it needs no kernel: the draft as it is, with and without 180 of die 0's slots. `results/draft-experts-bits/`: `study.txt`, `study.py`.
+**Decision** (the person's). The draft's weights in fewer bits end here (issue 342): too much work for what is left to win. Kept are the Markov tables in fp8 (steps 412, 414). Not measured: what the ~180 slots are worth; they would have to give more than ~1%, and step 125 had nothing from 142, on an older engine, with the drafts' loss mixed in. That can be measured without a kernel: the draft as it is, with and without 180 of die 0's slots. `results/draft-experts-bits/`: `study.txt`, `study.py`.
 
 | check | result |
 |---|---|
