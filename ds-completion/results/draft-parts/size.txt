@@ -1,0 +1,16 @@
+# results/draft-parts/size.py dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf (step 413, 2027-01-01; from the file's header, no run): the draft's weights, MB (10^6); 3 layers, block 5, top 3
+part                          format  in the file   on die 0   share  read a draft
+routed experts                 mxfp4       7219.4     7219.4   91.3%         846.0
+attention: q                     fp8        291.0      145.6    1.8%         145.6
+attention: kv                    fp8         15.7        7.9    0.1%           7.9
+attention: output                fp8        453.0      229.3    2.9%         226.7
+shared expert                    fp8        212.3      106.3    1.3%         106.3
+hyper-connections                f32         11.8       11.8    0.1%          11.8
+router                           f32          7.9        7.9    0.1%           7.9
+markov_w2                        fp8         66.2       33.1    0.4%         165.6
+markov_w1                       bf16         66.2       66.2    0.8%           0.0
+fc (the seed)                    fp8        157.3       78.7    1.0%          78.7
+norms, sinks, confidence         f32          0.2        0.2    0.0%           0.2
+all                                        8501.0     7906.4  100.0%        1596.8
+without the experts                        1281.6      687.0    8.7%         750.7
+the output head is the main model's: bf16, 1323.8 MB, read once a draft, a quarter on each die (--split-head)

@@ -1,0 +1,46 @@
+# results/draft-parts/parts.py on the traces of results/draft-parts/trace.py (step 413); ms per draft; commit f83aba43, sclk 6, 2027-01-01
+# untraced, the 8 held-out prompts (data/check/cases-default-20270101-205017/full-1.err): 5.2 5.1 5.4 5.3 5.5 5.1 4.9 5.6: mean 5.26
+
+fp8 Markov head: 635 drafts; on the GPU 5.79 (5.41-5.89), at the host 5.89 (median, quartiles)
+  experts (shared + wait + sum)       1.528  (1.475-1.570)  26.5%
+  output head                         1.044  (0.907-1.075)  18.1%
+  attention: core                     0.749  (0.699-0.755)  13.0%
+  attention: q, kv                    0.636  (0.590-0.649)  11.0%
+  attention: output                   0.595  (0.582-0.600)  10.3%
+  Markov head                         0.518  (0.500-0.524)   9.0%
+  hyper-connections                   0.230  (0.205-0.238)   4.0%
+  input block (embedding)             0.189  (0.174-0.201)   3.3%
+  copies to the host                  0.153  (0.141-0.184)   2.7%
+  router                              0.118  (0.103-0.124)   2.0%
+  the sum of the medians              5.759
+  beside them (other streams and dies):
+    experts                           1.342  (1.308-1.380)  track 10
+    head                              0.647  (0.602-0.670)  track 11
+    head                              0.693  (0.653-0.715)  track 12
+    head                              0.694  (0.651-0.713)  track 13
+    head: rows of GPU 1               0.078  (0.067-0.091)  track 5
+    head: rows of GPU 2               0.082  (0.066-0.091)  track 5
+    head: rows of GPU 3               0.079  (0.067-0.091)  track 5
+  the seed after a verify             0.328  (0.227-0.386)  651 times, not in the draft
+
+bf16 Markov head: 255 drafts; on the GPU 6.21 (5.86-6.30), at the host 6.31 (median, quartiles)
+  experts (shared + wait + sum)       1.541  (1.489-1.577)  24.9%
+  output head                         1.053  (0.911-1.078)  17.0%
+  Markov head                         0.904  (0.885-0.910)  14.6%
+  attention: core                     0.748  (0.699-0.754)  12.1%
+  attention: q, kv                    0.639  (0.588-0.649)  10.3%
+  attention: output                   0.592  (0.579-0.597)   9.6%
+  hyper-connections                   0.230  (0.205-0.238)   3.7%
+  input block (embedding)             0.191  (0.177-0.205)   3.1%
+  copies to the host                  0.166  (0.148-0.223)   2.7%
+  router                              0.120  (0.104-0.127)   1.9%
+  the sum of the medians              6.182
+  beside them (other streams and dies):
+    experts                           1.354  (1.319-1.389)  track 10
+    head                              0.655  (0.603-0.675)  track 11
+    head                              0.697  (0.654-0.718)  track 12
+    head                              0.701  (0.655-0.719)  track 13
+    head: rows of GPU 1               0.089  (0.066-0.091)  track 5
+    head: rows of GPU 2               0.082  (0.067-0.092)  track 5
+    head: rows of GPU 3               0.077  (0.067-0.091)  track 5
+  the seed after a verify             0.340  (0.244-0.398)  260 times, not in the draft
