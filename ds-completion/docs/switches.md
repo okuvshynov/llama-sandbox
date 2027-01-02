@@ -45,7 +45,7 @@ Each prints a count of differences on stderr at exit; 0 is expected. Not for tim
 | variable | what it does | read in |
 |---|---|---|
 | `DS_DRAFT_TOKEN_LOG` | a file to write: per verify step the drafted and the emitted token ids | `apps/ds_completion.cpp` |
-| `DS_MARKOV_FP8` | set | quantize the draft's Markov head `markov_w2` from bf16 to fp8 at load (lossy; the tables are true bf16, step 19). The draft may propose different tokens; the main model still verifies every one, so only acceptance moves, not the reply | `src/dspark.cpp` |
+| `DS_MARKOV_BF16` | set | keep the draft's Markov head `markov_w2` in true bf16 instead of the default fp8 (quantized at load, lossy; the tables are true bf16, step 19). Measured (step 412): fp8 gives bit-identical replies, a 5.9% shorter draft, unchanged acceptance | `src/dspark.cpp` |
 | `DS_SESSION` | the private file of the session check, in another place | `tests/session_check.py` |
 | `DS_BIN` | another `ds-completion` for the request test's header cases | `tests/requests_test.py` |
 | `DS_ATTN_DUMP`, `DS_ATTN_PER` | a file to write: the attention core's results; the tokens per launch in it (default 8) | `tools/bench_slices.cpp` |

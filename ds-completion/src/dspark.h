@@ -92,9 +92,9 @@ class DSpark {
   size_t file_bytes = 0;
   Fp8 fc;
   const float *enc_norm = nullptr, *out_norm = nullptr;
-  const uint16_t* markov_w2 = nullptr;      // device [n_vocab][rank] bf16 (when DS_MARKOV_FP8 is unset)
-  Fp8 markov_w2_fp8;                         // device [n_vocab][rank] fp8 (when DS_MARKOV_FP8 is set)
-  bool markov_fp8 = false;                   // DS_MARKOV_FP8: quantize markov_w2 to fp8 at load
+  const uint16_t* markov_w2 = nullptr;      // device [n_vocab][rank] bf16 (when DS_MARKOV_BF16 is set)
+  Fp8 markov_w2_fp8;                         // device [n_vocab][rank] fp8 (default; DS_MARKOV_BF16 opts out)
+  bool markov_fp8 = true;                    // fp8 by default; DS_MARKOV_BF16: keep the true bf16 tables
   std::vector<uint16_t> markov_w1;          // host [n_vocab][rank] bf16 (the embedding)
   std::vector<float> conf_proj;             // host [n_embd + rank]
   int rank = 256;

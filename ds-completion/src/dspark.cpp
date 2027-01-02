@@ -174,14 +174,14 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
   const int64_t V = hp.n_vocab;
   const uint16_t* w1 = (const uint16_t*)T("markov_w1.weight", GGML_TYPE_BF16, {rank, V});
   markov_w1.assign(w1, w1 + (size_t)V * rank);
-  markov_fp8 = env_has("DS_MARKOV_FP8");
+  markov_fp8 = !env_has("DS_MARKOV_BF16");  // fp8 by default (step 412); DS_MARKOV_BF16 opts out
   {
     const uint16_t* w2 = (const uint16_t*)T("markov_w2.weight", GGML_TYPE_BF16, {rank, V});
     if (markov_fp8) {
       // Lossy fp8: the Markov tables are true bf16 (step 19), not an exact fp8 expansion like the
       // dense linears. fp8_repack_bf16 still rounds each 32x32 block to nearest e4m3 with a
-      // power-of-two scale; the mismatch count is expected non-zero and ignored. The draft may
-      // pick different tokens; the main model still verifies every one, so only acceptance moves.
+      // power-of-two scale; the mismatch count is expected non-zero and ignored. Measured (step
+      // 412): every reply bit-identical, the draft 5.9% shorter, acceptance unchanged.
       std::vector<uint8_t> q((size_t)V * rank), sc((size_t)(V / 32) * (rank / 32));
       const int64_t bad = fp8_repack_bf16(w2, V, rank, q.data(), sc.data());
       markov_w2_fp8.N = (int)V;
@@ -199,6 +199,7 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
               (long long)bad, (long long)V * rank);
     } else {
       markov_w2 = (const uint16_t*)upload(w2, (size_t)V * rank * 2);
+      fprintf(stderr, "# dspark: markov_w2 as bf16 (DS_MARKOV_BF16)\n");
     }
   }
   const float* cp = (const float*)T("conf_proj.weight", GGML_TYPE_F32, {E + rank, 1});
@@ -543,9 +544,9 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
     float* lg = logits + (size_t)i * V;
     k_gather_bf16_row(markov_w1_dev, d_ids + i, rank, memb + (size_t)i * rank, s);
     if (markov_fp8) {
-      // fp8 path: quantize the gathered embedding, then the same exact-fp8 GEMV as the dense
-      // linears. markov_w2 was rounded to fp8 at load (lossy); the activation is quantized per
-      // 32 along K as the reference's act_quant does.
+      // fp8 path (default): quantize the gathered embedding, then the same exact-fp8 GEMV as the
+      // dense linears. markov_w2 was rounded to fp8 at load (lossy); the activation is quantized
+      // per 32 along K as the reference's act_quant does.
       rt.quant(memb + (size_t)i * rank, rank, rt.A, 1, s);
       rt.gemv8(Runtime::Fp8W{markov_w2_fp8.q, markov_w2_fp8.s, markov_w2_fp8.N, markov_w2_fp8.K, markov_w2_fp8.stride},
                rt.A, mbias, 0, 1, s);
