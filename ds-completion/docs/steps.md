@@ -17329,3 +17329,10 @@ Beside the draft: `fc` (79 MB) and the window's K/V, the seed after a verify, 0.
 | the draft without its experts, on die 0 | 0.76 GB | 0.73 GB |
 
 **Decision.** Kept. It loses nothing, unlike `markov_w2`'s rounding, and the draft's tables are now all in fp8. 0.04 ms is under 0.1% of a step: no gain in generation is claimed. Most of it is the copy that is gone, not the quantization.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
+| `scripts/check.py default` | all checks passed (365 s): every reply the stored one |
+| `DS_MARKOV_BF16=1 tests/cases_check.py default --only full/greedy/tcp-udp` | the stored reply |
+| `scripts/check.py speed` | all checks passed (928 s): no difference claimed |
