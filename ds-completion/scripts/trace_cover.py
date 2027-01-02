@@ -103,7 +103,7 @@ def main(argv):
         launches = [k[0] for k in ks if k[2] == ('moe_dispatch_kernel' if t == MAIN else 'canon_base_kernel')]
         begun = [g[0] for g in groups if g[1] == ('ffn.dispatch' if t == MAIN else 'experts')]
         if t == MAIN:  # and the draft's first look-up of its Markov head, of one per drafted token
-            drafts, looks = [g[0] for g in groups if g[1] == 'draft.markov'], [k[0] for k in ks if k[2] == 'gather_bf16_row_kernel']
+            drafts, looks = [g[0] for g in groups if g[1] == 'draft.markov'], [k[0] for k in ks if k[2] in ('gather_fp8_row_kernel', 'gather_bf16_row_kernel')]
             if len(launches) == len(begun): begun = sorted(begun + drafts)
             launches = sorted(launches + looks[::len(looks) // len(drafts) if drafts else 1])
         clocks[die, q] = clock(launches, begun, steps, f'die {die}', t != MAIN)

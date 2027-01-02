@@ -1,0 +1,11 @@
+# results/draft-parts/ab.py (step 414, 2027-01-01, sclk 6): the engine of ebfe0805 (old) against the same with markov_w1 quantized at load (new); --spec-n 5, 3 held-out prompts
+old: 235 steps
+new: 235 steps
+replies: 3 compared, 0 differ
+ids: 235 compared, 0 differ
+conf: 235 compared, 0 differ
+draft (GPU)          5.851 -> 5.810 ms (medians of 235 and 235)
+draft.markov         0.523 -> 0.510 ms (medians of 235 and 235)
+draft.copy           0.151 -> 0.121 ms (medians of 235 and 235)
+draft at the host    5.950 -> 5.912 ms (medians of 235 and 235)
+memory of the draft without its experts: 0.76 -> 0.73 GB

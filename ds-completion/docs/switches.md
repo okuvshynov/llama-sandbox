@@ -29,7 +29,7 @@ In front of a command, most often `scripts/check.py` ([testing.md](testing.md), 
 | `DS_PREFILL_ALL_LAYERS` | set | every layer runs every prompt token whole; without it the layers from the last kv source up leave out what nothing reads. Read by `ds-test` too | 347, 362, 393 |
 | `DS_EARLY_ROWS` | a number, default 3 | the rows per token that a die copies back early. `1` forces the second copy, a path that is otherwise rare | 97 |
 | `DS_LOAD_COST` | a decimal number | the time of a prompt's load on a die that shares its card's bus link, against 1 on one that does not. Default: 1.5 for direct loads, 1.15 for the others | 361 |
-| `DS_MARKOV_BF16` | set | the draft's Markov head `markov_w2` in bf16, as the draft's file has it; without it the head is rounded to fp8 at load. The replies are the same either way | 412 |
+| `DS_MARKOV_BF16` | set | the draft's Markov tables in bf16, as the draft's file has them; without it both are fp8 from the load on. The replies are the same either way | 412, 414 |
 
 ## Checks: the same work twice, compared
 

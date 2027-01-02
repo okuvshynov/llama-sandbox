@@ -17309,3 +17309,23 @@ Beside the draft: `fc` (79 MB) and the window's K/V, the seed after a verify, 0.
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; no other: the engine is not changed |
+
+## Step 414: `markov_w1` in the activations' fp8 format from the load on
+
+**The question** (the person's, from issue 342). The Markov head's embedding `markov_w1` was still bf16: for each drafted token its row was gathered and then quantized for the product with `markov_w2`. Can it be fp8 too?
+
+**Expected:** the same drafts, as the quantization of a row depends on that row alone; five kernel launches a draft fewer, so a few hundredths of a ms; 29 MB less on die 0.
+
+**The change.** At load every row goes through the same kernel (`fp8_quant_act`) once: codes and a scale per 32 values, 37 MB for 66. `draft()` gathers a row in that format (`k_gather_fp8_row`) straight into the product's input, without `rt.quant`. The confidence head needs the row in bf16: it reads the host's table, so the gathered rows are no longer copied back. `DS_MARKOV_BF16` keeps both tables in bf16.
+
+**The run** (`results/draft-parts/ab.py`, `ab-markov-w1.txt`): the engine before and after, three held-out prompts, five drafts verified every step so that both take the same steps, traced.
+
+| 235 drafts | before | after |
+|---|---|---|
+| drafted ids, confidence values (to 4 decimals), replies | | all the same |
+| the Markov head, ms a draft | 0.523 | 0.510 |
+| the copies to the host | 0.151 | 0.121 |
+| a draft on the GPU | 5.851 | 5.810 |
+| the draft without its experts, on die 0 | 0.76 GB | 0.73 GB |
+
+**Decision.** Kept. It loses nothing, unlike `markov_w2`'s rounding, and the draft's tables are now all in fp8. 0.04 ms is under 0.1% of a step: no gain in generation is claimed. Most of it is the copy that is gone, not the quantization.
