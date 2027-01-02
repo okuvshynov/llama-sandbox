@@ -35,17 +35,25 @@ def git(*args):
 
 
 def sessions():
-    """the runs of the long session (tests/session_check.py), in the table's order: tokens per second by the context's length"""
+    """the runs of the long session (tests/session_check.py), in the table's order: tokens per second by the context's length.
+    A later run of the same commit replaces an earlier one (the last one counts), as the speed table does:
+    repeated runs to measure variance do not stack up as data points."""
     lines = [l.rstrip('\n').split('\t') for l in open('results/speed/session.tsv') if l.strip() and not l.startswith('#')]
     runs = {}
     for f in lines[1:]:
         r = dict(zip(lines[0], f + [''] * (len(lines[0]) - len(f))))
-        run = runs.setdefault((r['commit'], r['date']), {'commit': r['commit'], 'date': r['date'][:10], 'options': r['options'], 'bands': []})
+        key = r['commit']
+        if key not in runs or runs[key]['_ts'] != r['date']:
+            # a new run of this commit (a different timestamp): replace the earlier one whole
+            runs[key] = {'commit': r['commit'], 'date': r['date'][:10], '_ts': r['date'], 'options': r['options'], 'bands': []}
+        run = runs[key]
         title = git('log', '-1', '--format=%s%n%b', r['commit'].rstrip('+')).split('\n')[:2]  # a merge's body starts with the pull request's title
         step = re.search(r'\bstep (\d+)', title[-1] if title[0].startswith('Merge') else title[0])
         run['step'] = r['step'] or (step.group(1) if step else '')
         run['bands'].append({'context': r['context'], 'requests': int(r['requests']), 'new': int(r['new_tokens']), 'prompts_s': float(r['prompts_s']),
                              'tokens': int(r['tokens']), 'replies_s': float(r['replies_s'])})
+    for run in runs.values():
+        del run['_ts']
     return list(runs.values())
 
 
