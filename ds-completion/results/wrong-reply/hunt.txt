@@ -1,0 +1,32 @@
+# results/wrong-reply/hunt.py data/wrong-reply 10 (step 419, issue 284), 2027-01-01, engine as of f8f71e69, sclk 6, after a reboot
+22:51:00 round 1: ready in 211 s
+22:54:55 round 1: 6 of 6 right, 1575 tokens; hottest 73 C; sclk 6,6,6,6; exit code 0
+22:57:08 round 2: ready in 116 s
+22:59:28 round 2: 6 of 6 right, 1575 tokens; hottest 85 C; sclk 6,6,6,6; exit code 0
+23:02:26 round 3: ready in 116 s
+23:04:46 round 3: 6 of 6 right, 1575 tokens; hottest 80 C; sclk 6,6,6,6; exit code 0
+23:07:08 round 4: ready in 116 s
+23:09:27 round 4: 6 of 6 right, 1575 tokens; hottest 79 C; sclk 6,6,6,6; exit code 0
+23:11:41 round 5: ready in 116 s
+23:14:00 round 5: 6 of 6 right, 1575 tokens; hottest 79 C; sclk 6,6,6,6; exit code 0
+23:16:14 round 6: ready in 116 s
+23:18:34 round 6: 6 of 6 right, 1575 tokens; hottest 79 C; sclk 6,6,6,6; exit code 0
+23:20:46 round 7: ready in 116 s
+23:23:06 round 7: 6 of 6 right, 1575 tokens; hottest 77 C; sclk 6,6,6,6; exit code 0
+23:25:17 round 8: ready in 116 s
+23:27:37 round 8: 6 of 6 right, 1575 tokens; hottest 79 C; sclk 6,6,6,6; exit code 0
+23:29:47 round 9: ready in 116 s
+23:32:06 round 9: 6 of 6 right, 1575 tokens; hottest 78 C; sclk 6,6,6,6; exit code 0
+23:34:18 round 10: ready in 116 s
+23:36:37 round 10: 6 of 6 right, 1575 tokens; hottest 77 C; sclk 6,6,6,6; exit code 0
+23:36:37 10 rounds, no wrong reply
+real	49m9.439s
+user	121m21.147s
+sys	17m4.903s
+# the hottest second of the ten rounds, by request: junction of the four dies / their memory, C
+request 1 71 69 64 66 / 51 50 47 46
+request 2 72 66 62 65 / 51 50 46 46
+request 3 75 68 66 67 / 54 51 47 47
+request 4 77 75 67 71 / 55 54 49 48
+request 5 85 79 68 74 / 59 57 51 51
+request 6 85 76 66 66 / 59 56 50 49

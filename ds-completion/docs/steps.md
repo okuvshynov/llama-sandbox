@@ -17491,3 +17491,29 @@ keep the reply's experts. A conversation that changes its subject may lose by th
 | check | result |
 |---|---|
 | `scripts/check.py unit` | passed; the engine is not changed, so no other check |
+
+## Step 419: the wrong reply, seen a second time: does it come again? (issue 284)
+
+**What happened.** In step 418's first recording run (`tests/session_check.py --last 12 -- --log-experts FILE`, 2027-01-01, 22:17) request 6 of the logged session had other logits from
+its reply's first token on, and 1,757 tokens for 368. The five replies before it had the correct run's logits at every token, and so had the six requests after it. Right again from an empty context on that engine.
+So the fault happened in that prompt (3,009 new tokens, layer by layer, with loads) or lay in the context unseen. No draft was involved. The first sighting (2026-12-28) was also a reply after a follow-up prompt
+with loads, of 3,939 tokens; two cases are not a pattern. The details: a comment in [issue 284](https://github.com/okuvshynov/llama-sandbox/issues/284).
+
+**The log of that run** keeps the rules for the experts' moves (`tests/expert_log_check.py`), and request 6's loads are like the other prompts': 10,669 of them (the others 10,643 to 10,684), the slowest
+278 ms (270 to 837), 31 swaps in flight when it began (0 to 300). That says when loads were done and where, not whether their bytes were right.
+
+**The run.** `results/wrong-reply/hunt.py`: requests 1 to 6 as then, in a new engine each round, without rests inside a round, every token's logits against the correct run's; temperatures and clocks each second.
+At a wrong reply it would test the context that it left.
+
+**The result:** ten rounds, 60 replies, 15,750 tokens, all right. The hottest die reached 85 C, the clocks stayed at 6, the kernel logged no error. What was not the same as in the failing run: a reboot lay between, and that
+run's temperatures are not known (dies 0 and 1 fell to 1000 MHz two requests later).
+
+- It is not a fault of this request or of this order of requests: those would have shown.
+- It is rarer than about 1 in 20 replies here (95%), which is all that 60 right ones say. At 1 in 200 they had a chance of 3 in 4 to miss it.
+- So repeating is a slow way to find it. What would name the place is a check that runs all the time: a hash of each layer's output in a prompt, and the loaded experts' bytes compared on the dies.
+
+**Decision:** none on those two; their cost is to be measured first. `results/wrong-reply/`.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; the engine is not changed, so no other check |
