@@ -17561,7 +17561,7 @@ the replies run 6.0% faster up to 60k and 7.2% up to 130k, where the replies are
 
 **What happened,** in both runs at level 8:
 
-- All four dies, on two modules, were at exactly 1000 MHz from one sample (0.24 s) to the next, 1.5 to 3 s after the reply's first load on the CPU. They were at 46 to 56 C, and no limit was named. The clock was still down when the logs ended, 4 to 16 s later and idle; then the person rebooted, so whether it comes back by itself is not known.
+- All four dies, on two modules, were at exactly 1000 MHz from one sample (0.24 s) to the next, 1.5 to 3 s after the reply's first load on the CPU. They were at 46 to 56 C, and no limit was named. The clock was still down when the logs ended, 12 and 16 s later and idle; then the person rebooted, so whether it comes back by itself is not known.
 - In the second run no limit was near: the whole machine 663 W just before (1,038 at most; the controller's limit reads 1,228), a module 461 W at most (530), the CPU 195 W at most (450), a junction 72 C at most (100).
 - The controller's key `SPH0` went from 1 to 2. Before the first run it was not read; it keeps its value over a reboot, so the 1 may be that run's. The CPU's own record (`prochot.py`) says that its alarm line, PROCHOT#, was pulled from outside since the boot; its own heat and power limits were not reached. After a reboot, and on the first machine, that record is empty.
 
