@@ -1,0 +1,23 @@
+# results/draft-experts-bits/study.py (step 417, 2027-01-01): 2119 drafts a variant, the 8 held-out prompts, release 1214, sclk 6
+#   layer 0 2 bits: relative error gate 0.3583 up 0.3581 down 0.3705
+#   layer 1 2 bits: relative error gate 0.3583 up 0.3579 down 0.3778
+#   layer 2 2 bits: relative error gate 0.3585 up 0.3576 down 0.3744
+#   layer 0 3 bits: relative error gate 0.1834 up 0.1823 down 0.1834
+#   layer 1 3 bits: relative error gate 0.1837 up 0.1832 down 0.1850
+#   layer 2 3 bits: relative error gate 0.1832 up 0.1828 down 0.1862
+the experts                accepted     against 4 bits  same drafts     right at position, if all before were   walk  t/s against 4 bits
+as it is (4 bits)             3.051    +0.000 +-0.000       100.0%             0.863 0.840 0.822 0.808 0.800   60.1         +0.0% +-0.0
+3 bits                        3.013    -0.038 +-0.032        71.1%             0.857 0.834 0.819 0.811 0.797   58.7         -0.7% +-0.7
+2 bits                        2.950    -0.101 +-0.043        56.8%             0.853 0.826 0.810 0.816 0.768   58.2         -1.7% +-1.1
+gate in 2 bits                3.019    -0.032 +-0.032        70.6%             0.858 0.841 0.819 0.801 0.794   59.0         -0.7% +-0.8
+up in 2 bits                  3.027    -0.024 +-0.030        73.5%             0.861 0.833 0.821 0.814 0.797   58.9         -0.4% +-0.7
+down in 2 bits                3.002    -0.049 +-0.033        70.1%             0.857 0.833 0.812 0.817 0.795   58.6         -0.9% +-0.7
+layer 0 in 2 bits             3.013    -0.038 +-0.032        69.7%             0.860 0.833 0.816 0.811 0.796   59.1         -0.5% +-0.8
+layer 1 in 2 bits             3.009    -0.042 +-0.035        70.6%             0.863 0.835 0.814 0.800 0.791   59.8         -0.6% +-0.9
+layer 2 in 2 bits             3.008    -0.043 +-0.031        71.9%             0.854 0.840 0.815 0.808 0.798   58.2         -1.1% +-0.7
+no routed experts             1.391    -1.660 +-0.079         6.2%             0.647 0.582 0.546 0.538 0.479   38.5        -34.7% +-2.3
+accepted per prompt, 4 -> 3 -> 2 bits: tcp-udp 2.45 -> 2.40 -> 2.32, py-lru 3.77 -> 3.73 -> 3.67, cpp-matrix 3.79 -> 3.72 -> 3.60, sql-report 3.26 -> 3.23 -> 3.25, geometry 3.66 -> 3.66 -> 3.55, zh-travel 1.73 -> 1.63 -> 1.63, ja-email 1.85 -> 1.80 -> 1.68, summary-json 4.12 -> 4.33 -> 4.28
+with the draft shorter, t/s against 4 bits at 5.3 ms:
+  by 0.3 ms: as it is (4 bits) +0.5% +-0.0, 3 bits -0.2% +-0.7, 2 bits -1.3% +-1.1
+  by 0.5 ms: as it is (4 bits) +0.8% +-0.1, 3 bits +0.1% +-0.7, 2 bits -0.9% +-1.1
+  by 0.67 ms: as it is (4 bits) +1.0% +-0.1, 3 bits +0.4% +-0.7, 2 bits -0.6% +-1.1

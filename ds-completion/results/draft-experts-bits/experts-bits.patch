@@ -1,0 +1,173 @@
+diff --git a/ds-completion/src/dspark.cpp b/ds-completion/src/dspark.cpp
+index cb8ceb0f..f084add5 100644
+--- a/ds-completion/src/dspark.cpp
++++ b/ds-completion/src/dspark.cpp
+@@ -20,6 +20,7 @@
+ #include <cmath>
+ #include <cstring>
+ #include <stdexcept>
++#include <thread>
+ 
+ #define CHECK(x)                                                                                   \
+   do {                                                                                             \
+@@ -292,7 +293,62 @@ DSpark::DSpark(Runtime& r, const std::string& path, bool experts_in_pool) : rt(r
+ // The routed experts into the home die's pool: the same codes and scales as fp4_upload's (both
+ // unpack ggml's blocks with fp4_unpack), in slots instead of one array per tensor; a layer's
+ // GpuExperts is the pool's view moved to its first slot, so the kernels' ids stay expert ids.
+-int DSpark::pool_slots() const { return in_pool ? (int)L.size() * n_expert : 0; }
++int DSpark::pool_slots() const { return in_pool ? (int)L.size() * n_expert * (getenv("DS_DRAFT_STUDY") ? 3 : 1) : 0; }
++
++// A matrix's mxfp4 blocks with fewer levels, still as mxfp4. Each block of 32 takes the codebook and the shift of
++// its scale with the least squared error. A book's magnitudes are e2m1 codes (kE2m1Twice: 0 1 2 3 4 6 8 12).
++// 2 bits: the sign and two magnitudes about 1 : 3, no zero; 3 bits: the sign and four magnitudes.
++struct Book { int code[4], n, shift; };
++static const Book kBooks2[] = {{{1, 3}, 2, -1}, {{1, 3}, 2, 0}, {{1, 3}, 2, 1}, {{1, 3}, 2, 2}, {{3, 6}, 2, -2}, {{3, 6}, 2, -1}, {{3, 6}, 2, 0}};
++static const Book kBooks3[] = {{{0, 2, 4, 5}, 4, 0}, {{0, 2, 4, 5}, 4, -1}, {{0, 2, 4, 5}, 4, 1}, {{1, 3, 5, 6}, 4, 0}, {{1, 3, 5, 6}, 4, -1},
++                               {{1, 3, 5, 7}, 4, 0}, {{0, 2, 4, 6}, 4, 0}, {{0, 3, 5, 7}, 4, 0}};
++static void fewer_levels(const uint8_t* in, uint8_t* out, size_t n_blocks, int bits, double* e2, double* s2) {
++  const Book* books = bits == 2 ? kBooks2 : kBooks3;
++  const int nb = bits == 2 ? (int)(sizeof(kBooks2) / sizeof(Book)) : (int)(sizeof(kBooks3) / sizeof(Book));
++  float err[8][8];        // [book][magnitude code]
++  uint8_t lut[8][256];    // [book][byte of two codes]
++  for (int b = 0; b < nb; b++) {
++    int to[8];
++    for (int c = 0; c < 8; c++) {
++      err[b][c] = INFINITY;
++      for (int j = 0; j < books[b].n; j++) {
++        const float d = (float)kE2m1Twice[c] - ldexpf((float)kE2m1Twice[books[b].code[j]], books[b].shift);
++        if (d * d < err[b][c]) { err[b][c] = d * d; to[c] = books[b].code[j]; }
++      }
++    }
++    for (int v = 0; v < 256; v++) lut[b][v] = (uint8_t)((v & 0x88) | to[v & 7] | to[v >> 4 & 7] << 4);
++  }
++  const int nt = 16;
++  std::vector<std::thread> th;
++  std::vector<double> te(nt), ts(nt);
++  for (int t = 0; t < nt; t++)
++    th.emplace_back([&, t] {
++      double le = 0, ls = 0;
++      for (size_t i = n_blocks * t / nt; i < n_blocks * (t + 1) / nt; i++) {
++        const uint8_t* x = in + i * kMxfp4BlockBytes;
++        uint8_t* y = out + i * kMxfp4BlockBytes;
++        int h[8] = {};
++        for (int j = 1; j <= 16; j++) { h[x[j] & 7]++; h[x[j] >> 4 & 7]++; }
++        int best = 0;
++        float least = INFINITY;
++        for (int b = 0; b < nb; b++) {
++          float e = 0;
++          for (int c = 0; c < 8; c++) e += h[c] * err[b][c];
++          if (e < least && x[0] + books[b].shift > 0) { least = e; best = b; }
++        }
++        y[0] = (uint8_t)(x[0] + books[best].shift);
++        for (int j = 1; j <= 16; j++) y[j] = lut[best][x[j]];
++        const double sc = e8m0_scale(x[0]);
++        le += least * sc * sc;
++        for (int c = 0; c < 8; c++) ls += h[c] * (double)(kE2m1Twice[c] * kE2m1Twice[c]) * sc * sc;
++      }
++      te[t] = le;
++      ts[t] = ls;
++    });
++  for (auto& x : th) x.join();
++  for (int t = 0; t < nt; t++) { *e2 += te[t]; *s2 += ts[t]; }
++}
++
+ 
+ void DSpark::load_experts(ExpertPool& pool, int base) {
+   if (!in_pool) throw std::runtime_error("dspark: load_experts without experts_in_pool");
+@@ -301,17 +357,40 @@ void DSpark::load_experts(ExpertPool& pool, int base) {
+   hipStream_t ls;
+   CHECK(hipStreamCreate(&ls));
+   int first = base;
++  const int sets = getenv("DS_DRAFT_STUDY") ? 3 : 1;
++  std::vector<uint8_t> few[3];
++  for (int set = sets - 1; set >= 0; set--)
+   for (size_t l = 0; l < L.size(); l++) {
++    double e2[3] = {}, s2[3] = {};
+     for (int e = 0; e < n_expert; e++) {  // expert e in the layer's slot e
+       auto ex = [&](const void* t) { return (const char*)t + (size_t)e * gate_bytes; };
++      if (set) {
++        const void* src[3] = {ex(ex_src[l].gate), ex(ex_src[l].up), ex(ex_src[l].down)};
++        for (int k = 0; k < 3; k++) {
++          few[k].resize(gate_bytes);
++          fewer_levels((const uint8_t*)src[k], few[k].data(), gate_bytes / kMxfp4BlockBytes, set == 1 ? 3 : 2, &e2[k], &s2[k]);
++        }
++        pool_load(pool, first + e, few[0].data(), few[1].data(), few[2].data(), ls);
++        continue;
++      }
+       pool_load(pool, first + e, ex(ex_src[l].gate), ex(ex_src[l].up), ex(ex_src[l].down), ls);
+     }
++    if (set) fprintf(stderr, "# study: layer %zu %d bits: relative error gate %.4f up %.4f down %.4f\n", l, set == 1 ? 3 : 2, sqrt(e2[0] / s2[0]), sqrt(e2[1] / s2[1]), sqrt(e2[2] / s2[2]));
+     L[l].ex = pool.view;
+     for (GpuMatrix* m : {&L[l].ex.gate, &L[l].ex.up, &L[l].ex.down}) {
+       m->codes += (size_t)first * pool.slot_bytes;
+       m->scales += (size_t)first * pool.slot_bytes;
+     }
+     first += n_expert;
++    if (sets > 1) study_ex[set].push_back(L[l].ex);
++  }
++  if (sets > 1) {
++    auto all = [](int g, int u, int d) { return Variant{{{g, u, d}, {g, u, d}, {g, u, d}}, false}; };
++    study = {all(0, 0, 0), all(1, 1, 1), all(2, 2, 2), all(2, 0, 0), all(0, 2, 0), all(0, 0, 2), all(2, 2, 2), all(2, 2, 2), all(2, 2, 2), all(0, 0, 0)};
++    for (int v = 0; v < 3; v++)  // variants 6-8: one layer in 2 bits
++      for (int l = 0; l < 3; l++)
++        for (int k = 0; k < 3; k++) study[6 + v].set[l][k] = l == v ? 2 : 0;
++    study[9].none = true;
+   }
+   CHECK(hipStreamSynchronize(ls));
+   CHECK(hipStreamDestroy(ls));
+@@ -405,7 +484,29 @@ void DSpark::mark_rings(bool restore, int slot) {
+ // single-row form, so the drafts are the same as one position at a time). Attention per
+ // position, after every position's K/V is written. The Markov step runs on the GPU (row gather,
+ // bias GEMV, argmax), left to right; one host sync at the end.
++// every variant drafts; a record: pos, variant, the anchor and the drafts, the confidences. Variant 0 (the engine's) is returned
+ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
++  if (study.empty()) return draft_one(anchor, pos, keep_logits);
++  static FILE* f = fopen(getenv("DS_DRAFT_STUDY"), "wb");
++  DraftResult r;
++  for (size_t v = study.size(); v-- > 0;) {
++    for (size_t l = 0; l < L.size(); l++) {
++      L[l].ex.gate = study_ex[study[v].set[l][0]][l].gate;
++      L[l].ex.up = study_ex[study[v].set[l][1]][l].up;
++      L[l].ex.down = study_ex[study[v].set[l][2]][l].down;
++    }
++    study_none = study[v].none;
++    r = draft_one(anchor, pos, keep_logits);
++    const int32_t h[2] = {pos, (int32_t)v};
++    fwrite(h, 4, 2, f);
++    fwrite(r.ids.data(), 4, block_size + 1, f);
++    fwrite(r.conf.data(), 4, block_size, f);
++  }
++  fflush(f);
++  return r;
++}
++
++DraftResult DSpark::draft_one(int32_t anchor, int pos, bool keep_logits) {
+   const auto t_call0 = Clock::now();
+   const Hparams& hp = rt.hp;
+   const int E = hp.n_embd, HC = hp.hc_mult, HD = hp.head_dim, NH = hp.n_head, RD = hp.rope_dim, F = hp.n_ff_exp;
+@@ -513,6 +614,7 @@ DraftResult DSpark::draft(int32_t anchor, int pos, bool keep_logits) {
+     mark("ffn.routed");
+     k_gemv_f32_m(w.gate_inp, n_expert, E, xa, B, rlog, rt.partial, s);
+     k_router(rlog, w.gate_bias, n_expert, n_used, route_norm, route_scale, rids, rw, s, B, 8);
++    if (study_none) CHECK(hipMemsetAsync(rw, 0, (size_t)B * 8 * 4, s));  // the experts weigh nothing
+     // the routed experts on the home die's second stream, next to the shared expert (as the main
+     // model's own experts there): they wait for the ids, the sum waits for them
+     hipStream_t sx = rt.s_local ? rt.s_local : s;  // (no placement: no second stream)
+diff --git a/ds-completion/src/dspark.h b/ds-completion/src/dspark.h
+index ae788d78..531dbbf8 100644
+--- a/ds-completion/src/dspark.h
++++ b/ds-completion/src/dspark.h
+@@ -66,6 +66,13 @@ class DSpark {
+   FILE* hidden_log = nullptr;  // debugging: every seeded position's main_hidden, f32 [n_targets][n_embd]
+   FILE* debug_log = nullptr;   // debugging: the next draft's per-layer attn/ffn in/out [layer][4][block][n_embd], then closed
+   DraftResult draft(int32_t anchor, int pos, bool keep_logits);
++  // the study of step 417: the routed experts in three sets (0: as they are, 1: 3 bits, 2: 2 bits), a variant picks
++  // the set of each layer's gate, up and down; none: no routed experts
++  struct Variant { int set[3][3]; bool none; };
++  std::vector<Variant> study;
++  std::vector<GpuExperts> study_ex[3];  // [set][layer]
++  bool study_none = false;
++  DraftResult draft_one(int32_t anchor, int pos, bool keep_logits);
+   // Runtime::mark / rewind: the window rings saved, or put back
+   void mark_rings(bool restore, int slot);
+   void alloc_marks();
