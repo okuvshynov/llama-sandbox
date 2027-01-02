@@ -27,7 +27,7 @@ of the lab notebook, [docs/steps.md](docs/steps.md): the evidence behind a state
   ```bash
   for c in /sys/class/drm/card[0-3]/device; do
     echo manual | sudo tee $c/power_dpm_force_performance_level
-    echo 6 | sudo tee $c/pp_dpm_sclk          # level 0..8
+    echo 6 | sudo tee $c/pp_dpm_sclk          # level 0..8; at 8 all dies can fall to 1000 MHz and stay there (step 421)
   done
   cat /sys/class/drm/card0/device/pp_dpm_sclk   # the line with * is the level in use
   ```

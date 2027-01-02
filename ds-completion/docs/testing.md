@@ -63,7 +63,7 @@ computation shows also when it changes no token. No other check goes past
 - *Then* the same on a new engine (`--last N`): a changed computation is wrong in the same way, a fault that comes and goes is not;
   `--rounds R` looks for the second kind.
 - *The seconds* have no verdict. A passing run adds them to `results/speed/session.tsv`, unless a die's
-  clock was not at level 6 (after heat a die can stay at 1000 MHz until a reboot, step 378).
+  clock was not at level 6 (after heat a die can stay at 1000 MHz until a reboot, step 378; all four at once: step 421).
 
 ### How a run goes
 
