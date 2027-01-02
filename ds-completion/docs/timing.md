@@ -25,6 +25,8 @@ accepted drafts and one token of its own.
 | Japanese (ja-email) | 2.29 | 5.5 | 42.6 | 48.5 | 47.2 |
 
 - **A millisecond less per step** is 1.4% on the code prompt and 1.8% on chat. A draft of 1 ms, not 6, would give 7% and 9%.
+- **Where a draft goes** (step 413, traced): its experts 27%, the output head 18%, its attention 34% (the core 13%), the Markov head 9%, the rest 12%.
+  About a quarter is not reading weights. With the Markov head in fp8 (step 412) a draft is ~0.3 ms shorter than in the table above.
 - **The steps vary between runs, the output does not:** how many drafts to verify is chosen by the times the run measures. The mean
   over the prompts moved by 0.15% between two runs (step 333).
 

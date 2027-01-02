@@ -17273,3 +17273,39 @@ The speed check's verdicts against the stored baselines:
 | `scripts/check.py default` at aedbcd4e, fp8 as the default | all checks passed (528 s): every reply the stored one |
 | `scripts/check.py speed` with fp8 | all checks passed (1,738 s): generation +0.9%, prompts -1.4% to +0.9%, all within noise |
 | `scripts/check.py session` with fp8 (2 runs) | all checks passed (~2,050 s each): 41 of 41 replies the logged ones at 257,000 tokens; replies -0.45% mean, within noise |
+
+## Step 413: the draft's parts today, their time and their size
+
+**The question** (the person's; the first item of issues 287 and 342). Where do a draft's milliseconds and bytes go, after the split head (step 376) and the Markov head in fp8 (step 412)? The parts were last measured at step 86.
+
+**Expected:** the routed experts the largest in both, and the Markov head half of what it was.
+
+**The run** (commit f83aba43, release 1214, sclk 6, the fastest settings; the engine is not changed). `results/draft-parts/trace.py`: the 8 held-out prompts with `--trace`, one engine, 635 drafts; three of them on a second engine with `DS_MARKOV_BF16=1`, 255 drafts. Every reply is the reference's. Untraced, the same prompts in `check.py default` at aedbcd4e: 4.9-5.6 ms a draft, mean 5.26; the trace adds ~0.6. Sizes from the file's header and the layout in `src/dspark.cpp` (`size.py`).
+
+| part (5 positions, 3 layers) | ms a draft | | on die 0, MB | read a draft, MB |
+|---|---|---|---|---|
+| experts: routed, and the shared one beside them | 1.53 | 27% | 7,219 + 106 | up to 846 + 106 |
+| output head (the main model's, a quarter on each die) | 1.04 | 18% | (the main model's) | 331 a die |
+| attention's core | 0.75 | 13% | - | - |
+| attention: q, kv | 0.64 | 11% | 153 | 153 |
+| attention: output | 0.60 | 10% | 229 | 227 |
+| Markov head | 0.52 | 9% | 33 + 66 (`markov_w1`) | 166 |
+| hyper-connections | 0.23 | 4% | 12 | 12 |
+| the input block; copies to the host; the router | 0.19; 0.15; 0.12 | 8% | 8 (router) | 8 |
+| **all** | **5.76** (the draft as one span: 5.79) | | **7,906** with `fc` | |
+
+Beside the draft: `fc` (79 MB) and the window's K/V, the seed after a verify, 0.33 ms. Die 0's ledger: 7.2 GB of slots and 0.76 GB for the rest of the draft, its buffers included.
+
+**What it says.**
+
+- **Size:** 91% is the 384 routed experts, already 4 bits. All the rest is 0.69 GB.
+- **The Markov head:** 0.90 ms in bf16, 0.52 in fp8: 0.39 ms less, which is the whole difference between the two drafts (6.21 and 5.79 ms). Half the bytes saved 43% of its time.
+- **The shared expert costs no time of its own:** the routed experts beside it take 1.34 ms of the 1.53. Fewer bits in it gain nothing while they take that long.
+- **1.3 ms, 23%, is not weights:** the attention's core, the input, the copies, the hyper-connections (f32, 12 MB).
+- **A bound for fewer bits:** if halving a part's bytes halved its time, the routed experts would give 0.7 ms, the attention's matrices 0.6, the Markov head 0.26: 1.5 ms together, 2-3% of generation (a millisecond is 1.4-1.8%, `docs/timing.md`), with no accepted draft lost. The head would give 0.5 more, but in fp8 it was not faster (step 310). The Markov head's 43% says that less would arrive.
+
+**Decision.** Nothing changes in the engine. In fewer bits, the routed experts and the attention's matrices are what is worth a try, in that order; the shared expert, `markov_w1` and a Markov head in fp4 are not, for speed. `results/draft-parts/`: `parts.txt`, `size.txt`.
+
+| check | result |
+|---|---|
+| `scripts/check.py unit` | passed; no other: the engine is not changed |
