@@ -17548,3 +17548,7 @@ from request 7 on its prompts took up to twice as long as in the other five runs
 | `scripts/check.py unit`, `scripts/tidy.sh` | passed; 0 findings |
 | `scripts/check.py default` | passed (574 s), every reply the stored one |
 | `scripts/check.py speed` | passed (1,708 s), 13 of 13 outputs the stored bytes; the long prompts +0.2 to +1.3%; generation 55.68 t/s against 54.25, +2.6%: not this change's, as these prompts have no reply before them, and not looked into; the baseline stays |
+| `scripts/check.py session` at 92f06627 (`main` with this step) | passed (2,022 s): 41 of 41 replies with the correct run's logits at each of their 59,326 tokens; at most 88 C, no clock fell |
+
+**The whole session, one run against the two at d119b3ce** (step 412): the prompts 521.7 s (522.6, 523.2), the replies 1,372.0 s (1,403.3, 1,396.0): **2.0% less time than their mean**, the two before 0.5% apart. By the context's length:
+the replies run 6.0% faster up to 60k and 7.2% up to 130k, where the replies are short; 1.4 to 1.6% above that, where most of the tokens are in a few long replies and the start matters little. Every stretch of the context gains. 43.2 t/s over all replies.
